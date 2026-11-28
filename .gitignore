@@ -75,3 +75,10 @@ tests/results.json
 # Private unified-inbox attachments (never committed)
 storage/inbox-attachments/*
 !storage/inbox-attachments/.gitkeep
+
+# ─── Vendored reference clones & local worktrees (never commit) ─────
+# Third-party reference repos cloned for inspection only — committing them
+# creates bare gitlinks without .gitmodules and breaks clean clones.
+csvbox-io/
+branch-work/
+tool-results/

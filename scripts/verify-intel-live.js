@@ -155,7 +155,7 @@ function loadPlaywright() {
       // npm unavailable — ignore, fall through to null
     }
   }
-  pw.__tried = tried; // for diagnostics only
+  if (pw) pw.__tried = tried; // diagnostics only; pw === null means "not found" — must never crash
   return pw;
 }
 
@@ -260,8 +260,9 @@ async function main() {
     process.exit(2);
   }
 
-  // Engine selection: --browser forces Playwright; --http-only forces HTTP;
-  // otherwise use Playwright when resolvable and fall back to HTTP cleanly.
+  // Engine selection: --browser forces Playwright (fatal exit 2 if unavailable
+  // or if launch fails); --http-only forces HTTP; otherwise use Playwright when
+  // resolvable AND launchable, falling back to HTTP cleanly at either stage.
   let engine = "http";
   let pw = null;
   if (args.httpOnly && args.forceBrowser) {
@@ -291,9 +292,24 @@ async function main() {
   const allRoutes = [...ROUTES, EXTRA_ROUTE];
   const results = [];
 
+  let browser = null;
   if (engine === "browser") {
     const { chromium } = pw;
-    const browser = await chromium.launch({ headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage"] });
+    try {
+      browser = await chromium.launch({ headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage"] });
+    } catch (e) {
+      if (args.forceBrowser) {
+        console.error(`FATAL browser launch failed: ${String(e.message || e).split("\n")[0]}`);
+        process.exit(2);
+      }
+      // Auto mode: package resolvable but browsers not installed (e.g. prod
+      // host without `npx playwright install`) — degrade to HTTP, never crash.
+      console.log(`browser launch failed (${String(e.message || e).split("\n")[0].slice(0, 120)}) — automatic fallback to HTTP engine.`);
+      engine = "http";
+    }
+  }
+
+  if (engine === "browser") {
     try {
       const context = await browser.newContext({ userAgent: UA, viewport: { width: 1366, height: 900 } });
       const page = await context.newPage();
