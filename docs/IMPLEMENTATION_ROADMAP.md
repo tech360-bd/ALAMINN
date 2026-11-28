@@ -1,6 +1,6 @@
 # Implementation Roadmap — Phases 2–7
 
-> Phase 0 audit and Phase 1 architecture are documentation deliverables. **Implementation has not started.** Each phase requires explicit human approval; production deployment requires separate approval.
+> **Historical planning draft:** the Phase 0/1 statements and estimates below refer to an earlier baseline and are not current implementation status. The isolated experimental AgentOS foundation exists; it is not a production runtime. See [`combined/IMPLEMENTATION-STATUS.md`](combined/IMPLEMENTATION-STATUS.md), [`combined/REPOSITORY-AUDIT.md`](combined/REPOSITORY-AUDIT.md), and [`combined/UNIFIED-AGENT-ARCHITECTURE-AND-MIGRATION.md`](combined/UNIFIED-AGENT-ARCHITECTURE-AND-MIGRATION.md). The proposed “20 specialists” are internal capabilities of one canonical ALAMINN Agent, not independent assistants. No part of this roadmap authorizes production access, migration, or deployment.
 
 ## Phase summary
 

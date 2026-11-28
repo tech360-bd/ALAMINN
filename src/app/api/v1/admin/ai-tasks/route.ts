@@ -2,8 +2,7 @@ import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
 import { ok, fail, pagination, readJson, writeAudit } from "@/lib/admin-api-server";
-import { executeAiTaskWithFreeRouter } from "@/lib/ai/workflow-executor";
-import type { FreeProviderId, ModelSpeedTier } from "@/lib/ai/free-providers";
+import { enqueueAgentWorkflowJob } from "@/lib/agent/workflow-queue";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +33,7 @@ export async function GET(req: NextRequest) {
   return ok(items, "AI tasks loaded.", { total, page, pageSize, totalPages: Math.ceil(total / pageSize) });
 }
 
-/** POST /api/v1/admin/ai-tasks — create (and optionally execute immediately via Free AI Router) */
+/** POST /api/v1/admin/ai-tasks — create a draft or enqueue durable background generation. */
 export async function POST(req: NextRequest) {
   const guard = await requirePermission(req, "ai_tasks.create");
   if (guard.denied) return guard.response;
@@ -46,49 +45,40 @@ export async function POST(req: NextRequest) {
   }
   const executeNow = b.executeNow !== false;
   try {
-    const task = await db.aiTask.create({
-      data: {
-        requesterId: guard.session.userId,
-        workflow: String(b.workflow),
-        project: b.project ? String(b.project) : null,
-        objective: String(b.objective),
-        prompt: String(b.prompt),
-        sensitivity: b.sensitivity ? String(b.sensitivity) : "internal",
-        outputFormat: b.outputFormat ? String(b.outputFormat) : "markdown",
-        approvalRequired: b.approvalRequired !== false,
-        deadline: b.deadline ? new Date(String(b.deadline)) : null,
-        status: executeNow ? "queued" : "draft",
-      },
-    });
-    await writeAudit(guard.session, "ai_task.create", "AiTask", task.id, {
-      workflow: task.workflow,
-      executeNow,
-    });
-
-    if (executeNow) {
-      const executed = await executeAiTaskWithFreeRouter(task.id, {
-        preferredProvider: (b.preferredProvider ? String(b.preferredProvider) : "auto") as FreeProviderId | "auto",
-        preferredModel: b.preferredModel ? String(b.preferredModel) : undefined,
-        tier: (b.tier ? String(b.tier) : "flagship") as ModelSpeedTier | "auto",
-      });
-      await writeAudit(guard.session, "ai_task.execute", "AiTask", task.id, {
-        providerUsed: executed.providerUsed,
-        modelUsed: executed.modelUsed,
-      });
-      return ok(
-        executed.task,
-        `AI task executed via ${executed.providerName} (${executed.modelUsed}).`,
-        {
-          providerUsed: executed.providerUsed,
-          modelUsed: executed.modelUsed,
-          latencyMs: executed.latencyMs,
+    const created = await db.$transaction(async (tx) => {
+      const task = await tx.aiTask.create({
+        data: {
+          requesterId: guard.session.userId,
+          workflow: String(b.workflow),
+          project: b.project ? String(b.project) : null,
+          objective: String(b.objective),
+          prompt: String(b.prompt),
+          sensitivity: b.sensitivity ? String(b.sensitivity) : "internal",
+          outputFormat: b.outputFormat ? String(b.outputFormat) : "markdown",
+          approvalRequired: b.approvalRequired !== false,
+          deadline: b.deadline ? new Date(String(b.deadline)) : null,
+          status: executeNow ? "queued" : "draft",
         },
-        201
-      );
-    }
+      });
+      const job = executeNow ? await enqueueAgentWorkflowJob(tx, {
+        taskId: task.id,
+        requestedProvider: b.preferredProvider ? String(b.preferredProvider) : "auto",
+        requestedModel: b.preferredModel ? String(b.preferredModel) : undefined,
+        requestedTier: b.tier ? String(b.tier) : "flagship",
+      }) : null;
+      return { task, job };
+    });
+    await writeAudit(guard.session, "ai_task.create", "AiTask", created.task.id, {
+      workflow: created.task.workflow,
+      executeNow,
+      jobId: created.job?.id,
+    });
 
-    return ok(task, "AI task created.", {}, 201);
-  } catch (e) {
-    return fail("Failed to create AI task.", [(e as Error).message], 500);
+    if (created.job) {
+      return ok(created.task, "AI task queued for durable background generation.", { jobId: created.job.id }, 202);
+    }
+    return ok(created.task, "AI task created as a draft.", {}, 201);
+  } catch {
+    return fail("Failed to create AI task.", ["task_persistence_failed"], 503);
   }
 }

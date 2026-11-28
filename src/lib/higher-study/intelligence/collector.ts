@@ -14,6 +14,7 @@
  */
 import { db } from "@/lib/db";
 import { canFetch, INTELLIGENCE_USER_AGENT } from "./robots";
+import { fetchApprovedSource } from "@/lib/uci/source-fetch";
 import { resolveSourceLevel } from "./sources";
 import { detectConflictsForEntity } from "./conflicts";
 import { extractSignals } from "../monitoring/engine";
@@ -52,13 +53,11 @@ export async function collectFromSource(
   sourceRecordId: string,
   options: {
     runId?: string;
-    fetchImpl?: typeof fetch;
     officialHostnames?: readonly string[];
   } = {}
 ): Promise<CollectResult> {
   const src = await db.higherStudySourceRecord.findUnique({ where: { id: sourceRecordId } });
   if (!src) throw new Error(`source record ${sourceRecordId} not found`);
-  const fetchImpl = options.fetchImpl ?? fetch;
 
   const officialHostnames = options.officialHostnames ?? (await loadOfficialHostnames());
   const { level, orgKey } = resolveSourceLevel(src.url, officialHostnames);
@@ -74,7 +73,7 @@ export async function collectFromSource(
     },
   });
 
-  const decision = await canFetch(src.url, fetchImpl);
+  const decision = await canFetch(src.url);
   if (!decision.allowed) {
     await db.higherStudyCollectionJob.update({
       where: { id: job.id },
@@ -107,13 +106,14 @@ export async function collectFromSource(
   }
 
   try {
-    const res = await fetchImpl(src.url, {
-      headers: { "user-agent": INTELLIGENCE_USER_AGENT },
-      signal: AbortSignal.timeout(20_000),
-      redirect: "follow",
+    const target = new URL(src.url);
+    const response = await fetchApprovedSource(target, target, {
+      userAgent: INTELLIGENCE_USER_AGENT,
+      maxBytes: MAX_HTML_BYTES,
+      timeout: 20_000,
     });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const html = (await res.text()).slice(0, MAX_HTML_BYTES);
+    if (response.status < 200 || response.status >= 300) throw new Error(`HTTP ${response.status}`);
+    const html = response.body.toString("utf8").slice(0, MAX_HTML_BYTES);
     const signals = extractSignals(html);
     const status = statusForCollectedFact(level);
 
@@ -197,7 +197,7 @@ export async function collectFromSource(
       data: {
         status: "ok",
         robotsAllowed: true,
-        httpStatus: res.status,
+        httpStatus: response.status,
         itemsSeen: Object.keys(facts).length,
         evidenceCreated: created,
         evidenceUpdated: updated,

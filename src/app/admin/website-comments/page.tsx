@@ -1,0 +1,69 @@
+"use client";
+
+import { FormEvent, useEffect, useState } from "react";
+import { adminFetch, fmtDate } from "@/components/admin/lib";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+
+type Policy = { enabled: boolean; allowGuests: boolean; guestModerationRequired: boolean; authenticatedModerationRequired: boolean; maxLength: number; maxLinks: number; blockedWords: string[] };
+type WebsiteComment = { id: string; contentType: string; targetSlug: string; parentId: string | null; body: string; status: string; createdAt: string; guestName: string | null; guestEmail: string | null; authorId: string | null; author: { name: string; email: string } | null; _count?: { replies: number; reports: number } };
+type Report = { id: string; reason: string; details: string | null; status: string; createdAt: string; comment: WebsiteComment; reporter: { name: string; email: string } | null };
+export default function WebsiteCommentsAdminPage() {
+  const [tab, setTab] = useState<"queue" | "reports" | "settings">("queue");
+  const [role, setRole] = useState("");
+  const [policy, setPolicy] = useState<Policy | null>(null);
+  const [comments, setComments] = useState<WebsiteComment[]>([]);
+  const [reports, setReports] = useState<Report[]>([]);
+  const [detail, setDetail] = useState<{ comment: WebsiteComment; audit: { id: string; action: string; actorId: string | null; createdAt: string; details: string | null }[] } | null>(null);
+  const [status, setStatus] = useState("pending");
+  const [reportStatus, setReportStatus] = useState("open");
+  const [query, setQuery] = useState("");
+  const [reply, setReply] = useState("");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const canSettings = role === "SUPER_ADMIN" || role === "OWNER";
+
+  async function loadComments() {
+    const params = new URLSearchParams({ status, pageSize: "50" }); if (query.trim()) params.set("q", query.trim());
+    const env = await adminFetch<WebsiteComment[]>(`/api/v1/admin/website-comments?${params}`); setComments(env.data);
+  }
+  async function loadReports() { const env = await adminFetch<Report[]>(`/api/v1/admin/website-comments/reports?status=${encodeURIComponent(reportStatus)}&pageSize=50`); setReports(env.data); }
+  async function load() {
+    setError("");
+    try {
+      const dashboard = await adminFetch<{ session: { role: string } }>("/api/v1/admin/dashboard"); setRole(dashboard.data.session.role);
+      await Promise.all([loadComments(), loadReports()]);
+      if (["SUPER_ADMIN", "OWNER"].includes(dashboard.data.session.role)) { const p = await adminFetch<Policy>("/api/v1/admin/website-comments/settings"); setPolicy(p.data); }
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not load the comment center."); }
+  }
+  useEffect(() => { void Promise.resolve().then(load); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  async function refresh() { try { await Promise.all([loadComments(), loadReports()]); } catch (e) { setError(e instanceof Error ? e.message : "Refresh failed."); } }
+  async function open(comment: WebsiteComment) { try { const env = await adminFetch<{ comment: WebsiteComment; audit: { id: string; action: string; actorId: string | null; createdAt: string; details: string | null }[] }>(`/api/v1/admin/website-comments/${comment.id}`); setDetail(env.data); } catch (e) { setError(e instanceof Error ? e.message : "Could not load comment detail."); } }
+  async function moderate(commentId: string, action: string, text?: string) {
+    try { const response = await adminFetch(`/api/v1/admin/website-comments/${commentId}`, { method: "PATCH", body: JSON.stringify({ action, ...(text ? { text } : {}) }) }); setNotice(response.message); setReply(""); await refresh(); const row = comments.find((item) => item.id === commentId); if (row) await open(row); }
+    catch (e) { setError(e instanceof Error ? e.message : "Moderation action failed."); }
+  }
+  async function submitReply(e: FormEvent) { e.preventDefault(); if (!detail) return; await moderate(detail.comment.id, "reply", reply); }
+  async function decideReport(report: Report, action: string) {
+    const status = action === "dismiss" ? "dismissed" : action === "actioned" ? "actioned" : "reviewed";
+    const effect = ["hide", "delete", "restore"].includes(action) ? action : "none";
+    try { await adminFetch(`/api/v1/admin/website-comments/reports/${report.id}`, { method: "PATCH", body: JSON.stringify({ status, action: effect }) }); setNotice("Report decision saved."); await refresh(); }
+    catch (e) { setError(e instanceof Error ? e.message : "Report decision failed."); }
+  }
+  async function savePolicy() {
+    if (!policy) return; setBusy(true); setError("");
+    try { await adminFetch("/api/v1/admin/website-comments/settings", { method: "PUT", body: JSON.stringify(policy) }); setNotice("Comment policy saved."); }
+    catch (e) { setError(e instanceof Error ? e.message : "Could not save policy."); } finally { setBusy(false); }
+  }
+  const authorLabel = (row: WebsiteComment) => row.author?.name || row.guestName || (row.authorId ? "Registered user" : "Guest");
+  const tabs: ("queue" | "reports" | "settings")[] = ["queue", "reports", ...(canSettings ? ["settings" as const] : [])];
+  return <div className="space-y-5"><div><h1 className="text-2xl font-bold">Website Comment Center</h1><p className="text-sm text-muted-foreground">Article and published CMS comments only. These are not Community posts or Social-platform conversations.</p></div>{error && <p role="alert" className="rounded bg-red-50 p-3 text-sm text-red-700">{error}</p>}{notice && <p role="status" className="rounded bg-emerald-50 p-3 text-sm text-emerald-700">{notice}</p>}
+    <div className="flex flex-wrap gap-2">{tabs.map((value) => <Button key={value} size="sm" variant={tab === value ? "default" : "outline"} onClick={() => setTab(value)}>{value === "queue" ? "Comments" : value === "reports" ? "Reports" : "Settings"}</Button>)}</div>
+    {tab === "queue" && <section className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(320px,0.8fr)]"><div className="space-y-3"><div className="flex flex-wrap gap-2"><select className="h-10 rounded-md border bg-white px-3 text-sm" value={status} onChange={(e) => setStatus(e.target.value)}>{["pending", "approved", "hidden", "deleted", "all"].map((value) => <option key={value}>{value}</option>)}</select><Input className="max-w-xs" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search text, guest, slug" /><Button variant="outline" size="sm" onClick={refresh}>Filter</Button></div>{comments.map((comment) => <article key={comment.id} className="cursor-pointer rounded-lg border bg-white p-4" onClick={() => open(comment)}><div className="flex justify-between gap-2"><strong className="text-sm">{authorLabel(comment)}</strong><span className="text-xs text-muted-foreground">{comment.status} · {fmtDate(comment.createdAt)}</span></div>{comment.guestEmail && <p className="text-xs text-muted-foreground">{comment.guestEmail} · private staff-only contact detail</p>}<p className="mt-2 line-clamp-3 whitespace-pre-wrap text-sm">{comment.body}</p><p className="mt-2 text-xs text-muted-foreground">{comment.contentType} · {comment.targetSlug} · {comment._count?.replies || 0} replies · {comment._count?.reports || 0} reports</p></article>)}{comments.length === 0 && <p className="rounded border border-dashed p-6 text-sm text-muted-foreground">No comments match this filter.</p>}</div>
+      <div className="rounded-xl border bg-white p-4">{detail ? <><div className="flex justify-between gap-3"><div><h2 className="font-semibold">Comment detail</h2><p className="text-xs text-muted-foreground">{detail.comment.contentType} · {detail.comment.targetSlug}</p></div><a className="text-xs underline" href={detail.comment.contentType === "article" ? `/articles/${detail.comment.targetSlug}` : `/content/${detail.comment.targetSlug}`} target="_blank" rel="noreferrer">Open content</a></div><p className="mt-3 whitespace-pre-wrap text-sm">{detail.comment.body}</p><p className="mt-1 text-xs text-muted-foreground">{authorLabel(detail.comment)} · {detail.comment.guestEmail || detail.comment.author?.email || ""} · {detail.comment.status}</p><div className="mt-3 flex flex-wrap gap-2">{detail.comment.status === "pending" && <Button size="sm" onClick={() => moderate(detail.comment.id, "approve")}>Approve</Button>}{detail.comment.status === "hidden" || detail.comment.status === "deleted" ? <Button size="sm" variant="outline" onClick={() => moderate(detail.comment.id, "restore")}>Restore</Button> : <Button size="sm" variant="outline" onClick={() => moderate(detail.comment.id, "hide")}>Hide</Button>}<Button size="sm" variant="destructive" onClick={() => moderate(detail.comment.id, "delete")}>Delete</Button></div>{detail.comment.status === "approved" ? <form className="mt-4 space-y-2 border-t pt-3" onSubmit={submitReply}><label className="text-sm font-medium">Staff response</label><Textarea value={reply} onChange={(e) => setReply(e.target.value)} maxLength={5000} placeholder="Reply publicly in the comment thread" required /><Button size="sm">Post staff reply</Button></form> : <p className="mt-4 border-t pt-3 text-xs text-muted-foreground">Approve or restore this comment before posting a public staff response.</p>}<div className="mt-4 border-t pt-3"><h3 className="text-sm font-semibold">Audit history</h3><div className="mt-2 max-h-40 space-y-2 overflow-auto">{detail.audit.map((entry) => <p key={entry.id} className="text-xs text-muted-foreground">{fmtDate(entry.createdAt)} · {entry.action} · {entry.details}</p>)}{detail.audit.length === 0 && <p className="text-xs text-muted-foreground">No audit events.</p>}</div></div></> : <p className="py-8 text-center text-sm text-muted-foreground">Select a comment to review history and reply.</p>}</div></section>}
+    {tab === "reports" && <section className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">Comment reports</h2><div className="flex gap-2"><select className="h-9 rounded-md border bg-white px-3 text-sm" value={reportStatus} onChange={(e) => setReportStatus(e.target.value)}>{["open", "reviewed", "actioned", "dismissed", "all"].map((value) => <option key={value}>{value}</option>)}</select><Button size="sm" variant="outline" onClick={() => loadReports().catch((e) => setError(String(e)))}>Apply</Button></div></div>{reports.map((report) => <article key={report.id} className="rounded-xl border bg-white p-4"><div className="flex justify-between gap-2"><strong className="text-sm">{report.reason} · {report.status}</strong><span className="text-xs text-muted-foreground">{fmtDate(report.createdAt)}</span></div><p className="mt-1 text-xs text-muted-foreground">{report.reporter?.name || "Member"} · {report.comment.targetSlug}</p><p className="mt-2 whitespace-pre-wrap text-sm">{report.comment.body}</p><div className="mt-3 flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => decideReport(report, "reviewed")}>Review</Button><Button size="sm" variant="outline" onClick={() => decideReport(report, "hide")}>Hide comment</Button><Button size="sm" variant="destructive" onClick={() => decideReport(report, "delete")}>Delete comment</Button><Button size="sm" variant="ghost" onClick={() => decideReport(report, "dismiss")}>Dismiss</Button></div></article>)}{reports.length === 0 && <p className="rounded border border-dashed bg-white p-6 text-sm text-muted-foreground">No reports found.</p>}</section>}
+    {tab === "settings" && canSettings && policy && <section className="space-y-4 rounded-xl border bg-white p-5"><h2 className="font-semibold">Website comment policy</h2><p className="text-xs text-muted-foreground">Guest email is private and never returned by the public comments API. Guest submissions are moderated by default.</p><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={policy.enabled} onChange={(e) => setPolicy({ ...policy, enabled: e.target.checked })} />Enable website comments</label><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={policy.allowGuests} onChange={(e) => setPolicy({ ...policy, allowGuests: e.target.checked })} />Allow guest comments (name and email required)</label><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={policy.guestModerationRequired} onChange={(e) => setPolicy({ ...policy, guestModerationRequired: e.target.checked })} />Require moderation for guest comments</label><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={policy.authenticatedModerationRequired} onChange={(e) => setPolicy({ ...policy, authenticatedModerationRequired: e.target.checked })} />Require moderation for authenticated comments</label><div className="grid gap-3 sm:grid-cols-2"><label className="space-y-1 text-sm">Maximum length<Input type="number" min={50} max={20000} value={policy.maxLength} onChange={(e) => setPolicy({ ...policy, maxLength: Number(e.target.value) })} /></label><label className="space-y-1 text-sm">Allowed links per comment<Input type="number" min={0} max={20} value={policy.maxLinks} onChange={(e) => setPolicy({ ...policy, maxLinks: Number(e.target.value) })} /></label></div><label className="block space-y-1 text-sm">Always moderate when matching blocked words<Textarea value={policy.blockedWords.join("\n")} onChange={(e) => setPolicy({ ...policy, blockedWords: e.target.value.split("\n").map((x) => x.trim()).filter(Boolean) })} /></label><Button onClick={savePolicy} disabled={busy}>{busy ? "Saving…" : "Save policy"}</Button></section>}
+  </div>;
+}

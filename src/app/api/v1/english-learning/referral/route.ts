@@ -34,6 +34,7 @@ import { rateLimit } from "@/lib/english-learning/rate-limit";
 import { createReferralRecord } from "@/lib/english-learning/integration";
 import { REFERRAL_SOURCES } from "@/lib/english-learning/constants";
 import type { ReferralType } from "@/lib/english-learning/types";
+import { clientIp } from "@/lib/auth/ratelimit";
 
 export const dynamic = "force-dynamic";
 
@@ -43,9 +44,7 @@ const VALID_REFERRAL_TYPES = new Set(
 
 export async function POST(req: NextRequest) {
   const ip = hashIp(
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-      req.headers.get("x-real-ip") ||
-      "unknown",
+    clientIp(req),
     resolveEnglishLearningIpSalt(),
   );
   if (rateLimit(ip, 20)) {

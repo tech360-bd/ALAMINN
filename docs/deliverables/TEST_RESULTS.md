@@ -1,4 +1,8 @@
-# TEST_RESULTS.md
+# Test results — historical snapshot
+
+> Test counts, framework versions, route prerequisites, and command examples below are historical and may be stale. They are not production verification. Run tests only in local/CI with no production credentials or `DATABASE_URL`; they can create records, send notifications, and trigger limits. Do not run test or seed commands against a live service or existing database.
+
+No production host, database, endpoint, account, or external service was accessed or changed for this test-document review. Use the repository's isolated disposable harness for API/security tests; a test pass does not establish deployed health, backup status, or recovery capability.
 
 | Field | Value |
 |---|---|
@@ -48,72 +52,21 @@
 
 ---
 
-## How to run the tests
+## How to run tests safely
 
-### Prerequisites
+The exact commands and test counts vary with the current checkout. First ensure the shell has no production credentials, provider keys, or production `DATABASE_URL`.
 
-- Node 20+ installed
-- Dependencies installed (`npm ci`)
-- Prisma client generated (`npx prisma generate`)
+- Unit tests: use the current package script `npm run test:unit` in an isolated local environment.
+- API integration and security suites: use `npm run test:disposable`, which creates a disposable local app/database fixture, runs the suites against that fixture, and cleans it up.
+- Do not start an ordinary app server with a production environment and point API/security tests at it. Do not run `npm run db:seed`, `db push`, test requests, or security probes against an existing or live database/service.
+- Do not override the test target to a public URL or use a real mail, social, AI, or other provider account. The API tests can mutate accounts/records, send or enqueue messages, and exercise rate limits.
+- If disposable isolation cannot be established, stop. Review the current package scripts and fixture harness before proceeding.
 
-### Unit + lib tests (no dev server needed)
+The old direct `npm run test:integration`, `npm run test:security`, `npx prisma db push`, and seeded-admin examples have been withdrawn. A CI example later in this document is for ephemeral CI fixtures only and must not be copied to a deployment host.
 
-```bash
-cd ~/alaminn.info
-npm test
-# OR equivalent:
-npx vitest run
-```
+### Watch mode and coverage
 
-This runs all 8 test files. The 6 unit/lib files pass without a dev server. The 2 API integration files fail (or skip) if the dev server is not running on port 3001.
-
-### Integration tests (require dev server)
-
-```bash
-# Terminal 1: start the dev server
-cd ~/alaminn.info
-npm run dev
-# OR: bun run dev
-# Dev server listens on http://localhost:3001 (per package.json "dev" script)
-
-# Terminal 2: run the integration tests
-cd ~/alaminn.info
-npm run test:integration
-# OR: npx vitest run --dir tests/api
-```
-
-### Security tests (require dev server)
-
-```bash
-# Terminal 1: start the dev server (as above)
-npm run dev
-
-# Terminal 2: run the security tests
-npm run test:security
-# OR: npx tsx scripts/security-tests.ts
-```
-
-The security tests target `http://127.0.0.1:3001` by default. Override with:
-```bash
-SECURITY_TEST_BASE=http://localhost:3001 npm run test:security
-```
-
-### Watch mode (for development)
-
-```bash
-npm run test:watch
-# Vitest watches for file changes and re-runs affected tests
-```
-
-### Coverage report
-
-```bash
-npm run test:coverage
-# Generates:
-#   - Console summary
-#   - coverage/lcov/index.html (open in browser)
-#   - coverage/lcov.info (for CI tools)
-```
+Use current local development scripts only after confirming the environment is isolated. See `package.json` for the current test and coverage script names; this historical report does not provide a command that may be aimed at a live service.
 
 ---
 
@@ -275,16 +228,15 @@ Tests the admin auth flow:
 - `GET /api/v1/auth/session` with valid cookie returns the session info
 - `POST /api/v1/auth/logout` clears the cookie
 
-> **Note**: These tests REQUIRE the dev server AND a seeded admin user. Run `npm run db:seed` first.
+> **Historical prerequisite only.** Do not run a seed command against an existing database. Use the current disposable test harness for API/auth tests; it provides isolated generated fixture credentials and cleans up its own database.
 
 ---
 
-## The 22 security tests
+## Historical security-test inventory
 
-**Script**: `scripts/security-tests.ts`
-**Run via**: `npm run test:security` (alias: `npx tsx scripts/security-tests.ts`)
+The table below describes an older 22-check suite, not the current count or current security status. Do not invoke `scripts/security-tests.ts` directly or override its target. Run security tests only through the isolated `npm run test:disposable` harness after reviewing the fixture safeguards.
 
-Each test targets a specific vulnerability class:
+Each historical check targeted a vulnerability class:
 
 | # | Test | Vulnerability class | What it verifies |
 |---|---|---|---|

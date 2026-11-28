@@ -46,6 +46,22 @@ describe("Task 11 — AI API Gateway & AuthMiddleware Runtime Verification", () 
     expect(modelsJson.count).toBeGreaterThanOrEqual(0);
   });
 
+  it("does not use caller-controlled X-Forwarded-For in adapter audit identities", async () => {
+    const gateway = createGateway();
+    AuditLogger.clear();
+
+    await gateway.handleFetchRequest(new Request("http://localhost/models", {
+      headers: { "x-forwarded-for": "198.51.100.91" },
+    }));
+    expect(AuditLogger.getLogs().at(-1)?.ip).toBe("unknown");
+
+    await gateway.handleFetchRequest(new Request("http://localhost/models", {
+      headers: { "x-forwarded-for": "198.51.100.92", "x-real-ip": "203.0.113.50" },
+    }));
+    expect(AuditLogger.getLogs().at(-1)?.ip).toBe("203.0.113.50");
+    AuditLogger.clear();
+  });
+
   it("rejects unauthenticated requests to protected /api/v1/knowledge and /api/v1/inference endpoints with 401", async () => {
     const gateway = createGateway();
 

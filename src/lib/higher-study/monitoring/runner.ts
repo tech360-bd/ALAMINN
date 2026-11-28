@@ -1,4 +1,6 @@
 import { db } from "@/lib/db";
+import { fetchApprovedSource } from "@/lib/uci/source-fetch";
+import { canFetch, INTELLIGENCE_USER_AGENT } from "../intelligence/robots";
 import { contentHash, extractSignals, diffSignals } from "./engine";
 const SEVEN_DAYS = 7 * 24 * 60 * 60 * 1000;
 /** One monitoring cycle. Lock = a `running` run younger than 2h blocks duplicates (survives restarts via DB). Bounded batch. */
@@ -13,9 +15,25 @@ export async function runMonitoringCycle(maxSources = 50): Promise<{ runId: stri
   let checked = 0, failed = 0, changes = 0;
   for (const src of sources) {
     try {
-      const res = await fetch(src.url, { headers: { "user-agent": "ALO-Education-Monitor/1.0 (+https://alaminn.info)" }, signal: AbortSignal.timeout(15000), redirect: "follow" });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const html = (await res.text()).slice(0, 500_000);
+      const permission = await canFetch(src.url);
+      if (!permission.allowed) {
+        await db.higherStudySourceRecord.update({
+          where: { id: src.id },
+          data: { lastCheckedAt: new Date(), lastStatus: "permission-skipped" },
+        });
+        continue;
+      }
+      if (permission.crawlDelayMs > 0) {
+        await new Promise((resolve) => setTimeout(resolve, Math.min(permission.crawlDelayMs, 10_000)));
+      }
+      const target = new URL(src.url);
+      const res = await fetchApprovedSource(target, target, {
+        userAgent: INTELLIGENCE_USER_AGENT,
+        maxBytes: 500_000,
+        timeout: 15_000,
+      });
+      if (res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res.status}`);
+      const html = res.body.toString("utf8").slice(0, 500_000);
       const hash = contentHash(html); const signals = extractSignals(html);
       const last = await db.higherStudySourceSnapshot.findFirst({ where: { sourceId: src.id }, orderBy: { fetchedAt: "desc" } });
       await db.higherStudySourceSnapshot.create({ data: { sourceId: src.id, contentHash: hash, title: signals.title, signals: JSON.stringify(signals), httpStatus: res.status } });

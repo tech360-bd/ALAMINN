@@ -1,16 +1,16 @@
 <!--
-  Title: Alaminn.info — System Architecture
-  Canonical Stack: Next.js 16 · PostgreSQL 17 · Redis 7 · BullMQ · Auth.js · Caddy 2 · systemd · Ubuntu 24.04 LTS
-  Last Updated: 2025
-  Audience: Engineers, architects, operators
+  Title: Alaminn.info — Historical System Architecture
+  Historical stack claim (2025): Next.js 16 · PostgreSQL 17 · Redis 7 · BullMQ · Auth.js · Caddy 2 · systemd · Ubuntu 24.04 LTS
+  Audience: Engineers; historical design reference only
 -->
 
-# ARCHITECTURE — System Architecture & Request Flow
+# ARCHITECTURE — Historical System Architecture & Request Flow
 
-This document describes the runtime architecture of Alaminn.info: the physical topology,
-the logical service boundaries, the request lifecycle from the public Internet through
-Caddy and the Next.js standalone server to PostgreSQL / Redis / S3, the BullMQ worker
-design, and the authentication flow.
+> **Historical/unverified architecture document.** The PostgreSQL/Redis/BullMQ/Caddy/systemd topology and request flows described below are not verified as the current runtime or production environment. The repository also contains a bounded SQLite-tested `AgentWorkflowJob` queue for selected AI workflows; that does not validate this topology or implement the broad worker design below. For current source/test evidence use [`combined/IMPLEMENTATION-STATUS.md`](combined/IMPLEMENTATION-STATUS.md), [`combined/REPOSITORY-AUDIT.md`](combined/REPOSITORY-AUDIT.md), and [`agent-platform/IMPLEMENTATION-REGISTER.md`](agent-platform/IMPLEMENTATION-REGISTER.md). Do not use this document as an operational runbook.
+
+This historical document describes an intended runtime architecture of Alaminn.info: a proposed physical topology,
+the logical service boundaries, a request lifecycle through Caddy and the Next.js standalone server to PostgreSQL / Redis / S3, the proposed BullMQ worker
+design, and an authentication flow. These are design claims, not current deployment evidence.
 
 ---
 
@@ -81,7 +81,7 @@ design, and the authentication flow.
 
 A single Ubuntu 24.04 LTS host runs every component. The topology is intentionally
 co-located for simplicity and cost; it scales vertically first and horizontally second
-(see §Scaling in **[OPERATIONS.md](./OPERATIONS.md)**).
+(see the review-only [infrastructure proposal](./INFRASTRUCTURE_PLAN.md); this topology is not verified).
 
 | Component | Process | Listens on | Managed by |
 |---|---|---|---|
@@ -512,9 +512,7 @@ Admin → POST /api/v1/admin/contacts/export
 | Audit trail | `AuditLog` table | Admin → Audit Logs page |
 | Analytics events | `AnalyticsEvent` table | Admin → Analytics page |
 
-All logs are JSON with: `time`, `level`, `msg`, `reqId`, `userId` (if authed),
-`route`, `method`, `status`, `durationMs`, `error` (if any). See
-**[OPERATIONS.md](./OPERATIONS.md)** for the log query cookbook.
+All logs were described by the historical design as JSON with: `time`, `level`, `msg`, `reqId`, `userId` (if authed), `route`, `method`, `status`, `durationMs`, `error` (if any). The referenced historical `OPERATIONS.md` log-query cookbook is not present in the current repository; use only separately verified, owner-approved observability guidance.
 
 ---
 

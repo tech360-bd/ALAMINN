@@ -31,6 +31,8 @@ model User {
   tasks                  Task[]
   notes                  Note[]
   documents              Document[]
+  agentMemories          AgentMemoryRecord[]
+  agentKnowledgeDocuments AgentKnowledgeDocument[]
 
   @@index([passwordResetToken])
 }
@@ -321,6 +323,39 @@ model AiTask {
   createdAt        DateTime     @default(now())
   completedAt      DateTime?
   approvals        AiApproval[]
+  agentIdentityId  String?      @db.VarChar(191)
+  agentIdentity    AgentIdentity? @relation(fields: [agentIdentityId], references: [id], onDelete: SetNull)
+  capability       String       @default("general") @db.VarChar(30)
+  conversationId   String?      @db.VarChar(191)
+  conversation     AiChatConversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  workflowJobs     AgentWorkflowJob[]
+
+  @@index([agentIdentityId])
+  @@index([conversationId])
+}
+
+// Durable, lease-fenced background execution for approved AI workflow entrypoints.
+model AgentWorkflowJob {
+  id                String   @id @db.VarChar(191)
+  taskId            String   @db.VarChar(191)
+  task              AiTask   @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  status            String   @default("queued") @db.VarChar(30) // queued | running | completed | failed
+  attempts          Int      @default(0)
+  maxAttempts       Int      @default(3)
+  requestedProvider String   @default("auto") @db.VarChar(60)
+  requestedModel    String?  @db.VarChar(191)
+  requestedTier     String   @default("flagship") @db.VarChar(20)
+  leaseToken        String?  @db.VarChar(191)
+  leaseUntil        DateTime?
+  providerStartedAt DateTime?
+  errorCode         String?  @db.VarChar(60)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  finishedAt        DateTime?
+
+  @@index([status, createdAt])
+  @@index([status, leaseUntil])
+  @@index([taskId, createdAt])
 }
 
 model AiApproval {
@@ -1409,7 +1444,13 @@ model SocialConversation {
   accountId        String          @db.VarChar(191)
   account          SocialAccount   @relation(fields: [accountId], references: [id], onDelete: Cascade)
   platform         String          @db.VarChar(191)
-  externalThreadId String          @db.VarChar(191) // participant id / thread id from provider
+  externalThreadId String          @db.VarChar(191) // participant id for messages; provider comment thread id for comments
+  kind             String          @default("message") @db.VarChar(191) // message | comment | mention
+  externalContextId String?         @db.VarChar(191) // post/media id for public comments and mentions
+  contextUrl       String?         @db.Text // provider permalink when delivered by webhook
+  contextTitle     String?         @db.Text // bounded provider context text
+  syncState        String          @default("webhook") @db.VarChar(191) // webhook | manual_only | error
+  lastSyncAt       DateTime?
   participantId    String          @db.VarChar(191)
   participantName  String?         @db.VarChar(500)
   status           String          @default("unread") @db.VarChar(191) // unread | pending | resolved | escalated
@@ -1428,6 +1469,8 @@ model SocialConversation {
   @@index([platform])
   @@index([status])
   @@index([lastMessageAt])
+  @@index([kind, lastMessageAt])
+  @@index([externalContextId])
 }
 
 model SocialMessage {
@@ -2553,30 +2596,120 @@ model CmsRevision {
   @@index([entryId, createdAt])
 }
 
-model AiChatConversation {
-  id          String   @id @default(cuid())
-  userId      String
-  title       String   @default("New conversation")
-  provider    String   @default("auto")
-  model       String   @default("")
-  archived    Boolean  @default(false)
+// One server-owned Agent identity. Human users remain in User; MAYA/Jara are
+// capability labels stored on a conversation, never separate identities.
+model AgentIdentity {
+  id          String   @id @db.VarChar(191)
+  slug        String   @unique @db.VarChar(191)
+  displayName String   @db.VarChar(191)
+  status      String   @default("active") @db.VarChar(191) // active | disabled
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
+  conversations AiChatConversation[]
+  executions    AgentExecution[]
+  memories      AgentMemoryRecord[]
+  knowledgeDocuments AgentKnowledgeDocument[]
+  workflows     AiTask[]
+}
+
+// Explicitly user-curated memory, private to its owner and the canonical Agent.
+model AgentMemoryRecord {
+  id              String        @id @db.VarChar(191)
+  userId          String        @db.VarChar(191)
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  agentIdentityId String        @db.VarChar(191)
+  agentIdentity   AgentIdentity @relation(fields: [agentIdentityId], references: [id], onDelete: Cascade)
+  title           String        @db.VarChar(120)
+  content         String        @db.LongText
+  source          String        @default("user") @db.VarChar(40)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([userId, agentIdentityId, updatedAt])
+  @@index([agentIdentityId])
+}
+
+// User-authored reference documents, isolated from automatic conversation memory.
+model AgentKnowledgeDocument {
+  id              String        @id @db.VarChar(191)
+  userId          String        @db.VarChar(191)
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  agentIdentityId String        @db.VarChar(191)
+  agentIdentity   AgentIdentity @relation(fields: [agentIdentityId], references: [id], onDelete: Cascade)
+  title           String        @db.VarChar(160)
+  sourceLabel     String        @default("User provided") @db.VarChar(120)
+  language        String        @default("und") @db.VarChar(16)
+  content         String        @db.LongText
+  createdAt       DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@index([userId, agentIdentityId, updatedAt])
+  @@index([agentIdentityId])
+}
+
+model AiChatConversation {
+  id              String   @id @default(cuid()) @db.VarChar(191)
+  userId          String   @db.VarChar(191)
+  title           String   @default("New conversation") @db.VarChar(191)
+  provider        String   @default("auto") @db.VarChar(191)
+  model           String   @default("") @db.VarChar(191)
+  archived        Boolean  @default(false)
+  agentIdentityId String?  @db.VarChar(191)
+  agentIdentity   AgentIdentity? @relation(fields: [agentIdentityId], references: [id], onDelete: SetNull)
+  capability      String   @default("general") @db.VarChar(30) // general | maya | jara
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  executions      AgentExecution[]
+  workflowTasks   AiTask[]
+
   @@index([userId, updatedAt])
+  @@index([agentIdentityId])
 }
 
 model AiChatMessage {
-  id             String   @id @default(cuid())
-  conversationId String
-  role           String // user | assistant
-  content        String
-  provider       String?
-  model          String?
-  error          String?
+  id             String   @id @default(cuid()) @db.VarChar(191)
+  conversationId String   @db.VarChar(191)
+  role           String   @db.VarChar(191) // user | assistant
+  content        String   @db.LongText
+  provider       String?  @db.VarChar(191)
+  model          String?  @db.VarChar(191)
+  error          String?  @db.Text
+  executionId    String?  @db.VarChar(191)
+  execution      AgentExecution? @relation(fields: [executionId], references: [id], onDelete: SetNull)
+  toolSources    Json?
   createdAt      DateTime @default(now())
 
   @@index([conversationId, createdAt])
+  @@index([executionId])
+}
+
+// Durable state for a single synchronous Agent chat turn; this is not a queue.
+model AgentExecution {
+  id                String   @id @db.VarChar(191)
+  userId            String   @db.VarChar(191)
+  conversationId    String   @db.VarChar(191)
+  conversation      AiChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  agentIdentityId   String   @db.VarChar(191)
+  agentIdentity     AgentIdentity @relation(fields: [agentIdentityId], references: [id], onDelete: Restrict)
+  capability        String   @db.VarChar(30)
+  idempotencyKey    String   @db.VarChar(128)
+  requestHash       String   @db.Char(64)
+  status            String   @default("accepted") @db.VarChar(30) // accepted | validated | running | succeeded | failed | cancelled
+  requestedProvider String   @default("auto") @db.VarChar(60)
+  requestedModel    String?  @db.VarChar(191)
+  providerUsed      String?  @db.VarChar(191)
+  modelUsed         String?  @db.VarChar(191)
+  errorCode         String?  @db.VarChar(60)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  finishedAt        DateTime?
+  messages          AiChatMessage[]
+
+  @@unique([userId, idempotencyKey])
+  @@index([conversationId, createdAt])
+  @@index([userId, status, createdAt])
+  @@index([agentIdentityId, createdAt])
 }
 
 /// Private, authenticated attachment storage for unified inbox messages.
@@ -2783,4 +2916,292 @@ model AeoContentGap {
   updatedAt      DateTime @updatedAt
 
   @@unique([topic])
+}
+
+// ══════════════════════════════════════════════════════════════════
+// FIRST-PARTY COMMUNITY — intentionally separate from UMC Conversation/Message
+// ══════════════════════════════════════════════════════════════════
+model CommunityGroup {
+  id             String   @id @default(cuid())
+  slug           String   @unique
+  name           String
+  description    String   @default("") @db.VarChar(2000)
+  visibility     String   @default("public") // public | private
+  discoverable   Boolean  @default(true) // private groups may expose a join-request card
+  joinPolicy     String   @default("open") // open | approval | closed
+  postsModerated Boolean  @default(false)
+  status         String   @default("active") // active | locked | archived
+  ownerId        String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  members        CommunityMembership[]
+  posts          CommunityPost[]
+  reports        CommunityReport[]
+  moderationHistory CommunityModerationHistory[]
+
+  @@index([visibility, status, discoverable])
+  @@index([ownerId, status])
+}
+
+model CommunityMembership {
+  id        String   @id @default(cuid())
+  groupId   String
+  group     CommunityGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  userId    String
+  role      String   @default("member") // owner | moderator | member
+  status    String   @default("active") // requested | active | removed | banned
+  joinedAt  DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([groupId, userId])
+  @@index([userId, status])
+  @@index([groupId, status, role])
+}
+
+model CommunityPost {
+  id           String   @id @default(cuid())
+  groupId      String
+  group        CommunityGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  authorId     String
+  body         String   @db.LongText
+  mentions     String?  @db.LongText // JSON list of approved mentioned user IDs
+  status       String   @default("published") // pending | published | hidden | deleted
+  pinnedAt     DateTime?
+  lockedAt     DateTime?
+  sharedPostId String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  comments     CommunityComment[]
+  attachments  CommunityAttachment[]
+  reactions    CommunityReaction[]
+  bookmarks    CommunityBookmark[]
+  poll         CommunityPoll?
+  reports      CommunityReport[]
+
+  @@index([groupId, status, pinnedAt, createdAt])
+  @@index([authorId, createdAt])
+  @@index([sharedPostId])
+}
+
+model CommunityComment {
+  id        String   @id @default(cuid())
+  postId    String
+  post      CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  authorId  String
+  parentId  String?
+  parent    CommunityComment? @relation("CommunityCommentThread", fields: [parentId], references: [id], onDelete: Cascade)
+  replies   CommunityComment[] @relation("CommunityCommentThread")
+  body      String   @db.LongText
+  mentions  String?  @db.LongText // JSON list of approved mentioned user IDs
+  status    String   @default("published") // pending | published | hidden | deleted
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  reactions CommunityReaction[]
+  reports   CommunityReport[]
+
+  @@index([postId, status, createdAt])
+  @@index([parentId, createdAt])
+  @@index([authorId, createdAt])
+}
+
+model CommunityAttachment {
+  id         String   @id @default(cuid())
+  postId     String
+  post       CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  uploaderId String
+  storageKey String   @unique
+  filename   String
+  mimeType   String
+  size       Int
+  createdAt  DateTime @default(now())
+
+  @@index([postId, createdAt])
+  @@index([uploaderId, createdAt])
+}
+
+model CommunityPoll {
+  id        String   @id @default(cuid())
+  postId    String   @unique
+  post      CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  question  String
+  endsAt    DateTime?
+  createdAt DateTime @default(now())
+  options   CommunityPollOption[]
+  votes     CommunityPollVote[]
+}
+
+model CommunityPollOption {
+  id       String   @id @default(cuid())
+  pollId   String
+  poll     CommunityPoll @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  text     String
+  position Int      @default(0)
+  votes    CommunityPollVote[]
+
+  @@index([pollId, position])
+}
+
+model CommunityPollVote {
+  id        String   @id @default(cuid())
+  pollId    String
+  poll      CommunityPoll @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  optionId  String
+  option    CommunityPollOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  userId    String
+  createdAt DateTime @default(now())
+
+  @@unique([pollId, userId])
+  @@index([optionId])
+}
+
+model CommunityReaction {
+  id        String   @id @default(cuid())
+  postId    String?
+  post      CommunityPost? @relation(fields: [postId], references: [id], onDelete: Cascade)
+  commentId String?
+  comment   CommunityComment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  userId    String
+  emoji     String
+  createdAt DateTime @default(now())
+
+  @@unique([postId, userId])
+  @@unique([commentId, userId])
+  @@index([postId, emoji])
+  @@index([commentId, emoji])
+}
+
+model CommunityBookmark {
+  id        String   @id @default(cuid())
+  postId    String
+  post      CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  userId    String
+  createdAt DateTime @default(now())
+
+  @@unique([postId, userId])
+  @@index([userId, createdAt])
+}
+
+model CommunityReport {
+  id           String   @id @default(cuid())
+  groupId      String?
+  group        CommunityGroup? @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  postId       String?
+  post         CommunityPost? @relation(fields: [postId], references: [id], onDelete: Cascade)
+  commentId    String?
+  comment      CommunityComment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  targetUserId String?
+  reporterId   String
+  reason       String
+  details      String?  @db.Text
+  status       String   @default("open") // open | reviewed | dismissed | actioned
+  reviewedById String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([status, createdAt])
+  @@index([groupId, status])
+  @@index([reporterId, createdAt])
+}
+
+model CommunityBlock {
+  id        String   @id @default(cuid())
+  blockerId String
+  blockedId String
+  createdAt DateTime @default(now())
+
+  @@unique([blockerId, blockedId])
+  @@index([blockedId, createdAt])
+}
+
+model CommunityUserSetting {
+  id                String   @id @default(cuid())
+  userId            String   @unique
+  profileVisibility String   @default("members") // members | private
+  allowMentions     Boolean  @default(true)
+  allowNotifications Boolean @default(true)
+  updatedAt         DateTime @updatedAt
+}
+
+model CommunityModerationHistory {
+  id         String   @id @default(cuid())
+  groupId    String?
+  group      CommunityGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  actorId    String?
+  action     String
+  targetType String
+  targetId   String
+  details    String?  @db.Text
+  createdAt  DateTime @default(now())
+
+  @@index([groupId, createdAt])
+  @@index([targetType, targetId, createdAt])
+  @@index([actorId, createdAt])
+}
+
+model ContentRateLimitBucket {
+  id        String   @id @default(cuid())
+  scope     String
+  keyHash   String
+  count     Int      @default(0)
+  resetAt   DateTime
+  updatedAt DateTime @updatedAt
+
+  @@unique([scope, keyHash])
+  @@index([resetAt])
+}
+
+// ══════════════════════════════════════════════════════════════════
+// WEBSITE COMMENTS — Article/CMS comments, never community/social messages
+// ══════════════════════════════════════════════════════════════════
+model WebsiteComment {
+  id           String   @id @default(cuid())
+  contentType  String // article | cms
+  contentId    String
+  targetSlug   String
+  parentId     String?
+  parent       WebsiteComment? @relation("WebsiteCommentThread", fields: [parentId], references: [id], onDelete: Cascade)
+  replies      WebsiteComment[] @relation("WebsiteCommentThread")
+  authorId     String?
+  guestName    String?
+  guestEmail   String?  @db.VarChar(254)
+  body         String   @db.LongText
+  status       String   @default("pending") // pending | approved | hidden | deleted
+  ipHash       String?
+  approvedAt   DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  reports      WebsiteCommentReport[]
+
+  @@index([contentType, contentId, status, createdAt])
+  @@index([parentId, status, createdAt])
+  @@index([authorId, createdAt])
+  @@index([ipHash, createdAt])
+}
+
+model WebsiteCommentReport {
+  id           String   @id @default(cuid())
+  commentId    String
+  comment      WebsiteComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  reporterId   String
+  reason       String
+  details      String?  @db.Text
+  status       String   @default("open") // open | reviewed | dismissed | actioned
+  reviewedById String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([commentId, reporterId])
+  @@index([status, createdAt])
+}
+
+model WebsiteCommentAudit {
+  id        String   @id @default(cuid())
+  commentId String
+  actorId   String?
+  action    String
+  details   String?   @db.Text
+  createdAt DateTime @default(now())
+
+  @@index([commentId, createdAt])
+  @@index([actorId, createdAt])
 }

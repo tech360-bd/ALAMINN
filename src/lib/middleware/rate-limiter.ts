@@ -5,6 +5,7 @@
  */
 
 import { Request, Response, NextFunction } from "express";
+import { trustedProxyIp } from "../auth/ratelimit";
 
 interface RateLimitInfo {
   count: number;
@@ -84,23 +85,14 @@ export class RateLimiter {
    * Get rate limit key from request.
    */
   private static getRateLimitKey(req: Request): string {
-    // Use IP address for rate limiting
-    const xForwardedFor = req.headers["x-forwarded-for"];
-    let ip = "unknown";
-
-    if (xForwardedFor) {
-      ip = Array.isArray(xForwardedFor) ? xForwardedFor[0] : xForwardedFor;
-    } else if (req.ip) {
-      ip = req.ip;
-    } else if (req.socket?.remoteAddress) {
-      ip = req.socket.remoteAddress;
-    } else if (req.headers["x-real-ip"]) {
-      const realIp = req.headers["x-real-ip"];
-      ip = Array.isArray(realIp) ? realIp[0] : realIp;
-    }
-
-    // Clean up IP for rate limiting (remove common prefixes, keep last octet)
-    return ip.replace(/^[0-9.]+\./, "") || "unknown";
+    // The configured reverse proxy overwrites X-Real-IP. Never use the
+    // caller-controlled X-Forwarded-For chain or Express's configurable req.ip
+    // (whose trust-proxy policy is deployment-specific) as a quota key.
+    const rawRealIp = req.headers["x-real-ip"];
+    const realIp = Array.isArray(rawRealIp) ? rawRealIp[0] : rawRealIp;
+    return trustedProxyIp(realIp)
+      ?? trustedProxyIp(req.socket?.remoteAddress)
+      ?? "unknown";
   }
 
   /**

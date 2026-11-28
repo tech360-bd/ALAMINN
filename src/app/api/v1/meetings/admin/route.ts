@@ -5,6 +5,7 @@ import { requirePermission } from "@/lib/auth";
 import { withObservability } from "@/lib/observability";
 import { getRequestId } from "@/lib/request-context";
 import { logger } from "@/lib/logger";
+import { clientIp } from "@/lib/auth/ratelimit";
 
 // ─── Helpers ─────────────────────────────────────────────────────────
 
@@ -18,9 +19,7 @@ function fail(message: string, errors: unknown[] = [], status = 400) {
 
 function ipHash(req: NextRequest) {
   const ip =
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    req.headers.get("x-real-ip") ||
-    "unknown";
+    clientIp(req);
   return createHash("sha256").update(ip).digest("hex").slice(0, 16);
 }
 

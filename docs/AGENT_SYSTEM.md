@@ -1,6 +1,6 @@
 # Agent System — 20-Agent Orchestrator Design
 
-> Phase 1 proposal. Not implemented. “20 agents” means 20 specialist roles under one durable scheduler, not 20 concurrent processes or an autonomous privilege grant.
+> **Full orchestrator proposal; the 20-specialist scheduler is not implemented.** The worktree has a limited canonical Workspace with one ALAMINN identity, General/MAYA/Jara modes, explicit owner-scoped memory and private reference documents, Jara read-only public lookup tools, and review-required workflow drafts. Selected existing AI workflows now use a narrow lease-fenced `AgentWorkflowJob` queue with recovery; this does not implement the durable multi-agent scheduler, shared knowledge/approval/execution model, or other contracts below. “20 agents” means specialist roles under a future durable scheduler, not 20 concurrent processes or an autonomous privilege grant; see `docs/agent-platform/IMPLEMENTATION-REGISTER.md`.
 
 ## 1. Design principles
 

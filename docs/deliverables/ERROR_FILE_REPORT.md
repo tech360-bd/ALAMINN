@@ -1,5 +1,7 @@
 # ERROR_FILE_REPORT.md
 
+> **Historical report dated 2026-07-19.** Its build/lint/typecheck/test outcomes and listed files are not current-branch evidence or release acceptance. Use [`../combined/IMPLEMENTATION-STATUS.md`](../combined/IMPLEMENTATION-STATUS.md) and [`../combined/TEST-AND-ACCEPTANCE-REPORT.md`](../combined/TEST-AND-ACCEPTANCE-REPORT.md) for current bounded local results and limitations.
+
 | Field | Value |
 |---|---|
 | **Title** | Alaminn.info — Error File Report |

@@ -3,9 +3,9 @@
  * ====================================
  * Public endpoint that accepts a research-proposal draft assembled by
  * the Proposal Builder (/higher-study/proposal-builder) and queues it
- * as an AiTask for AI-assisted drafting. The worker
- * (scripts/agentos-worker.ts) picks the task up — this route does not
- * invoke the AI router directly.
+ * as an AiTask and durable execution job for AI-assisted drafting. The
+ * authenticated /api/cron/agent-workflows worker processes it; this route
+ * does not invoke the AI router directly.
  *
  * - Inline rate limiter: 5 submissions per minute per IP.
  * - Zod validation: { message: ≤2000 chars, history?: turns[] }.
@@ -22,6 +22,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { createHash } from "crypto";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { clientIp } from "@/lib/auth/ratelimit";
+import { enqueueAgentWorkflowJob } from "@/lib/agent/workflow-queue";
 
 export const dynamic = "force-dynamic";
 
@@ -51,9 +53,7 @@ function rateLimited(key: string): boolean {
 
 function ipHash(req: NextRequest): string {
   const ip =
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    req.headers.get("x-real-ip") ||
-    "unknown";
+    clientIp(req);
   return createHash("sha256").update(ip).digest("hex").slice(0, 16);
 }
 
@@ -118,17 +118,21 @@ export async function POST(req: NextRequest) {
       `(background, gap, objectives, methodology, data, ethics, timeline, refs). Do not ` +
       `invent citations or results. Flag unverifiable claims. Suggest 3–5 concrete revisions.`;
 
-    const task = await db.aiTask.create({
-      data: {
-        requesterId,
-        workflow: "research-proposal-draft",
-        objective: "Draft a research proposal from user-supplied sections.",
-        prompt,
-        sensitivity: "confidential",
-        outputFormat: "markdown",
-        approvalRequired: true,
-        status: "queued",
-      } as never,
+    const queued = await db.$transaction(async (tx) => {
+      const task = await tx.aiTask.create({
+        data: {
+          requesterId,
+          workflow: "research-proposal-draft",
+          objective: "Draft a research proposal from user-supplied sections.",
+          prompt,
+          sensitivity: "confidential",
+          outputFormat: "markdown",
+          approvalRequired: true,
+          status: "queued",
+        } as never,
+      });
+      const job = await enqueueAgentWorkflowJob(tx, { taskId: task.id, requestedProvider: "auto", requestedTier: "flagship" });
+      return { task, job };
     });
 
     try {
@@ -137,9 +141,10 @@ export async function POST(req: NextRequest) {
           actorId: requesterId,
           action: "proposal.submitted",
           resource: "ai-task",
-          resourceId: task.id,
+          resourceId: queued.task.id,
           meta: JSON.stringify({
             workflow: "research-proposal-draft",
+            jobId: queued.job.id,
             ipHash: hash,
             historyTurns: history?.length || 0,
           }),
@@ -151,8 +156,8 @@ export async function POST(req: NextRequest) {
     }
 
     return ok(
-      { taskId: task.id },
-      "Research proposal draft queued for AI drafting.",
+      { taskId: queued.task.id, jobId: queued.job.id },
+      "Research proposal draft queued for durable AI drafting and human review.",
       { workflow: "research-proposal-draft" },
     );
   } catch (e) {

@@ -1,3 +1,5 @@
+> **ARCHIVED — DO NOT EXECUTE.** This historical document may contain stale commands, hosts, paths, versions, credential examples, and environment assumptions. It is not a current runbook or evidence of live state.
+
 # Alaminn.info — Project Worklog
 
 ## Project Status: ALAMINN.INFO V5 — Initial Build Complete & Verified
@@ -3737,7 +3739,7 @@ Work Log:
 - Read tail of `/home/z/my-project/worklog.md` for context (prior Task 15 final-validation summary confirming all 15 production-readiness tasks complete).
 - Read `/home/z/my-project/package.json` to confirm scripts (`lint`, `typecheck`, `test`, `security:test`, `db:verify`, `db:backup`, `db:restore`, `build`, `start`), the standalone build chain (`next build && cp -r .next/static .next/standalone/.next/ && cp -r public .next/standalone/`), and the `engines.node >= 20.0.0` constraint.
 - Read `/home/z/my-project/.env.example` to enumerate every env var (NODE_ENV, NEXT_PUBLIC_SITE_URL, NEXTAUTH_URL, AUTH_SECRET, DATABASE_URL, EMAIL_FROM, EMAIL_REPLY_TO, SMTP_HOST/PORT/USER/PASS, RESEND_API_KEY, ADMIN_EMAIL, ADMIN_PASSWORD, LOG_LEVEL, BACKUP_RETENTION_COUNT) and capture the `openssl rand -base64 32` recommendation for AUTH_SECRET.
-- Read header of `/home/z/my-project/scripts/seed-admin.ts` to confirm correct invocation pattern: `AUTH_SECRET=... ADMIN_EMAIL=... ADMIN_PASSWORD=... bun run scripts/seed-admin.ts` (idempotent, OWNER role, 12+ char password minimum, never prints password).
+- Read header of `/home/z/my-project/scripts/seed-admin.ts` to confirm correct invocation pattern: `AUTH_SECRET=<REDACTED-HISTORICAL-VALUE> ADMIN_EMAIL=... ADMIN_PASSWORD=<REDACTED-HISTORICAL-VALUE> bun run scripts/seed-admin.ts` (idempotent, OWNER role, 12+ char password minimum, never prints password).
 - Verified `docs/` directory contents (README, deployment, environment, api, security, architecture, database, disaster-recovery, backup-restore, security-report, CLAIM_REGISTER) so the checklist could cross-reference the authoritative narrative docs.
 - Created `/home/z/my-project/DEPLOYMENT-CHECKLIST.md` (282 lines, 99 checkboxes, 13 sections, no emojis, professional tone) covering all 13 required sections verbatim:
   1. Pre-deployment (local verification) — lint, tsc, tests, security tests, db verify, production build, .env.example exists, no secrets in repo (with concrete `git check-ignore` / `git log --all --full-history -- .env` commands).
@@ -4661,7 +4663,7 @@ Work Log:
 
 - Fix B-2 (deploy/deploy.sh): added a 20-line schema-swap block immediately before the `bun run db:push` call (was line 60, now line 81). The block: (a) greps `^DATABASE_URL=` out of $APP_DIR/.env (Prisma auto-loads .env at runtime but the shell does not export it, so the existing $DATABASE_URL was empty — without this grep the swap would have silently taken the "unrecognized" branch); (b) strips any surrounding double quotes via sed; (c) if the URL starts with `mysql://`, copies prisma/schema.mysql.prisma over prisma/schema.prisma (provider="mysql" + @db.* column types, mirrors what scripts/deploy-cyberpanel.sh:79-88 does); (d) if the URL starts with `file:`, leaves the default SQLite schema in place; (e) otherwise prints a warning and continues with the current schema (defensive default — does NOT abort, because `set -euo pipefail` is active and an abort would block deploys). Comment explains the why. Updated step header from "Push schema to MariaDB" to "Push schema to database" since it can now also push to SQLite. The rest of deploy.sh (bun install, db:generate, optional seed, next build, systemctl restart, health check) is untouched and still works.
 
-- Fix B-3 (deploy/install.sh): rewrote the admin-bootstrap .env block (was lines 145-147, now lines 145-151) from `ADMIN_BOOTSTRAP_EMAIL=admin@$DOMAIN` + `ADMIN_BOOTSTRAP_PASSWORD=$ADMIN_PASS` to `ADMIN_EMAIL=admin@$DOMAIN` + `ADMIN_PASSWORD=$ADMIN_PASS` + `ADMIN_NAME="Al Aminn"`. This now matches scripts/seed-admin.ts:19-21 which reads `process.env.ADMIN_EMAIL || "owner@alaminn.info"`, `process.env.ADMIN_PASSWORD` (required, exits 1 if missing), `process.env.ADMIN_NAME || "Al Aminn"`. Added a 3-line comment explaining the rename so future maintainers don't reintroduce the mismatch. Also propagated the new var names to the two user-facing reminders: the `blue "    ADMIN_BOOTSTRAP_PASSWORD=..."` line after .env write (now prints all 3 vars: ADMIN_EMAIL / ADMIN_PASSWORD / ADMIN_NAME) and the final "6. Save these credentials:" block in the next-steps printout (now lists all 3 vars). ADMIN_PASS still generated the same way (openssl rand -base64 24 | tr -dc 'A-Za-z0-9' | head -c 20).
+- Fix B-3 (deploy/install.sh): rewrote the admin-bootstrap .env block (was lines 145-147, now lines 145-151) from `ADMIN_BOOTSTRAP_EMAIL=admin@$DOMAIN` + `ADMIN_BOOTSTRAP_PASSWORD=$ADMIN_PASS` to `ADMIN_EMAIL=admin@$DOMAIN` + `ADMIN_PASSWORD=$ADMIN_PASS` + `ADMIN_NAME="Al Aminn"`. This now matches scripts/seed-admin.ts:19-21 which reads `process.env.ADMIN_EMAIL || "owner@alaminn.info"`, `process.env.ADMIN_PASSWORD` (required, exits 1 if missing), `process.env.ADMIN_NAME || "Al Aminn"`. Added a 3-line comment explaining the rename so future maintainers don't reintroduce the mismatch. Also propagated the new var names to the two user-facing reminders: the `blue "    ADMIN_BOOTSTRAP_PASSWORD=<REDACTED-HISTORICAL-VALUE> line after .env write (now prints all 3 vars: ADMIN_EMAIL / ADMIN_PASSWORD / ADMIN_NAME) and the final "6. Save these credentials:" block in the next-steps printout (now lists all 3 vars). ADMIN_PASS still generated the same way (openssl rand -base64 24 | tr -dc 'A-Za-z0-9' | head -c 20).
 
 - Fix B-4 (Caddyfile): changed the default `reverse_proxy localhost:3000` (line 16) to `reverse_proxy localhost:3001`. Added a 4-line comment above explaining that 3001 is both the Next.js dev server port (`bun run dev`) and the systemd production service port (alaminn-info.service:24 Environment=PORT=3001), with cross-references to deploy/alaminn-info.service and deploy/nginx-alaminn-info.conf. Preserved the `:81` listener block, the `@transform_port_query` matcher, the `?XTransformPort=*` dynamic-routing handle block (unchanged — still uses `localhost:{query.XTransformPort}`), and all 4 header_up directives (Host / X-Forwarded-For / X-Forwarded-Proto / X-Real-IP). Preserved original TAB indentation (caught + reverted an accidental tab→space normalization that the editor introduced on the first pass — re-applied via a Python script that explicitly used \t characters so the final git diff shows only the 6 targeted line changes, not a whole-file reformat).
 
@@ -4671,7 +4673,7 @@ Work Log:
 
 - Verification step 3 — port consistency grep: `rg -n "PORT|port|3000|3001" deploy/ecosystem.pm2.cjs deploy/alaminn-info.service deploy/nginx-alaminn-info.conf deploy/install.sh deploy/deploy.sh Caddyfile` — output confirms every app-port reference in the systemd/nginx/pm2/install/deploy/Caddy stack is now 3001. Remaining `3000` matches are SMTP_PORT=587 (mail, not app) and "port 80" (nginx HTTP listener, not app). Separately verified `rg -n "3000|3001" deploy/ Caddyfile` — the only remaining 3000 references in deploy/ are in deploy/ols-vhost.conf (lines 6 + 32) which is the OpenLiteSpeed/CyberPanel reverse-proxy config for the ALO Education server (a DIFFERENT deployment target, paired with scripts/deploy-cyberpanel.sh which also uses 3000). That pair is internally self-consistent and was explicitly out of scope for FIX-B (the task only flagged the systemd/nginx/pm2 stack inconsistency). Documenting this so a future audit doesn't mistakenly "fix" ols-vhost.conf without also updating deploy-cyberpanel.sh.
 
-- Verification step 4 — deploy.sh swap logic read-back: confirmed the if/then/elif/else block at deploy/deploy.sh:71-79 is correct. Trace for the 3 production scenarios: (a) .env contains `DATABASE_URL="mysql://alaminn_app:...@127.0.0.1:3306/alaminn_info"` → grep extracts `mysql://alaminn_app:...` (quotes stripped by sed) → matches `mysql://*` → `cp -f prisma/schema.mysql.prisma prisma/schema.prisma` → `bun run db:push` pushes the MySQL schema to MariaDB ✓. (b) .env contains `DATABASE_URL="file:./db/custom.db"` → grep extracts `file:./db/custom.db` → matches `file:*` → schema.prisma (sqlite) left in place → `bun run db:push` pushes SQLite schema ✓. (c) .env missing or DATABASE_URL commented out → grep returns empty → falls through to else branch → prints warning → continues with current schema.prisma (does NOT abort under `set -euo pipefail` because the `|| true` on the grep prevents pipefail from triggering) ✓. Also ran `bash -n deploy/deploy.sh` (syntax OK), `bash -n deploy/install.sh` (syntax OK), and `node --check deploy/ecosystem.pm2.cjs` (syntax OK).
+- Verification step 4 — deploy.sh swap logic read-back: confirmed the if/then/elif/else block at deploy/deploy.sh:71-79 is correct. Trace for the 3 production scenarios: (a) .env contains `DATABASE_URL="mysql://<REDACTED-CREDENTIALS>@127.0.0.1:3306/alaminn_info"` → grep extracts `mysql://alaminn_app:...` (quotes stripped by sed) → matches `mysql://*` → `cp -f prisma/schema.mysql.prisma prisma/schema.prisma` → `bun run db:push` pushes the MySQL schema to MariaDB ✓. (b) .env contains `DATABASE_URL="file:./db/custom.db"` → grep extracts `file:./db/custom.db` → matches `file:*` → schema.prisma (sqlite) left in place → `bun run db:push` pushes SQLite schema ✓. (c) .env missing or DATABASE_URL commented out → grep returns empty → falls through to else branch → prints warning → continues with current schema.prisma (does NOT abort under `set -euo pipefail` because the `|| true` on the grep prevents pipefail from triggering) ✓. Also ran `bash -n deploy/deploy.sh` (syntax OK), `bash -n deploy/install.sh` (syntax OK), and `node --check deploy/ecosystem.pm2.cjs` (syntax OK).
 
 Stage Summary:
 - Files modified (4, all in scope):
@@ -4988,7 +4990,7 @@ Work Log:
 - Identified key gap: Next.js standalone does NOT auto-load .env. For cPanel where .env must live outside public_html at /home/aloeduca/alaminn.info/.env, the server.js entry point must load it manually. dotenv is not installed (grep package.json returned 0).
 - Updated /home/z/my-project/server.js: added a minimal inline .env parser (no dependency) that reads /home/aloeduca/alaminn.info/.env at startup, parses KEY=value lines (handles comments, quoted values, doesn't override already-set env vars so cPanel UI vars win). 3 references to envPath confirmed via grep. Lint passes.
 - Generated 4 strong production secrets via openssl rand -hex 32: AUTH_SECRET, HIGHER_STUDY_REFERRAL_SECRET, ENGLISH_LEARNING_REFERRAL_SECRET, NEXTAUTH_SECRET.
-- Created /home/z/my-project/deploy/cpanel/.env.production (4.5 KB): pre-filled with user's EXACT MySQL 8 credentials (DATABASE_URL=mysql://aloeduca_alamin_crm:ALO2026a@localhost:3306/aloeduca_alamin_crm), DB_CONNECTION/DB_HOST/DB_PORT/DB_DATABASE/DB_USERNAME/DB_PASSWORD/DB_CHARSET/DB_COLLATION fields matching user's spec, all 4 generated secrets, ADMIN_EMAIL/ADMIN_NAME defaults, SMTP defaults (mail.alaminn.info:465 ssl), mini-service ports 3002-3005. Two placeholders marked CHANGE_ME: ADMIN_PASSWORD and SMTP_PASSWORD.
+- Created /home/z/my-project/deploy/cpanel/.env.production (4.5 KB): pre-filled with user's EXACT MySQL 8 credentials (DATABASE_URL=mysql://<REDACTED-CREDENTIALS>@localhost:3306/aloeduca_alamin_crm), DB_CONNECTION/DB_HOST/DB_PORT/DB_DATABASE/DB_USERNAME/DB_PASSWORD/DB_CHARSET/DB_COLLATION fields matching user's spec, all 4 generated secrets, ADMIN_EMAIL/ADMIN_NAME defaults, SMTP defaults (mail.alaminn.info:465 ssl), mini-service ports 3002-3005. Two placeholders marked CHANGE_ME: ADMIN_PASSWORD and SMTP_PASSWORD.
 - Created /home/z/my-project/deploy/cpanel/setup-cpanel.sh (9.5 KB, executable): 10-step idempotent cPanel Terminal script — pre-flight (Node 20+, .env check), .env creation from template (first run creates .env with chmod 600 and exits telling user to edit), npm/bun install, Prisma schema swap to MySQL, prisma generate, prisma db push (creates 55 tables), prisma seed (274 rows), db:verify, next build (standalone), static asset staging. Prints cPanel UI next steps.
 - Created /home/z/my-project/deploy/cpanel/redeploy.sh (3.7 KB, executable): update script with --seed/--no-seed/--no-build flags. Attempts passenger-config restart-app, falls back to UI restart instruction.
 - Created /home/z/my-project/CPANEL-DEPLOYMENT-GUIDE.md (23 KB, 15 sections): overview & security model (why .env outside public_html), prerequisites checklist with user's DB details table, 8-step go-live workflow (upload → create MySQL DB → create Node.js App → configure .env → run setup script → start app → SSL → smoke tests), redeploy workflow, file structure diagram, mini-services on cPanel guidance (shared hosting = skip, VPS = optional), 8 troubleshooting scenarios, quick command reference, final go-live checklist, pre-configured values summary.
@@ -5005,7 +5007,7 @@ Stage Summary:
 - Deliverables produced (6 files):
   • /home/z/my-project/alaminn-info-cpanel.zip — 4.8 MB, 804 files, SHA-256 f499b30c…375d9ff. cPanel-ready package with MySQL schema ACTIVE, .env template pre-filled with user's exact DB credentials, setup + redeploy scripts, full deployment guide. NO node_modules/.next/.git/*.db/.env/logs.
   • /home/z/my-project/CPANEL-DEPLOYMENT-GUIDE.md — 23 KB, 15-section cPanel go-live guide.
-  • /home/z/my-project/deploy/cpanel/.env.production — 4.5 KB, pre-filled with DATABASE_URL=mysql://aloeduca_alamin_crm:ALO2026a@localhost:3306/aloeduca_alamin_crm + all secrets generated.
+  • /home/z/my-project/deploy/cpanel/.env.production — 4.5 KB, pre-filled with DATABASE_URL=mysql://<REDACTED-CREDENTIALS>@localhost:3306/aloeduca_alamin_crm + all secrets generated.
   • /home/z/my-project/deploy/cpanel/setup-cpanel.sh — 9.5 KB, 10-step idempotent Terminal setup script.
   • /home/z/my-project/deploy/cpanel/redeploy.sh — 3.7 KB, update script with flags.
   • /home/z/my-project/server.js — updated to load .env from app root (minimal inline parser, no dotenv dependency) so secrets stay outside public_html.
@@ -5029,7 +5031,7 @@ Work Log:
 - Created prisma/migrations/migration_lock.toml with `provider = "sqlite"` (dev provider locked). For MySQL production deploys, the deploy script swaps this to "mysql" — documented in README.
 - Created prisma/migrations/README.md (6.0 KB, ~110 lines) covering: folder layout, two-provider model (SQLite dev / MySQL prod), how migration_lock.toml works + how deploy script swaps it, dev workflow (`prisma migrate dev --name <x> --create-only`), how to mirror changes into the MySQL schema + how to regenerate the MySQL initial migration, full production deploy flow (schema swap → lock flip → DATABASE_URL → generate → migrate deploy → seed), validation/formatting commands, and a "Notes & known issues" section.
 - Ran `npx prisma validate --schema prisma/schema.prisma` → "The schema at prisma/schema.prisma is valid 🚀".
-- Ran `npx prisma validate --schema prisma/schema.mysql.prisma` → initially failed (P1012: URL must start with `mysql://`) because .env has a SQLite DATABASE_URL. Re-ran with `DATABASE_URL="mysql://user:pass@localhost:3306/db"` override → "The schema at prisma/schema.mysql.prisma is valid 🚀". Both schemas confirmed valid.
+- Ran `npx prisma validate --schema prisma/schema.mysql.prisma` → initially failed (P1012: URL must start with `mysql://`) because .env has a SQLite DATABASE_URL. Re-ran with `DATABASE_URL="mysql://<REDACTED-CREDENTIALS>@localhost:3306/db"` override → "The schema at prisma/schema.mysql.prisma is valid 🚀". Both schemas confirmed valid.
 - Ran `npx prisma format`. Reformatted prisma/schema.prisma in 87ms (added a blank line before each `@@index(...)` block in ~30 models — pure cosmetic; model definitions unchanged; git diff --ignore-all-space shows 36 blank-line insertions, 0 semantic changes). schema.mysql.prisma was already formatted (no diff). Model definitions per task constraint NOT modified.
 - CRITICAL FINDING: schema.prisma (SQLite) has 55 models, schema.mysql.prisma (MySQL) has only 25 models. The MySQL schema is MISSING all 30 EnglishLearning* (11) and HigherStudy* (19) tables. The MySQL initial migration therefore only creates 25 tables. This is a pre-existing schema drift that must be addressed in a follow-up task BEFORE deploying to MySQL production — the English Learning and Higher Study modules will not have tables on the production DB. Documented in the README "Notes & known issues" section. Did NOT modify schema.mysql.prisma per task constraint.
 - Verified final prisma/migrations/ structure: 4 files (00000000000000_initial/migration.sql 52 KB, 00000000000000_mysql_initial/migration.sql 21 KB, README.md 6.0 KB, migration_lock.toml 124 bytes).
@@ -5080,7 +5082,7 @@ Work Log:
 - Preserved every @@unique constraint (3 total: HigherStudySavedItem has 2 @@unique compound, EnglishLearningEnrollment has 1).
 - Preserved all existing @@index declarations from schema.prisma for the 30 new models. Added 3 production-friendly indexes following the existing MySQL schema pattern (AuditLog has @@index([action]), so added the same to HigherStudyAuditLog; HigherStudyCity got @@index([status]) to mirror the HigherStudyUniversity publicationStatus index pattern; EnglishLearningAuditLog already had @@index([action]) in SQLite, preserved).
 - Verified datasource block: provider = "mysql" (unchanged, line 20).
-- Ran `DATABASE_URL="mysql://fake:fake@localhost:3306/fake" npx prisma validate --schema prisma/schema.mysql.prisma` → "The schema at prisma/schema.mysql.prisma is valid 🚀".
+- Ran `DATABASE_URL="mysql://<REDACTED-CREDENTIALS>@localhost:3306/fake" npx prisma validate --schema prisma/schema.mysql.prisma` → "The schema at prisma/schema.mysql.prisma is valid 🚀".
 - Ran `npx prisma format --schema prisma/schema.mysql.prisma` → "Formatted prisma/schema.mysql.prisma in 99ms 🚀" (cosmetic reflow only; re-validated after format → still valid).
 - Ran `npx prisma migrate diff --from-empty --to-schema-datamodel prisma/schema.mysql.prisma --script > prisma/migrations/00000000000000_mysql_initial/migration.sql` → EXIT=0, 1464 lines (was 560). Overwrote the old 25-table migration.
 - Verified the new migration.sql contains exactly 55 `CREATE TABLE` statements via `rg -c 'CREATE TABLE'` → 55 ✅.
@@ -5126,7 +5128,7 @@ Work Log:
   { ok: false, status: 503, error: "CRON_SECRET not configured" } when
   missing (fail-closed), 401 on missing/wrong credentials. Accepts the
   secret via x-cron-secret header (Headers API is case-insensitive) OR
-  ?secret= query param. Uses crypto.timingSafeEqual with a length guard
+  ?secret= <REDACTED-HISTORICAL-VALUE> param. Uses crypto.timingSafeEqual with a length guard
   to prevent timing attacks. Discriminated-union return type lets each
   endpoint forward `auth.status` directly.
 - Created src/app/api/readiness/route.ts — public (no auth) Kubernetes-
@@ -5215,7 +5217,7 @@ Work Log:
   (scripts/backup-db.ts, scripts/restore-db.ts) which target SQLite via
   bun:sqlite. The new shell scripts target MySQL (the cPanel production
   backend per deploy/cpanel/.env.production showing
-  DATABASE_URL=mysql://aloeduca_alamin_crm:ALO2026a@localhost:3306/aloeduca_alamin_crm).
+  DATABASE_URL=mysql://<REDACTED-CREDENTIALS>@localhost:3306/aloeduca_alamin_crm).
 - Confirmed prisma/schema.prisma has exactly 55 models, and that the 4 key
   tables required by verify-backup.sh exist: User, HigherStudyUniversity,
   HigherStudyScholarship, EnglishLearningCourse.
@@ -5223,7 +5225,7 @@ Work Log:
     * Parses .env via a from-scratch loader that handles blank lines,
       full-line # comments, surrounding single/double quotes, and
       KEY=VALUE format. Never prints values.
-    * Resolves DATABASE_URL=mysql://user:pass@host:port/db via a bash
+    * Resolves DATABASE_URL=mysql://<REDACTED-CREDENTIALS>@host:port/db via a bash
       ERE regex with capture groups; URL-decodes the password (so
       %40 / %23 etc. in passwords survive). Falls back to
       DB_HOST/DB_PORT/DB_DATABASE/DB_USERNAME/DB_PASSWORD env vars
@@ -5362,7 +5364,7 @@ Stage Summary:
   cPanel cron's minimal PATH.
 - Next actions for ops:
     1. On the cPanel host, set .env to the production
-       DATABASE_URL=mysql://aloeduca_alamin_crm:ALO2026a@localhost:3306/aloeduca_alamin_crm
+       DATABASE_URL=mysql://<REDACTED-CREDENTIALS>@localhost:3306/aloeduca_alamin_crm
        (already in deploy/cpanel/.env.production).
     2. Add cPanel cron entry:
          0 2 * * * /home/aloeduca/alaminn.info/scripts/backup.sh >> /home/aloeduca/alaminn.info/storage/logs/backup.log 2>&1
@@ -6040,7 +6042,7 @@ Work Log:
 - Read src/lib/auth.ts (276 lines): HMAC-SHA256 signed session cookies, scrypt password hashing with per-user salt + N=16384/r=8/p=1, HttpOnly+Secure(prod)+SameSite=Lax cookies, 8h TTL, requirePermission() re-checks user active + role + permission server-side on every privileged call, timing-safe comparisons everywhere.
 - Read src/lib/rbac.ts (438 lines): 11 roles (SUPER_ADMIN/OWNER/EXECUTIVE_ASSISTANT/CRM_MANAGER/PARTNERSHIP_MANAGER/CONTENT_MANAGER/MARKETING_MANAGER/PROJECT_MANAGER/AI_REVIEWER/SECURITY_AUDITOR/VIEWER), ~140 namespaced permissions (resource.action), SUPER_ADMIN + OWNER get ALL_PERMISSIONS via fast path. Matrix is comprehensive and well-documented.
 - Read src/lib/env.ts (141 lines): AUTH_SECRET enforced ≥32 bytes in prod (throws FATAL if missing), dev fallback warned, SMTP/Resend email transport validated, EMAIL_FROM required in prod.
-- Read src/lib/cron-auth.ts (82 lines): CRON_SECRET checked with timingSafeEqual, fail-closed (returns 503 if CRON_SECRET missing), accepts x-cron-secret header OR ?secret= query.
+- Read src/lib/cron-auth.ts (82 lines): CRON_SECRET checked with timingSafeEqual, fail-closed (returns 503 if CRON_SECRET missing), accepts x-cron-secret header OR ?secret= <REDACTED-HISTORICAL-VALUE>
 - Read src/app/api/v1/auth/login/route.ts (162 lines): 5 attempts / 15min window, 15min lockout, IP-hashed (sha256 16-char), dummy-hash timing-equalization, audit log on success+fail, security alert email after 3+ fails.
 - Searched src/ + scripts/ for hardcoded secrets via Grep: NO production secrets found. Found 3 dev-only fallbacks: DEV_FALLBACK_SECRET in env.ts (acceptable, dev-only), "alaminn-hs-dev" in higher-study/integration.ts:235 (acceptable, env-driven fallback), "ChangeMeImmediately123!" in scripts/install-server.sh:95 (placeholder for first-run bootstrap, acceptable). No sk-, AKIA, ghp_, xoxb- patterns found anywhere.
 - Checked .gitignore: Has .env*, db/*.db, db/backups/, upload/, node_modules, .next/, .DS_Store, *.pem, *.log. COMPREHENSIVE.
@@ -6088,7 +6090,7 @@ Findings:
 ## Security Issues: 7
 1. **CRITICAL: `.env` file is tracked in git** (committed before .gitignore rule was added). Current contents are non-sensitive (just DATABASE_URL) but the file should be untracked via `git rm --cached .env`. Verified: `git ls-files .env` returns `.env`, `git log --oneline -- .env` shows 5+ commits.
 2. **CRITICAL: 4 upload/ files (1 zip + 3 jpg/jpeg) are tracked in git** despite upload/ being in .gitignore. Should be untracked via `git rm --cached upload/*`.
-3. **HARDCODED bootstrap password in scripts/install-server.sh:95**: `ADMIN_BOOTSTRAP_PASSWORD=ChangeMeImmediately123!`. This is a placeholder but appears as a literal in source. Should be removed or replaced with `openssl rand` generation.
+3. **HARDCODED bootstrap password in scripts/install-server.sh:95**: `ADMIN_BOOTSTRAP_PASSWORD=<REDACTED-HISTORICAL-VALUE> This is a placeholder but appears as a literal in source. Should be removed or replaced with `openssl rand` generation.
 4. **NO CSRF token protection** on state-changing authenticated endpoints. Acknowledged as a gap in scripts/security-tests.ts:1156. SameSite=Lax cookies provide partial protection but not complete.
 5. **NO CAPTCHA** on login, register, password reset, or contact forms — vulnerable to automated abuse despite rate limiting.
 6. **In-memory rate limiting only** (not distributed). On multi-instance deployments (e.g. PM2 cluster, Kubernetes), rate limits are per-process — an attacker can multiply their budget by the instance count. Documented but unfixed.
@@ -6103,9 +6105,9 @@ All required security headers ARE present, distributed across three layers:
 NOTE: X-XSS-Protection is deprecated and ignored by modern browsers but its presence is harmless.
 
 ## Hardcoded Secrets Found: 3 (all dev-only fallbacks, acceptable)
-1. `src/lib/env.ts:41` — DEV_FALLBACK_SECRET = "dev-fallback-secret-please-set-AUTH_SECRET-to-a-32+-byte-random-string" (only used when NODE_ENV !== "production" AND AUTH_SECRET env var is missing; throws FATAL in production).
+1. `src/lib/env.ts:41` — DEV_FALLBACK_SECRET = <REDACTED-HISTORICAL-VALUE> (only used when NODE_ENV !== "production" AND AUTH_SECRET env var is missing; throws FATAL in production).
 2. `src/lib/higher-study/integration.ts:235` — `process.env.HIGHER_STUDY_REFERRAL_SECRET || "alaminn-hs-dev"` (acceptable env-driven fallback but should warn in production).
-3. `scripts/install-server.sh:95` — `ADMIN_BOOTSTRAP_PASSWORD=ChangeMeImmediately123!` (placeholder for first-run bootstrap; user is prompted to change it).
+3. `scripts/install-server.sh:95` — `ADMIN_BOOTSTRAP_PASSWORD=<REDACTED-HISTORICAL-VALUE> (placeholder for first-run bootstrap; user is prompted to change it).
 NO production secrets (sk-, AKIA, ghp_, xoxb-) found anywhere in the codebase.
 
 ## Documentation Issues: 4
@@ -6449,7 +6451,7 @@ Work Log:
 - Verified datasource config matches .env: schema.prisma declares `provider = "sqlite"`, `url = env("DATABASE_URL")`. .env contains `DATABASE_URL=file:/home/z/my-project/db/custom.db`. Match confirmed.
 - Read src/lib/auth.ts (276 lines): signed session cookie implementation using HMAC-SHA256 over `userId.role.expiresAt` payload. HttpOnly + Secure (prod) + SameSite=Lax cookies, 8-hour TTL. Password hashing uses scrypt (N=16384, r=8, p=1) with per-user 16-byte salt, format `scrypt$salt$hash`. Verification uses timingSafeEqual (constant-time). `requirePermission()` helper re-checks user.status in DB on every privileged request and returns 401 (unauth) or 403 (forbidden) appropriately.
 - Read src/lib/rbac.ts (438 lines): 11 roles (SUPER_ADMIN, OWNER, EXECUTIVE_ASSISTANT, CRM_MANAGER, PARTNERSHIP_MANAGER, CONTENT_MANAGER, MARKETING_MANAGER, PROJECT_MANAGER, AI_REVIEWER, SECURITY_AUDITOR, VIEWER). 110+ permission strings across 6 namespaces (dashboard/CRM/meetings/AI/content/newsletter/partnerships/audit/users/higher-study/english-learning). SUPER_ADMIN + OWNER get all permissions via fast-path. `hasPermission()` is server-side only — frontend role state is never trusted.
-- Read src/lib/cron-auth.ts (82 lines): `verifyCronAuth()` uses constant-time `timingSafeEqual` against `CRON_SECRET` env var. Accepts secret via `x-cron-secret` header OR `?secret=` query param. Fail-closed: returns 503 if CRON_SECRET missing, 401 if wrong/missing credential.
+- Read src/lib/cron-auth.ts (82 lines): `verifyCronAuth()` uses constant-time `timingSafeEqual` against `CRON_SECRET` env var. Accepts secret via `x-cron-secret` header OR `?secret=<REDACTED-HISTORICAL-VALUE> query param. Fail-closed: returns 503 if CRON_SECRET missing, 401 if wrong/missing credential.
 - Verified HMAC auth for ALO Education integration: read src/lib/higher-study/api-helpers.ts `signReferralToken()` (HMAC-SHA256 over base64url JSON payload, with iat+exp) and src/app/api/v1/higher-study/referral/[code]/confirm/route.ts (verifies `x-alaminn-signature` header against `HIGHER_STUDY_REFERRAL_SECRET`). English Learning platform uses parallel `ENGLISH_LEARNING_REFERRAL_SECRET`. Both fall back to dev secrets `"alaminn-hs-dev"` / `"alaminn-el-dev"` when env vars missing — acceptable for dev, must set in prod.
 - Searched for CSRF protection: NO `middleware.ts` or `src/middleware.ts` exists. No explicit CSRF token validation. SameSite=Lax cookies provide reasonable default CSRF mitigation (browsers won't send cookies on cross-site form POSTs), but no defense-in-depth token check.
 - Searched for zod usage: `grep -rE "from ['\"]zod['\"]" src/` returns 0 matches. zod is in package.json (`"zod": "^4.0.2"`) but NEVER imported. All input validation is manual (safeString helpers, regex, Set-based whitelists like APPROVED_WORKFLOWS / VALID_STATUSES, type coercion helpers). Functional but less robust than schema-based validation.
@@ -6473,8 +6475,8 @@ Work Log:
   * /api/cron/backup (no secret) → 503 "CRON_SECRET not configured" (fail-closed) ✓
   * /api/v1/newsletter (POST empty body) → 422 (validation rejected missing email/consent) ✓
 - Verified DB connectivity via `npx tsx -e "import {db} from './src/lib/db'; db.user.count()..."`: connection PASS. But ALL tables are EMPTY (0 records) — seed was never run on this DB instance. Counts: users=0, contacts=0, inquiries=0, aiTasks=0, articles=0, projects=0, newsletterSubs=0, auditLogs=0, opportunities=0.
-- Login attempt with seed default credentials (admin@alaminn.info / ChangeMeNow!2024) → 401 "Invalid email or password" — confirms DB is unseeded (no admin user exists).
-- Read prisma/seed.ts (518 lines): seeds User (default admin@alaminn.info / ChangeMeNow!2024, env-overridable via ADMIN_BOOTSTRAP_EMAIL/PASSWORD), Organization, Contact, Inquiry, Opportunity, Project, Article, Resource, ImpactRecord, CaseStudy, AiTask, AiApproval, NewsletterSubscriber, Task, Setting. Two additional seed files exist: prisma/seed-higher-study.ts (1084 lines) and prisma/seed-english-learning.ts (1502 lines). `npm run db:seed` runs `npx tsx prisma/seed.ts` only — the higher-study/english-learning seeds are not chained into the default seed script.
+- Login attempt with seed default credentials (admin@alaminn.info / [REDACTED HISTORICAL DEFAULT PASSWORD]) → 401 "Invalid email or password" — confirms DB is unseeded (no admin user exists).
+- Read prisma/seed.ts (518 lines): seeds User (default admin@alaminn.info / [REDACTED HISTORICAL DEFAULT PASSWORD], env-overridable via ADMIN_BOOTSTRAP_EMAIL/PASSWORD), Organization, Contact, Inquiry, Opportunity, Project, Article, Resource, ImpactRecord, CaseStudy, AiTask, AiApproval, NewsletterSubscriber, Task, Setting. Two additional seed files exist: prisma/seed-higher-study.ts (1084 lines) and prisma/seed-english-learning.ts (1502 lines). `npm run db:seed` runs `npx tsx prisma/seed.ts` only — the higher-study/english-learning seeds are not chained into the default seed script.
 - Read prisma/seed.ts seed.ts uses hashPassword() for the admin user — good, no plaintext passwords.
 
 Findings:
@@ -6568,12 +6570,12 @@ This is FUNCTIONAL and SAFE (whitelist approach prevents mass-assignment; requir
 - auditLogs: 0
 - opportunities: 0
 
-DB schema/tables exist (file is 1.1 MB, schema validated), but no seed data has been loaded. Login with default seed credentials (admin@alaminn.info / ChangeMeNow!2024) correctly returns 401 "Invalid email or password" because the admin user doesn't exist. User must run `npm run db:seed` to populate. Note: `db:seed` only runs `prisma/seed.ts` (518 lines) — the higher-study (1084 lines) and english-learning (1502 lines) seed files are NOT chained and must be run manually if their data is needed.
+DB schema/tables exist (file is 1.1 MB, schema validated), but no seed data has been loaded. Login with default seed credentials (admin@alaminn.info / [REDACTED HISTORICAL DEFAULT PASSWORD]) correctly returns 401 "Invalid email or password" because the admin user doesn't exist. User must run `npm run db:seed` to populate. Note: `db:seed` only runs `prisma/seed.ts` (518 lines) — the higher-study (1084 lines) and english-learning (1502 lines) seed files are NOT chained and must be run manually if their data is needed.
 
 ## Seed Data:
 - prisma/seed.ts exists (518 lines), valid TypeScript.
 - Seeds 15 models: User (1 admin), Organization, Contact, Inquiry, Opportunity, Project, Article, Resource, ImpactRecord, CaseStudy, AiTask, AiApproval, NewsletterSubscriber, Task, Setting.
-- Admin user: email `admin@alaminn.info`, password `ChangeMeNow!2024` (env-overridable via `ADMIN_BOOTSTRAP_EMAIL` / `ADMIN_BOOTSTRAP_PASSWORD`), role `OWNER`, status `active`. Password is scrypt-hashed via `hashPassword()` (no plaintext).
+- Admin user: email `admin@alaminn.info`, password `[REDACTED HISTORICAL DEFAULT PASSWORD]` (env-overridable via `ADMIN_BOOTSTRAP_EMAIL` / `ADMIN_BOOTSTRAP_PASSWORD`), role `OWNER`, status `active`. Password is scrypt-hashed via `hashPassword()` (no plaintext).
 - Two additional seed files exist but are NOT chained into `npm run db:seed`:
   * prisma/seed-higher-study.ts (1084 lines) — seeds HigherStudyCountry, HigherStudyCity, HigherStudyUniversity, HigherStudyCourse, HigherStudyScholarship, HigherStudySupervisor, HigherStudyResearchArea, HigherStudyResearchProject, HigherStudySubject, HigherStudyIntake, HigherStudyResource, HigherStudyStudentStory, HigherStudyEvent, etc.
   * prisma/seed-english-learning.ts (1502 lines) — seeds EnglishLearningCourse, EnglishLearningLesson, EnglishLearningPracticeTest, EnglishLearningQuestion, EnglishLearningTutor, EnglishLearningResource, etc.
@@ -6663,7 +6665,7 @@ Required env vars per audit task — status against `.env` (only `DATABASE_URL` 
 | # | Required Var | Code uses? | Defined in .env? | Set in start-prod.sh? | Status |
 |---|---|---|---|---|---|
 | 1 | DATABASE_URL | YES (src/lib/env.ts) | YES (but sandbox SQLite path `file:/home/z/my-project/db/custom.db`) | YES (also sandbox path) | ❌ No production MySQL URL anywhere |
-| 2 | AUTH_SECRET | YES (src/lib/env.ts) | NO | YES (`${AUTH_SECRET:-$(openssl rand -hex 32)}` — RANDOM EACH RUN) | ❌ Critical: sessions won't persist across restarts |
+| 2 | AUTH_SECRET | YES (src/lib/env.ts) | NO | YES (`${AUTH_SECRET:<REDACTED-HISTORICAL-VALUE> rand -hex 32)}` — RANDOM EACH RUN) | ❌ Critical: sessions won't persist across restarts |
 | 3 | SMTP_HOST | YES (src/lib/env.ts) | NO | NO | ❌ Missing |
 | 4 | SMTP_PORT | YES (src/lib/env.ts) | NO | NO | ❌ Missing |
 | 5 | SMTP_USER | YES (src/lib/env.ts) | NO | NO | ❌ Missing |
@@ -7499,7 +7501,7 @@ Work Log:
   - Homepage `/` renders fully: Al Aminn branding, hero, nav (Home, About, Expertise, Impact, Projects, Insights, Resources, Higher Study, Work With Me), operating model section, trust signals.
   - `/api/health` returns proper JSON: success:true, message:"Alaminn.info is operational.", data.status:"ok".
   - `/admin/login` renders login form (Email/Password/Sign In).
-  - Login flow: filled admin@alaminn.info + ChangeMeNow!2024, clicked Sign In — successfully redirected to /admin.
+  - Login flow: filled admin@alaminn.info + [REDACTED HISTORICAL DEFAULT PASSWORD], clicked Sign In — successfully redirected to /admin.
   - `/admin` dashboard renders with full sidebar: OVERVIEW (Dashboard, Notifications), CRM (Contacts, Companies, Meetings, Notes, Tasks), CONTENT (Articles, Projects, Case Studies, Media, Documents), AI and INSIGHTS (AI Assistant, Approvals, Analytics).
 - Discovered sandbox process-reaping behavior: background processes (dev server) are killed when a tool-call's bash session ends. Workaround: start dev server plus run browser test in the SAME tool call so the server stays alive during verification.
 
@@ -7931,7 +7933,7 @@ Work Log:
   * src/app/api/v1/auth/forgot-password/route.ts — POST { email }; looks up user; if found generates 32-byte hex token + sets passwordResetToken/passwordResetExpiresAt (now + 1h); always console.logs the token + reset URL (dev retrieval — no SMTP); best-effort sends the existing `passwordReset` email template IF env().emailConfigured; writes `auth.password_reset_requested` AuditLog; returns 200 with the same message whether or not the email matched (no account enumeration).
   * src/app/api/v1/auth/reset-password/route.ts — POST { token, password }; validates password (min 8 chars); finds user by passwordResetToken where passwordResetExpiresAt > now; if not found returns 400 `Invalid or expired token.` + `auth.password_reset_failed` AuditLog; otherwise hashes new password via hashPassword(), clears token + expiry, writes `auth.password_reset_completed` AuditLog, returns 200.
   * src/app/admin/forgot-password/page.tsx — 'use client' form (email + submit); on success shows Alert with the "If the email exists..." message; Link back to /admin/login.
-  * src/app/admin/reset-password/page.tsx — 'use client' form reading ?token= from useSearchParams() (wrapped in <Suspense>); password + confirm-password inputs; on submit POSTs to /api/v1/auth/reset-password; on success redirects to /admin/login with a sonner toast.
+  * src/app/admin/reset-password/page.tsx — 'use client' form reading ?token= <REDACTED-HISTORICAL-VALUE> useSearchParams() (wrapped in <Suspense>); password + confirm-password inputs; on submit POSTs to /api/v1/auth/reset-password; on success redirects to /admin/login with a sonner toast.
   * src/app/api/v1/admin/uploads/route.ts — POST multipart/form-data; requires `resources.create` permission (same as existing media POST route); validates file size (≤ 10 MB) + MIME type allowlist (image/jpeg, image/png, image/webp, image/gif, application/pdf, text/plain, .docx, .xlsx); generates `${Date.now()}-${slugify(originalName)}${ext}` filename; writes to /public/uploads/ (mkdir -p); creates MediaAsset row; writes `media.uploaded` AuditLog; returns { id, url, filename, mimeType, size }.
   * src/components/admin/upload-button.tsx — reusable <UploadButton category? onUploaded label? /> widget that posts FormData to /api/v1/admin/uploads and surfaces progress + errors via sonner toasts. Uses raw fetch (not adminFetch) because the helper forces content-type: application/json which would clobber the multipart boundary.
   * src/lib/csv.ts — csvCell() (RFC 4180 escape), toCsv() (build CSV from rows + column spec), yyyymmdd() (UTC date string for filenames). Tiny, dependency-free.
@@ -7968,7 +7970,7 @@ Stage Summary:
   - All 5 CSV export endpoints → 401 (correct RBAC enforcement when unauthenticated)
   - POST /api/v1/admin/uploads → 401 (correct)
   - POST /api/v1/admin/settings/test-email → 401 (correct)
-  - All new admin pages render (200): /admin/forgot-password, /admin/reset-password?token=abc, /admin/login (with new Forgot password? link), /admin/media (with Upload File button), /admin/documents (with Upload File button), /admin/settings (with wired Send Test Email button).
+  - All new admin pages render (200): /admin/forgot-password, /admin/reset-password?token=<REDACTED-HISTORICAL-VALUE>, /admin/login (with new Forgot password? link), /admin/media (with Upload File button), /admin/documents (with Upload File button), /admin/settings (with wired Send Test Email button).
 - No existing functionality broken — all 24 existing admin pages continue to use the default extraActions=undefined CrudList slot.
 - All custom HMAC auth patterns respected — no NextAuth/Auth.js patterns introduced. Every privileged API route calls requirePermission() against the signed session cookie. AuditLog entries written on every state-changing action.
 
@@ -8165,7 +8167,7 @@ Task: User requested "please check and share full project with how to run share 
 
 Work Log:
 - Restored `/home/z/my-project/.env` (was reset to only DATABASE_URL by an external sandbox reset). Added back: AUTH_SECRET (64-hex), AUTH_TRUST_HOST=true, NEXT_PUBLIC_SITE_URL=https://alaminn.info, NODE_ENV=development, plus commented-out SMTP_* / RESEND_API_KEY / EMAIL_* / CRON_SECRET examples.
-- Verified dev server boots cleanly: `bun run dev` → port 3000, root `/` returns HTTP 200 in 6.7s (Turbopack cold compile), `/api/health` returns 200 with `{"success":true,"message":"Alaminn.info is operational."}`. `authSecret: "set"` logged by instrumentation. Zero runtime errors.
+- Verified dev server boots cleanly: `bun run dev` → port 3000, root `/` returns HTTP 200 in 6.7s (Turbopack cold compile), `/api/health` returns 200 with `{"success":true,"message":"Alaminn.info is operational."}`. `authSecret: <REDACTED-HISTORICAL-VALUE> logged by instrumentation. Zero runtime errors.
 - Ran `bun run lint` — 0 errors, 0 warnings.
 - Ran `npx tsc --noEmit` — 0 errors.
 - Wrote `/home/z/my-project/DEVELOPMENT.md` (69,953 bytes, ~1500 lines). Comprehensive guide covering: 21 sections + 3 appendices. Every file documented (482 src files, 55 prisma models, 150+ API routes, 32 admin pages, 40+ higher-study pages, 15+ english-learning pages, 5 mini-services, 13 scripts, 9 deploy configs, 10 test files, 45 docs). Includes: Quick Start (5 min), Tech Stack, Project Structure, Every File Explained, Environment Variables (12 vars), Database (schema/seed/backup/restore), Authentication & RBAC (11 roles), Mini-Services (5 services, ports 3002-3006), Gateway (Caddy), API Route Reference (150+ routes), Admin Panel Guide (32 pages), Public Pages Guide, Styling System, Scripts Reference, Tests (241 passing), Deployment (5 targets: Local/Docker/PM2/systemd/cPanel), Cron Jobs, Security Checklist, Troubleshooting, Developer Workflow, File-by-File Inventory.
@@ -8297,7 +8299,7 @@ Stage Summary:
 
 Remaining issues:
 - WHATSAPP_API_PHONE_NUMBER_ID and WHATSAPP_API_TOKEN are blank (dev mode). To enable real WhatsApp sending, set these in .env from the Meta WhatsApp Business Manager.
-- The webhook URL must be registered in Meta WhatsApp Business Manager → Configuration → Webhook. URL: https://alaminn.info/api/v1/whatsapp/webhook. Verify token: alaminn_wa_verify_2026 (from .env).
+- The webhook URL must be registered in Meta WhatsApp Business Manager → Configuration → Webhook. URL: https://alaminn.info/api/v1/whatsapp/webhook. Verify token: <REDACTED-HISTORICAL-VALUE> (from .env).
 - Conversation history is not persisted (intentional — privacy). If needed in the future, add a WhatsAppConversation model with encryption-at-rest.
 
 ---
@@ -8809,7 +8811,7 @@ Work Log:
 - Tested rate limiting:
   • /api/v1/whatsapp/chat: 20 requests allowed, then 429 with retryAfterSeconds:598 (~10 min) ✓
   • /api/v1/auth/login: 5 failed attempts, then 429 with 15-min lockout ✓
-  • /api/v1/auth/forgot-password: 5 attempts, then 429 ✓
+  • /api/v1/auth/forgot-password: <REDACTED-HISTORICAL-VALUE> attempts, then 429 ✓
   • /api/v1/newsletter: 5 attempts per IP, then 429 ✓ (initially thought missing — was X-Forwarded-For spreading)
   • /api/v1/inquiries: 5 attempts per IP, then 429 ✓
 - Tested CORS: OPTIONS preflight on /api/v1/whatsapp/chat and /api/v1/auth/login returns 204 with `Allow:` header. NO `Access-Control-Allow-Origin` header returned (same-origin only — secure default).
@@ -8836,7 +8838,7 @@ Stage Summary:
 - **READ-ONLY AUDIT**: No code was modified. No data was mutated (POST tests used invalid bodies that returned validation errors, or valid bodies that hit empty DB / returned generic responses).
 
 RECOMMENDATIONS (for production deployment):
-1. Set WHATSAPP_WEBHOOK_VERIFY_TOKEN=alaminn_wa_verify_2026 in production .env (per worklog §WhatsApp integration).
+1. Set WHATSAPP_WEBHOOK_VERIFY_TOKEN=<REDACTED-HISTORICAL-VALUE> in production .env (per worklog §WhatsApp integration).
 2. Set CRON_SECRET to a strong random value in production .env (for cron job auth).
 3. Set WHATSAPP_API_PHONE_NUMBER_ID + WHATSAPP_API_TOKEN from Meta WhatsApp Business Manager (currently dev mode — responses generated but not actually sent via Cloud API).
 4. Run `bun run db:seed` to populate empty tables (Universities, Courses, Scholarships, etc.) — WhatsApp AI agent's knowledgeFound is currently 0 for all queries because DB is empty.

@@ -12,6 +12,7 @@ import {
 import { normalizeRole, ALL_ROLES } from "@/lib/rbac";
 import { createHash, randomUUID } from "crypto";
 import { BoundedRateLimitMap } from "@/lib/auth/rate-limit";
+import { clientIp } from "@/lib/auth/ratelimit";
 
 export const dynamic = "force-dynamic";
 
@@ -34,11 +35,7 @@ const WINDOW_MS = 15 * 60_000; // 15 min
 const LOCK_MS = 15 * 60_000; // 15 min lockout after 5 fails
 
 function ipHash(req: NextRequest) {
-  const ip =
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    req.headers.get("x-real-ip") ||
-    "unknown";
-  return createHash("sha256").update(ip).digest("hex").slice(0, 16);
+  return createHash("sha256").update(clientIp(req)).digest("hex").slice(0, 16);
 }
 
 /**

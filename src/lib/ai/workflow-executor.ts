@@ -1,10 +1,9 @@
 /**
- * Governed Executive AI Workflow Executor (100% Free AI Router)
- * =============================================================
- * Executes any `AiTask` workflow immediately over the Free AI Router
- * (Groq → Gemini → Cerebras → OpenRouter :free → GitHub → Pollinations →
- * Ollama → ZAI → Grounded Local Synthesis) and advances task status to
- * `awaiting-approval` (if approvalRequired) or `delivered`.
+ * Governed AI workflow prompt catalog and provider adapter.
+ * ==========================================================
+ * API entrypoints persist AgentWorkflowJob rows and return immediately. The
+ * authenticated worker calls generateAiTaskDraft(); only its lease-fenced
+ * queue service may persist the result or advance the task review state.
  */
 
 import { db } from "@/lib/db";
@@ -53,6 +52,8 @@ export const WORKFLOW_PROMPTS: Record<string, string> = {
     "You are a chief of staff writing a crisp 1-page executive summary with Situation, Key Findings, Strategic Options, and Recommended Next Actions.",
   "proposal-draft":
     "You are drafting an executive client/partnership proposal with Executive Summary, Scope, Deliverables, Governance, Timeline, and Next Steps.",
+  "research-proposal-draft":
+    "You are an academic research-proposal editor. Reorganize only the supplied evidence into Background, Research Gap, Objectives, Methodology, Data and Ethics, Timeline, and References. Do not invent citations, results, credentials, or institutional approvals; flag claims that need source verification.",
   "seo-brief":
     "You are a technical SEO strategist producing a search brief with Primary/Secondary Keywords, Search Intent, H1/H2 Outline, Internal Link Targets, and Meta Title/Description.",
   "social-post":
@@ -84,6 +85,49 @@ const DEFAULT_WORKFLOW_PROMPT =
 
 const MAX_OUTPUT_CHARS = 16_000;
 
+/** Generate a workflow draft without changing task state; durable workers own the fenced write. */
+export async function generateAiTaskDraft(
+  taskId: string,
+  options?: {
+    preferredProvider?: FreeProviderId | "auto";
+    preferredModel?: string;
+    tier?: ModelSpeedTier | "auto";
+    signal?: AbortSignal;
+  }
+) {
+  const task = await db.aiTask.findUnique({ where: { id: taskId } });
+  if (!task) throw new Error(`AiTask ${taskId} not found.`);
+
+  const systemPrompt = WORKFLOW_PROMPTS[task.workflow] || DEFAULT_WORKFLOW_PROMPT;
+  const userPrompt = `${task.objective}\n\n---\n\nFull brief:\n${task.prompt}`;
+  const completion = await runFreeAiRouter({
+    systemPrompt,
+    messages: [{ role: "user", content: userPrompt }],
+    preferredProvider: options?.preferredProvider || "auto",
+    preferredModel: options?.preferredModel,
+    tier: options?.tier || "flagship",
+    signal: options?.signal,
+    maxTokens: 2000,
+    bypassCache: true,
+  });
+
+  let resultText = completion.content;
+  if (resultText.length > MAX_OUTPUT_CHARS) {
+    resultText = `${resultText.slice(0, MAX_OUTPUT_CHARS)}\n\n...[output truncated at ${MAX_OUTPUT_CHARS} chars]`;
+  }
+  const footer = `\n\n---\n_Generated via **${completion.providerName}** (\`${completion.modelUsed}\`) in ${completion.latencyMs}ms_`;
+  return {
+    task,
+    result: `${resultText}${footer}`,
+    nextStatus: task.approvalRequired ? "awaiting-approval" : "delivered",
+    providerUsed: completion.providerUsed,
+    providerName: completion.providerName,
+    modelUsed: completion.modelUsed,
+    latencyMs: completion.latencyMs,
+  };
+}
+
+/** @deprecated Legacy synchronous compatibility helper; application routes must enqueue an AgentWorkflowJob instead. */
 export async function executeAiTaskWithFreeRouter(
   taskId: string,
   options?: {

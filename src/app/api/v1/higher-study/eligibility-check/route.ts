@@ -18,6 +18,7 @@ import { db } from "@/lib/db";
 import { jsonResponse, safeString, hashIp, getDeviceCategory } from "@/lib/higher-study/api-helpers";
 import { COUNTRIES_MAP } from "@/lib/higher-study/constants";
 import type { Prisma } from "@prisma/client";
+import { clientIp } from "@/lib/auth/ratelimit";
 
 // ── Rate limit (in-memory, per IP hash) ─────────────────────────────
 const rateMap = new Map<string, { count: number; reset: number }>();
@@ -39,9 +40,7 @@ function rateLimited(key: string): boolean {
 
 function ipHashFromReq(req: NextRequest): string {
   const ip =
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    req.headers.get("x-real-ip") ||
-    "unknown";
+    clientIp(req);
   return hashIp(ip, process.env.HIGHER_STUDY_REFERRAL_SECRET ?? "alaminn-hs");
 }
 

@@ -25,6 +25,7 @@ import {
   hashIp,
   slugify,
 } from "@/lib/higher-study/api-helpers";
+import { clientIp } from "@/lib/auth/ratelimit";
 
 // ─── Audit log writer ────────────────────────────────────────────────
 
@@ -76,9 +77,7 @@ export function resolveActor(req: NextRequest, userId?: string | null): {
   userAgent: string;
 } {
   const ip =
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    req.headers.get("x-real-ip") ||
-    "unknown";
+    clientIp(req);
   return {
     userId: userId ?? null,
     ipHash: hashIp(ip, process.env.HIGHER_STUDY_REFERRAL_SECRET ?? "alaminn-hs"),

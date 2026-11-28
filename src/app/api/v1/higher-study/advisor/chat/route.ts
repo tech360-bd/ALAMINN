@@ -30,6 +30,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { jsonResponse } from "@/lib/higher-study/api-helpers";
 import { runFreeAiRouter } from "@/lib/ai/free-router";
+import { clientIp } from "@/lib/auth/ratelimit";
 
 export const dynamic = "force-dynamic";
 
@@ -66,9 +67,7 @@ function checkRateLimit(ip: string): {
 }
 
 function getClientIp(req: NextRequest): string {
-  const fwd = req.headers.get("x-forwarded-for");
-  if (fwd) return fwd.split(",")[0].trim();
-  return req.headers.get("x-real-ip") || "unknown";
+  return clientIp(req);
 }
 
 // ─── Request schema ──────────────────────────────────────────────────

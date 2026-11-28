@@ -33,6 +33,7 @@ const FOOTER_NAV = {
     { label: "Insights", href: "/insights" },
     { label: "Higher Study", href: "/higher-study" },
     { label: "Contact", href: "/work-with-me#inquiry" },
+    { label: "Community", href: "/community" },
   ],
   Ecosystem: [
     { label: "ALO Education", href: "#projects" },

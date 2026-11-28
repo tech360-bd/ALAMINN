@@ -1,40 +1,28 @@
-# Alaminn.info — Documentation Index
+# ALAMINN documentation index
 
-This directory contains the architecture, database, deployment, security, and operational documentation for **Alaminn.info**.
+> Repository documentation is not proof of a live service, deployment topology, production data, backup, restore, or external-provider connection. Status labels must be read together with dated evidence and limitations. No production environment was inspected or changed for the current repository review.
 
----
+## Current evidence and safety references
 
-## 1. Canonical Stack Overview
+- [`combined/IMPLEMENTATION-STATUS.md`](combined/IMPLEMENTATION-STATUS.md) — current local test evidence and limits.
+- [`combined/REPOSITORY-AUDIT.md`](combined/REPOSITORY-AUDIT.md) — current branch/worktree evidence and data boundaries.
+- [`combined/MASTER-REQUIREMENTS-REGISTER.md`](combined/MASTER-REQUIREMENTS-REGISTER.md) — partial requirements register; not exhaustive.
+- [`agent-platform/IMPLEMENTATION-REGISTER.md`](agent-platform/IMPLEMENTATION-REGISTER.md) — evidence-scoped status for the partial canonical Workspace, owner-scoped memory/private knowledge, and bounded AI workflow queue.
+- [`agent-platform/TEST-EVIDENCE-INDEX.md`](agent-platform/TEST-EVIDENCE-INDEX.md) — current local tests and explicit external-evidence limits.
+- [`combined/UNIFIED-AGENT-ARCHITECTURE-AND-MIGRATION.md`](combined/UNIFIED-AGENT-ARCHITECTURE-AND-MIGRATION.md) — full-platform target design and non-destructive migration gates.
+- [`combined/EXTERNAL-REPOSITORY-ASSESSMENT.md`](combined/EXTERNAL-REPOSITORY-ASSESSMENT.md) and [`combined/JARVIS-TOPIC-METADATA-INVENTORY.csv`](combined/JARVIS-TOPIC-METADATA-INVENTORY.csv) — bounded third-party review; no integration approved.
+- [`combined/SECURITY-FINDINGS-REMEDIATION.md`](combined/SECURITY-FINDINGS-REMEDIATION.md) — security findings and remaining validation gates.
+- [`PHASE-5-DATABASE.md`](PHASE-5-DATABASE.md) and [`PHASE-5-EVIDENCE.md`](PHASE-5-EVIDENCE.md) — repository-level database/migration review, not live-state verification.
+- [`RELEASE-SAFETY.md`](RELEASE-SAFETY.md) — local/disposable testing and approval boundaries.
+- [`MASTER_ARCHITECTURE.md`](MASTER_ARCHITECTURE.md), [`AGENT_SYSTEM.md`](AGENT_SYSTEM.md), and [`MEMORY_ARCHITECTURE.md`](MEMORY_ARCHITECTURE.md) — architectural requirements/proposals; a design is not an implemented capability.
+- [`LICENSE_COMPLIANCE.md`](LICENSE_COMPLIANCE.md), [`RESOURCE_COMPATIBILITY_MATRIX.md`](RESOURCE_COMPATIBILITY_MATRIX.md), and [`ALAMINN_REPOSITORY_AUDIT.md`](ALAMINN_REPOSITORY_AUDIT.md) — dated external-repository/license notes that need refresh before reuse.
 
-| Layer | Technology | Details |
-| --- | --- | --- |
-| Runtime | **Node.js 22 LTS** (`.nvmrc` -> `22.22.3`) | **npm** (`package-lock.json`) is the single authoritative package manager. |
-| Framework | **Next.js 16** (App Router, `output: "standalone"`) | Served via `server.js` (HTTP + Socket.IO Unified Messaging Channel). |
-| Language & UI | **TypeScript 5**, **React 19**, **Tailwind CSS 4**, **shadcn/ui** | Strict TypeScript, centralized XSS-safe JSON-LD serialization (`src/lib/json-ld.ts`). |
-| Database & ORM | **Prisma 7** | Dual-provider parity: SQLite (`prisma/schema.prisma`, `prisma/migrations/sqlite`) for local/CI and MySQL/MariaDB (`prisma/schema.mysql.prisma`, `prisma/migrations/mysql`) for production. |
-| Authentication | **Dual-Domain Auth** (`src/proxy.ts`) | `auth_token` (HS256 JWT, `User` table) for Command Center (`/admin`, `/api/v1/*/admin/*`) and `alo_session` (HMAC-SHA256 + `StaffSession` table) for ALO Staff/UCI/UMC (`/dashboard`, `/console`, `/reports`, `/admin/uci`, `/api/uci/*`, `/api/umc/*`). |
+## Reference material
 
----
+- [`ARCHITECTURE.md`](ARCHITECTURE.md) is a historical, unverified topology design, not an operational reference. [`api.md`](api.md), [`database.md`](database.md), and [`security.md`](security.md) describe code/intended controls; verify current claims against source and evidence.
+- [`security-report.md`](security-report.md) is a withdrawn historical test artifact. Its 22/22 labels are not security acceptance.
+- [`deployment.md`](deployment.md), [`DEPLOY.md`](DEPLOY.md), [`DEPLOYMENT_RUNBOOK.md`](DEPLOYMENT_RUNBOOK.md), [`backup-restore.md`](backup-restore.md), [`disaster-recovery.md`](disaster-recovery.md), and the former CPANEL/SMTP/cron/rollback guides are **review-only or withdrawn**. They are not instructions to execute.
+- [`deliverables/`](deliverables/) contains historical reports and review-only replacements. Historical counts and claims are not current acceptance evidence.
+- [`archive/README.md`](archive/README.md) explains how to treat archived instructions and worklogs.
 
-## 2. Core Documentation
-
-### Root Guides
-- [`../README.md`](../README.md) — Quick start, architecture overview, dual authentication matrix, required environment variables, and migration commands.
-- [`../DEVELOPMENT.md`](../DEVELOPMENT.md) — Complete engineering reference.
-- [`../INSTALL.md`](../INSTALL.md) — Environment setup and bootstrap instructions.
-- [`../DEPLOYMENT-GUIDE.md`](../DEPLOYMENT-GUIDE.md) & [`../DEPLOYMENT-CHECKLIST.md`](../DEPLOYMENT-CHECKLIST.md) — Production deployment procedures (`remote-setup.sh`, `start-prod.sh`, Docker, and GitHub Actions CI/CD).
-- [`../SECURITY-CHECKLIST.md`](../SECURITY-CHECKLIST.md) — Security controls, webhook HMAC verification, secret management, and audit gates.
-- [`../worklog.md`](../worklog.md) — Current engineering remediation summary.
-- [`MASTER_IMPLEMENTATION_BASELINE.md`](./MASTER_IMPLEMENTATION_BASELINE.md) — Repository baseline recorded before the master implementation tranche.
-- [`MASTER_IMPLEMENTATION_STATUS.md`](./MASTER_IMPLEMENTATION_STATUS.md) — Truthful, per-stage status register for the master implementation, including blockers.
-- [`STAGE_INBOX_CMS_CHAT_PLAN.md`](./STAGE_INBOX_CMS_CHAT_PLAN.md) — Concise implementation plan for the unified inbox, CMS and persistent AI chat stage.
-- [`STAGE_INBOX_CMS_CHAT_STATUS.md`](./STAGE_INBOX_CMS_CHAT_STATUS.md) — Nine-section stage report with verification evidence and honest completion percentage.
-
-### `docs/` Reference Documents
-- [`ARCHITECTURE.md`](./ARCHITECTURE.md) — System architecture and module boundaries.
-- [`api.md`](./api.md) — Public, admin, webhook, and cron API conventions.
-- [`database.md`](./database.md) — Prisma schema design, SQLite/MySQL parity, and migration workflows.
-- [`environment.md`](./environment.md) — Environment variable reference.
-- [`security.md`](./security.md) & [`security-report.md`](./security-report.md) — Security architecture, RBAC, and threat mitigations.
-- [`deployment.md`](./deployment.md), [`backup-restore.md`](./backup-restore.md), & [`disaster-recovery.md`](./disaster-recovery.md) — Operations, backup verification, and recovery runbooks.
-- [`archive/`](./archive/) — Historical audit reports (`FINAL-AUDIT-REPORT*.md`, `FINAL-DELIVERY-REPORT.md`), legacy platform guides, and historical worklog (`worklog-history.md`).
+Use only disposable, locally generated fixtures for tests. Never use a production or shared database/provider for tests, seeds, probes, migrations, backups, restores, or recovery without explicit, separately scoped authorization and an independently reviewed plan.

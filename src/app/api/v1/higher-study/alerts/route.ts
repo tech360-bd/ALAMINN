@@ -25,6 +25,7 @@ import {
 } from "@/lib/higher-study/api-helpers";
 import { rateLimit } from "@/lib/higher-study/rate-limit";
 import { resolveCaller, callerWhere } from "../_lib/caller";
+import { clientIp } from "@/lib/auth/ratelimit";
 
 export const dynamic = "force-dynamic";
 
@@ -33,9 +34,7 @@ const VALID_CHANNELS = new Set(["email", "in-app", "whatsapp"]);
 
 export async function GET(req: NextRequest) {
   const ip = hashIp(
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-      req.headers.get("x-real-ip") ||
-      "unknown",
+    clientIp(req),
     resolveHigherStudyIpSalt(),
   );
   if (rateLimit(ip, 60)) {
@@ -83,9 +82,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   const ip = hashIp(
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-      req.headers.get("x-real-ip") ||
-      "unknown",
+    clientIp(req),
     resolveHigherStudyIpSalt(),
   );
   if (rateLimit(ip, 10)) {

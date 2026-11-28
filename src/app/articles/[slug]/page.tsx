@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { PublicPage } from "@/components/site/public-chrome";
 import { serializeJsonLd } from "@/lib/json-ld";
+import { WebsiteComments } from "@/components/community/website-comments";
 import { ArrowLeft, Clock, Calendar, User } from "lucide-react";
 
 type Params = { params: Promise<{ slug: string }> };
@@ -62,6 +63,8 @@ export default async function ArticleDetailPage({ params }: Params) {
             <p key={i} className="text-foreground/85 leading-relaxed whitespace-pre-wrap">{p}</p>
           ))}
         </div>
+
+        <WebsiteComments contentType="article" slug={article.slug} />
 
         {article.tags && (
           <div className="mt-10 pt-6 border-t">

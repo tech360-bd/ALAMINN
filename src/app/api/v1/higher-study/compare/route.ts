@@ -24,6 +24,7 @@ import {
 import { rateLimit } from "@/lib/higher-study/rate-limit";
 import { MAX_COMPARISON_ITEMS } from "@/lib/higher-study/constants";
 import { resolveCaller, callerWhere } from "../_lib/caller";
+import { clientIp } from "@/lib/auth/ratelimit";
 
 export const dynamic = "force-dynamic";
 
@@ -40,9 +41,7 @@ const VALID_ENTITY_TYPES = new Set([
 
 export async function GET(req: NextRequest) {
   const ip = hashIp(
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-      req.headers.get("x-real-ip") ||
-      "unknown",
+    clientIp(req),
     process.env.HIGHER_STUDY_REFERRAL_SECRET ?? "alaminn-hs",
   );
   if (rateLimit(ip, 60)) {
@@ -87,9 +86,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   const ip = hashIp(
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-      req.headers.get("x-real-ip") ||
-      "unknown",
+    clientIp(req),
     process.env.HIGHER_STUDY_REFERRAL_SECRET ?? "alaminn-hs",
   );
   if (rateLimit(ip, 30)) {

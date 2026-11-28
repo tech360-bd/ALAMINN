@@ -8,7 +8,7 @@ import { db } from "@/lib/db";
 import { classifyMessage } from "./classifier";
 import { getProfileForAccount, retrieveApprovedKnowledge, generateSocialReply } from "./personality";
 import { assertAutomationAllowedNow } from "./policy-server";
-import { getAdapter } from "./adapters";
+import { getAdapter, isProviderConfirmedSend } from "./adapters";
 
 export type InboundEvent = { platform: string; providerEventId: string; accountExternalId: string; participantId: string; participantName?: string; text: string; kind?: string; isOwn?: boolean };
 export type InboundDraft = { text: string; modelUsed: string; forceEscalate?: boolean };
@@ -73,10 +73,13 @@ export async function deliverAutoReply(opts: { account: { id: string; platform: 
   if (!recheck.verdict.allowAutoSend) { await mark(opts.decisionId, "suppressed_off", recheck.verdict.reason); await db.socialApproval.upsert({ where: { decisionId: opts.decisionId }, create: { decisionId: opts.decisionId, status: "pending" }, update: {} }); return { outcome: "suppressed_at_send_boundary", decisionId: opts.decisionId }; }
   const out = await db.socialMessage.create({ data: { conversationId: opts.conv.id, direction: "outbound", body: opts.draft, isOwn: true, deliveryStatus: "sending" } });
   const res = await getAdapter(opts.account.platform).sendReply(opts.account, opts.conv.participantId, opts.draft);
+  const confirmed = isProviderConfirmedSend(res);
+  const decision = confirmed ? "auto_sent" : res.status === "dev_pending" ? "held" : "failed";
+  const reason = confirmed ? "provider_confirmed" : res.error || (res.status === "dev_pending" ? "provider_configuration_required" : "provider_did_not_confirm");
   await db.$transaction([
-    db.socialMessage.update({ where: { id: out.id }, data: { deliveryStatus: res.status === "sent" ? "sent" : res.status === "dev_pending" ? "queued" : "failed", providerMessageId: res.providerId } }),
-    db.socialReplyDecision.update({ where: { id: opts.decisionId }, data: { decision: res.status === "failed" ? "failed" : "auto_sent", finalText: opts.draft } }),
+    db.socialMessage.update({ where: { id: out.id }, data: { deliveryStatus: confirmed ? "sent" : "failed", providerMessageId: confirmed ? res.providerId : null } }),
+    db.socialReplyDecision.update({ where: { id: opts.decisionId }, data: { decision, reason, finalText: confirmed ? opts.draft : null } }),
   ]);
-  return { outcome: res.status === "failed" ? "send_failed" : "auto_sent", decisionId: opts.decisionId };
+  return { outcome: confirmed ? "auto_sent" : res.status === "dev_pending" ? "send_not_configured" : "send_failed", decisionId: opts.decisionId };
 }
 async function mark(id: string, decision: string, reason: string) { await db.socialReplyDecision.update({ where: { id }, data: { decision, reason } }).catch(() => null); }

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { createHash } from "crypto";
 import { requirePermission } from "@/lib/auth";
+import { clientIp } from "@/lib/auth/ratelimit";
 
 // ─── JSON envelope helpers ──────────────────────────────────────
 function ok(data: unknown, message = "OK", meta: Record<string, unknown> = {}) {
@@ -135,7 +136,7 @@ export async function POST(req: NextRequest) {
     if (!body || typeof body !== "object") return fail("Invalid request body.");
 
     // Rate limit
-    const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+    const ip = clientIp(req);
     const hash = createHash("sha256").update(ip).digest("hex").slice(0, 16);
     if (rateLimited(hash)) {
       return fail("Too many requests. Please try again shortly.", ["rate_limited"], 429);

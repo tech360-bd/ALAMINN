@@ -1,3 +1,5 @@
+> **ARCHIVED — DO NOT EXECUTE.** This historical document may contain stale commands, hosts, paths, versions, credential examples, and environment assumptions. It is not a current runbook or evidence of live state.
+
 # 📘 Alaminn.info — Full Project Guide
 
 > **Complete build & deployment guide — from first step to live production.**
@@ -144,12 +146,12 @@ nano .env
 **Minimum required variables (dev):**
 ```env
 DATABASE_URL="file:./db/custom.db"
-AUTH_SECRET="generate-a-32+byte-random-string"
+AUTH_SECRET=<REDACTED-HISTORICAL-VALUE>
 NEXT_PUBLIC_APP_URL="http://localhost:3000"
 NODE_ENV="development"
 ```
 
-**Generate a secure AUTH_SECRET:**
+**Generate a secure AUTH_SECRET:<REDACTED-HISTORICAL-VALUE>
 ```bash
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
@@ -381,13 +383,13 @@ curl http://localhost:3001/api/readiness
 **Default admin credentials (dev only):**
 ```
 Email:    admin@alaminn.info
-Password: (from ADMIN_PASSWORD env var, or "ChangeMe!2024" in dev)
+Password: <REDACTED-HISTORICAL-VALUE> ADMIN_PASSWORD env var, or "ChangeMe!2024" in dev)
 ```
 
 **Expected:** Command Center opens with dashboard, CRM, AI Workspace, Approvals, Audit logs.
 
 **Failure remediation:**
-- Reset admin password: `npm run db:seed` (re-seeds admin user)
+- Reset admin password: <REDACTED-HISTORICAL-VALUE> run db:seed` (re-seeds admin user)
 - Check `src/app/admin/` for route files
 
 ---
@@ -433,8 +435,8 @@ nano .env.production
 
 **Required production variables:**
 ```env
-DATABASE_URL="mysql://USER:PASS@localhost:3306/DBNAME"
-AUTH_SECRET="32+ byte random hex string"
+DATABASE_URL="mysql://<REDACTED-CREDENTIALS>@localhost:3306/DBNAME"
+AUTH_SECRET=<REDACTED-HISTORICAL-VALUE> byte random hex string"
 NEXT_PUBLIC_APP_URL="https://alaminn.info"
 NODE_ENV="production"
 SMTP_HOST="smtp.yourprovider.com"
@@ -449,7 +451,7 @@ EMAIL_FROM="Alaminn.info <noreply@alaminn.info>"
 - `AUTH_SECRET` is at least 64 characters
 
 **Failure remediation:**
-- Generate AUTH_SECRET: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`
+- Generate AUTH_SECRET: <REDACTED-HISTORICAL-VALUE> -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`
 - Test DB connection: `npx prisma db pull --schema prisma/schema.prisma`
 
 ---
@@ -461,7 +463,7 @@ EMAIL_FROM="Alaminn.info <noreply@alaminn.info>"
 **Action:**
 ```bash
 # Set DATABASE_URL to production MySQL
-export DATABASE_URL="mysql://USER:PASS@localhost:3306/DBNAME"
+export DATABASE_URL="mysql://<REDACTED-CREDENTIALS>@localhost:3306/DBNAME"
 
 # Create migration
 npx prisma migrate dev --name init --create-only
@@ -690,7 +692,7 @@ npm run db:backup
 
 **Action:** Construct the connection string:
 ```
-mysql://aloeduca_alamin_crm:ALO2026a@localhost:3306/aloeduca_alamin_crm
+mysql://<REDACTED-CREDENTIALS>@localhost:3306/aloeduca_alamin_crm
 ```
 
 **Expected:** Connection string saved for Serial 17.
@@ -905,7 +907,7 @@ Node.js app running on port (auto-assigned)
 **Action:**
 1. In the Node.js App page, scroll to **Environment variables**
 2. Add each variable from `.env`:
-   - `DATABASE_URL` = `mysql://aloeduca_alamin_crm:ALO2026a@localhost:3306/aloeduca_alamin_crm`
+   - `DATABASE_URL` = `mysql://<REDACTED-CREDENTIALS>@localhost:3306/aloeduca_alamin_crm`
    - `AUTH_SECRET` = (your 32+ byte hex string)
    - `NEXT_PUBLIC_APP_URL` = `https://alaminn.info`
    - `NODE_ENV` = `production`
@@ -1029,7 +1031,7 @@ curl https://alaminn.info/api/readiness
 **Expected:** Dashboard loads with CRM, AI Workspace, Approvals, Audit.
 
 **Failure remediation:**
-- Wrong password: re-seed admin (`npm run db:seed`)
+- Wrong password: <REDACTED-HISTORICAL-VALUE> admin (`npm run db:seed`)
 - 403 Forbidden: check RBAC permissions in `src/lib/rbac.ts`
 
 ---
@@ -1091,24 +1093,24 @@ EMAIL_FROM="Alaminn.info <noreply@alaminn.info>"
 
 | Frequency | Command |
 |-----------|---------|
-| Every 5 min | `wget -q -O- "https://alaminn.info/api/cron/email-queue?token=CRON_SECRET" >/dev/null 2>&1` |
-| Every 5 min | `wget -q -O- "https://alaminn.info/api/cron/notification-queue?token=CRON_SECRET" >/dev/null 2>&1` |
-| Every 15 min | `wget -q -O- "https://alaminn.info/api/cron/health-monitor?token=CRON_SECRET" >/dev/null 2>&1` |
-| Hourly | `wget -q -O- "https://alaminn.info/api/cron/scholarship-deadlines?token=CRON_SECRET" >/dev/null 2>&1` |
-| Hourly | `wget -q -O- "https://alaminn.info/api/cron/phd-deadlines?token=CRON_SECRET" >/dev/null 2>&1` |
-| Hourly | `wget -q -O- "https://alaminn.info/api/cron/referral-retry?token=CRON_SECRET" >/dev/null 2>&1` |
-| Daily 2 AM | `wget -q -O- "https://alaminn.info/api/cron/backup?token=CRON_SECRET" >/dev/null 2>&1` |
-| Daily 3 AM | `wget -q -O- "https://alaminn.info/api/cron/session-cleanup?token=CRON_SECRET" >/dev/null 2>&1` |
-| Daily 4 AM | `wget -q -O- "https://alaminn.info/api/cron/temp-cleanup?token=CRON_SECRET" >/dev/null 2>&1` |
-| Daily 5 AM | `wget -q -O- "https://alaminn.info/api/cron/data-verification?token=CRON_SECRET" >/dev/null 2>&1` |
-| Daily 6 AM | `wget -q -O- "https://alaminn.info/api/cron/sitemap-generate?token=CRON_SECRET" >/dev/null 2>&1` |
+| Every 5 min | `wget -q -O- "https://alaminn.info/api/cron/email-queue?token=<REDACTED-HISTORICAL-VALUE> >/dev/null 2>&1` |
+| Every 5 min | `wget -q -O- "https://alaminn.info/api/cron/notification-queue?token=<REDACTED-HISTORICAL-VALUE> >/dev/null 2>&1` |
+| Every 15 min | `wget -q -O- "https://alaminn.info/api/cron/health-monitor?token=<REDACTED-HISTORICAL-VALUE> >/dev/null 2>&1` |
+| Hourly | `wget -q -O- "https://alaminn.info/api/cron/scholarship-deadlines?token=<REDACTED-HISTORICAL-VALUE> >/dev/null 2>&1` |
+| Hourly | `wget -q -O- "https://alaminn.info/api/cron/phd-deadlines?token=<REDACTED-HISTORICAL-VALUE> >/dev/null 2>&1` |
+| Hourly | `wget -q -O- "https://alaminn.info/api/cron/referral-retry?token=<REDACTED-HISTORICAL-VALUE> >/dev/null 2>&1` |
+| Daily 2 AM | `wget -q -O- "https://alaminn.info/api/cron/backup?token=<REDACTED-HISTORICAL-VALUE> >/dev/null 2>&1` |
+| Daily 3 AM | `wget -q -O- "https://alaminn.info/api/cron/session-cleanup?token=<REDACTED-HISTORICAL-VALUE> >/dev/null 2>&1` |
+| Daily 4 AM | `wget -q -O- "https://alaminn.info/api/cron/temp-cleanup?token=<REDACTED-HISTORICAL-VALUE> >/dev/null 2>&1` |
+| Daily 5 AM | `wget -q -O- "https://alaminn.info/api/cron/data-verification?token=<REDACTED-HISTORICAL-VALUE> >/dev/null 2>&1` |
+| Daily 6 AM | `wget -q -O- "https://alaminn.info/api/cron/sitemap-generate?token=<REDACTED-HISTORICAL-VALUE> >/dev/null 2>&1` |
 
 **Expected success output:**
 - All cron jobs listed in cPanel → Cron Jobs → Current Cron Jobs
 
 **Failure remediation:**
 - Replace `CRON_SECRET` with the value from your `.env` `CRON_SECRET` variable
-- Test a cron manually: `wget "https://alaminn.info/api/cron/backup?token=SECRET"`
+- Test a cron manually: `wget "https://alaminn.info/api/cron/backup?token=<REDACTED-HISTORICAL-VALUE>
 
 ---
 
@@ -1189,10 +1191,10 @@ db/backups/alaminn-info-2026-07-20.sql.gz
 mysql -u root -e "CREATE DATABASE alaminn_test_restore"
 
 # Restore
-DATABASE_URL="mysql://USER:PASS@localhost:3306/alaminn_test_restore" npm run db:restore -- db/backups/alaminn-info-2026-07-20.sql.gz
+DATABASE_URL="mysql://<REDACTED-CREDENTIALS>@localhost:3306/alaminn_test_restore" npm run db:restore -- db/backups/alaminn-info-2026-07-20.sql.gz
 
 # Verify
-DATABASE_URL="mysql://USER:PASS@localhost:3306/alaminn_test_restore" npm run db:verify
+DATABASE_URL="mysql://<REDACTED-CREDENTIALS>@localhost:3306/alaminn_test_restore" npm run db:verify
 
 # Cleanup
 mysql -u root -e "DROP DATABASE alaminn_test_restore"

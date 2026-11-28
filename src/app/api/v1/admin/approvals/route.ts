@@ -1,9 +1,17 @@
 import { NextRequest } from "next/server";
+import { z } from "zod";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
 import { ok, fail, pagination, readJson, writeAudit } from "@/lib/admin-api-server";
+import { CANONICAL_AGENT_ID } from "@/lib/agent/capabilities";
 
 export const dynamic = "force-dynamic";
+
+const ApprovalSchema = z.object({
+  taskId: z.string().trim().min(1).max(191),
+  decision: z.enum(["approved", "rejected", "revision"]),
+  note: z.string().trim().max(500).nullable().optional(),
+}).strict();
 
 /** GET /api/v1/admin/approvals — list pending AI approvals */
 export async function GET(req: NextRequest) {
@@ -43,27 +51,47 @@ export async function POST(req: NextRequest) {
   if (guard.denied) return guard.response;
   const body = await readJson(req);
   if (!body) return fail("Invalid JSON body.");
-  const { taskId, decision, note } = body as Record<string, string>;
-  if (!taskId || !decision) return fail("taskId and decision are required.", ["missing_fields"]);
-  if (!["approved", "rejected", "revision"].includes(decision)) {
-    return fail("decision must be approved | rejected | revision.", ["invalid_decision"]);
-  }
+  const parsed = ApprovalSchema.safeParse(body);
+  if (!parsed.success) return fail("taskId, a valid decision, and an optional bounded note are required.", ["invalid_request"]);
+  const { taskId, decision, note } = parsed.data;
+
   try {
-    const task = await db.aiTask.findUnique({ where: { id: taskId } });
-    if (!task) return fail("Task not found.", ["not_found"], 404);
-
-    const approval = await db.aiApproval.create({
-      data: {
-        taskId,
-        reviewerId: guard.session.userId,
-        decision,
-        note: note || null,
-      },
+    const task = await db.aiTask.findUnique({
+      where: { id: taskId },
+      select: { id: true, status: true, approvalRequired: true, agentIdentityId: true, requesterId: true },
     });
+    if (!task) return fail("Task not found.", ["not_found"], 404);
+    if (task.agentIdentityId === CANONICAL_AGENT_ID && task.requesterId === guard.session.userId) {
+      return fail("The requester cannot approve their own canonical Agent workflow.", ["self_approval_denied"], 403);
+    }
+    if (task.status !== "awaiting-approval" || !task.approvalRequired) {
+      return fail("Only a task explicitly waiting for human approval can receive a decision.", ["approval_not_pending"], 409);
+    }
 
-    // Update task status based on decision
     const newStatus = decision === "approved" ? "approved" : decision === "rejected" ? "rejected" : "revision-requested";
-    await db.aiTask.update({ where: { id: taskId }, data: { status: newStatus, reviewerId: guard.session.userId } });
+    const approval = await db.$transaction(async (tx) => {
+      // Conditional transition makes approval one-shot and ties the decision to
+      // the immutable task state currently presented to the reviewer.
+      const transitioned = await tx.aiTask.updateMany({
+        where: {
+          id: taskId,
+          status: "awaiting-approval",
+          approvalRequired: true,
+          ...(task.agentIdentityId === CANONICAL_AGENT_ID ? { approvals: { none: {} } } : {}),
+        },
+        data: { status: newStatus, reviewerId: guard.session.userId },
+      });
+      if (transitioned.count !== 1) return null;
+      return tx.aiApproval.create({
+        data: {
+          taskId,
+          reviewerId: guard.session.userId,
+          decision,
+          note: note || null,
+        },
+      });
+    });
+    if (!approval) return fail("This task has already received a decision or changed state.", ["approval_conflict"], 409);
 
     await writeAudit(guard.session, "ai_approval.decide", "AiApproval", approval.id, { taskId, decision });
     return ok(approval, `Approval ${decision}.`, {}, 201);

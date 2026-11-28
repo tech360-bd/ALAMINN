@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { hashPassword } from "@/lib/auth";
 import { createHash } from "crypto";
 import { BoundedRateLimitMap } from "@/lib/auth/rate-limit";
+import { clientIp } from "@/lib/auth/ratelimit";
 import { validateAdminPassword } from "@/lib/auth/password-policy";
 
 export const dynamic = "force-dynamic";
@@ -16,11 +17,7 @@ function fail(message: string, errors: unknown[] = [], status = 400) {
 }
 
 function ipHash(req: NextRequest): string {
-  const ip =
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    req.headers.get("x-real-ip") ||
-    "unknown";
-  return createHash("sha256").update(ip).digest("hex").slice(0, 16);
+  return createHash("sha256").update(clientIp(req)).digest("hex").slice(0, 16);
 }
 
 // ─── Rate limiting (per IP hash) ────────────────────────────────────────

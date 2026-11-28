@@ -1,3 +1,5 @@
+> **ARCHIVED — DO NOT EXECUTE.** This historical document may contain stale commands, hosts, paths, versions, credential examples, and environment assumptions. It is not a current runbook or evidence of live state.
+
 # 📖 ALAMINN.INFO — HOW TO EDIT & RUN (Complete Guide)
 
 > **Read this first.** This guide answers three questions in order:
@@ -86,7 +88,7 @@ NEXT_PUBLIC_SITE_URL=http://localhost:3001
 DATABASE_URL=file:./db/custom.db
 # Leave AUTH_SECRET empty in dev (a fallback is used with a warning)
 AUTH_SECRET=
-ADMIN_EMAIL=admin@alaminn.info
+<REDACTED-HISTORICAL-VALUE>
 ADMIN_PASSWORD=<set_your_own_strong_password>
 ```
 
@@ -529,7 +531,7 @@ curl https://alaminn.info/api/health/deep  # DB + email + runtime
 | `AUTH_SECRET is missing` | Run `openssl rand -hex 32`, put the result in `.env` as `AUTH_SECRET` |
 | Database error | Check `DATABASE_URL` in `.env`; for SQLite ensure `db/` folder is writable |
 | Emails not sending | Verify `SMTP_*` in `.env`; check `storage/logs/` for errors |
-| Cron jobs not running | Ensure `CRON_SECRET` in `.env` matches the `?token=` in cron URLs |
+| Cron jobs not running | Ensure `CRON_SECRET` in `.env` matches the `?token=<REDACTED-HISTORICAL-VALUE> in cron URLs |
 | Build out of memory | Add swap: `sudo fallocate -l 4G /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile` |
 | Port 3001 in use | `lsof -i :3001` to find process, then `kill -9 <PID>` |
 | CSS missing in production | Rebuild: `npm run build` (copies static assets to standalone) |

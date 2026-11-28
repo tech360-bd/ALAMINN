@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createHash } from "crypto";
 import { db } from "@/lib/db";
 import { logger } from "@/lib/logger";
+import { clientIp } from "@/lib/auth/ratelimit";
 
 /**
  * POST /api/v1/analytics/track
@@ -64,9 +65,7 @@ function rateLimited(key: string): boolean {
  */
 function hashIp(req: NextRequest): string {
   const raw =
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    req.headers.get("x-real-ip") ||
-    "unknown";
+    clientIp(req);
   return createHash("sha256").update(raw).digest("hex").slice(0, 16);
 }
 

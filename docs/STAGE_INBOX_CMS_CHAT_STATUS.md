@@ -3,6 +3,8 @@
 Branch: `arena/ed00ead1-alaminn` (fixed session branch; no branch switch or push).
 Date: 2026-11-24 (UTC). Base commit: `7dd1bae2dfc841fa3803044a0a3f420d6b8f8666`.
 
+> **Historical stage snapshot only:** this status belongs to the branch/base above, not the active branch. Its 98% stage-specific completion figure, “deployment-ready as code” wording, old test counts, and earlier live-URL observations are not current ALAMINN completion, release, or production-acceptance evidence. Re-check any code observation against the current tree. For current status and bounded evidence use [`combined/IMPLEMENTATION-STATUS.md`](combined/IMPLEMENTATION-STATUS.md), [`combined/TEST-AND-ACCEPTANCE-REPORT.md`](combined/TEST-AND-ACCEPTANCE-REPORT.md), and [`agent-platform/IMPLEMENTATION-REGISTER.md`](agent-platform/IMPLEMENTATION-REGISTER.md). No current production/staging operation was authorized or performed.
+
 This report follows the owner's required nine-section format. No production deployment,
 production database migration, credential write, commit or push was performed.
 

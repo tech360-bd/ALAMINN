@@ -19,6 +19,7 @@ import { AuthMiddleware } from "../middleware/auth-middleware";
 import { LocalInferenceEngine } from "./inference-engine";
 import { RateLimiter } from "../middleware/rate-limiter";
 import { AuditLogger } from "../middleware/audit-logger";
+import { trustedProxyIp } from "../auth/ratelimit";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- Lightweight in-process HTTP router compatible with Express middleware */
 type ExpressApp = any;
@@ -807,10 +808,9 @@ export class ApiGateway {
       query,
       params: {},
       aborted: Boolean(request.signal?.aborted),
-      ip:
-        headers["x-forwarded-for"]?.split(",")[0]?.trim() ||
-        headers["x-real-ip"] ||
-        "127.0.0.1",
+      // The adapter has no socket address; use only the proxy-overwritten,
+      // syntactically valid header and fail closed to "unknown" otherwise.
+      ip: trustedProxyIp(headers["x-real-ip"]) ?? "unknown",
     };
 
     const finishListeners: Array<() => void> = [];

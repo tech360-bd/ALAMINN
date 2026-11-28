@@ -1,3 +1,5 @@
+> **ARCHIVED — DO NOT EXECUTE.** This historical document may contain stale commands, hosts, paths, versions, credential examples, and environment assumptions. It is not a current runbook or evidence of live state.
+
 # ALAMINN.INFO — Final Audit Re-Verification Report (Session 2)
 
 **Date:** 2026-09-17, second re-verification pass

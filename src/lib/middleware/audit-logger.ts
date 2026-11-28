@@ -5,6 +5,7 @@
  */
 
 import { Request, Response, NextFunction } from "express";
+import { trustedProxyIp } from "../auth/ratelimit";
 
 export interface AuditLogEntry {
   timestamp: string;
@@ -303,14 +304,13 @@ export class AuditLogger {
    * Get client IP address.
    */
   private static getClientIp(req: Request): string {
-    const xForwardedFor = req.headers["x-forwarded-for"];
-    if (xForwardedFor) {
-      return Array.isArray(xForwardedFor) ? xForwardedFor[0] : xForwardedFor;
-    }
-    if (req.headers["x-real-ip"]) {
-      return req.headers["x-real-ip"] as string;
-    }
-    return req.ip || req.socket?.remoteAddress || "unknown";
+    const rawRealIp = req.headers["x-real-ip"];
+    const realIp = Array.isArray(rawRealIp) ? rawRealIp[0] : rawRealIp;
+    // Avoid Express's configurable req.ip; deployments can set an unsafe
+    // trust-proxy policy. The socket address is the unforwarded peer fallback.
+    return trustedProxyIp(realIp)
+      ?? trustedProxyIp(req.socket?.remoteAddress)
+      ?? "unknown";
   }
 
   /**

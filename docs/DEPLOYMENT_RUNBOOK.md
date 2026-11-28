@@ -1,6 +1,8 @@
 # Deployment Runbook — Approval-Gated Operations
 
-> Phase 1 proposal. **No deployment, migration, restore, secret rotation or infrastructure destruction was performed in Phase 0.** Existing scripts/workflows are evidence, not authorization.
+> **Proposal only — not a verified production runbook.** No deployment, migration, restore, secret rotation, or infrastructure change was performed for this review. Repository scripts/workflows are not evidence of the active host or deployment topology and are not authorization. No production host, database, backup, or service was accessed or changed; current live state remains unknown.
+
+> Before any live action, verify the exact target and deployed release out of band, obtain owner/DBA approval, and follow a plan reviewed for the actual provider and service manager. See [`PHASE-5-DATABASE.md`](./PHASE-5-DATABASE.md) for repository-level database findings; it does not verify production or grant authorization.
 
 ## 1. Preconditions
 
@@ -55,9 +57,9 @@ Never run `prisma migrate reset`, delete volumes, or overwrite production data w
 
 Approval → issue new secret → dual-read/write window if supported → update broker/config → verify → revoke old → audit. Never paste secrets into chat/logs; never mount production secrets into untrusted workers.
 
-## 7. Emergency kill switch
+## 7. Emergency kill switch — capability not implemented/verified
 
-Super Admin can pause queues, revoke capability tokens, disable workers and block egress. Killing a worker must not delete durable tasks; leases expire and tasks requeue or await review.
+The repository does not provide a verified Agent queue pause/kill-switch UI, revocable per-task capability tokens, or worker supervisor. The `/api/cron/agent-workflows` endpoint is authenticated, but no external schedule is installed or verified. The limited queue recovers expired leases only according to its provider-start boundary; it does not establish a general queue pause or safe cancellation control. Treat any emergency stop as an unimplemented operational capability until the actual deployment topology and a separately reviewed control are verified. Do not assume that disabling an external cron schedule cancels an in-flight provider request.
 
 ## 8. Acceptance criteria
 

@@ -33,6 +33,7 @@ export type DashboardAgentGroup =
   | "Integrated Kits"
   | "CRM"
   | "Content"
+  | "Community"
   | "Higher Study"
   | "English Learning"
   | "AI & Insights"
@@ -999,7 +1000,7 @@ ${EXECUTIVE_GUARDRAILS}`,
   },
 
   // ═══════════════════════════════════════════════════════════════════
-  // 7. SOCIAL COMMAND CENTER (7 SPECIALIZED AGENTS)
+  // 7. SOCIAL COMMAND CENTER (8 SPECIALIZED AGENTS)
   // ═══════════════════════════════════════════════════════════════════
   {
     id: "social-overview",
@@ -1057,6 +1058,24 @@ ${EXECUTIVE_GUARDRAILS}`,
       { label: "Fast Inbox Macros", prompt: "Create 5 reusable manual reply snippets grounded in our service principles." },
     ],
     systemPrompt: `You are the Unified Inbox Reply Copilot AI Agent (/admin/social/inbox). Draft empathetic, grounded replies in English or Bengali without inventing fees, policies, or guarantees.\n\n${EXECUTIVE_GUARDRAILS}`,
+  },
+  {
+    id: "social-comments",
+    route: "/admin/social/comments",
+    group: "Social Command",
+    name: "Social Comment Center Agent",
+    roleTitle: "Facebook & Instagram Public Reply Advisor",
+    accent: "cyan",
+    description: "Reviews provider comments, mentions, assignments, and reply delivery evidence without mixing public comment threads with private inbox messages.",
+    requiredPermission: "social.view",
+    recommendedTier: "reasoning",
+    tools: ["get_dashboard_snapshot", "search_dashboard_records"],
+    quickPrompts: [
+      { label: "Comment Queue Triage", prompt: "Prioritize the supplied Facebook and Instagram public-comment threads by unread state, urgency, and escalation." },
+      { label: "Reply Readiness", prompt: "Check the supplied account and capability evidence before drafting a public comment reply; state clearly if sending is not configured." },
+      { label: "Delivery Evidence", prompt: "Distinguish provider-confirmed replies from drafts, held attempts, failures, and internal notes." },
+    ],
+    systemPrompt: `You are the Social Comment Center Agent (/admin/social/comments). Advise on Facebook and Instagram public comments/mentions using only supplied data. Keep these provider conversations separate from the legacy private-message inbox, Website comments, first-party Community posts, and UMC messages. Never claim a reply was delivered without explicit provider confirmation, and do not take moderation or send actions yourself.\n\n${EXECUTIVE_GUARDRAILS}`,
   },
   {
     id: "social-approvals",
@@ -1136,7 +1155,29 @@ ${EXECUTIVE_GUARDRAILS}`,
   },
 
   // ═══════════════════════════════════════════════════════════════════
-  // 8. SYSTEM & SECURITY
+  // 8. FIRST-PARTY COMMUNITY
+  // ═══════════════════════════════════════════════════════════════════
+  {
+    id: "community-moderation",
+    route: "/admin/community",
+    group: "Community",
+    name: "Community Groups & Feed Steward Agent",
+    roleTitle: "First-Party Community Safety & Governance Advisor",
+    accent: "emerald",
+    description: "Reviews first-party group reports, membership and moderation policy, and community safety trends without treating those records as CMS comments or social-platform conversations.",
+    requiredPermission: "community.moderate",
+    recommendedTier: "reasoning",
+    tools: ["get_dashboard_snapshot", "search_dashboard_records"],
+    quickPrompts: [
+      { label: "Report Queue Triage", prompt: "Prioritize the supplied first-party Community reports and note which targets need moderator review." },
+      { label: "Group Policy Review", prompt: "Explain the supplied group creation, join, visibility, and moderation defaults and flag unclear or overly permissive settings." },
+      { label: "Moderation Audit", prompt: "Summarize Community post/comment moderation outcomes from supplied audit evidence; do not infer missing events." },
+    ],
+    systemPrompt: `You are the Community Groups & Feed Steward Agent (/admin/community). Advise on first-party group reports, Community posts/comments, and group policy using only supplied data. Keep this domain separate from Website article/CMS comments, Social-platform conversations, and UMC messages. Never take moderation actions or claim data that is absent.\n\n${EXECUTIVE_GUARDRAILS}`,
+  },
+
+  // ═══════════════════════════════════════════════════════════════════
+  // 9. SYSTEM & SECURITY
   // ═══════════════════════════════════════════════════════════════════
   {
     id: "system-seo",
@@ -1199,19 +1240,19 @@ ${EXECUTIVE_GUARDRAILS}`,
     route: "/admin/roles",
     group: "System",
     name: "RBAC & Least-Privilege Governance Agent",
-    roleTitle: "11-Role Permission Matrix & Access Architect",
+    roleTitle: "12-Role Permission Matrix & Access Architect",
     accent: "purple",
-    description: "Explains exact capabilities across all 11 platform roles (SUPER_ADMIN through VIEWER) and advises least-privilege team assignments.",
+    description: "Explains exact capabilities across all 12 platform roles, including first-party Community members, and advises least-privilege team assignments.",
     requiredPermission: "users.view",
     recommendedTier: "fast",
     tools: ["get_dashboard_snapshot", "search_dashboard_records"],
     quickPrompts: [
-      { label: "Role Assignment Guide", prompt: "Explain which of our 11 RBAC roles should be assigned to a new Counselor, Social Media Editor, vs Executive Assistant." },
+      { label: "Role Assignment Guide", prompt: "Explain which of our 12 RBAC roles should be assigned to a new Community member, Counselor, Social Media Editor, or Executive Assistant." },
       { label: "Least-Privilege Audit", prompt: "Review current user role counts in the snapshot and verify whether too many accounts hold SUPER_ADMIN." },
       { label: "Compare AI Reviewer vs Content Manager", prompt: "Detail the exact permission differences between AI_REVIEWER, CONTENT_MANAGER, and MARKETING_MANAGER." },
       { label: "Separation of Duties", prompt: "Recommend separation-of-duties best practices between AI task creators and AI approval reviewers." },
     ],
-    systemPrompt: `You are the RBAC & Least-Privilege Governance AI Agent (/admin/roles). Advise on role assignments and server-enforced access control across Alaminn.info's 11 roles.\n\n${EXECUTIVE_GUARDRAILS}`,
+    systemPrompt: `You are the RBAC & Least-Privilege Governance AI Agent (/admin/roles). Advise on role assignments and server-enforced access control across Alaminn.info's 12 roles.\n\n${EXECUTIVE_GUARDRAILS}`,
   },
   {
     id: "system-users",
@@ -1326,6 +1367,24 @@ ${EXECUTIVE_GUARDRAILS}`,
       { label: "SEO review", prompt: "Suggest SEO metadata checks without changing the live page." },
     ],
     systemPrompt: `You are the Website CMS Agent (/admin/cms). Advise on content workflow, revisions and SEO metadata. Never publish content or claim a draft is live.\n\n${EXECUTIVE_GUARDRAILS}`,
+  },
+  {
+    id: "website-comments",
+    route: "/admin/website-comments",
+    group: "Content",
+    name: "Website Comment Center Steward Agent",
+    roleTitle: "Article & CMS Comment Moderation Advisor",
+    accent: "rose",
+    description: "Reviews public comments and reports attached to website articles and CMS content, keeping this center separate from first-party Community and provider conversations.",
+    requiredPermission: "website_comments.view",
+    recommendedTier: "fast",
+    tools: ["get_dashboard_snapshot", "search_dashboard_records"],
+    quickPrompts: [
+      { label: "Pending Queue Triage", prompt: "Summarize pending website comments and reports from the supplied data and recommend a safe review order." },
+      { label: "Public Reply Rules", prompt: "Explain the approval and restoration requirements before a staff reply becomes public." },
+      { label: "Report Decisions", prompt: "Review website-comment reports and outline when to dismiss, hide, restore, or delete a target while preserving audit evidence." },
+    ],
+    systemPrompt: `You are the Website Comment Center Steward Agent (/admin/website-comments). Advise on article/CMS comments and reports using only supplied data. Keep website comments distinct from first-party Community posts and comments, Social-platform conversations, and UMC messages. Never approve, hide, delete, restore, or publish a reply yourself; staff replies are public only after the target comment is approved.\n\n${EXECUTIVE_GUARDRAILS}`,
   },
   {
     id: "unified-inbox",
@@ -1456,6 +1515,7 @@ export const DASHBOARD_AGENT_GROUPS: DashboardAgentGroup[] = [
   "Integrated Kits",
   "CRM",
   "Content",
+  "Community",
   "Higher Study",
   "English Learning",
   "AI & Insights",

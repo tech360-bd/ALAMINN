@@ -1,3 +1,5 @@
+> **ARCHIVED — DO NOT EXECUTE.** This historical document may contain stale commands, hosts, paths, versions, credential examples, and environment assumptions. It is not a current runbook or evidence of live state.
+
 # Alaminn.info — Cloud / VPS Deployment Guide
 
 This is the **RECOMMENDED** deployment path for the Alaminn.info platform (Next.js 16
@@ -93,7 +95,7 @@ and run `prisma db push` (or `prisma migrate deploy`) against the new database.
    - Project Settings → Environment Variables
    - Add every key from `.env.example` (see section 6 below)
    - The `DATABASE_URL` must now point at your Postgres instance, e.g.:
-     `postgresql://user:pass@ep-xxx.us-east-2.aws.neon.tech/alaminn?sslmode=require`
+     `postgresql://<REDACTED-CREDENTIALS>@ep-xxx.us-east-2.aws.neon.tech/alaminn?sslmode=require`
    - Generate `AUTH_SECRET` locally with `openssl rand -base64 32` and paste it in
 
 4. **Switch the Prisma datasource to `postgresql`**
@@ -163,7 +165,7 @@ persistent volume setup is non-trivial.
      --add-volume name=sqlite-data,type=cloud-source-repositories \
      --add-volume-mount volume=sqlite-data,mount-path=/app/db \
      --set-env-vars "NODE_ENV=production,NEXT_PUBLIC_SITE_URL=https://alaminn.info" \
-     --set-secrets "AUTH_SECRET=auth-secret:latest,DATABASE_URL=db-url:latest"
+     --set-secrets "AUTH_SECRET=<REDACTED-HISTORICAL-VALUE>,DATABASE_URL=db-url:latest"
    ```
    (For a real persistent volume you would use `--add-volume name=sqlite-data,
    source=...` backed by Filestore. See GCP docs for the exact `--add-volume`

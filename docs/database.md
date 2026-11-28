@@ -873,22 +873,21 @@ differ (i.e., the schema was migrated), the cached Prisma client is
 disconnected and a new one is created. **Bump this constant after every
 schema migration** so dev servers pick up the new client.
 
-### 12.2 Pushing schema changes
+### 12.2 Schema changes — review required
 
-This project uses `prisma db push` (not `prisma migrate dev`) for both dev
-and prod. This is intentional for a single-host SQLite deployment —
-migrations add complexity without benefit when there's only one DB instance.
+Earlier revisions recommended `prisma db push` against a live single-host
+SQLite database. That advice is withdrawn: this repository now has
+provider-specific migration histories, and neither the active deployment
+provider nor its migration state has been verified. Do not use old commands
+or this historical schema document to mutate an existing database.
 
-```bash
-bun run db:push        # Apply schema changes to the live DB
-bun run db:generate    # Regenerate the Prisma client
-```
-
-After schema changes:
-
-1. Bump `SCHEMA_VERSION` in `src/lib/db.ts`.
-2. Run `bun run db:push && bun run db:generate`.
-3. Restart the server.
+Schema changes require review of the exact provider-specific migration SQL,
+compatibility and data-loss effects, an isolated representative rehearsal,
+verification of the real target and migration ledger, and explicit owner/DBA
+approval with a tested recovery plan. `db push`, reset, and seed are not
+production troubleshooting shortcuts. See [`PHASE-5-DATABASE.md`](./PHASE-5-DATABASE.md)
+for repository-level findings and the boundary of disposable checks; it does
+not establish live state or authorize an operation.
 
 ### 12.3 SQLite quirks
 

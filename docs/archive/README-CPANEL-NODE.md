@@ -1,3 +1,5 @@
+> **ARCHIVED — DO NOT EXECUTE.** This historical document may contain stale commands, hosts, paths, versions, credential examples, and environment assumptions. It is not a current runbook or evidence of live state.
+
 # cPanel Node.js Deployment Guide (alaminn.info)
 
 This is an honest guide for deploying the alaminn.info Next.js 16 standalone
@@ -200,7 +202,7 @@ Alternative (MySQL via cPanel's "MySQL Databases" wizard):
 1. Create a database and user in cPanel, grant the user ALL PRIVILEGES.
 2. Change `prisma/schema.prisma` datasource `provider` from `"sqlite"` to
    `"mysql"`.
-3. Set `DATABASE_URL=mysql://USER:PASS@localhost:3306/alaminn` (URL-encode
+3. Set `DATABASE_URL=mysql://<REDACTED-CREDENTIALS>@localhost:3306/alaminn` (URL-encode
    any special characters in the password).
 4. `npx prisma generate && npx prisma db push`.
 

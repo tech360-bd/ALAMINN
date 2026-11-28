@@ -1,3 +1,5 @@
+> **ARCHIVED — DO NOT EXECUTE.** This historical document may contain stale commands, hosts, paths, versions, credential examples, and environment assumptions. It is not a current runbook or evidence of live state.
+
 # ALAMINN.INFO — Final Audit, Development & Deployment Report
 
 **Prepared by:** Lead Software Architect / Full-stack Developer / Security Engineer (autonomous agent)
@@ -308,7 +310,7 @@ No `.github/workflows/` directory exists. No CI/CD workflow is defined.
 | D-2 | Configure the remote locally: `git remote add origin git@github.com:<you>/alaminn.info.git` | You |
 | D-3 | Commit the verified build state and push to `main`: `git add -A && git commit -m "Verified production build: 221 routes, 234 tests, 22/22 security tests" && git push -u origin main` | You |
 | D-4 | Author a `.github/workflows/ci.yml` (lint + typecheck + test + build on every push/PR) and `.github/workflows/deploy.yml` (deploy on push to `main`, after server SSH secrets are added to GitHub Actions secrets) | You or I (in a follow-up session with explicit GitHub credentials) |
-| D-5 | Add GitHub Actions secrets: `SSH_PRIVATE_KEY`, `SSH_HOST`, `SSH_USER`, `DEPLOY_PATH`, `AUTH_SECRET`, `DATABASE_URL` (production MariaDB) | You |
+| D-5 | Add GitHub Actions secrets: <REDACTED-HISTORICAL-VALUE>, `SSH_HOST`, `SSH_USER`, `DEPLOY_PATH`, `AUTH_SECRET`, `DATABASE_URL` (production MariaDB) | You |
 
 ---
 

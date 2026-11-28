@@ -6,6 +6,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
+import { WebsiteComments } from "@/components/community/website-comments";
 
 export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ slug: string }> };
@@ -51,6 +52,7 @@ export default async function PublishedContentPage({ params }: Props) {
           </div>
         )}
       </article>
+      <WebsiteComments contentType="cms" slug={entry.slug} />
     </main>
   );
 }

@@ -71,6 +71,50 @@ describe("robots.txt gate — restrictions are never bypassed (§2, §5)", () =>
     expect(decideByRules("/courses/x", rules).allowed).toBe(true); // longer allow rule wins inside the group
     expect(decideByRules("/public/page", rules).allowed).toBe(true);
   });
+  it("combines every matching exact-agent group and separates agent groups after directives", () => {
+    const { rules, delayMs } = parseRobots([
+      "User-agent: *",
+      "Disallow: /wildcard/",
+      "User-agent: ALO-Education-Intelligence",
+      "Disallow: /private/",
+      "User-agent: ALO-Education-Intelligence",
+      "Allow: /private/public/",
+      "Crawl-delay: 3",
+      "User-agent: AnotherBot",
+      "Disallow: /",
+    ].join("\n"));
+
+    expect(rules).toHaveLength(2);
+    expect(decideByRules("/private/secret", rules).allowed).toBe(false);
+    expect(decideByRules("/private/public/page", rules).allowed).toBe(true);
+    expect(decideByRules("/wildcard/page", rules).allowed).toBe(true);
+    expect(delayMs).toBe(3000);
+
+    const afterDelay = parseRobots([
+      "User-agent: ALO-Education-Intelligence",
+      "Crawl-delay: 2",
+      "User-agent: AnotherBot",
+      "Disallow: /",
+    ].join("\n"));
+    expect(afterDelay.rules).toHaveLength(0);
+    expect(afterDelay.delayMs).toBe(2000);
+  });
+  it("supports wildcard and end-of-URL rules, escapes regex characters, and prefers Allow on ties", () => {
+    const rules = [
+      { path: "/private/", allow: false },
+      { path: "/private/*/preview$", allow: true },
+      { path: "/assets/v1.0$", allow: false },
+      { path: "/same", allow: false },
+      { path: "/same", allow: true },
+    ];
+    expect(decideByRules("/private/files/preview", rules).allowed).toBe(true);
+    expect(decideByRules("/private/files/preview/extra", rules).allowed).toBe(false);
+    expect(decideByRules("/private/files/preview?download=1", rules).allowed).toBe(false);
+    expect(decideByRules("/assets/v1.0", rules).allowed).toBe(false);
+    expect(decideByRules("/assets/v1x0", rules).matched).toBe(false);
+    expect(decideByRules("/assets/v1.0/extra", rules).allowed).toBe(true);
+    expect(decideByRules("/same", rules).allowed).toBe(true);
+  });
   it("falls back to the `*` group when no exact agent group exists", () => {
     const { rules } = parseRobots("User-agent: *\nDisallow: /admin/\n");
     expect(rules).toHaveLength(1);
@@ -117,6 +161,12 @@ describe("robots.txt gate — restrictions are never bypassed (§2, §5)", () =>
     const decision = await canFetch("https://example.org/page", fetchImpl);
     expect(decision.allowed).toBe(true);
     expect(decision.certainty).toBe("known");
+  });
+  it("default robots fetch fails closed for an IP-literal private source", async () => {
+    clearRobotsCache();
+    const decision = await canFetch("https://127.0.0.1/private");
+    expect(decision.allowed).toBe(false);
+    expect(decision.certainty).toBe("unknown");
   });
 });
 
