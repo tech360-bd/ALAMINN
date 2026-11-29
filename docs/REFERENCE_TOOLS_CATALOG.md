@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Status | Reference catalog (v2 — wave 2 added) |
-| Created | 2026-11-28 (v1); wave 2 same day |
-| Source | Operator-provided URL batches: 16 (v1) + 21 entries (v2), all verified individually |
+| Status | Reference catalog (v3 — wave 3 added) |
+| Created | 2026-11-28 (v1); wave 2 same day; wave 3 2026-11-29 |
+| Source | Operator-provided URL batches: 16 (v1) + 21 entries (v2) + 3 entries (v3), all verified individually |
 | Scope | External open-source projects, platforms and services that ALO agents and engineering treat as reference knowledge |
 | Rules | Reference only — no competitor content is copied; every ALO-side implementation stays original. Facts marked `unknown` stay unknown. Nothing here is auto-integrated; the compliance notes in Part 6 apply before any adoption. |
 
@@ -134,6 +134,8 @@ Operational consequence: upstream metadata above is refreshed when a stack upgra
 | CRM / admin surfaces (PR #105) | Directus, NocoBase | Deployed as admin/data-platform options in the AI-OS stack |
 | Admissions & enrollment documents | SignuDoc | Candidate self-hosted e-signature evaluation |
 | Staff & student chat (wave 2) | Rocket.Chat (deployed), MirrorFly (commercial alt) | Chat implemented free in the AI-OS stack; MirrorFly documented as the commercial one-time-license alternative |
+| Human-like AI agent (wave 3) | EricTechPro/jarvis (reference), topic `jarvis-ai` | Desktop computer-use + voice agent pattern; ALO build plan in `docs/AI_AGENT_HUMAN_LIKE_BUILD_PLAN.md` uses deployed AI-OS services, jarvis is standalone-tool reference only (AGPL) |
+| Real-time collaborative editing (wave 3) | sahilatahar/Code-Sync | MIT room-based realtime co-editing pattern (socket.io); candidate pattern source for human+agent co-editing surfaces |
 | AI call center / telephony (wave 2, future module) | rasonyang stack, call-gpt, amulchapla, 10x-Tool-Calls | Open-source voice-agent and SIP/FreeSWITCH building blocks; reference patterns, not deployed (needs SIP trunk + telephony ops) |
 | Deployment alternatives (wave 2) | CapRover, Dokku | Host-level PaaS for one-click app deployment; Dokku already referenced in `deploy/ai-os/README.md` §7 |
 | Frontend builders (wave 2) | GrapesJS | Open-source drag-and-drop page-builder library; candidate for ALO visual editing surfaces |
@@ -157,6 +159,7 @@ Operational consequence: upstream metadata above is refreshed when a stack upgra
 ## Part 7 — Verification record
 
 - GitHub metadata (stars, license, language, descriptions, dates): GitHub REST API, fetched 2026-11-28 (v1) and 2026-11-28 (wave 2: 17 repos + rasonyang profile listing + `topic:jarvis-ai` search, top 15).
+- Wave 3 metadata: GitHub REST API fetched 2026-11-29 — `EricTechPro/jarvis` and `sahilatahar/Code-Sync` (full repo objects incl. license + topics), plus `topic:jarvis-ai stars:>50` search (22 matches, top 10 recorded). Live-page fetches for these three URLs timed out (HTTP 408) this pass; all wave-3 facts come from the API objects, and unknowns stay unknown.
 - `monid.ai/tools`, `floppydata.com/cloud-browser/`, `github.com/YouBTech01`: live pages fetched 2026-11-28.
 - `postman.com`: fetch limit reached this pass; entry is general knowledge, marked unknown where specific (tiers, current features). Re-verify before procurement.
 - Wave 2 live pages: `mirrorfly.com/self-hosted-chat-solution.php`, `outstand.so`, `jarvis.institute` fetched 2026-11-28.
@@ -245,3 +248,40 @@ The operator collected several AI-call projects. Assessment: `rasonyang/ai-nativ
 - **InfiniteTalk** (Apache-2.0): audio-driven talking-video generation — relevant to ALO content/avatar ambitions; GPU-heavy, not a near-term deploy.
 - **OpenMausBot** (Apache-2.0, 28,507★), **lastbook** (MIT), **DistinctZA/patina** (MIT, 8★ — watchlist): recorded for completeness; no integration value identified this pass.
 - **outstand.so**: commercial unified social-posting API (12 platforms, MCP integration for AI agents; free tier 3,000 posts/mo). Relevant only if ALO adds social publishing — then it competes with free self-hosted alternatives and stays spend-controlled.
+
+---
+
+## Part 9 — Wave 3: operator URL batch (verified 2026-11-29)
+
+The operator supplied three URLs with the instruction "build an AI agent for me and work like full human": a desktop JARVIS-style computer-use agent, a real-time collaborative code editor, and the `jarvis-ai` topic page (already covered in Part 8.2 — refreshed below). All GitHub facts below come from the GitHub REST API fetched 2026-11-29; live page fetches timed out (HTTP 408) and are recorded as such. The build answer itself is documented separately in `docs/AI_AGENT_HUMAN_LIKE_BUILD_PLAN.md`.
+
+### 9.1 Snapshot table
+
+| # | Entry | Category | Language | License | Stars | Status in ALO |
+|---|---|---|---|---|---|---|
+| X1 | EricTechPro/jarvis | Desktop voice + computer-use AI agent | JavaScript | AGPL-3.0 | 160 | Reference — standalone tool only (AGPL copyleft, no code embedding); pattern source for the ALO agent build plan |
+| X2 | sahilatahar/Code-Sync | Real-time collaborative code editor | TypeScript | MIT | 335 | Reference — MIT-clean; pattern source for room-based co-editing (socket.io) if ALO adds human+agent co-editing |
+| X3 | github.com/topics/jarvis-ai | Discovery topic (22 repos with >50 stars as of 2026-11-29) | Mixed | Mixed (see Part 8.2) | up to 1,512 per repo | Reference — covered by Part 8.2; numbers drift, snapshot recorded |
+
+### 9.2 EricTechPro/jarvis — desktop JARVIS-style computer-use agent
+
+- **Repo metadata**: created 2026-11-22, pushed 2026-11-29 (actively developed; the operator linked it one week after creation). 160 stars, 55 forks, 14 open issues. Topics: `ai-assistant`, `computer-use`, `desktop-app`, `local-llm`, `second-brain`, `tauri`, `voice-assistant`. License: **AGPL-3.0**.
+- **What it is** (upstream description, quoted verbatim): "Talk to your computer like Jarvis. It sees your screen, points, draws, clicks and calls tools, all grounded in your second brain." A Tauri desktop application: voice conversation + screen perception + mouse/keyboard computer actions + tool calls, with a local-first LLM orientation and a personal knowledge base ("second brain").
+- **ALO relevance**: this is the closest upstream match to the operator's request "build an AI agent that works like a full human": it demonstrates the full perceive-reason-act loop on a real computer. It is the primary pattern reference for the ALO agent build plan (voice loop, tool-calling, memory grounding, computer-use safety gates).
+- **Guardrails — license is the hard constraint**: AGPL-3.0 is strong copyleft. ALO must **not** copy or embed its code into ALO's proprietary/server codebase. Permitted uses: (a) install and use the app standalone on operator machines; (b) study its architecture and reproduce patterns originally in ALO code. Server-side computer-use for ALO (headless, audited) must be built on ALO's own Playwright/MCP tooling, not on jarvis code.
+- **Maturity caution**: one-week-old project, small community; treat as inspiration, not as a dependency. Dependencies, model requirements and resource footprint: unknown (README not fetched this pass — live fetch timed out).
+
+### 9.3 sahilatahar/Code-Sync — real-time collaborative code editor
+
+- **Repo metadata**: TypeScript, MIT, 335 stars, 265 forks, live demo deployed at `code-sync-live.vercel.app`; last push 2026-06-17 (five months stale but stable). Topics: `realtime-collaboration`, `socket-io`, `mern-project`, `reactjs`, `tailwindcss`, `code-editor`.
+- **What it is** (upstream description): "A real-time collaborative code editor featuring unique room generation, syntax highlighting, and auto-suggestions. Users can seamlessly edit, save, and download files while communicating through group chat."
+- **ALO relevance**: the room-generation + socket.io sync + group-chat pattern is the natural starting point for any ALO surface where a human and an agent co-edit the same document/code in real time (e.g., agent drafts an admissions email or code fix, human edits alongside it). MIT license permits pattern reuse and even direct forking with attribution.
+- **Guardrails**: reference for patterns; if adopted, self-host it — the demo runs on Vercel, which is not ALO's hosting path. Staleness note: verify dependency health (socket.io versions) before any embed.
+
+### 9.4 github.com/topics/jarvis-ai — topic refresh
+
+Part 8.2 (wave 2) already cataloged this topic with its top-15 repositories. Refresh 2026-11-29: a `topic:jarvis-ai stars:>50` search returns **22 repositories**; the leader is still `GauravSingh9356/J.A.R.V.I.S` (Python, now 1,512★, MIT), followed by `kishanrajput23/Jarvis-Desktop-Voice-Assistant` (1,102★) and `blogminhquy/javis-os` (960★, MCP/agent-orchestration topics — notable as the orchestration-oriented outlier among mostly hobby voice assistants). Licensing distribution remains overwhelmingly MIT with isolated AGPL/NOASSERTION cases, consistent with the Part 8.2 analysis. Star counts are point-in-time snapshots.
+
+### 9.5 The operator's instruction: "build an AI agent for me and work like full human"
+
+Confirmed — feasible with free/self-hosted components, and now planned concretely in **`docs/AI_AGENT_HUMAN_LIKE_BUILD_PLAN.md`** (same branch as this catalog update). Summary: the conversational brain, memory, tool calling, durable task execution and chat surfaces already exist as deployed AI-OS services (LibreChat, LiteLLM, Activepieces, Temporal, Rocket.Chat); what remains is the voice loop, the grounded memory ("second brain") wiring, audited computer/browser actions, and the human-approval gates — all buildable from free components. "Like a full human" is honestly bounded: the agent can perceive, remember, converse, act on tools and execute durable tasks; it does not possess understanding or accountability of a human, and ALO's own Phase-1 design keeps the model proposing while the core validates and executes (rule: "the model proposes; the core validates and executes").
