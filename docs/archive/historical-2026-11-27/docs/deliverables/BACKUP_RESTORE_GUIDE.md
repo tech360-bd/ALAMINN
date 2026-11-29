@@ -205,13 +205,13 @@ curl -s https://alaminn.info/api/health | python3 -m json.tool
 # Expect: {"status":"ok",...}
 
 # 2. Verify a known record is back
-mysql -u aloeduca_alamin_crm -p'ALO2026a' aloeduca_alamin_crm -e "
+mysql -u aloeduca_alamin_crm -p'<DB_PASSWORD>' aloeduca_alamin_crm -e "
   SELECT email, role FROM User WHERE email='admin@alaminn.info';
 "
 # Expect: admin@alaminn.info / SUPER_ADMIN
 
 # 3. Spot-check Higher Study data
-mysql -u aloeduca_alamin_crm -p'ALO2026a' aloeduca_alamin_crm -e "
+mysql -u aloeduca_alamin_crm -p'<DB_PASSWORD>' aloeduca_alamin_crm -e "
   SELECT slug, officialName FROM HigherStudyUniversity LIMIT 5;
 "
 

@@ -40,7 +40,7 @@
    - Click **Next Step**.
 4. **Step 2 of 3 — Create User**:
    - **Username**: `alamin_crm` (cPanel prefixes to `aloeduca_alamin_crm`).
-   - **Password**: `ALO2026a` (or use the Password Generator for a stronger one — recommended).
+   - **Password**: `<DB_PASSWORD>` (or use the Password Generator for a stronger one — recommended).
    - **Password Generator**: tick "I have copied this password in a safe place" → click **Use Password**.
    - Click **Create User**.
 5. **Step 3 of 3 — Privileges**:
@@ -51,7 +51,7 @@
 ### Verify character set & collation
 
 ```bash
-mysql -u aloeduca_alamin_crm -p'ALO2026a' -e "
+mysql -u aloeduca_alamin_crm -p'<DB_PASSWORD>' -e "
   SELECT DEFAULT_CHARACTER_SET_NAME, DEFAULT_COLLATION_NAME
   FROM information_schema.SCHEMATA
   WHERE SCHEMA_NAME='aloeduca_alamin_crm';
@@ -69,7 +69,7 @@ Expected output:
 
 If the collation is `utf8mb4_general_ci` (the MySQL 8 default), fix it:
 ```bash
-mysql -u aloeduca_alamin_crm -p'ALO2026a' -e "
+mysql -u aloeduca_alamin_crm -p'<DB_PASSWORD>' -e "
   ALTER DATABASE aloeduca_alamin_crm
   CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 "
@@ -172,7 +172,7 @@ Expected output (fresh database):
 ### Verify the table count
 
 ```bash
-mysql -u aloeduca_alamin_crm -p'ALO2026a' aloeduca_alamin_crm -e "SHOW TABLES;" | wc -l
+mysql -u aloeduca_alamin_crm -p'<DB_PASSWORD>' aloeduca_alamin_crm -e "SHOW TABLES;" | wc -l
 ```
 
 Expected: **56** (55 model tables + 1 header row from `mysql -e`).
@@ -279,7 +279,7 @@ npx prisma migrate reset
 Alternative (without migrate):
 ```bash
 # Drop and recreate the database
-mysql -u aloeduca_alamin_crm -p'ALO2026a' -e "DROP DATABASE aloeduca_alamin_crm; CREATE DATABASE aloeduca_alamin_crm CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+mysql -u aloeduca_alamin_crm -p'<DB_PASSWORD>' -e "DROP DATABASE aloeduca_alamin_crm; CREATE DATABASE aloeduca_alamin_crm CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
 
 # Re-push schema
 npx prisma db push
@@ -448,7 +448,7 @@ The full schema is in `prisma/schema.prisma` (1,281 lines). Below is the high-le
 **Fix**:
 ```bash
 mysql -u aloeduca_alamin_crm -p -e "
-  ALTER USER 'aloeduca_alamin_crm'@'localhost' IDENTIFIED WITH mysql_native_password BY 'ALO2026a';
+  ALTER USER 'aloeduca_alamin_crm'@'localhost' IDENTIFIED WITH mysql_native_password BY '<DB_PASSWORD>';
   FLUSH PRIVILEGES;
 "
 ```

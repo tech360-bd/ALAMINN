@@ -671,7 +671,7 @@ npm run db:backup
 **Action:**
 1. cPanel → **MySQL Databases**
 2. **Create New Database**: `aloeduca_alamin_crm` → Click "Create Database"
-3. **Add New User**: username `aloeduca_alamin_crm`, password `ALO2026a` → Click "Create User"
+3. **Add New User**: username `aloeduca_alamin_crm`, password `<DB_PASSWORD>` → Click "Create User"
 4. **Add User to Database**: select both → Click "Add"
 5. **Privileges**: check **ALL PRIVILEGES** → Click "Make Changes"
 

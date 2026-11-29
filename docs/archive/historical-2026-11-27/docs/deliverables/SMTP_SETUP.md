@@ -366,7 +366,7 @@ When `RESEND_API_KEY` is set, the email transport switches to Resend's API autom
 1. The email sent but landed in spam. Check the recipient's spam folder.
 2. The recipient's email address was wrong (typo). Check the `Notification` table for the attempted send:
    ```bash
-   mysql -u aloeduca_alamin_crm -p'ALO2026a' aloeduca_alamin_crm -e "
+   mysql -u aloeduca_alamin_crm -p'<DB_PASSWORD>' aloeduca_alamin_crm -e "
      SELECT id, type, message, createdAt FROM Notification
      ORDER BY createdAt DESC LIMIT 5;
    "

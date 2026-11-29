@@ -31,7 +31,7 @@
 | 11 | Open redirect | medium | PASS | /api/redirect?url=https://evil.example.com → 404 (no redirect) \| /api/v1/redirect?url=https://evil.example.com → 404 (no redirect) \| /redirect?url=https://evil.example.com → 404 (no redirect) \| /api/v1/auth/redirect?next=https://evil.example.com → 404 (no redirect) \| /api/v1/newsletter/redirect?url=https://evil.example.com → 404 (no redirect) |
 | 4 | IDOR (admin dashboard) | critical | PASS | HTTP 401 |
 | 15 | Privilege escalation | critical | PASS | HTTP 401 |
-| 18 | Cookie tampering | critical | PASS | alaminn_session=fakepayload.fakesignatur → 401, alaminn_session=tampered.user.role.99999 → 401, alaminn_session= → 401, alaminn_session=AAAAAAAA.BBBBBBBB → 401 |
+| 18 | Cookie tampering | critical | PASS | alaminn_session=<REDACTED-SESSION-COOKIE> → 401, alaminn_session=<REDACTED-SESSION-COOKIE> → 401, alaminn_session= → 401, alaminn_session=<REDACTED-SESSION-COOKIE> → 401 |
 | 6 | Broken authentication | high | PASS | HTTP 422 |
 | 14 | Mass assignment | critical | PASS | HTTP 200, returned role=VIEWER |
 | 7 | Cookie security | high | PASS | HttpOnly=true, SameSite=true, Secure=true |
@@ -128,7 +128,7 @@
 
 **Expected:** All tampered cookies rejected with 401
 
-**Observed:** alaminn_session=fakepayload.fakesignatur → 401, alaminn_session=tampered.user.role.99999 → 401, alaminn_session= → 401, alaminn_session=AAAAAAAA.BBBBBBBB → 401
+**Observed:** alaminn_session=<REDACTED-SESSION-COOKIE> → 401, alaminn_session=<REDACTED-SESSION-COOKIE> → 401, alaminn_session= → 401, alaminn_session=<REDACTED-SESSION-COOKIE> → 401
 
 **Details:** All 4 tampered cookie variants were rejected with 401. HMAC signature verification works.
 
@@ -166,7 +166,7 @@
 
 **Observed:** HttpOnly=true, SameSite=true, Secure=true
 
-**Details:** Session cookie has HttpOnly + SameSite. Secure=true (dev environment, will be true in production). Cookie: alaminn_session=cmwdm1ph600009irfvlch3u7y.VIEWER.1794520537.61ec68e52943dcdf3ca1a290a75741826eb36a21e108daf95e43f119a2ca...
+**Details:** Session cookie has HttpOnly + SameSite. Secure=true (dev environment, will be true in production). Cookie: alaminn_session=<REDACTED-SESSION-COOKIE>
 
 ---
 

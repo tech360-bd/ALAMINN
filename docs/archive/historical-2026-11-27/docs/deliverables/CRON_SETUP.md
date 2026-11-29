@@ -218,7 +218,7 @@ grep -i cron ~/logs/alaminn.log | tail -20
 
 Most cron jobs write audit rows:
 ```bash
-mysql -u aloeduca_alamin_crm -p'ALO2026a' aloeduca_alamin_crm -e "
+mysql -u aloeduca_alamin_crm -p'<DB_PASSWORD>' aloeduca_alamin_crm -e "
   SELECT action, COUNT(*), MAX(createdAt) as last_run
   FROM AuditLog
   WHERE action LIKE 'cron.%'
@@ -232,7 +232,7 @@ Expected: each cron endpoint appears with a recent `last_run` timestamp.
 ### Health monitor writes SystemHealth
 
 ```bash
-mysql -u aloeduca_alamin_crm -p'ALO2026a' aloeduca_alamin_crm -e "
+mysql -u aloeduca_alamin_crm -p'<DB_PASSWORD>' aloeduca_alamin_crm -e "
   SELECT component, status, message, checkedAt
   FROM SystemHealth
   ORDER BY checkedAt DESC

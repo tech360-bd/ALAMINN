@@ -4983,7 +4983,7 @@ Stage Summary:
 ---
 Task ID: CPANEL-001
 Agent: Z.ai Code (main orchestrator)
-Task: Create a cPanel-specific deployment package configured for user's exact MySQL 8 database (aloeduca_alamin_crm, user aloeduca_alamin_crm, password ALO2026a, localhost:3306, utf8mb4_unicode_ci), with .env stored OUTSIDE public_html at /home/aloeduca/alaminn.info. User said: "i need file for cpanle with Database Type: MySQL 8..."
+Task: Create a cPanel-specific deployment package configured for user's exact MySQL 8 database (aloeduca_alamin_crm, user aloeduca_alamin_crm, password <DB_PASSWORD>, localhost:3306, utf8mb4_unicode_ci), with .env stored OUTSIDE public_html at /home/aloeduca/alaminn.info. User said: "i need file for cpanle with Database Type: MySQL 8..."
 
 Work Log:
 - Read existing server.js (cPanel entry point forwarding to .next/standalone/server.js), next.config.ts (output: "standalone"), prisma/schema.prisma (SQLite default), prisma/schema.mysql.prisma (MySQL provider with @db.* column types), scripts/deploy-cyberpanel.sh (existing CyberPanel deploy script as reference).
@@ -5011,7 +5011,7 @@ Stage Summary:
   • /home/z/my-project/deploy/cpanel/setup-cpanel.sh — 9.5 KB, 10-step idempotent Terminal setup script.
   • /home/z/my-project/deploy/cpanel/redeploy.sh — 3.7 KB, update script with flags.
   • /home/z/my-project/server.js — updated to load .env from app root (minimal inline parser, no dotenv dependency) so secrets stay outside public_html.
-- User's exact DB spec honored: MySQL 8.0.37, localhost:3306, aloeduca_alamin_crm (db + user), ALO2026a (password), utf8mb4/utf8mb4_unicode_ci. All encoded in .env.production as both individual DB_* fields AND the composed DATABASE_URL Prisma connection string.
+- User's exact DB spec honored: MySQL 8.0.37, localhost:3306, aloeduca_alamin_crm (db + user), <DB_PASSWORD> (password), utf8mb4/utf8mb4_unicode_ci. All encoded in .env.production as both individual DB_* fields AND the composed DATABASE_URL Prisma connection string.
 - Security model: .env at /home/aloeduca/alaminn.info/.env (outside public_html, chmod 600), loaded by server.js at startup, never web-accessible. server.js parser doesn't override already-set env vars (cPanel UI environment variables take precedence).
 - cPanel Node.js App config documented: Application root=alaminn.info, startup file=server.js, Node 20.x, Production mode. Passenger runs server.js which loads .env then requires .next/standalone/server.js.
 - Two ZIPs now available: alaminn-info-project.zip (VPS/systemd, SQLite dev schema) and alaminn-info-cpanel.zip (cPanel/Passenger, MySQL schema active, .env pre-filled).
