@@ -28,17 +28,20 @@ Exact commands/results and limitations are indexed in `TEST-EVIDENCE-INDEX.md`. 
 - `npm run test:disposable` — rerun after inquiry body-limit and security-probe isolation edits; exited 0 and the disposable security harness reported 22/22. This is not production-security acceptance.
 - Both Prisma schemas validated, SQLite Prisma Client generated, and SQLite migration replay passed during follow-up preparation for fresh, restored-copy, legacy-chat, knowledge, and workflow-queue cases.
 - `npm run typecheck`, targeted ESLint for the bounded-body/API-gateway sources and regression tests with `--no-ignore --max-warnings=0`, and `git diff --check` passed.
-- A prior production `npm run build` completed using a disposable SQLite fixture and local test secrets only. It predates the latest body-reader/API-gateway edits; no current production build was run. The existing custom Cache-Control warning remains.
-- Prior standalone local production-build smoke checks returned HTTP 200 for selected public pages, 401 for an anonymous admin dashboard request, and 503 for the cron endpoint without a configured cron secret. These checks predate the latest body-reader/API-gateway edits, were direct HTTP only, and are not browser/E2E, deployment, or production acceptance.
+- A prior local production `npm run build` and direct HTTP smoke used disposable SQLite/test secrets and predate the latest body-reader/API-gateway edits; those historical local results are not current-build or browser acceptance.
 
-No provider credentials were inspected and no live provider generation/health request was made. No MySQL/MariaDB migration engine replay was run. No cron schedule, staging, production, backup/restore, or release acceptance was verified. Schema validation is not migration application; SQLite replay is not MySQL proof; mocked providers are not live evidence.
+## GitHub Actions evidence for PR #112
+
+For code commit `84329a00d631ca938d94a2843d6e8e1426379017`, all PR checks passed: Typecheck/Lint/Test/Security/Build (including production build and standalone HTTP smoke), container build/runtime readiness, the MariaDB migration/persistence job, JavaScript/TypeScript analysis, CodeQL, dependency review, gitleaks, and production npm audit. The MariaDB job used a disposable MariaDB 11.4 service for history upgrade, fresh replay, schema parity, persistence, and synthetic backup/restore checks. This is CI fixture evidence, not an applied migration, real backup rehearsal, or deployment verification.
+
+No provider credentials were inspected and no live provider generation/health request was made. No cron schedule, staging, production, shared/live database, external backup/restore, or release operation was performed. CI schema/migration results do not identify the deployed database/provider or prove browser/device acceptance; mocked providers are not live evidence.
 
 ## Known incomplete work
 
 - Full cross-channel/Digital Twin identity, task orchestration, capability lifecycle, authenticated Agent realtime/event replay, and Control Center acceptance.
 - General-purpose queue/agent task model, multi-step orchestration, and exact-action approval-bound execution. The current queue only covers the existing AI workflow draft paths.
 - Knowledge source provenance/citations beyond user-supplied labels, tenant-wide sharing, export, retention/expiry, correction/version history, and deletion policy acceptance.
-- Live provider/data-retention review, live MySQL/MariaDB migration replay, browser/E2E role matrix, deployment cron scheduling, staging/production, and backup/restore acceptance.
+- Live provider/data-retention review, deployed database/schema verification and Agent queue runtime on MySQL/MariaDB, browser/E2E role matrix, deployment cron scheduling, staging/production, and production backup/restore acceptance.
 - External dependency/license approval; no external source or provider integration was copied into the application.
 
 ## Evidence boundary

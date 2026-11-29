@@ -1,6 +1,6 @@
 # Agent data and migration map
 
-**Status:** additive Agent schemas/migrations exist in the repository and were tested only on disposable SQLite. They have not been applied to any shared/live database. No live database, migration history, backup, or deployment was accessed. Existing IDs, relationships, and history must remain unchanged.
+**Status:** additive Agent schemas/migrations exist in the repository; SQLite replay passed locally, and PR #112 CI passed its disposable MariaDB 11.4 migration/persistence fixture. No migration has been applied to any shared/live database. No live database, deployed migration history, externally supplied backup, or deployment was accessed. Existing IDs, relationships, and history must remain unchanged.
 
 ## Existing records and ownership boundaries
 
@@ -44,8 +44,8 @@ The queue uses an existing `AiTask` as business record and a separate job row fo
 - Both provider schemas declare the new models/scalar fields, indexes, relations and delete actions using provider-appropriate types.
 - Only additive tables, nullable links, defaults, indexes and foreign keys are included in these Agent batches. No `DROP`, `TRUNCATE`, ID rewrite, broad cascade into existing chat history, or `db push --accept-data-loss` is part of this work.
 - `python3 tests/migrations/sqlite_replay.py` passed fresh replay, restored-copy upgrade, synthetic legacy-chat/message preservation, private knowledge checks and queue migration replay with integrity/FK assertions.
-- Both Prisma schemas validate; SQLite Prisma Client generation succeeded. Schema validation/client generation are not MySQL engine replay.
-- No MySQL/MariaDB engine replay was run. The MySQL DDL is source-reviewed only; no local engine was used.
+- Both Prisma schemas validate; SQLite Prisma Client generation succeeded locally. Validation/client generation alone do not establish engine compatibility.
+- GitHub Actions for PR #112 passed the disposable MariaDB 11.4 migration/persistence job: it upgraded a synthetic historical state, applied the remaining migration history, checked catalog parity, ran persistence tests, repeated the history from an empty database, and restored a synthetic dump into a restricted scratch database. This is CI fixture evidence only; no shared/live or deployed database was accessed or changed, and it does not establish the active provider or production recovery readiness.
 - Production migration requires separate written owner authorization, exact provider/version/schema identity, reviewed drift, verified restorable backup, isolated rehearsal, and rollback plan.
 
 ## Provider migration paths
@@ -53,6 +53,6 @@ The queue uses an existing `AiTask` as business record and a separate job row fo
 | Provider | Prisma schema | Source migration directories | Evidence / limit |
 |---|---|---|---|
 | SQLite/libSQL | `prisma/schema.prisma` | 21 directories under `prisma/migrations/sqlite/`; six Agent batches listed above | Disposable fresh/restored-copy/legacy replay passed. No shared/live DB use. |
-| MySQL/MariaDB | `prisma/schema.mysql.prisma` | 18 directories under `prisma/migrations/mysql/`; paired source batches listed above | Both schemas validate; no local engine replay. No shared/live DB use. |
+| MySQL/MariaDB | `prisma/schema.mysql.prisma` | 18 directories under `prisma/migrations/mysql/`; paired source batches listed above | PR #112 GitHub Actions passed MariaDB 11.4 history upgrade, empty-database replay, schema parity, persistence and synthetic backup/restore checks. CI only; no shared/live DB use or deployed-provider evidence. |
 
 One additional paired `20261202000000_first_party_community_comment_centers` batch adds Community, Website Comments and Social Comment Center tables; it is separate from the six Agent batches listed above. Both schemas currently contain 162 Prisma `model` blocks and zero Prisma `enum` blocks. Source directory/model counts do not identify any deployed provider, applied migration history, active schema, or live data.

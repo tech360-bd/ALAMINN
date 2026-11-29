@@ -15,9 +15,9 @@
 | Durable workflow queue | LOCAL SQLITE-INTEGRATION-TESTED | `AgentWorkflowJob` is transactionally enqueued for supported `AiTask` paths; lease/CAS, heartbeat, fenced writes, pre-generation recovery, ambiguous post-start outcome and audit paths are covered locally. Not a general Agent scheduler. |
 | Cron endpoint/schedule | ENDPOINT LOCAL-SMOKED; SCHEDULE NOT CONFIGURED | Authenticated `/api/cron/agent-workflows` exists. HTTP smoke without `CRON_SECRET` returned 503 as expected. No deployment schedule/secret installation or scheduled run is verified. |
 | SQLite schema/migration | PASS — DISPOSABLE REPLAY | Fresh, restored-copy, synthetic legacy chat/message, knowledge and queue migration checks passed. No migration applied to a shared/live DB. |
-| MySQL/MariaDB schema/migration | PARTIAL — NO ENGINE REPLAY | Both Prisma schemas validate. Static SQL/client checks are not a MySQL/MariaDB runtime replay. |
+| MySQL/MariaDB schema/migration | DISPOSABLE CI REPLAY PASS; DEPLOYED STATE UNKNOWN | PR #112 CI passed MariaDB 11.4 history upgrade, fresh-database replay, schema parity, persistence and synthetic restore checks. No shared/live DB was changed; this does not identify the deployed provider. |
 | Unit/integration/API/security checks | PASS LOCALLY; LIMITED SCOPE | 78 unit files / 860 tests; 18 integration files / 64 tests; focused body/webhook/schedule regressions 5 files / 32 tests; disposable API/security harness exited 0 with 22/22 checks. Providers are mocked; browser acceptance is not included. |
-| Typecheck/lint/build | PARTIAL — LOCAL CHECKS PASS; BUILD NOT CURRENT | Typecheck and scoped changed-source ESLint passed. The prior production build used disposable SQLite/test-only secrets and predates the latest body-reader/API-gateway edits; the current build was not rerun. |
+| Typecheck/lint/build | PASS IN PR CI; NO DEPLOYMENT | GitHub Actions on PR #112 passed typecheck, lint, tests, security, production build, standalone HTTP smoke, and container readiness after the latest edits. CI uses isolated fixtures and is not deployment or browser/device acceptance. |
 | Provider operation | NOT VERIFIED | No credentials were read and no live provider request/health check was made. |
 | Realtime/browser acceptance | NOT VERIFIED | No Agent realtime/event replay; no browser/E2E session. Direct HTTP smoke is not UI acceptance. |
 
@@ -26,9 +26,9 @@
 | Gate | State | Limit |
 |---|---|---|
 | Active database provider/schema/migration state | UNKNOWN | Repository schema does not identify a deployed database or migration history. No live DB access. |
-| Backups and restore rehearsal | NOT VERIFIED | No backup was read, created, or restored. |
+| Production backup and restore rehearsal | NOT VERIFIED | PR CI exercised a synthetic dump/restore fixture; no production/shared or externally supplied backup was read, created, or restored. |
 | Deployment topology / secrets manager / TLS / proxy | NOT VERIFIED | Source inspection is not deployed-system evidence. |
-| MySQL/MariaDB migration rehearsal | NOT VERIFIED | No local MySQL/MariaDB engine replay and no external rehearsal. |
+| MySQL/MariaDB migration rehearsal | DISPOSABLE CI PASS; EXTERNAL REHEARSAL NOT VERIFIED | MariaDB 11.4 history/fresh replay and a synthetic restore fixture passed in CI. No staging/production DB or externally sourced backup was used. |
 | Cron schedule/secret | NOT CONFIGURED / NOT VERIFIED | No external schedule or deployment secret was installed or triggered. |
 | Staging | NOT AUTHORIZED / NOT VERIFIED | No staging environment or owner approval was supplied. |
 | Production deployment/migration | NOT AUTHORIZED | Explicitly not performed; requires owner authorization. |
@@ -36,7 +36,7 @@
 ## Required next steps before any deployment decision
 
 1. Complete independent review of the full code/schema/migration/docs diff and remaining Agent requirements.
-2. Arrange a disposable MySQL/MariaDB server and run the exact provider migration replay there; keep results separate from SQLite evidence.
+2. Review the PR #112 disposable MariaDB 11.4 replay results; decide separately whether Agent-specific route/queue persistence needs a broader MySQL/MariaDB runtime matrix before any deployment decision. Keep CI fixture results separate from deployed evidence.
 3. Add browser/E2E role-isolation and persistence-failure tests against disposable infrastructure.
 4. Configure and verify the external cron schedule and secret only in an owner-authorized non-production environment; confirm worker timeout/concurrency against provider and platform limits.
 5. Complete the separate exact-action approval/executor, remaining memory lifecycle, and authenticated realtime requirements before claiming a unified Agent platform.

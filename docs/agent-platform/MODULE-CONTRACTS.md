@@ -72,4 +72,4 @@
 - General-purpose `AgentTask`, multi-step scheduler, dynamic capability lifecycle, skill sandbox, and exact-payload expiring approvals bound to privileged action execution.
 - Full memory/reference provenance, citations, tenant sharing, export, correction/versioning, retention/expiry, and deletion/correction governance.
 - Cross-channel messaging, communications consent/approval, external publication/payment/database actions, and authenticated Agent realtime/event replay.
-- Provider operation/health verification; MySQL/MariaDB runtime migration replay; browser/E2E, staging/production, and deployment cron acceptance.
+- Provider operation/health verification; active/deployed database and Agent queue runtime verification beyond the disposable MariaDB 11.4 CI migration/persistence run; browser/E2E, staging/production, and deployment cron acceptance.
