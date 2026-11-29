@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Build plan confirmed by operator request 2026-11-29; Phases 1–2 already exist (one design, one experimental foundation); Phases 3–6 not started |
+| Status | Build plan confirmed by operator request 2026-11-29; Phases 1–2 already exist (one design, one experimental foundation); Phase 5 approval-control core built and unit-tested in-repo 2026-11-30 (docs/AGENTOS_PHASE5_APPROVAL_CONTROL.md); all other Phase 3–6 items not started |
 | Grounding | Deployed AI-OS compose stack; `docs/AGENT_SYSTEM.md` (Phase 1 design); `docs/AGENTOS_PHASE2_FOUNDATION.md` (experimental task queue); `docs/REFERENCE_TOOLS_CATALOG.md` Parts 8–9 (verified references) |
 | Operator instruction | "confirm build ai agent for me and work like full human" + references EricTechPro/jarvis, sahilatahar/Code-Sync, topic jarvis-ai |
 | Cost rule | All free/self-hosted first; commercial alternatives documented only; LLM API spend routed through the deployed LiteLLM gateway with cost tracking |
@@ -24,7 +24,7 @@ Confirmed limits (no overpromising): the agent does not possess human understand
 | Use tools and integrations | MCP servers + workflow connectors | Activepieces (deployed, ~400 MCP servers) | Deployed |
 | Carry out multi-step work over hours | Durable execution with retries and audit | Temporal (deployed) + AgentOS Phase 2 task queue (experimental) | Deployed engine; agent workloads not authored |
 | Collaborate alongside a human | Human+agent co-editing surface | Code-Sync (MIT) room/sync patterns, re-implemented originally in ALO if adopted | Not started |
-| Know its limits and ask | Approval gates, escalation to operator | Phase 1 design rules; approval workflow is a **schema placeholder** in Phase 2 — must be built before any privileged action | Design exists; control not implemented |
+| Know its limits and ask | Approval gates, escalation to operator | Phase 1 design rules; approval workflow is a **schema placeholder** in Phase 2 — must be built before any privileged action | Control built + unit-tested 2026-11-30 (replay-resistant, payload-bound, single-use); operator UI and authenticated API still missing |
 
 ## 3. Architecture on one page
 
@@ -80,4 +80,4 @@ Phase numbering continues the repo's existing track: Phases 1–2 below restate 
 - Deployed services verified in `deploy/ai-os/docker-compose.ai-os.yml` on main @ `c56c04c`: LiteLLM, LibreChat, Open WebUI, Activepieces, Temporal 1.25.2, Directus 11, NocoBase, Rocket.Chat 9.0.0 (+ mongo/postgres/redis backing services).
 - Phase 1/Phase 2 documents state their own limitations honestly; this plan inherits every gate they declare.
 - Wave 3 reference metadata (stars, licenses, dates) verified via GitHub REST API 2026-11-29; live pages timed out and are recorded as unknown in the catalog.
-- Nothing in Phases 3–6 is built yet. This document is a confirmed plan, not a completion report.
+- The Phase 5 approval-control core is now built and unit-tested in-repo (docs/AGENTOS_PHASE5_APPROVAL_CONTROL.md); every other Phase 3–6 item remains unbuilt. This document is a confirmed plan, not a completion report.

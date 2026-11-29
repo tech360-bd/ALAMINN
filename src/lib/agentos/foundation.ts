@@ -40,7 +40,8 @@ function digest(secret: string, sequence: number, previousHash: string, event: s
 function checkSecret(secret: string): void {
   if (typeof secret !== 'string' || Buffer.byteLength(secret, 'utf8') < 32) throw new Error('Audit key must be at least 32 bytes')
 }
-async function appendAudit(tx: Transaction, secret: string, event: string): Promise<void> {
+/** Shared with the approval/tool layer so every AgentOS event uses one HMAC chain. */
+export async function appendAudit(tx: Transaction, secret: string, event: string): Promise<void> {
   checkSecret(secret)
   const rows = (await tx.execute('SELECT sequence, event, previousHash, hash FROM AgentOsAudit ORDER BY sequence')).rows
   let previous = GENESIS
@@ -57,7 +58,8 @@ async function appendAudit(tx: Transaction, secret: string, event: string): Prom
   await tx.execute({ sql: 'INSERT INTO AgentOsAudit (sequence, event, previousHash, hash) VALUES (?, ?, ?, ?)',
     args: [next, event, previous, digest(secret, next, previous, event)] })
 }
-async function atomic<T>(db: Client, fn: (tx: Transaction) => Promise<T>): Promise<T> {
+/** Shared write-transaction wrapper; rolls back on any failure, including audit-tamper detection. */
+export async function atomic<T>(db: Client, fn: (tx: Transaction) => Promise<T>): Promise<T> {
   const tx = await db.transaction('write')
   try { const result = await fn(tx); await tx.commit(); return result }
   catch (error) { await tx.rollback(); throw error }

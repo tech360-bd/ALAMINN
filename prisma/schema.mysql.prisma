@@ -2024,12 +2024,26 @@ model AgentOsTask {
 }
 
 model AgentOsApproval {
+  id            String    @id @db.VarChar(191)
+  taskId        String    @db.VarChar(191)
+  action        String    @db.VarChar(191)
+  decision      String    @db.VarChar(191)
+  decidedBy     String?   @db.VarChar(191)
+  expiresAt     DateTime
+  payloadDigest String?   @db.LongText
+  nonce         String?   @db.VarChar(191)
+  consumedAt    DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([taskId])
+}
+
+model AgentOsDraft {
   id        String   @id @db.VarChar(191)
   taskId    String   @db.VarChar(191)
-  action    String   @db.VarChar(191)
-  decision  String   @db.VarChar(191)
-  decidedBy String?  @db.VarChar(191)
-  expiresAt DateTime
+  tool      String   @db.VarChar(191)
+  payload   String   @db.LongText
+  status    String   @default("draft") @db.VarChar(191)
   createdAt DateTime @default(now())
 
   @@index([taskId])
