@@ -75,3 +75,17 @@ tests/results.json
 # Private unified-inbox attachments (never committed)
 storage/inbox-attachments/*
 !storage/inbox-attachments/.gitkeep
+
+# ─── Vendored reference clones & local worktrees (never commit) ─────
+# Third-party reference repos cloned for inspection only — committing them
+# creates bare gitlinks without .gitmodules and breaks clean clones.
+csvbox-io/
+branch-work/
+tool-results/
+
+# ─── Sandbox/agent workspace dirs (never commit) ───────────────────
+# Internal tooling and user-upload scratch space live in the working tree
+# but are not part of the app. A blanket `git add -A` once committed them
+# as junk (commit 70c20f9, reverted); ignoring prevents recurrence.
+skills/
+upload/
