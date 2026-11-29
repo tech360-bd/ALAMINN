@@ -5,6 +5,7 @@ import { sendTransactional } from "@/lib/email";
 import { withObservability } from "@/lib/observability";
 import { getRequestId } from "@/lib/request-context";
 import { logger } from "@/lib/logger";
+import { clientIp } from "@/lib/auth/ratelimit";
 
 function normalizeEmail(email: string) {
   return email.trim().toLowerCase();
@@ -16,9 +17,7 @@ function normalizePhone(phone: string) {
 
 function ipHash(req: NextRequest) {
   const ip =
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    req.headers.get("x-real-ip") ||
-    "unknown";
+    clientIp(req);
   return createHash("sha256").update(ip).digest("hex").slice(0, 16);
 }
 

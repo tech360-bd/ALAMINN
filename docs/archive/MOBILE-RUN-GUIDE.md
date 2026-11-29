@@ -1,3 +1,5 @@
+> **ARCHIVED — DO NOT EXECUTE.** This historical document may contain stale commands, hosts, paths, versions, credential examples, and environment assumptions. It is not a current runbook or evidence of live state.
+
 # Alaminn.info — Run on M5 Mac + Mobile App Guide
 
 > **Question this answers:** *"How do I run this on my M5 machine with mobile apps?"*

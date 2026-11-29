@@ -1,15 +1,14 @@
 # ALAMINN DATABASE CHANGELOG
 
-> **Status:** AUDIT-ONLY baseline. **Zero schema changes have been made.** This log exists
-> so that every future migration is recorded with evidence, review and rollback steps, as
-> required by the master execution rules. Schema work begins only after plan approval and
-> only one phase at a time.
+> **Current status:** Repository-only canonical Agent schema/migration changes exist for chat, explicit memory, tool-source links, workflow links, private knowledge and the bounded workflow queue; they were replayed on disposable SQLite. No migration was applied to any shared/live database. This changelog separates repository DDL from database application; it grants no migration authorization.
+>
+> The 2026-11-10 schema-count baseline is historical. Current tranche evidence and limits are recorded in `docs/agent-platform/DATA-MIGRATION-MAP.md` and `docs/agent-platform/TEST-EVIDENCE-INDEX.md`. Any shared/live migration requires separate approval, exact target/provider identification, reviewed drift, a restorable backup, isolated rehearsal and rollback plan.
 > Related: `docs/DATABASE-MIGRATION-GUIDE.md`, `docs/audit/DATABASE_AND_MIGRATION_REVIEW.md`,
 > `prisma/migrations/README.md`.
 
 ---
 
-## 0. Baseline (2026-11-10)
+## 0. Historical baseline snapshot (2026-11-10)
 
 | Field | Value |
 |---|---|
@@ -37,9 +36,11 @@ Format per entry: **date · phase · change · migration id · evidence · rollb
 
 | Date | Phase | Change | Migration | Evidence (tests) | Rollback |
 |---|---|---|---|---|---|
-| _(none yet)_ | — | — | — | — | — |
+| 2026-11-27 | Canonical Agent Workspace data slice (partial) | Six additive batches: `AgentIdentity`/`AgentExecution`, explicit `AgentMemoryRecord`, tool-source links, nullable `AiTask` workflow links, owner-scoped `AgentKnowledgeDocument`, and `AgentWorkflowJob`; no legacy backfill. No shared/live DB application. | `20261127120000_canonical_agent_runtime` through `20261127170000_agent_workflow_queue` in both SQLite and MySQL migration trees | SQLite fresh/restored-copy/legacy-chat, knowledge and queue replay passed; both Prisma schemas validated; MySQL/MariaDB engine replay unavailable. See `docs/agent-platform/TEST-EVIDENCE-INDEX.md`. | No database rollback is applicable because no DB was changed. Any repository revert needs reviewed code/schema/migration changes as a unit and is outside this changelog’s live DB scope. |
 
-### Planned (not executed) — see `ALAMINN_TARGET_ARCHITECTURE.md`
+### Broader target work beyond the implemented slice (not implemented/applied) — see `ALAMINN_TARGET_ARCHITECTURE.md`
+
+The proposed names below describe full-platform additions. They do not mean the narrower `AgentMemoryRecord`, `AgentKnowledgeDocument`, or `AgentWorkflowJob` slice is absent; that slice is listed above and in `docs/agent-platform/DATA-MIGRATION-MAP.md`.
 
 | Phase | Planned models (namespaced, additive) |
 |---|---|
@@ -58,15 +59,15 @@ Rules for every future entry:
 
 ---
 
-## Status report (required fields)
+## Current status report
 
 | Field | Value |
 |---|---|
-| **Completed work** | Baseline schema inventory; changelog process established; planned-model map recorded. |
-| **Pending work** | Phase 3+ schema design and migrations (after approval). |
-| **Blockers** | Approval gate; experimental AgentOs migrations require the documented safety procedure before touching existing DBs. |
-| **Security concerns** | Applying in-tree experimental migrations without review is the top DB risk (flagged in `AGENTOS_PHASE2_FOUNDATION.md`); migration deploy scripts must never run unattended against live DBs. |
-| **Files changed** | This document only. |
-| **Tests executed** | None (no schema change). |
-| **Test results** | n/a. |
-| **Rollback instructions** | Delete/checkout this document. No DB state was created, read, or modified during this audit. |
+| **Completed work** | Additive canonical chat, memory, tool-source, workflow-link, private-knowledge, and workflow-queue models/links plus paired SQLite/MySQL migration files exist in the repository; both Prisma schemas validate; SQLite fresh/restored-copy/legacy-chat/knowledge/queue replay passes. |
+| **Pending work** | MySQL/MariaDB engine replay; review/acceptance of the full platform's additional data requirements; any shared/live migration requires a separate authorized plan. |
+| **Blockers** | Docker/MySQL/MariaDB server/CLI are unavailable in the workspace. Active database/provider/history and live state are unknown. No owner authorization for live operations was supplied. |
+| **Security concerns** | Do not apply repository migrations against a shared/live database without exact target/provider identification, drift review, independently verified restorable backup, isolated rehearsal, rollback plan and owner approval. Preserve existing IDs/history; no bulk backfill. |
+| **Files changed** | Repository schema, migration, runtime, API/UI and test changes are recorded in the active worktree; see `docs/agent-platform/IMPLEMENTATION-REGISTER.md`. |
+| **Tests executed** | `python3 tests/migrations/sqlite_replay.py`; `node scripts/prisma-generate.mjs validate sqlite`; `node scripts/prisma-generate.mjs validate mysql`; SQLite schema/client parity plus the unit/integration/disposable suites, as indexed in `docs/agent-platform/TEST-EVIDENCE-INDEX.md`. |
+| **Test results** | SQLite fresh/restored-copy/legacy-chat replay passed; both schemas validated. MySQL/MariaDB runtime replay not run. No shared/live database was read or modified. |
+| **Rollback instructions** | No database state was created or changed, so there is no DB rollback to run. Do not delete live data or treat reverting SQL as a safe production rollback; follow an owner-approved recovery plan if future rollout occurs. |

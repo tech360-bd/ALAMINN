@@ -1,0 +1,41 @@
+# ALAMINN Agent platform — security threat model
+
+**Scope:** existing authenticated AI Workspace plus the limited canonical chat runtime, owner-scoped explicit memories and private reference documents, fixed read-only Jara tools, approval-required workflow drafts, and the `AiTask`-backed durable workflow queue. This is a code/design review, not a penetration test, production audit, exploitability finding, or provider DPA review.
+
+## Assets and trust boundaries
+
+- Human admin sessions, roles and ALAMINN user IDs (`User`, `AdminSession`, signed httpOnly cookie).
+- Private conversations/messages, saved memory, owner-scoped knowledge documents, workflow drafts/reviews, queue state, and execution/idempotency metadata.
+- Server-side provider credentials, public lookup responses, and private user-provided text sent to the selected model provider.
+- SQLite/libSQL or MySQL/MariaDB schema and migration state, existing AI task/approval/audit rows, and legacy chat history.
+- Separate UMC tenant/messaging identities, socket service and provider tokens.
+- User prompts, stored memory/reference documents, external source pages, model/tool outputs, and imported repositories; all are untrusted data, not authorization.
+
+Trust boundaries: browser → Next.js API; API → Prisma/database; API/worker → configured external model provider; Jara tool adapter → fixed public lookup APIs; app → external UMC service; stored/retrieved text → model context.
+
+## Threats, controls, evidence and residual risk
+
+| Threat | Required control | Current evidence/status | Residual gap |
+|---|---|---|---|
+| Cross-user chat/memory/knowledge disclosure or IDOR | Re-check session and permission on every operation; query by authenticated owner; uniform 404 for foreign resources | Chat, memory and `AgentKnowledgeDocument` APIs scope by authenticated `userId` and canonical identity; isolated SQLite tests check cross-owner knowledge/memory denial | Browser/E2E role matrix, tenant-wide design and MySQL API integration remain untested |
+| Capability impersonation / second identity | Fixed server identity; closed capability enum; no client Agent ID/role/grant | Identity helper, capability registry, API validation and unit tests; MAYA/Jara are modes only | Singleton governance across non-chat channels remains incomplete |
+| RBAC bypass | Existing `requirePermission` guards and owner filters on each chat/data operation | CRUD/chat/workflow routes reuse `ai_tasks.*`; mock and isolated DB route tests cover selected denial cases | Full role/route matrix and browser acceptance remain open |
+| Duplicate chat/workflow submission | Owner-scoped idempotency key/hash for chat; transactional enqueue and conditional state/lease changes for workflow jobs | Chat route tests cover same-key replay/conflict; queue integration tests cover job creation and lease recovery on isolated SQLite | MySQL/concurrent production-runtime behavior and platform-level delivery semantics unverified |
+| State forgery / stale queue worker | Compare-and-set claim; random lease token/expiry; heartbeat; require current unexpired token for fenced writes | `AgentWorkflowJob` service has CAS leasing, heartbeats, recovery and fenced completion/failure; isolated SQLite tests exercise recovery | Lease behavior on MySQL and actual serverless/runtime time limits remain unverified |
+| Duplicate provider generation after ambiguous crash | Do not retry once generation has been marked started; record provider outcome unknown and require operator review | Recovery marks post-start stale job/task failed with `provider_outcome_unknown`; test asserts no second provider call | The start marker is conservative and may classify a crash just before outbound call as unknown; live provider billing/outcomes not inspected |
+| Retry exhaustion / job starvation | Bound attempts/batch size; record terminal status/error; monitor queue | Per-job retry cap and one-job cron default, max-five API batch, audit events exist | No deployed schedule, alerts, queue-depth metric, or load test |
+| Prompt injection from history/memory/knowledge/search | Bound context; clearly treat stored/external text as untrusted; fixed tools and no authority from model output | Runtime adds explicit untrusted-source policy for memories, private knowledge and tool results; Jara tool schema/executor is closed and read-only | LLM safety cannot be guaranteed; no adversarial browser/E2E tests or durable per-tool-call trace independent of provider |
+| Provider data egress | Minimize/bound context; disclose external provider handling; never include secrets | UI warns retrieved excerpts are sent to selected provider and not to store secrets; prompt contexts are bounded; providers remain behind existing server router | Provider residency/retention/contracts/config and live egress were not reviewed or verified |
+| Unauthorized side effect/self-approval | No side-effect tools; canonical drafts require human review and requester cannot self-approve | Workflow route forces `approvalRequired: true`; reviewed decision APIs reject requester self-approval for canonical tasks; no action follows approval | Universal exact-payload approval, post-approval revalidation and execution adapter are NOT IMPLEMENTED |
+| Provider credential exposure / false health | Server-side gateway; no secret returned; persist actual provider/model only from router result | Existing `free-router.ts` remains provider boundary; no key values read | Provider configuration/operation/health and vendor retention were not verified |
+| SSRF/untrusted network | No client-controlled provider/search URL; fixed endpoints; validate returned citation URLs | Canonical tool executor dispatches only registered names to fixed lookup functions; returned links require HTTPS and no userinfo | Other application egress paths and deployed network policy need separate review; no live lookup run |
+| Resource exhaustion | Bound input/history/document sizes; rate limit; provider timeout/quotas; worker concurrency caps | Chat/knowledge input limits, per-user chat rate limit, provider abort, application-level 50-document creation check (concurrency not tested), four-excerpt chat retrieval limit, one-job cron default | In-memory rate limit is not shared across replicas; provider budget/concurrency/load ceilings not verified |
+| Migration/data loss | Provider-paired additive changes; no legacy backfill; disposable replay | SQLite fresh/restored-copy/legacy-chat, knowledge and queue replay; both schemas validate | MySQL/MariaDB engine replay and live schema state unknown; all migrations unapplied |
+| Citation/source misrepresentation | Persist only HTTPS URLs actually returned by successful read-only lookups; keep user documents explicitly labeled as user-supplied | Tool output is filtered; private knowledge stores user-provided source labels and is clearly treated as unverified reference text | User-supplied source authenticity, durable citation quality and general document ingestion are not verified |
+| Realtime room impersonation | Authenticate socket handshake; derive room/user from server session; persist/replay events | Existing Next config rewrites `/socket.io/umc` to external UMC; no Agent realtime added | Agent realtime absent; live UMC configuration/auth path not inspected |
+| Third-party supply chain/license | Pin exact commit; inspect dependency tree/SBOM/advisories/license; no imports before approval | Preliminary external assessment documented; no external source/package imported | Legal/security approval for future candidate integrations remains |
+| Audit tampering / sensitive log leakage | Record worker/job outcome without prompts/secrets; retain actor/system audit trail | Queue completion/recovery/failure actions add bounded `AuditLog` events with IDs/status/error codes, not prompt text | Unified durable audit integrity, redaction monitoring, metrics, alerting and retention remain incomplete |
+
+## Operational limits
+
+No production/staging topology, live database, backup, secret, provider credential, social account, deployment cron, or realtime service was accessed. The listed controls are source/local-test evidence only. Full threat acceptance, penetration tests, privacy/legal review, MySQL runtime replay and owner authorization remain gates.

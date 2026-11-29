@@ -1,3 +1,5 @@
+> **ARCHIVED — DO NOT EXECUTE.** This historical document may contain stale commands, hosts, paths, versions, credential examples, and environment assumptions. It is not a current runbook or evidence of live state.
+
 # ALAMINN.INFO — Production Deployment Package
 
 **Version:** 1.0.0
@@ -232,7 +234,7 @@ NEXT_PUBLIC_SITE_URL=https://alaminn.info
 PORT=3000
 
 # Database
-DATABASE_URL="mysql://user:pass@host:3306/alaminn"
+DATABASE_URL="mysql://<REDACTED-CREDENTIALS>@host:3306/alaminn"
 # (dev: "file:./prisma/dev.db")
 
 # Auth (custom HMAC session-cookie)
@@ -245,7 +247,7 @@ EMAIL_HOST=smtp.example.com
 EMAIL_PORT=587
 EMAIL_USER=
 EMAIL_PASSWORD=
-EMAIL_FROM="Al Aminn <hello@alaminn.info>"
+<REDACTED-HISTORICAL-VALUE> Aminn <hello@alaminn.info>"
 
 # WhatsApp (optional, for the contact CTA link only — NOT a CRM integration)
 WHATSAPP_NUMBER=+8801XXXXXXXXX

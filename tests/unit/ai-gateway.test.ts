@@ -1,10 +1,90 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ApiGateway } from "@/lib/ai/api-gateway";
 import { LocalInferenceEngine } from "@/lib/ai/inference-engine";
 import { ModelRegistry } from "@/lib/ai/model-registry";
 import { AuthMiddleware } from "@/lib/middleware/auth-middleware";
 import { AuditLogger } from "@/lib/middleware/audit-logger";
 import type { Auth } from "@/lib/auth";
+
+describe("AuditLogger input safety", () => {
+  it("sanitizes prototype-sensitive body keys and keeps request text out of console logs", () => {
+    AuditLogger.clear();
+    const consoleSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    let finishListener: (() => void) | undefined;
+    const req = {
+      headers: {
+        "x-request-id": "audit-safety-test",
+        "x-real-ip": "203.0.113.90",
+        "user-agent": "unit-test",
+      },
+      path: "/__proto__\r\n[AUDIT] forged",
+      url: "/__proto__\r\n[AUDIT] forged",
+      method: "GET\r\n[AUDIT] forged",
+      body: JSON.parse(
+        '{"__proto__":{"polluted":true},"constructor":{"password":"secret"},"nested":{"authorization":"Bearer secret"}}'
+      ),
+      query: {},
+      params: {},
+      socket: { remoteAddress: "203.0.113.90" },
+    };
+    const res = {
+      statusCode: 201,
+      setHeader: () => undefined,
+      on: (event: string, listener: () => void) => {
+        if (event === "finish") finishListener = listener;
+        return res;
+      },
+      send: () => res,
+    };
+
+    try {
+      AuditLogger.audit()(req as never, res as never, () => {});
+      finishListener?.();
+
+      const entry = AuditLogger.getLogs().at(-1);
+      const body = entry?.requestBody as Record<string, unknown>;
+      expect(Object.getPrototypeOf(body)).toBeNull();
+      expect(Object.hasOwn(body, "__proto__")).toBe(true);
+      expect((body["__proto__"] as Record<string, unknown>).polluted).toBe(true);
+      expect((body.constructor as Record<string, unknown>).password).toBe("[REDACTED]");
+      expect((body.nested as Record<string, unknown>).authorization).toBe("[REDACTED]");
+      expect(({} as { polluted?: boolean }).polluted).toBeUndefined();
+
+      const consoleText = consoleSpy.mock.calls.flat().join(" ");
+      expect(consoleText).toContain("[AUDIT] request entry recorded");
+      expect(consoleText).not.toContain("forged");
+      expect(consoleText).not.toMatch(/[\r\n]/);
+    } finally {
+      AuditLogger.clear();
+      consoleSpy.mockRestore();
+    }
+  });
+
+  it("counts attacker-controlled method and path names as own data properties", () => {
+    AuditLogger.clear();
+    const consoleSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      AuditLogger.logRequest({
+        headers: { "x-request-id": "audit-stats-test", "x-real-ip": "203.0.113.91" },
+        method: "__proto__",
+        path: "__proto__",
+        url: "__proto__",
+        socket: { remoteAddress: "203.0.113.91" },
+      } as never);
+
+      const stats = AuditLogger.getStats();
+      expect(Object.getPrototypeOf(stats.byMethod)).toBeNull();
+      expect(Object.getPrototypeOf(stats.byPath)).toBeNull();
+      expect(Object.hasOwn(stats.byMethod, "__proto__")).toBe(true);
+      expect(Object.hasOwn(stats.byPath, "__proto__")).toBe(true);
+      expect(stats.byMethod["__proto__"]).toBe(1);
+      expect(stats.byPath["__proto__"]).toBe(1);
+    } finally {
+      AuditLogger.clear();
+      consoleSpy.mockRestore();
+    }
+  });
+});
 
 describe("Task 11 — AI API Gateway & AuthMiddleware Runtime Verification", () => {
   function createGateway() {
@@ -44,6 +124,22 @@ describe("Task 11 — AI API Gateway & AuthMiddleware Runtime Verification", () 
     };
     expect(modelsJson.success).toBe(true);
     expect(modelsJson.count).toBeGreaterThanOrEqual(0);
+  });
+
+  it("does not use caller-controlled X-Forwarded-For in adapter audit identities", async () => {
+    const gateway = createGateway();
+    AuditLogger.clear();
+
+    await gateway.handleFetchRequest(new Request("http://localhost/models", {
+      headers: { "x-forwarded-for": "198.51.100.91" },
+    }));
+    expect(AuditLogger.getLogs().at(-1)?.ip).toBe("unknown");
+
+    await gateway.handleFetchRequest(new Request("http://localhost/models", {
+      headers: { "x-forwarded-for": "198.51.100.92", "x-real-ip": "203.0.113.50" },
+    }));
+    expect(AuditLogger.getLogs().at(-1)?.ip).toBe("203.0.113.50");
+    AuditLogger.clear();
   });
 
   it("rejects unauthenticated requests to protected /api/v1/knowledge and /api/v1/inference endpoints with 401", async () => {

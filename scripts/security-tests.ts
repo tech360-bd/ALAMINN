@@ -24,6 +24,7 @@
  *   to fake passing tests.
  */
 
+import { randomBytes } from "node:crypto";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -35,6 +36,14 @@ const BASE = process.env.SECURITY_TEST_BASE || "http://localhost:3000";
 const TEST_EMAIL = "security-test@example.com";
 const TEST_PASSWORD = "TestPassword123!-secure";
 const TEST_USER_NAME = "Security Test User";
+// All probes run only after verifyDisposableTarget accepts the local test app.
+// Simulate a fresh proxy-supplied client address so earlier CI API tests cannot
+// consume this suite's inquiry rate-limit window; reuse it within this suite.
+const SECURITY_TEST_CLIENT_IP = `2001:db8:${randomBytes(12).toString("hex").match(/.{4}/g)!.join(":")}`;
+
+function inquiryHeaders(contentType = "application/json"): Record<string, string> {
+  return { "content-type": contentType, "x-real-ip": SECURITY_TEST_CLIENT_IP };
+}
 
 // ─── Types ──────────────────────────────────────────────────────────
 type Severity = "info" | "low" | "medium" | "high" | "critical";
@@ -130,7 +139,7 @@ async function test1_sqlInjection(): Promise<TestResult> {
   };
   const res = await fetch(`${BASE}/api/v1/inquiries`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: inquiryHeaders(),
     body: JSON.stringify(payload),
   });
   const body = await safeJson(res);
@@ -172,7 +181,7 @@ async function test2_xss(): Promise<TestResult> {
   };
   const res = await fetch(`${BASE}/api/v1/inquiries`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: inquiryHeaders(),
     body: JSON.stringify(payload),
   });
   const text = await res.text();
@@ -211,7 +220,7 @@ async function test3_csrf(): Promise<TestResult> {
   };
   const res = await fetch(`${BASE}/api/v1/inquiries`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: inquiryHeaders(),
     body: JSON.stringify(payload),
   });
   // 200 = ok; 429 = rate limited (also acceptable); 422 = validation; 500 = bad
@@ -275,7 +284,7 @@ async function test5_rateLimit(): Promise<TestResult> {
   for (let i = 0; i < 10; i++) {
     const res = await fetch(`${BASE}/api/v1/inquiries`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: inquiryHeaders(),
       body: JSON.stringify(payload),
     });
     statuses.push(res.status);
@@ -511,7 +520,7 @@ async function test12_ssrf(): Promise<TestResult> {
   };
   const res = await fetch(`${BASE}/api/v1/inquiries`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: inquiryHeaders(),
     body: JSON.stringify(payload),
   });
   const body = await safeJson(res);
@@ -552,7 +561,7 @@ async function test13_commandInjection(): Promise<TestResult> {
   };
   const res = await fetch(`${BASE}/api/v1/inquiries`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: inquiryHeaders(),
     body: JSON.stringify(payload),
   });
   const pass = res.status !== 500;
@@ -686,13 +695,13 @@ async function test17_replay(): Promise<TestResult> {
   };
   const r1 = await fetch(`${BASE}/api/v1/inquiries`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: inquiryHeaders(),
     body: JSON.stringify(payload),
   });
   const b1 = await safeJson(r1);
   const r2 = await fetch(`${BASE}/api/v1/inquiries`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: inquiryHeaders(),
     body: JSON.stringify(payload),
   });
   const b2 = await safeJson(r2);
@@ -773,7 +782,7 @@ async function test19_largePayload(): Promise<TestResult> {
   };
   const res = await fetch(`${BASE}/api/v1/inquiries`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: inquiryHeaders(),
     body: JSON.stringify(payload),
   });
   // PASS if rejected with 413/400/422/429 (any non-500 rejection)
@@ -800,7 +809,7 @@ async function test19_largePayload(): Promise<TestResult> {
 async function test20_malformedJson(): Promise<TestResult> {
   const res = await fetch(`${BASE}/api/v1/inquiries`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: inquiryHeaders(),
     body: "{ this is not valid json,,,",
   });
   const body = await safeJson(res);
@@ -839,7 +848,7 @@ async function test21_fileUploadAbuse(): Promise<TestResult> {
   ].join("\r\n");
   const res = await fetch(`${BASE}/api/v1/inquiries`, {
     method: "POST",
-    headers: { "content-type": `multipart/form-data; boundary=${boundary}` },
+    headers: inquiryHeaders(`multipart/form-data; boundary=${boundary}`),
     body,
   });
   // PASS if rejected with 400 (req.json() throws on multipart body)
@@ -1012,6 +1021,13 @@ function printSummaryTable(tests: TestResult[], passed: number, failed: number):
   console.log(bot);
 }
 
+function escapeMarkdownTableCell(value: string): string {
+  return value
+    .replace(/\\/g, "\\\\")
+    .replace(/\|/g, "\\|")
+    .replace(/[\r\n]/g, " ");
+}
+
 function buildMarkdownReport(tests: TestResult[], passed: number, failed: number): string {
   const date = new Date().toISOString();
   const total = tests.length;
@@ -1041,7 +1057,7 @@ function buildMarkdownReport(tests: TestResult[], passed: number, failed: number
   md += `|---|------|----------|--------|----------|\n`;
   for (const t of tests) {
     const mark = t.pass ? "PASS" : "FAIL";
-    md += `| ${t.id} | ${t.name} | ${t.severity} | ${mark} | ${(t.observed ?? "").replace(/\|/g, "\\|")} |\n`;
+    md += `| ${t.id} | ${t.name} | ${t.severity} | ${mark} | ${escapeMarkdownTableCell(t.observed ?? "")} |\n`;
   }
   md += `\n`;
 

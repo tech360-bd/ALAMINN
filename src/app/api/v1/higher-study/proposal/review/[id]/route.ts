@@ -19,7 +19,9 @@
  *   revision  → "revision-requested"
  */
 import { NextRequest } from "next/server";
+import { z } from "zod";
 import { db } from "@/lib/db";
+import { CANONICAL_AGENT_ID } from "@/lib/agent/capabilities";
 import { requirePermission } from "@/lib/auth";
 import { ok, fail, writeAudit } from "@/lib/admin-api-server";
 
@@ -34,9 +36,11 @@ const DECISION_STATUS: Record<string, string> = {
   rejected: "rejected",
   revision: "revision-requested",
 };
-const VALID_DECISIONS = new Set(Object.keys(DECISION_STATUS));
-
 const REVIEW_WORKFLOWS = ["sop-draft", "research-proposal-draft"] as const;
+const ReviewDecisionSchema = z.object({
+  decision: z.enum(["approved", "rejected", "revision"]),
+  note: z.string().trim().max(500).nullable().optional(),
+}).strict();
 
 // ─── GET: full task details ───────────────────────────────────────
 export async function GET(req: NextRequest, ctx: RouteCtx) {
@@ -77,47 +81,47 @@ export async function POST(req: NextRequest, ctx: RouteCtx) {
 
   try {
     const body = await req.json().catch(() => null);
-    if (!body || typeof body !== "object") return fail("Invalid request body.");
-
-    const decision = String((body as Record<string, unknown>).decision || "").trim();
-    const note = (body as Record<string, unknown>).note
-      ? String((body as Record<string, unknown>).note)
-      : null;
-
-    if (!decision) return fail("decision_required", ["decision_required"], 422);
-    if (!VALID_DECISIONS.has(decision)) {
-      return fail("decision_invalid", ["decision_invalid"], 422);
-    }
+    const parsed = ReviewDecisionSchema.safeParse(body);
+    if (!parsed.success) return fail("Invalid review decision.", ["invalid_request"], 422);
+    const { decision } = parsed.data;
+    const note = parsed.data.note || null;
 
     const existing = await db.aiTask.findUnique({ where: { id } });
     if (!existing) return fail("Task not found.", ["not_found"], 404);
     if (!REVIEW_WORKFLOWS.includes(existing.workflow as (typeof REVIEW_WORKFLOWS)[number])) {
       return fail("Task is not a SOP/proposal draft.", ["wrong_workflow"], 400);
     }
+    if (existing.agentIdentityId === CANONICAL_AGENT_ID && existing.requesterId === reviewer.userId) {
+      return fail("The requester cannot approve their own canonical Agent workflow.", ["self_approval_denied"], 403);
+    }
+    if (existing.status !== "awaiting-approval" || !existing.approvalRequired) {
+      return fail("Only a task explicitly waiting for human approval can receive a decision.", ["approval_not_pending"], 409);
+    }
 
     const newStatus = DECISION_STATUS[decision];
 
-    // Single transaction: AiApproval create + AiTask status flip.
-    // The callback form is used so TypeScript keeps the typed return
-    // values (the array form widens to PrismaPromise<unknown>[]).
-    const { updatedTask, approval } = await db.$transaction(async (tx) => {
+    // Move the task and create its decision record atomically. The conditional
+    // status update makes this endpoint one-shot even when reviewers race.
+    const outcome = await db.$transaction(async (tx) => {
+      const transitioned = await tx.aiTask.updateMany({
+        where: {
+          id,
+          workflow: { in: [...REVIEW_WORKFLOWS] },
+          status: "awaiting-approval",
+          approvalRequired: true,
+          ...(existing.agentIdentityId === CANONICAL_AGENT_ID ? { approvals: { none: {} } } : {}),
+        },
+        data: { status: newStatus, reviewerId: reviewer.userId },
+      });
+      if (transitioned.count !== 1) return null;
       const approval = await tx.aiApproval.create({
-        data: {
-          taskId: id,
-          reviewerId: reviewer.userId,
-          decision,
-          note,
-        } as never,
+        data: { taskId: id, reviewerId: reviewer.userId, decision, note },
       });
-      const updatedTask = await tx.aiTask.update({
-        where: { id },
-        data: {
-          status: newStatus,
-          reviewerId: reviewer.userId,
-        } as never,
-      });
-      return { updatedTask, approval };
+      const updatedTask = await tx.aiTask.findUnique({ where: { id } });
+      return updatedTask ? { updatedTask, approval } : null;
     });
+    if (!outcome) return fail("This task has already received a decision or changed state.", ["approval_conflict"], 409);
+    const { updatedTask, approval } = outcome;
 
     // Audit log (best-effort — never throws the request)
     await writeAudit(reviewer, `proposal_review.${decision}`, "ai-task", id, {

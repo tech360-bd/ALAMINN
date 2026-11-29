@@ -13,6 +13,7 @@
  */
 import { NextRequest, NextResponse } from "next/server";
 import { processAgentMessage, buildWhatsappHandoffUrl } from "@/lib/whatsapp";
+import { clientIp } from "@/lib/auth/ratelimit";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -37,9 +38,7 @@ function checkRateLimit(ip: string): { ok: boolean; remaining: number; resetAt: 
 }
 
 function getClientIp(req: NextRequest): string {
-  const fwd = req.headers.get("x-forwarded-for");
-  if (fwd) return fwd.split(",")[0].trim();
-  return req.headers.get("x-real-ip") || "unknown";
+  return clientIp(req);
 }
 
 export async function POST(req: NextRequest) {

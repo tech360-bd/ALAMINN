@@ -522,13 +522,13 @@ export const FREE_AI_PROVIDERS: FreeProviderSpec[] = [
   },
   {
     id: "zai",
-    name: "ZAI Platform SDK",
-    category: "sdk",
-    requiresKey: false,
+    name: "Z.AI GLM-4.6",
+    category: "no-card",
+    requiresKey: true,
     envKeyNames: ["ZAI_API_KEY"],
-    defaultBaseUrl: "sdk://z-ai-web-dev-sdk",
+    defaultBaseUrl: "https://open.bigmodel.cn/api/paas/v4",
     signupUrl: "https://open.bigmodel.cn",
-    rateLimitNote: "Uses installed z-ai-web-dev-sdk when credentials exist",
+    rateLimitNote: "Uses the official OpenAI-compatible GLM API; configure an API key",
     supportsToolCalling: false,
     supportsEmbeddings: false,
     models: {
@@ -537,7 +537,7 @@ export const FREE_AI_PROVIDERS: FreeProviderSpec[] = [
       reasoning: "glm-4.6",
       all: ["glm-4.6"],
     },
-    notes: "Native platform SDK fallback shared with WhatsApp & ai-worker.",
+    notes: "Uses a fixed official API endpoint; configure ZAI_API_KEY or an encrypted provider key.",
   },
   {
     id: "local-grounded",

@@ -27,6 +27,7 @@ import {
   getDeviceCategory,
 } from "@/lib/higher-study/api-helpers";
 import { COUNTRIES_MAP } from "@/lib/higher-study/constants";
+import { clientIp } from "@/lib/auth/ratelimit";
 
 // ── Rate limit ──────────────────────────────────────────────────────
 const rateMap = new Map<string, { count: number; reset: number }>();
@@ -64,9 +65,7 @@ const VALID_TIME_SLOTS = new Set([
 
 function ipHashFromReq(req: NextRequest): string {
   const ip =
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    req.headers.get("x-real-ip") ||
-    "unknown";
+    clientIp(req);
   return hashIp(ip, process.env.HIGHER_STUDY_REFERRAL_SECRET ?? "alaminn-hs");
 }
 

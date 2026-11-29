@@ -20,6 +20,7 @@ import {
   hashIp,
 } from "@/lib/higher-study/api-helpers";
 import { rateLimit } from "@/lib/higher-study/rate-limit";
+import { clientIp } from "@/lib/auth/ratelimit";
 
 export const dynamic = "force-dynamic";
 
@@ -41,9 +42,7 @@ function numParam(v: string | null): number | undefined {
 
 export async function GET(req: NextRequest) {
   const ip = hashIp(
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-      req.headers.get("x-real-ip") ||
-      "unknown",
+    clientIp(req),
     process.env.HIGHER_STUDY_REFERRAL_SECRET ?? "alaminn-hs",
   );
   if (rateLimit(ip, 60)) {

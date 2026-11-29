@@ -26,6 +26,7 @@ import {
   hashIp,
 } from "@/lib/english-learning/api-helpers";
 import { rateLimit } from "@/lib/english-learning/rate-limit";
+import { clientIp } from "@/lib/auth/ratelimit";
 
 export const dynamic = "force-dynamic";
 
@@ -33,9 +34,7 @@ const CACHE_HEADERS = "public, s-maxage=300, stale-while-revalidate=600";
 
 export async function GET(req: NextRequest) {
   const ip = hashIp(
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-      req.headers.get("x-real-ip") ||
-      "unknown",
+    clientIp(req),
     process.env.ENGLISH_LEARNING_REFERRAL_SECRET ?? "alaminn-el",
   );
   if (rateLimit(ip, 60)) {

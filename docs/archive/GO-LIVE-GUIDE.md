@@ -1,3 +1,5 @@
+> **ARCHIVED — DO NOT EXECUTE.** This historical document may contain stale commands, hosts, paths, versions, credential examples, and environment assumptions. It is not a current runbook or evidence of live state.
+
 # 🚀 ALAMINN.INFO — COMPLETE GO-LIVE GUIDE (Final Version)
 
 **Read this guide from top to bottom. Follow the steps in order. Your site will be live.**
@@ -68,7 +70,7 @@
 
 1. Log in to cPanel → **MySQL® Databases**
 2. Create database: `aloeduca_alamin_crm`
-3. Create user: `aloeduca_alamin_crm` / password: `ALO2026a`
+3. Create user: `aloeduca_alamin_crm` / password: <REDACTED-HISTORICAL-VALUE>
 4. Add user to database → **ALL PRIVILEGES**
 
 ### Step 2 — Upload & Extract
@@ -86,15 +88,15 @@ Create file **`.env`** with this content:
 
 ```env
 NODE_ENV=production
-DATABASE_URL="mysql://aloeduca_alamin_crm:ALO2026a@localhost:3306/aloeduca_alamin_crm"
-AUTH_SECRET="GENERATE_WITH_OPENSSL_RAND_HEX_32"
+DATABASE_URL="mysql://<REDACTED-CREDENTIALS>@localhost:3306/aloeduca_alamin_crm"
+AUTH_SECRET=<REDACTED-HISTORICAL-VALUE>
 NEXT_PUBLIC_SITE_URL="https://alaminn.info"
 SMTP_HOST="mail.alaminn.info"
 SMTP_PORT="465"
 SMTP_USER="noreply@alaminn.info"
 SMTP_PASS="YOUR_EMAIL_PASSWORD"
 EMAIL_FROM="Alaminn.info <noreply@alaminn.info>"
-CRON_SECRET="GENERATE_WITH_OPENSSL_RAND_HEX_32"
+CRON_SECRET=<REDACTED-HISTORICAL-VALUE>
 ```
 
 **Generate secrets** in cPanel → **Terminal**:
@@ -162,17 +164,17 @@ cPanel → **Cron Jobs** → add these (replace `CRON_SECRET` with your value):
 
 | Schedule | Command |
 |----------|---------|
-| `*/5 * * * *` | `curl -s https://alaminn.info/api/cron/email-queue?token=CRON_SECRET` |
-| `*/5 * * * *` | `curl -s https://alaminn.info/api/cron/notification-queue?token=CRON_SECRET` |
-| `*/15 * * * *` | `curl -s https://alaminn.info/api/cron/referral-retry?token=CRON_SECRET` |
-| `*/30 * * * *` | `curl -s https://alaminn.info/api/cron/session-cleanup?token=CRON_SECRET` |
-| `0 * * * *` | `curl -s https://alaminn.info/api/cron/health-monitor?token=CRON_SECRET` |
-| `0 * * * *` | `curl -s https://alaminn.info/api/cron/temp-cleanup?token=CRON_SECRET` |
-| `0 2 * * *` | `curl -s https://alaminn.info/api/cron/backup?token=CRON_SECRET` |
-| `0 6 * * *` | `curl -s https://alaminn.info/api/cron/scholarship-deadlines?token=CRON_SECRET` |
-| `0 6 * * *` | `curl -s https://alaminn.info/api/cron/phd-deadlines?token=CRON_SECRET` |
-| `0 7 * * *` | `curl -s https://alaminn.info/api/cron/data-verification?token=CRON_SECRET` |
-| `0 8 * * *` | `curl -s https://alaminn.info/api/cron/sitemap-generate?token=CRON_SECRET` |
+| `*/5 * * * *` | `curl -s https://alaminn.info/api/cron/email-queue?token=<REDACTED-HISTORICAL-VALUE> |
+| `*/5 * * * *` | `curl -s https://alaminn.info/api/cron/notification-queue?token=<REDACTED-HISTORICAL-VALUE> |
+| `*/15 * * * *` | `curl -s https://alaminn.info/api/cron/referral-retry?token=<REDACTED-HISTORICAL-VALUE> |
+| `*/30 * * * *` | `curl -s https://alaminn.info/api/cron/session-cleanup?token=<REDACTED-HISTORICAL-VALUE> |
+| `0 * * * *` | `curl -s https://alaminn.info/api/cron/health-monitor?token=<REDACTED-HISTORICAL-VALUE> |
+| `0 * * * *` | `curl -s https://alaminn.info/api/cron/temp-cleanup?token=<REDACTED-HISTORICAL-VALUE> |
+| `0 2 * * *` | `curl -s https://alaminn.info/api/cron/backup?token=<REDACTED-HISTORICAL-VALUE> |
+| `0 6 * * *` | `curl -s https://alaminn.info/api/cron/scholarship-deadlines?token=<REDACTED-HISTORICAL-VALUE> |
+| `0 6 * * *` | `curl -s https://alaminn.info/api/cron/phd-deadlines?token=<REDACTED-HISTORICAL-VALUE> |
+| `0 7 * * *` | `curl -s https://alaminn.info/api/cron/data-verification?token=<REDACTED-HISTORICAL-VALUE> |
+| `0 8 * * *` | `curl -s https://alaminn.info/api/cron/sitemap-generate?token=<REDACTED-HISTORICAL-VALUE> |
 
 ### Step 10 — SSL
 
@@ -413,7 +415,7 @@ After deployment, verify each:
 | **"AUTH_SECRET is missing"** | Run `openssl rand -hex 32`, add to `.env` |
 | **"EMAIL_FROM is missing"** | Add `EMAIL_FROM="noreply@alaminn.info"` to `.env` |
 | **Emails not sending** | Verify SMTP_* settings, check cPanel → Email Accounts |
-| **Cron jobs not running** | Verify `CRON_SECRET` in `.env` matches `?token=` in cron URLs |
+| **Cron jobs not running** | Verify `CRON_SECRET` in `.env` matches `?token=<REDACTED-HISTORICAL-VALUE> in cron URLs |
 | **Build out of memory** | Add swap: `sudo fallocate -l 4G /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile` |
 | **CSS missing** | Rebuild: `npm run build` (copies static assets to standalone) |
 | **Port 3001 in use** | Kill: `pm2 stop alaminn-info && pm2 delete alaminn-info` then restart |

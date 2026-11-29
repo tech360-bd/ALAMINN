@@ -242,7 +242,7 @@ export async function POST(req: NextRequest) {
       baseUrlOverride: typeof body.baseUrlOverride === "string" ? body.baseUrlOverride : undefined,
       accountIdOverride:
         typeof body.accountIdOverride === "string" ? body.accountIdOverride : undefined,
-    });
+    }, req.signal);
     await writeAudit(guard.session, "free_ai.provider.test", "FreeAiProvider", providerId, {
       ok: res.ok,
       latencyMs: res.latencyMs,

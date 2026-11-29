@@ -16,6 +16,7 @@ import {
 } from "@/lib/higher-study/api-helpers";
 import { rateLimit } from "@/lib/higher-study/rate-limit";
 import { resolveCaller, callerWhere } from "../../_lib/caller";
+import { clientIp } from "@/lib/auth/ratelimit";
 
 export const dynamic = "force-dynamic";
 
@@ -24,9 +25,7 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const ip = hashIp(
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-      req.headers.get("x-real-ip") ||
-      "unknown",
+    clientIp(req),
     resolveHigherStudyIpSalt(),
   );
   if (rateLimit(ip, 30)) {

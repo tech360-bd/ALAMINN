@@ -6,6 +6,7 @@ import { env } from "@/lib/env";
 import { withObservability } from "@/lib/observability";
 import { getRequestId } from "@/lib/request-context";
 import { logger } from "@/lib/logger";
+import { clientIp } from "@/lib/auth/ratelimit";
 
 function ok(data: unknown, message = "OK") {
   return NextResponse.json({ success: true, message, data, meta: {}, errors: [] });
@@ -40,7 +41,7 @@ export const POST = withObservability(async (req: NextRequest) => {
     if (!consent) return fail("Consent required.", ["consent_required"], 422);
 
     const ip =
-      req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+      clientIp(req);
     const hash = createHash("sha256").update(ip).digest("hex").slice(0, 16);
     if (rateLimited(hash)) return fail("Too many requests.", ["rate_limited"], 429);
 

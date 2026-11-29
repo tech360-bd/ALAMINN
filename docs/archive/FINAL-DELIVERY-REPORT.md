@@ -1,3 +1,5 @@
+> **ARCHIVED — DO NOT EXECUTE.** This historical document may contain stale commands, hosts, paths, versions, credential examples, and environment assumptions. It is not a current runbook or evidence of live state.
+
 # FINAL DELIVERY REPORT — alaminn.info Web + CRM + Higher Study + English Learning
 
 **Date:** 2026-07-19  
@@ -177,7 +179,7 @@ All pages verified to render correctly with:
 1. Upload `alaminn-info-web-crm-production.tar.gz` to server
 2. Extract: `tar -xzf alaminn-info-web-crm-production.tar.gz -C /var/www/`
 3. Copy env template: `cp deploy/.env.production.example .env` and edit values
-4. Generate AUTH_SECRET: `openssl rand -hex 32`
+4. Generate AUTH_SECRET: <REDACTED-HISTORICAL-VALUE> rand -hex 32`
 5. Run: `bun install --production` (if not using standalone)
 6. Run: `bun run db:push` (creates DB schema)
 7. Run: `bun run db:seed` (populates baseline content)

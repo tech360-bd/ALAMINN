@@ -1,7 +1,7 @@
 # AgentOS Master Architecture — Phase 0 Audit + Phase 1 Proposal
 
-> **Status:** Phase 0 bounded discovery audit complete; Phase 1 architecture is a **proposal only**. No AgentOS layer, schema, queue, sandbox, model runner or production deployment was implemented in this phase. Implementation requires explicit human approval.
-> **Audit date:** 2026-11-02. **Baseline:** `02eb68762ac4e3712eb9025ea3c8a7d9fa28760f` on `arena/10b72740-alaminn`.
+> **Historical status:** this proposal's bounded Phase 0 audit is dated 2026-11-02 and refers to baseline `02eb68762ac4e3712eb9025ea3c8a7d9fa28760f` on `arena/10b72740-alaminn`. Its counts, dependency advisories, deployment assumptions, and progress statements are not current acceptance evidence. Use [`combined/IMPLEMENTATION-STATUS.md`](combined/IMPLEMENTATION-STATUS.md) and [`combined/REPOSITORY-AUDIT.md`](combined/REPOSITORY-AUDIT.md) for current bounded evidence.
+> **Current governing design constraint:** one persistent ALAMINN Agent identity/runtime/governance system. The named 20 specialists, MAYA, and Jara in this proposal are internal capabilities/interaction modes—not separate assistants, accounts, identity, permissions, memory, or history. The target is a proposal; not production approval.
 
 ## 1. Executive decision
 

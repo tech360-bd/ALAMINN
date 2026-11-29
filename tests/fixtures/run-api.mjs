@@ -25,23 +25,37 @@ async function checked(args) {
   if (status !== 0) throw new Error(`npm ${args.join(' ')} failed`);
 }
 let app;
-try {
-  await checked(['run', 'db:seed']);
-  await checked(['run', 'staff:bootstrap']);
-  app = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'dev', '-p', '3000', '--hostname', '0.0.0.0'], { env, stdio: 'inherit', detached: true });
-  const end = Date.now() + 60_000;
-  for (;;) {
-    if (app.exitCode !== null || Date.now() > end) throw new Error('Disposable app did not become ready; check that port 3000 is free');
-    if (await verifyDisposableTarget(env.TEST_BASE_URL, env).then(() => true, () => false)) break;
-    await new Promise((resolve) => setTimeout(resolve, 500));
-  }
-  await checked(['run', 'test:integration']);
-  if (process.argv.includes('--security')) await checked(['run', 'security:test']);
-} finally {
+async function stopApp() {
   if (app && app.exitCode === null && app.pid) {
     const stopped = once(app, 'exit');
     process.kill(-app.pid, 'SIGTERM');
     await stopped;
   }
+  app = undefined;
+}
+async function startApp() {
+  app = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'dev', '-p', '3000', '--hostname', '0.0.0.0'], { env, stdio: 'inherit', detached: true });
+  const end = Date.now() + 60_000;
+  for (;;) {
+    if (app.exitCode !== null || Date.now() > end) throw new Error('Disposable app did not become ready; check that port 3000 is free');
+    if (await verifyDisposableTarget(env.TEST_BASE_URL, env).then(() => true, () => false)) return;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+}
+try {
+  await checked(['run', 'db:seed']);
+  await checked(['run', 'staff:bootstrap']);
+  await startApp();
+  await checked(['run', 'test:integration']);
+  if (process.argv.includes('--security')) {
+    // The disposable integration and security suites share one loopback client
+    // IP. Restart the app between them to clear only its in-memory rate limits;
+    // keep the isolated SQLite fixture and generated credentials unchanged.
+    await stopApp();
+    await startApp();
+    await checked(['run', 'security:test']);
+  }
+} finally {
+  await stopApp();
   await rm(dirname(disk), { recursive: true, force: true });
 }

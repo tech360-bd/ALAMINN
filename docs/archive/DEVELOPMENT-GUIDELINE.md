@@ -1,3 +1,5 @@
+> **ARCHIVED — DO NOT EXECUTE.** This historical document may contain stale commands, hosts, paths, versions, credential examples, and environment assumptions. It is not a current runbook or evidence of live state.
+
 # DEVELOPMENT GUIDELINE — alaminn.info
 
 This document is the canonical engineering rulebook for the **alaminn.info**

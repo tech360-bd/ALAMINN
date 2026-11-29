@@ -6,7 +6,7 @@
  * route must call `requirePermission()` (or `requireRole()`) to
  * validate the signed session cookie before any privileged action.
  *
- * The 11 roles below mirror the spec §25 permission matrix.
+ * The 12 roles below include the Command Center roles and first-party Community members.
  *
  * SECURITY: This file is the single source of truth. Do not duplicate
  * role logic on the client.
@@ -16,6 +16,7 @@ import { NextResponse } from "next/server";
 export type UserRole =
   | "SUPER_ADMIN"
   | "OWNER"
+  | "COMMUNITY_MEMBER"
   | "EXECUTIVE_ASSISTANT"
   | "CRM_MANAGER"
   | "PARTNERSHIP_MANAGER"
@@ -29,6 +30,7 @@ export type UserRole =
 export const ALL_ROLES: UserRole[] = [
   "SUPER_ADMIN",
   "OWNER",
+  "COMMUNITY_MEMBER",
   "EXECUTIVE_ASSISTANT",
   "CRM_MANAGER",
   "PARTNERSHIP_MANAGER",
@@ -237,7 +239,13 @@ export type Permission =
   | "social.automation.manage" // global ON/OFF switch
   | "social.personality.manage"
   | "social.content.manage"
-  | "social.content.publish";
+  | "social.content.publish"
+  // First-party Community and independent Website Comment Center
+  | "community.moderate"
+  | "community.settings.manage"
+  | "website_comments.view"
+  | "website_comments.moderate"
+  | "website_comments.settings.manage";
 
 /**
  * The matrix. `SUPER_ADMIN` and `OWNER` are intentionally expanded as
@@ -245,6 +253,9 @@ export type Permission =
  * stays maintainable.
  */
 const MATRIX: Partial<Record<UserRole, Permission[]>> = {
+  // Member accounts can authenticate to first-party Community routes, which
+  // enforce membership/ownership checks separately. They have no admin API grants.
+  COMMUNITY_MEMBER: [],
   EXECUTIVE_ASSISTANT: [
     "dashboard.view",
     "contacts.view",
@@ -322,6 +333,8 @@ const MATRIX: Partial<Record<UserRole, Permission[]>> = {
     "newsletter.send",
     "email.send",
     "ai_tasks.view", "ai_tasks.create", "ai_tasks.update",
+    "website_comments.view", "website_comments.moderate",
+    "community.moderate",
   ],
   MARKETING_MANAGER: [
     "dashboard.view", "social.view", "social.inbox.reply", "social.content.manage", "social.content.publish",
@@ -448,6 +461,8 @@ const ALL_PERMISSIONS: Permission[] = [
   "social.personality.manage",
   "social.content.manage",
   "social.content.publish",
+  "community.moderate", "community.settings.manage",
+  "website_comments.view", "website_comments.moderate", "website_comments.settings.manage",
 ];
 
 /**
@@ -471,6 +486,7 @@ export function hasPermission(role: UserRole | null | undefined, perm: Permissio
 export const ROLE_LABELS: Record<UserRole, string> = {
   SUPER_ADMIN: "Super Admin",
   OWNER: "Owner",
+  COMMUNITY_MEMBER: "Community Member",
   EXECUTIVE_ASSISTANT: "Executive Assistant",
   CRM_MANAGER: "CRM Manager",
   PARTNERSHIP_MANAGER: "Partnership Manager",
@@ -504,6 +520,7 @@ export function normalizeRole(value: unknown): UserRole | null {
 export const ROLE_RANK: Record<UserRole, number> = {
   SUPER_ADMIN: 100,
   OWNER: 90,
+  COMMUNITY_MEMBER: 0,
   EXECUTIVE_ASSISTANT: 80,
   CRM_MANAGER: 70,
   PARTNERSHIP_MANAGER: 70,

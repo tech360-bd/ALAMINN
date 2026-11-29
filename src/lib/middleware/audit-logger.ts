@@ -5,6 +5,7 @@
  */
 
 import { Request, Response, NextFunction } from "express";
+import { trustedProxyIp } from "../auth/ratelimit";
 
 export interface AuditLogEntry {
   timestamp: string;
@@ -29,6 +30,25 @@ export interface AuditLoggerConfig {
   logErrors?: boolean;
   excludePaths?: string[];
   maxBodyLength?: number;
+}
+
+function incrementSafeCount<Key extends string | number>(counts: Record<Key, number>, key: Key): void {
+  const current = Object.hasOwn(counts, key) ? counts[key] : 0;
+  Object.defineProperty(counts, key, {
+    value: current + 1,
+    enumerable: true,
+    configurable: true,
+    writable: true,
+  });
+}
+
+function parseWithNullPrototypes(serialized: string): unknown {
+  return JSON.parse(serialized, (_key, value: unknown) => {
+    if (typeof value === "object" && value !== null && !Array.isArray(value)) {
+      Object.setPrototypeOf(value, null);
+    }
+    return value;
+  }) as unknown;
 }
 
 export class AuditLogger {
@@ -220,20 +240,20 @@ export class AuditLogger {
     errorCount: number;
   } {
     const logs = this.logBuffer;
-    const byStatusCode: Record<number, number> = {};
-    const byMethod: Record<string, number> = {};
-    const byPath: Record<string, number> = {};
+    const byStatusCode = Object.create(null) as Record<number, number>;
+    const byMethod = Object.create(null) as Record<string, number>;
+    const byPath = Object.create(null) as Record<string, number>;
     let totalResponseTime = 0;
     let responseCount = 0;
     let errorCount = 0;
 
     for (const log of logs) {
       if (log.statusCode) {
-        byStatusCode[log.statusCode] = (byStatusCode[log.statusCode] || 0) + 1;
+        incrementSafeCount(byStatusCode, log.statusCode);
         if (log.statusCode >= 400) errorCount++;
       }
-      byMethod[log.method] = (byMethod[log.method] || 0) + 1;
-      byPath[log.path] = (byPath[log.path] || 0) + 1;
+      incrementSafeCount(byMethod, log.method);
+      incrementSafeCount(byPath, log.path);
       if (log.responseTime) {
         totalResponseTime += log.responseTime;
         responseCount++;
@@ -263,54 +283,52 @@ export class AuditLogger {
   private static sanitizeBody(body: unknown): unknown {
     if (!body) return body;
 
-    const sanitized = JSON.parse(JSON.stringify(body));
+    const serializedBody = JSON.stringify(body);
+    if (serializedBody === undefined) return body;
+    const clonedBody: unknown = JSON.parse(serializedBody);
     const maxLength = this.config.maxBodyLength || 10000;
 
-    // Recursively sanitize sensitive fields
-    const sensitiveFields = ["password", "token", "secret", "apiKey", "authorization", "auth", "credential"];
-    const sanitize = (obj: unknown): unknown => {
-      if (typeof obj !== "object" || obj === null) return obj;
-
-      if (Array.isArray(obj)) {
-        return obj.map(sanitize);
+    // Encode object entries as JSON instead of assigning untrusted keys to a
+    // JavaScript object. JSON.parse treats names such as "__proto__" as data,
+    // and the reviver gives every parsed object a null prototype.
+    const sensitiveFields = ["password", "token", "secret", "apikey", "authorization", "auth", "credential"];
+    const encodeSanitizedJson = (value: unknown): string => {
+      if (Array.isArray(value)) {
+        return `[${value.map(encodeSanitizedJson).join(",")}]`;
       }
 
-      const result: Record<string, unknown> = {};
-      for (const [key, value] of Object.entries(obj)) {
-        if (sensitiveFields.some(f => key.toLowerCase().includes(f))) {
-          result[key] = "[REDACTED]";
-        } else if (typeof value === "object" && value !== null) {
-          result[key] = sanitize(value);
-        } else {
-          result[key] = value;
-        }
+      if (typeof value === "object" && value !== null) {
+        const entries = Object.entries(value).map(([key, entryValue]) => {
+          const encodedValue = sensitiveFields.some((field) => key.toLowerCase().includes(field))
+            ? JSON.stringify("[REDACTED]")
+            : encodeSanitizedJson(entryValue);
+          return `${JSON.stringify(key)}:${encodedValue}`;
+        });
+        return `{${entries.join(",")}}`;
       }
-      return result;
+
+      return JSON.stringify(value) ?? "null";
     };
 
-    const result = sanitize(sanitized);
-
-    // Truncate if too large
-    const jsonString = JSON.stringify(result);
+    const jsonString = encodeSanitizedJson(clonedBody);
     if (jsonString.length > maxLength) {
-      return { ...(result as Record<string, unknown>), _truncated: true, _originalLength: jsonString.length };
+      return parseWithNullPrototypes(`{"_truncated":true,"_originalLength":${jsonString.length}}`);
     }
 
-    return result;
+    return parseWithNullPrototypes(jsonString);
   }
 
   /**
    * Get client IP address.
    */
   private static getClientIp(req: Request): string {
-    const xForwardedFor = req.headers["x-forwarded-for"];
-    if (xForwardedFor) {
-      return Array.isArray(xForwardedFor) ? xForwardedFor[0] : xForwardedFor;
-    }
-    if (req.headers["x-real-ip"]) {
-      return req.headers["x-real-ip"] as string;
-    }
-    return req.ip || req.socket?.remoteAddress || "unknown";
+    const rawRealIp = req.headers["x-real-ip"];
+    const realIp = Array.isArray(rawRealIp) ? rawRealIp[0] : rawRealIp;
+    // Avoid Express's configurable req.ip; deployments can set an unsafe
+    // trust-proxy policy. The socket address is the unforwarded peer fallback.
+    return trustedProxyIp(realIp)
+      ?? trustedProxyIp(req.socket?.remoteAddress)
+      ?? "unknown";
   }
 
   /**
@@ -324,9 +342,10 @@ export class AuditLogger {
       this.logBuffer = this.logBuffer.slice(-this.maxBufferSize);
     }
 
-    // Also log to console in development
+    // Keep development console output free of request-controlled values; the
+    // full structured entry remains available in getLogs() for inspection.
     if (process.env.NODE_ENV !== "production") {
-      console.log(`[AUDIT] ${entry.timestamp} ${entry.method} ${entry.path} ${entry.statusCode || ""} ${entry.responseTime || 0}ms`);
+      console.log("[AUDIT] request entry recorded");
     }
   }
 }

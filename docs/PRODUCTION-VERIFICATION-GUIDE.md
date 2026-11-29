@@ -1,47 +1,15 @@
-# Production Verification Guide
+# Production verification planning — review checklist only
 
-Run these checks before production promotion (in an environment with required tooling/network access):
+> **Not an executable test plan.** No production host, service, database, backup, external provider, or deployment was accessed or changed during this review. The current deployment topology and production state are unverified.
 
-## Required environment
-- Node/npm matching `.nvmrc` and `package.json` engines.
-- Disposable DB for build/prerender checks (`DATABASE_URL=file:/abs/path/db.sqlite`).
-- Required secrets: `JWT_SECRET` or `AUTH_SECRET` (>=32 bytes), `SESSION_SECRET` (recommended/required for staff routes), `CRON_SECRET`.
+Earlier revisions included commands for package installation, Prisma generation, build, Docker migrations, starting containers, and HTTP probes. Those commands are removed because the effective environment, database target, volume state, migration compatibility, and side effects were not verified. Do not run them against production or a host that may contain production data.
 
-## Commands
-```bash
-npm ci
-npx prisma generate
-npm run typecheck
-npm run lint
-npm test
-npm audit
-DATABASE_URL="file:/tmp/alaminn-build.sqlite" JWT_SECRET="$(openssl rand -hex 32)" npm run build
-```
+Before a future approved verification, the owner should:
 
-## Docker/runtime
-```bash
-docker compose config
-docker compose --profile tools run --build --rm migrate
-docker compose up -d --build
-curl -fsS http://127.0.0.1:3000/api/health/ready
-docker compose logs -f app
-```
+1. Identify the exact environment and commit/release out of band; establish that tests cannot reach production data or credentials.
+2. Provision a disposable, isolated target and review whether build, Docker, migration, seed, health, and graceful-shutdown checks can write data or call external services.
+3. Use short-lived test credentials and mocked or sandbox providers; do not put secrets in shell history, command arguments, logs, or this repository.
+4. Run repository-local validation and disposable tests separately from any environment-specific rehearsal.
+5. Record results as local/CI/staging evidence only, and obtain explicit owner approval before a live operation.
 
-## Graceful shutdown smoke
-1. Start container/app.
-2. Issue an in-flight request.
-3. Send SIGTERM.
-4. Verify in-flight request completes or fails within bounded timeout; process exits cleanly.
-
-## Auth/security checks
-- Verify login/forgot/reset rate limits return 429 at threshold.
-- Verify forgot-password response is non-enumerating.
-- Verify reset token is single-use and expires.
-- Verify production CSP omits `unsafe-eval`.
-- Verify no secrets in logs.
-
-## DB migration safety
-- Backup before migration.
-- Scan for empty sentinel values in `User.email`, `Contact.email`, `Inquiry.reference`.
-- Test migration on disposable DB copy.
-- Verify rollback/restore procedure.
+A passing local build, unit suite, or disposable database test does not establish production readiness, active topology, data state, backup freshness, or recoverability. See [`PHASE-5-DATABASE.md`](./PHASE-5-DATABASE.md) for repository-level DB safeguards and remaining live-environment evidence requirements.

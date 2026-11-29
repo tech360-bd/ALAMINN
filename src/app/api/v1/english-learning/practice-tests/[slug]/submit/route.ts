@@ -23,6 +23,7 @@
  * Rate limit: 20 req/min per IP.
  */
 import type { NextRequest } from "next/server";
+import { getSessionFromRequest } from "@/lib/auth";
 import { db } from "@/lib/db";
 import {
   jsonResponse,
@@ -30,6 +31,7 @@ import {
   hashIp,
 } from "@/lib/english-learning/api-helpers";
 import { rateLimit } from "@/lib/english-learning/rate-limit";
+import { clientIp } from "@/lib/auth/ratelimit";
 
 export const dynamic = "force-dynamic";
 
@@ -43,9 +45,7 @@ export async function POST(
   { params }: { params: Promise<{ slug: string }> },
 ) {
   const ip = hashIp(
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-      req.headers.get("x-real-ip") ||
-      "unknown",
+    clientIp(req),
     process.env.ENGLISH_LEARNING_REFERRAL_SECRET ?? "alaminn-el",
   );
   if (rateLimit(ip, 20)) {
@@ -97,6 +97,8 @@ export async function POST(
       );
     }
     const sessionId = safeString((body as Record<string, unknown>).sessionId as string);
+    const currentSession = sessionId ? await getSessionFromRequest(req) : null;
+    const currentUserId = currentSession?.userId ?? null;
 
     const test = await db.englishLearningPracticeTest.findFirst({
       where: { slug: cleanSlug, isPublished: true },
@@ -174,9 +176,16 @@ export async function POST(
     // Optionally persist progress if sessionId was provided.
     if (sessionId) {
       try {
-        // Find any enrollment for this session — if none, skip progress persist.
+        // Persist only to an enrollment owned by this authenticated user or to
+        // an anonymous enrollment with this exact session ID. A client-supplied
+        // session ID alone must never authorize writes to another user's row.
         const enrollment = await db.englishLearningEnrollment.findFirst({
-          where: { sessionId },
+          where: {
+            sessionId,
+            ...(currentUserId
+              ? { OR: [{ userId: null }, { userId: currentUserId }] }
+              : { userId: null }),
+          },
           select: { id: true },
         });
         if (enrollment) {

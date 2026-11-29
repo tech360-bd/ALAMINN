@@ -2,6 +2,8 @@
 
 Repo: tech360-bd/ALAMINN · branch arena/45bcaac3-alaminn · commit ea6a99e (+ uncommitted Social Command work from previous session — untouched).
 
+> **Historical baseline from a prior branch.** Its model/status claims, inventory, and “built this session” wording are not current branch evidence. Re-check every source claim before relying on it; live database and production assertions were not verified. Current bounded source/status references are [`combined/REPOSITORY-AUDIT.md`](combined/REPOSITORY-AUDIT.md) and [`FEATURE-MATRIX.md`](FEATURE-MATRIX.md).
+
 ## VERIFIED in code (not live DB — Prisma engines cannot download in this sandbox, so record COUNTS are NOT VERIFIED here)
 - Models: HigherStudyCountry/City/University/Subject/Intake/Course/Scholarship/ResearchArea/ResearchProject/Supervisor/Resource/StudentStory/Event/SavedItem/Comparison/Referral/Alert/AuditLog/ImportJob.
 - Public: Course Finder, universities/courses/scholarships/subjects/intakes/research pages, compare (universities/courses/scholarships), eligibility check, apply/book-consultation (referral-signed), saved items.

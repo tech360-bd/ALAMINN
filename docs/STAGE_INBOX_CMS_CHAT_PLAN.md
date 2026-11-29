@@ -1,10 +1,6 @@
 # Stage plan — Unified Inbox + Website CMS + AI Chat persistence
 
-> Written before stage code changes. Branch is fixed by the session to
-> `arena/ed00ead1-alaminn` (base `7dd1bae2dfc841fa3803044a0a3f420d6b8f8666`);
-> creating or switching branches is not permitted in this environment. The branch
-> itself is the safe isolation boundary. Working tree already contains the
-> previous, verified implementation tranche.
+> **Historical plan for a prior session branch only.** It was written before the stage code changes on `arena/ed00ead1-alaminn` (base `7dd1bae2dfc841fa3803044a0a3f420d6b8f8666`) and does not describe the active branch's current status or acceptance. Re-check every implementation claim against the current tree. Use `combined/IMPLEMENTATION-STATUS.md` and `agent-platform/IMPLEMENTATION-REGISTER.md` for current, bounded status. The branch/fixed-session instructions below are historical, not instructions for the active branch.
 
 ## Mandatory inspection performed
 

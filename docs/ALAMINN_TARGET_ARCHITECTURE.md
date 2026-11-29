@@ -1,10 +1,8 @@
 # ALAMINN TARGET ARCHITECTURE — Phase 2
 
-> **Status:** Design only. Nothing in this document exists until a phase implements it.
-> Nothing here overwrites `docs/ARCHITECTURE.md` / `docs/MASTER_ARCHITECTURE.md`; it
-> extends them with the AI-OS modules and records where those older documents and this
-> one agree or diverge.
-> Evidence base: `ALAMINN_BASELINE_AUDIT.md`, `ALAMINN_REPOSITORY_AUDIT.md`,
+> **Status:** Full-platform design target, not implementation evidence. A narrow canonical Workspace, owner-scoped memory/private knowledge, fixed Jara read-only tools, and a bounded queue for selected AI workflows now exist in the worktree; they do not implement the broader AgentOS/Memory OS/Knowledge OS modules below. Current source/evidence is in `docs/agent-platform/IMPLEMENTATION-REGISTER.md` and `TEST-EVIDENCE-INDEX.md`.
+> Nothing here overwrites `docs/ARCHITECTURE.md` / `docs/MASTER_ARCHITECTURE.md`; this target design records where those older documents and this one agree or diverge. Those architecture documents are historical/unverified and not operational topology evidence.
+> Evidence base for this proposal: `ALAMINN_BASELINE_AUDIT.md`, `ALAMINN_REPOSITORY_AUDIT.md`,
 > `ALAMINN_INTEGRATION_PLAN.md`.
 
 ---

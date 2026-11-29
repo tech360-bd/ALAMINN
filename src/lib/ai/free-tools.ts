@@ -48,6 +48,7 @@ export interface ToolExecutionTrace {
   summary: string;
   durationMs: number;
   imageUrl?: string;
+  sources?: Array<{ title: string; url: string }>;
 }
 
 export interface AgentExecutionContext {
@@ -889,32 +890,39 @@ async function searchDashboardRecords(
 
 // ─── External 100% Free Agent Tool Implementations ────────────────────
 
-async function fetchJsonWithTimeout<T>(url: string, init?: RequestInit, timeoutMs = 6000): Promise<T> {
+async function fetchJsonWithTimeout<T>(url: string, init?: RequestInit, timeoutMs = 6000, signal?: AbortSignal): Promise<T> {
+  if (signal?.aborted) throw signal.reason ?? new Error("Request cancelled");
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const abortFromCaller = () => controller.abort(signal?.reason ?? new Error("Request cancelled"));
+  signal?.addEventListener("abort", abortFromCaller, { once: true });
+  const timer = setTimeout(() => controller.abort(new Error("Request timed out")), timeoutMs);
   try {
     const res = await fetch(url, { ...init, signal: controller.signal });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return (await res.json()) as T;
   } finally {
     clearTimeout(timer);
+    signal?.removeEventListener("abort", abortFromCaller);
   }
 }
 
-export async function toolGetWeather(city: string): Promise<Record<string, unknown>> {
+export async function toolGetWeather(city: string, signal?: AbortSignal): Promise<Record<string, unknown>> {
   const cleanCity = city.trim();
   if (!cleanCity) return { error: "City is required." };
   try {
     const geo = await fetchJsonWithTimeout<{
       results?: Array<{ name: string; country?: string; latitude: number; longitude: number }>;
-    }>(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(cleanCity)}&count=1`);
+    }>(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(cleanCity)}&count=1`, undefined, 6000, signal);
     const loc = geo.results?.[0];
     if (!loc) return { city: cleanCity, error: "City not found in Open-Meteo geocoder." };
 
     const forecast = await fetchJsonWithTimeout<{
       current?: { temperature_2m?: number; wind_speed_10m?: number; relative_humidity_2m?: number };
-    }>(
-      `https://api.open-meteo.com/v1/forecast?latitude=${loc.latitude}&longitude=${loc.longitude}&current=temperature_2m,wind_speed_10m,relative_humidity_2m`
+      }>(
+      `https://api.open-meteo.com/v1/forecast?latitude=${loc.latitude}&longitude=${loc.longitude}&current=temperature_2m,wind_speed_10m,relative_humidity_2m`,
+      undefined,
+      6000,
+      signal,
     );
     return {
       provider: "Open-Meteo (100% Free, No Key)",
@@ -924,6 +932,7 @@ export async function toolGetWeather(city: string): Promise<Record<string, unkno
       humidityPct: forecast.current?.relative_humidity_2m ?? null,
     };
   } catch (e) {
+    if (signal?.aborted) throw e;
     return {
       provider: "Open-Meteo",
       city: cleanCity,
@@ -932,7 +941,7 @@ export async function toolGetWeather(city: string): Promise<Record<string, unkno
   }
 }
 
-export async function toolWikipediaLookup(query: string): Promise<Record<string, unknown>> {
+export async function toolWikipediaLookup(query: string, signal?: AbortSignal): Promise<Record<string, unknown>> {
   const clean = query.trim();
   if (!clean) return { error: "Query is required." };
   try {
@@ -942,7 +951,7 @@ export async function toolWikipediaLookup(query: string): Promise<Record<string,
       description?: string;
       extract?: string;
       content_urls?: { desktop?: { page?: string } };
-    }>(`https://en.wikipedia.org/api/rest_v1/page/summary/${titleSlug}`);
+    }>(`https://en.wikipedia.org/api/rest_v1/page/summary/${titleSlug}`, undefined, 6000, signal);
     return {
       provider: "Wikipedia REST API (100% Free, No Key)",
       title: data.title || clean,
@@ -951,6 +960,7 @@ export async function toolWikipediaLookup(query: string): Promise<Record<string,
       url: data.content_urls?.desktop?.page || null,
     };
   } catch (e) {
+    if (signal?.aborted) throw e;
     return {
       provider: "Wikipedia REST API",
       query: clean,
@@ -959,7 +969,7 @@ export async function toolWikipediaLookup(query: string): Promise<Record<string,
   }
 }
 
-export async function toolAcademicResearchLookup(query: string): Promise<Record<string, unknown>> {
+export async function toolAcademicResearchLookup(query: string, signal?: AbortSignal): Promise<Record<string, unknown>> {
   const clean = query.trim();
   if (!clean) return { error: "Query is required." };
   try {
@@ -971,7 +981,7 @@ export async function toolAcademicResearchLookup(query: string): Promise<Record<
         doi?: string;
         authorships?: Array<{ author?: { display_name?: string }; institutions?: Array<{ display_name?: string }> }>;
       }>;
-    }>(`https://api.openalex.org/works?search=${encodeURIComponent(clean)}&per-page=5`);
+    }>(`https://api.openalex.org/works?search=${encodeURIComponent(clean)}&per-page=5`, undefined, 6000, signal);
 
     const works = (data.results || []).map((w) => ({
       title: w.display_name,
@@ -987,6 +997,7 @@ export async function toolAcademicResearchLookup(query: string): Promise<Record<
       works,
     };
   } catch (e) {
+    if (signal?.aborted) throw e;
     return {
       provider: "OpenAlex Scholarly API",
       query: clean,
@@ -995,7 +1006,8 @@ export async function toolAcademicResearchLookup(query: string): Promise<Record<
   }
 }
 
-export async function toolWebInstantSearch(query: string): Promise<Record<string, unknown>> {
+export async function toolWebInstantSearch(query: string, signal?: AbortSignal): Promise<Record<string, unknown>> {
+  if (signal?.aborted) throw signal.reason ?? new Error("Request cancelled");
   const clean = query.trim();
   if (!clean) return { error: "Query is required." };
   const { global } = await resolveAllProviderConfigs();
@@ -1015,7 +1027,7 @@ export async function toolWebInstantSearch(query: string): Promise<Record<string
           max_results: 4,
           include_answer: true,
         }),
-      });
+      }, 6000, signal);
       return {
         provider: "Tavily Free Search Tier",
         answer: tavily.answer || null,
@@ -1025,7 +1037,8 @@ export async function toolWebInstantSearch(query: string): Promise<Record<string
           snippet: (r.content || "").slice(0, 300),
         })),
       };
-    } catch {
+    } catch (error) {
+      if (signal?.aborted) throw error;
       // fall through
     }
   }
@@ -1040,7 +1053,7 @@ export async function toolWebInstantSearch(query: string): Promise<Record<string
           Accept: "application/json",
           "X-Subscription-Token": global.braveSearchApiKey,
         },
-      });
+      }, 6000, signal);
       return {
         provider: "Brave Search Free Tier",
         results: (brave.web?.results || []).map((r) => ({
@@ -1049,7 +1062,8 @@ export async function toolWebInstantSearch(query: string): Promise<Record<string
           snippet: (r.description || "").slice(0, 300),
         })),
       };
-    } catch {
+    } catch (error) {
+      if (signal?.aborted) throw error;
       // fall through
     }
   }
@@ -1061,7 +1075,7 @@ export async function toolWebInstantSearch(query: string): Promise<Record<string
       AbstractText?: string;
       AbstractURL?: string;
       RelatedTopics?: Array<{ Text?: string; FirstURL?: string }>;
-    }>(`https://api.duckduckgo.com/?q=${encodeURIComponent(clean)}&format=json&no_html=1&skip_disambig=1`);
+    }>(`https://api.duckduckgo.com/?q=${encodeURIComponent(clean)}&format=json&no_html=1&skip_disambig=1`, undefined, 6000, signal);
     return {
       provider: "DuckDuckGo Instant Answer API (100% Free, No Key)",
       heading: ddg.Heading || clean,
@@ -1073,6 +1087,7 @@ export async function toolWebInstantSearch(query: string): Promise<Record<string
         .map((t) => ({ text: t.Text, url: t.FirstURL })),
     };
   } catch (e) {
+    if (signal?.aborted) throw e;
     return {
       provider: "DuckDuckGo Instant Answer",
       query: clean,

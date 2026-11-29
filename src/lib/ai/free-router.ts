@@ -61,6 +61,7 @@ export interface FreeRouterCompletionOptions {
   temperature?: number;
   maxTokens?: number;
   stream?: boolean;
+  signal?: AbortSignal;
   bypassCache?: boolean;
   cacheScope?: {
     userId?: string;
@@ -320,6 +321,7 @@ async function callOpenAiCompatibleProvider(
     stream?: boolean;
     tools?: OpenAiToolSchema[];
     timeoutMs?: number;
+    signal?: AbortSignal;
   }
 ): Promise<{
   content: string;
@@ -365,6 +367,9 @@ async function callOpenAiCompatibleProvider(
       opts.timeoutMs ||
       (cfg.spec.id === "ollama" ? 6000 : isThinkingModel ? 25000 : 14000);
     const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const abortFromCaller = () => controller.abort(opts.signal?.reason);
+    if (opts.signal?.aborted) abortFromCaller();
+    else opts.signal?.addEventListener("abort", abortFromCaller, { once: true });
 
     try {
       const res = await fetch(url, {
@@ -447,12 +452,14 @@ async function callOpenAiCompatibleProvider(
       };
     } catch (e) {
       lastErr = e instanceof Error ? e : new Error(String(e));
+      if (opts.signal?.aborted) throw lastErr;
       if (attempt < maxAttempts - 1 && !lastErr.message.includes("429")) {
         await sleep(300);
         continue;
       }
     } finally {
       clearTimeout(timer);
+      opts.signal?.removeEventListener("abort", abortFromCaller);
     }
   }
 
@@ -460,29 +467,52 @@ async function callOpenAiCompatibleProvider(
 }
 
 /**
- * Call ZAI SDK (`z-ai-web-dev-sdk`) when available.
+ * Call the official Z.AI GLM API with the validated endpoint and credential
+ * from the provider catalog. SDK config files are deliberately not used here:
+ * outbound traffic must not depend on arbitrary file-supplied destinations or
+ * credentials, and this native fetch supports true request cancellation.
  */
-async function callZaiProvider(messages: ChatTurnMessage[], temperature: number, maxTokens: number): Promise<string> {
-  const ZAI = await import("z-ai-web-dev-sdk").catch(() => null);
-  if (!ZAI?.default) {
-    throw new Error("z-ai-web-dev-sdk not available");
-  }
-  const zai = await ZAI.default.create();
-  const completion = await zai.chat.completions.create({
-    messages: messages
-      .filter((m) => m.role === "system" || m.role === "user" || m.role === "assistant")
-      .map((m) => ({
-        role: m.role as "system" | "user" | "assistant",
-        content: m.content,
-      })),
-    temperature,
-    max_tokens: maxTokens,
+async function callZaiProvider(
+  provider: ResolvedProviderConfig,
+  model: string,
+  messages: ChatTurnMessage[],
+  temperature: number,
+  maxTokens: number,
+  signal?: AbortSignal,
+  timeoutMs = 30_000
+): Promise<string> {
+  if (signal?.aborted) throw signal.reason ?? new Error("AI request cancelled");
+  if (!provider.apiKey) throw new Error("Z.AI API key is not configured.");
+
+  const requestSignal = signal
+    ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)])
+    : AbortSignal.timeout(timeoutMs);
+  const response = await fetch(`${provider.baseUrl}/chat/completions`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${provider.apiKey}`,
+    },
+    signal: requestSignal,
+    body: JSON.stringify({
+      model,
+      messages: messages
+        .filter((message) => message.role === "system" || message.role === "user" || message.role === "assistant")
+        .map((message) => ({ role: message.role, content: message.content })),
+      temperature,
+      max_tokens: maxTokens,
+      thinking: { type: "disabled" },
+    }),
   });
-  const text =
-    typeof completion === "string"
-      ? completion
-      : completion?.choices?.[0]?.message?.content || completion?.content || "";
-  if (!text.trim()) throw new Error("Empty response from ZAI SDK");
+  if (!response.ok) throw new Error(`Z.AI provider request failed (${response.status}).`);
+
+  const completion = await response.json() as {
+    choices?: Array<{ message?: { content?: unknown } }>;
+    content?: unknown;
+  };
+  const candidate = completion.choices?.[0]?.message?.content ?? completion.content;
+  const text = typeof candidate === "string" ? candidate : "";
+  if (!text.trim()) throw new Error("Empty response from Z.AI provider.");
   return text.trim();
 }
 
@@ -716,7 +746,9 @@ export async function runFreeAiRouter(
   opts: FreeRouterCompletionOptions
 ): Promise<FreeRouterCompletionResult> {
   const startedAt = Date.now();
+  if (opts.signal?.aborted) throw new Error("AI request cancelled");
   const { providers, global } = await resolveAllProviderConfigs();
+  if (opts.signal?.aborted) throw new Error("AI request cancelled");
 
   const lastUserMsg =
     [...opts.messages].reverse().find((m) => m.role === "user")?.content || "";
@@ -835,6 +867,7 @@ export async function runFreeAiRouter(
   const now = Date.now();
 
   for (const providerId of orderedIds) {
+    if (opts.signal?.aborted) throw new Error("AI request cancelled");
     const cfg = providerById.get(providerId);
     if (!cfg) continue;
 
@@ -925,7 +958,7 @@ export async function runFreeAiRouter(
               content: sanitizePromptInput(m.content),
             })),
         ];
-        rawOutput = await callZaiProvider(turnMessages, temperature, maxTokens);
+        rawOutput = await callZaiProvider(cfg, modelToUse, turnMessages, temperature, maxTokens, opts.signal);
       } else {
         // OpenAI-compatible multi-step tool loop (up to 4 iterations)
         const conversation: ChatTurnMessage[] = [
@@ -950,6 +983,7 @@ export async function runFreeAiRouter(
             maxTokens,
             stream: opts.stream,
             tools: opts.toolExecutor ? opts.tools : undefined,
+            signal: opts.signal,
           });
           if (resp.reasoning) {
             upstreamReasoning = upstreamReasoning
@@ -990,6 +1024,7 @@ export async function runFreeAiRouter(
         }
       }
 
+      if (opts.signal?.aborted) throw new Error("AI request cancelled");
       if (!rawOutput.trim()) {
         throw new Error("Empty model output");
       }
@@ -1045,6 +1080,7 @@ export async function runFreeAiRouter(
         latencyMs: Date.now() - startedAt,
       };
     } catch (e) {
+      if (opts.signal?.aborted) throw e;
       const errMsg = e instanceof Error ? e.message : String(e);
       metric.failures++;
       metric.lastError = errMsg.slice(0, 200);
@@ -1383,7 +1419,8 @@ export async function testFreeProviderConnection(
     apiKeyOverride?: string;
     baseUrlOverride?: string;
     accountIdOverride?: string;
-  }
+  },
+  signal?: AbortSignal
 ): Promise<{
   ok: boolean;
   providerId: FreeProviderId;
@@ -1525,9 +1562,13 @@ export async function testFreeProviderConnection(
   try {
     if (providerId === "zai") {
       const reply = await callZaiProvider(
+        cfg,
+        model,
         [{ role: "user", content: "Reply with the exact phrase: Connection verified." }],
         0.1,
-        32
+        32,
+        signal,
+        10_000
       );
       return {
         ok: true,
@@ -1548,6 +1589,7 @@ export async function testFreeProviderConnection(
         temperature: 0.1,
         maxTokens: 96,
         timeoutMs: providerId === "unorouter" || /thinking/i.test(model) ? 20000 : 10000,
+        signal,
       }
     );
     const { content } = splitReasoningTags(res.content);

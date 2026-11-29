@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { db } from "@/lib/db";
+import { CANONICAL_AGENT_ID } from "@/lib/agent/capabilities";
 import { createHash } from "crypto";
 import { requirePermission } from "@/lib/auth";
 import { sendTransactional } from "@/lib/email";
 import { env } from "@/lib/env";
+import { clientIp } from "@/lib/auth/ratelimit";
 
 // ─── JSON envelope helpers ──────────────────────────────────────
 function ok(data: unknown, message = "OK", meta: Record<string, unknown> = {}) {
@@ -20,7 +23,15 @@ const DECISION_STATUS: Record<string, string> = {
   revision: "revision-requested",
 };
 
-const VALID_DECISIONS = new Set(Object.keys(DECISION_STATUS));
+const DecisionSchema = z.object({
+  taskId: z.string().trim().min(1).max(191),
+  action: z.enum(["approved", "rejected", "revision"]).optional(),
+  decision: z.enum(["approved", "rejected", "revision"]).optional(),
+  note: z.string().trim().max(500).nullable().optional(),
+}).strict().refine((value) =>
+  (value.action !== undefined || value.decision !== undefined) &&
+  (value.action === undefined || value.decision === undefined || value.action === value.decision),
+);
 
 // ─── GET: List pending approvals (requires ai_approvals.view) ────
 export async function GET(req: NextRequest) {
@@ -34,7 +45,7 @@ export async function GET(req: NextRequest) {
 
   try {
     const tasks = await db.aiTask.findMany({
-      where: { status: { in: ["awaiting-approval", "quality-review", "revision-requested"] } },
+      where: { status: "awaiting-approval", approvalRequired: true },
       orderBy: { createdAt: "desc" },
       take: 25,
       include: { requester: { select: { name: true } } },
@@ -71,46 +82,51 @@ export async function POST(req: NextRequest) {
     const body = await req.json().catch(() => null);
     if (!body || typeof body !== "object") return fail("Invalid request body.");
 
-    // Validate required fields
-    const taskId = String(body.taskId || "").trim();
-    // Support both `action` and `decision` fields for the approval action
-    const decision = String(body.action || body.decision || "").trim();
-    const note = body.note ? String(body.note) : null;
+    const parsed = DecisionSchema.safeParse(body);
+    if (!parsed.success) return fail("Validation failed.", ["invalid_request"], 422);
+    const taskId = parsed.data.taskId;
+    // Support both `action` and `decision` fields for existing clients.
+    const decision = parsed.data.action ?? parsed.data.decision!;
+    const note = parsed.data.note || null;
 
-    const errors: string[] = [];
-    if (!taskId) errors.push("taskId_required");
-    if (!decision) errors.push("decision_required");
-    else if (!VALID_DECISIONS.has(decision)) errors.push("decision_invalid");
-    if (errors.length) return fail("Validation failed.", errors, 422);
-
-    // Find the task
+    // Find the task and ensure a human decision is currently due.
     const task = await db.aiTask.findUnique({ where: { id: taskId } });
     if (!task) return fail("Task not found.", ["task_not_found"], 404);
+    if (task.agentIdentityId === CANONICAL_AGENT_ID && task.requesterId === reviewerUser.userId) {
+      return fail("The requester cannot approve their own canonical Agent workflow.", ["self_approval_denied"], 403);
+    }
+    if (task.status !== "awaiting-approval" || !task.approvalRequired) {
+      return fail("Only a task explicitly waiting for human approval can receive a decision.", ["approval_not_pending"], 409);
+    }
 
-    // Determine new status
     const newStatus = DECISION_STATUS[decision];
-
-    // Use the authenticated reviewer (NOT a system user)
-    const updatedTask = await db.aiTask.update({
-      where: { id: taskId },
-      data: {
-        status: newStatus,
-        reviewerId: reviewerUser.userId,
-      },
+    const outcome = await db.$transaction(async (tx) => {
+      const transitioned = await tx.aiTask.updateMany({
+        where: {
+          id: taskId,
+          status: "awaiting-approval",
+          approvalRequired: true,
+          ...(task.agentIdentityId === CANONICAL_AGENT_ID ? { approvals: { none: {} } } : {}),
+        },
+        data: { status: newStatus, reviewerId: reviewerUser.userId },
+      });
+      if (transitioned.count !== 1) return null;
+      const approval = await tx.aiApproval.create({
+        data: {
+          taskId,
+          reviewerId: reviewerUser.userId,
+          decision,
+          note,
+        },
+      });
+      const updatedTask = await tx.aiTask.findUnique({ where: { id: taskId } });
+      return updatedTask ? { updatedTask, approval } : null;
     });
-
-    // Create the approval record
-    await db.aiApproval.create({
-      data: {
-        taskId,
-        reviewerId: reviewerUser.userId,
-        decision,
-        note,
-      },
-    });
+    if (!outcome) return fail("This task has already received a decision or changed state.", ["approval_conflict"], 409);
+    const { updatedTask, approval } = outcome;
 
     // Audit log
-    const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+    const ip = clientIp(req);
     const hash = createHash("sha256").update(ip).digest("hex").slice(0, 16);
     await db.auditLog.create({
       data: {
@@ -118,7 +134,7 @@ export async function POST(req: NextRequest) {
         action: `ai-task.${decision}`,
         resource: "ai-task",
         resourceId: taskId,
-        meta: JSON.stringify({ decision, previousStatus: task.status, newStatus, reviewerEmail: reviewerUser.email }),
+        meta: JSON.stringify({ approvalId: approval.id, decision, previousStatus: task.status, newStatus, reviewerEmail: reviewerUser.email }),
         ipHash: hash,
       },
     });

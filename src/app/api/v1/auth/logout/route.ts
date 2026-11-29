@@ -3,6 +3,7 @@ import { clearSessionCookie } from "@/lib/auth";
 import { AUTH_COOKIE, verifyToken } from "@/lib/auth/jwt";
 import { db } from "@/lib/db";
 import { createHash } from "crypto";
+import { clientIp } from "@/lib/auth/ratelimit";
 
 export const dynamic = "force-dynamic";
 
@@ -12,9 +13,7 @@ function ok(message = "Signed out.") {
 
 function ipHash(req: NextRequest) {
   const ip =
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    req.headers.get("x-real-ip") ||
-    "unknown";
+    clientIp(req);
   return createHash("sha256").update(ip).digest("hex").slice(0, 16);
 }
 

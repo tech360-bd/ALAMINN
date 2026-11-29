@@ -49,6 +49,7 @@ import { getSessionFromRequest } from "@/lib/auth";
 import { authenticateStaffToken } from "@/lib/auth/staff-token-session";
 import { db } from "@/lib/db";
 import { rolesForPath } from "@/lib/auth/rbac";
+import { normalizeProxyIpHeaders } from "@/lib/auth/ratelimit";
 
 /**
  * ALO Education staff dashboards + UCI/UMC APIs — coarse edge role gate.
@@ -242,7 +243,10 @@ export async function proxy(req: NextRequest) {
   // Forward the request ID to the downstream route handler by rewriting
   // the inbound request headers. Route handlers (and the observability
   // wrapper) read it via `req.headers.get("x-request-id")`.
-  const requestHeaders = new Headers(req.headers);
+  // Trust only X-Real-IP, overwritten by the configured reverse proxy. All
+  // downstream X-Forwarded-For consumers receive the normalized address, not
+  // the caller-controlled prefix that Nginx appends to its header.
+  const requestHeaders = normalizeProxyIpHeaders(req.headers);
   requestHeaders.set("x-request-id", requestId);
 
   const response = NextResponse.next({

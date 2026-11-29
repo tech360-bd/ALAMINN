@@ -35,6 +35,7 @@ import { rateLimit } from "@/lib/higher-study/rate-limit";
 import { createReferralRecord } from "@/lib/higher-study/integration";
 import { REFERRAL_SOURCES } from "@/lib/higher-study/constants";
 import type { ReferralType } from "@/lib/higher-study/types";
+import { clientIp } from "@/lib/auth/ratelimit";
 
 export const dynamic = "force-dynamic";
 
@@ -44,9 +45,7 @@ const VALID_REFERRAL_TYPES = new Set(
 
 export async function POST(req: NextRequest) {
   const ip = hashIp(
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-      req.headers.get("x-real-ip") ||
-      "unknown",
+    clientIp(req),
     resolveHigherStudyIpSalt(),
   );
   if (rateLimit(ip, 20)) {

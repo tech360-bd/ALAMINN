@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
 import { ok, fail, writeAudit } from "@/lib/admin-api-server";
+import { CANONICAL_AGENT_ID } from "@/lib/agent/capabilities";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +25,14 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx) {
   if (guard.denied) return guard.response;
   const { id } = await ctx.params;
   try {
+    const existing = await db.aiApproval.findUnique({
+      where: { id },
+      select: { id: true, task: { select: { agentIdentityId: true } } },
+    });
+    if (!existing) return fail("Approval not found.", ["not_found"], 404);
+    if (existing.task.agentIdentityId === CANONICAL_AGENT_ID) {
+      return fail("Canonical Agent approval decisions are immutable audit records.", ["approval_locked"], 409);
+    }
     await db.aiApproval.delete({ where: { id } });
     await writeAudit(guard.session, "ai_approval.delete", "AiApproval", id);
     return NextResponse.json({ success: true, message: "Approval deleted.", data: null, meta: {}, errors: [] });

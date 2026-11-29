@@ -1,0 +1,18 @@
+# Agent platform decision log
+
+| ID | Decision | Rationale / constraints | Status |
+|---|---|---|---|
+| D-001 | Keep one canonical ALAMINN Agent identity; MAYA/Jara are capability modes only. | Prevents duplicate accounts, policies, memories, and authorization contexts. | ACCEPTED |
+| D-002 | Extend the existing Next.js authenticated AI-chat routes/UI rather than creating a parallel chat service. | Reuse ALAMINN auth, RBAC, Prisma, provider router, and admin UI. | ACCEPTED |
+| D-003 | Store the canonical identity as a fixed server-owned row and link existing chat threads with nullable additive fields. | Existing conversations remain readable and untouched; no bulk backfill or ID rewrite. | IMPLEMENTED LOCALLY; SQLITE REPLAYED; MYSQL ENGINE REPLAY OPEN |
+| D-004 | Record chat turns in a narrow `AgentExecution` ledger, distinct from `AiTask` and the workflow queue. | Preserves per-turn owner, idempotency, lifecycle and provider outcome without misrepresenting synchronous chat as a queue. | IMPLEMENTED FOR CHAT SLICE; LOCAL TESTS PASS |
+| D-005 | Use existing `ai_tasks.view/create/update/delete` permissions for the corresponding chat operations; retain row-owner checks. | Reuses least-privilege RBAC. | IMPLEMENTED LOCALLY; MOCKED ROUTE + ISOLATED DB TESTS; FULL ROLE/E2E MATRIX OPEN |
+| D-006 | Permit only three fixed, read-only public research tools to authorized Jara turns. | Closed executor, `ai_tasks.create` permission, HTTPS source filtering, and untrusted-result handling; no messages, publishing, or other side effects. | IMPLEMENTED LOCALLY; LIVE PROVIDER NOT VERIFIED |
+| D-007 | Keep provider execution behind `runFreeAiRouter`; make no provider health/configuration claim without direct evidence. | Avoids duplicate adapters and fabricated success; secrets remain server-side. | ACCEPTED |
+| D-008 | Do not use the existing shared `KnowledgeChunk`/`KnowledgeRetrievalService` corpus as canonical Agent knowledge. | Its source/owner ACL boundary is not suitable for this contract. Instead use a separate explicit `AgentKnowledgeDocument` scoped to `(userId, canonical Agent)`. | IMPLEMENTED LOCALLY; OWNER-ISOLATION TESTS PASS; PROVENANCE/RETENTION GAPS REMAIN |
+| D-009 | Keep explicit user memory separate from reference documents and do not infer/learn either automatically from chat. | Keeps user-saved facts distinct from source material and prevents unreviewed ingestion. | IMPLEMENTED LOCALLY; SQLITE API TESTS PASS |
+| D-010 | Reuse `AiTask` as the workflow record and add `AgentWorkflowJob` as a durable queue/outbox row for supported workflows. | Enqueue is atomic with task creation/update; lease/CAS fencing and recovery must not cause an unsafe duplicate provider request. This is not a new general-purpose AgentTask system. | IMPLEMENTED LOCALLY; SQLITE INTEGRATION TESTS PASS; CRON SCHEDULE OPEN |
+| D-011 | Do not add a second Agent Socket.IO server or realtime room system in this tranche. | Existing `/socket.io/umc` rewrites to external UMC; deployed UMC auth/topology is not verified. | ACCEPTED; REALTIME DEFERRED |
+| D-012 | Do not copy or install Code-Sync, Postmill, or MirrorFly artifacts. | Preliminary security/license/compatibility gates remain; Postmill AGPL/legal approval is required before reuse. | ACCEPTED |
+| D-013 | Do not run production/staging migrations, provider probes, deployments, backup/restore, external communications, or schedules. | No explicit owner authorization or live environment evidence. | ACCEPTED |
+| D-014 | Keep overall status `PARTIAL — NOT COMPLETE` unless every requested implementation and acceptance gate is proven. | Source presence and local/mocked tests do not satisfy external, DB, staging, or production evidence. | ACCEPTED |

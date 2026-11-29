@@ -3,8 +3,8 @@ import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
 import { hasPermission } from "@/lib/rbac";
 import { ok, fail, readJson, writeAudit } from "@/lib/admin-api-server";
-import { executeAiTaskWithFreeRouter } from "@/lib/ai/workflow-executor";
-import type { FreeProviderId, ModelSpeedTier } from "@/lib/ai/free-providers";
+import { CANONICAL_AGENT_ID } from "@/lib/agent/capabilities";
+import { enqueueAgentWorkflowJob } from "@/lib/agent/workflow-queue";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +24,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx) {
   return ok(item);
 }
 
-/** POST /api/v1/admin/ai-tasks/[id] — Execute / re-run task via AI Router */
+/** POST /api/v1/admin/ai-tasks/[id] — queue an authorized rerun for the background worker. */
 export async function POST(req: NextRequest, ctx: RouteCtx) {
   const guard = await requirePermission(req, "ai_tasks.create");
   if (guard.denied) return guard.response;
@@ -33,8 +33,17 @@ export async function POST(req: NextRequest, ctx: RouteCtx) {
 
   const existing = await db.aiTask.findUnique({ where: { id } });
   if (!existing) return fail("AI task not found.", ["not_found"], 404);
+  if (existing.agentIdentityId === CANONICAL_AGENT_ID) {
+    return fail("Canonical Agent workflows can only be generated through the Agent workflow endpoint; create a new draft instead of re-running this task.", ["approval_locked"], 409);
+  }
+  if (["queued", "processing"].includes(existing.status)) {
+    return fail("This AI task already has active execution; wait for its persisted result before retrying.", ["task_already_running"], 409);
+  }
+  if (existing.status === "awaiting-approval" || await db.aiApproval.count({ where: { taskId: id } }) > 0) {
+    return fail("A draft that is awaiting or has received a human decision cannot be rerun; create a new task to preserve the reviewed version.", ["approval_locked"], 409);
+  }
 
-  // Prevent overwriting already-approved/delivered tasks unless caller has approval authority and explicitly forces rerun (SEC-09)
+  // Preserve the existing explicit reviewer gate for terminal task states.
   if (existing.status === "approved" || existing.status === "delivered") {
     const canDecide = hasPermission(guard.session.role, "ai_approvals.decide");
     if (!canDecide || body.forceRerun !== true) {
@@ -47,23 +56,26 @@ export async function POST(req: NextRequest, ctx: RouteCtx) {
   }
 
   try {
-    const executed = await executeAiTaskWithFreeRouter(id, {
-      preferredProvider: (body.preferredProvider
-        ? String(body.preferredProvider)
-        : undefined) as FreeProviderId | "auto" | undefined,
-      preferredModel: body.preferredModel ? String(body.preferredModel) : undefined,
-      tier: (body.tier ? String(body.tier) : "flagship") as ModelSpeedTier | "auto",
+    const queued = await db.$transaction(async (tx) => {
+      const changed = await tx.aiTask.updateMany({
+        where: { id, status: existing.status },
+        data: { status: "queued", completedAt: null },
+      });
+      if (changed.count !== 1) throw new Error("task_state_conflict");
+      const job = await enqueueAgentWorkflowJob(tx, {
+        taskId: id,
+        requestedProvider: body.preferredProvider ? String(body.preferredProvider) : "auto",
+        requestedModel: body.preferredModel ? String(body.preferredModel) : undefined,
+        requestedTier: body.tier ? String(body.tier) : "flagship",
+      });
+      const task = await tx.aiTask.findUnique({ where: { id } });
+      if (!task) throw new Error("task_not_found");
+      return { task, job };
     });
-    await writeAudit(guard.session, "ai_task.execute", "AiTask", id, {
-      providerUsed: executed.providerUsed,
-      modelUsed: executed.modelUsed,
-    });
-    return ok(
-      executed.task,
-      `Task executed via ${executed.providerName} (${executed.modelUsed}).`
-    );
-  } catch (e) {
-    return fail("Failed to execute AI task.", [(e as Error).message], 500);
+    await writeAudit(guard.session, "ai_task.rerun_queued", "AiTask", id, { jobId: queued.job.id });
+    return ok(queued.task, "AI task queued for durable background generation.", { jobId: queued.job.id }, 202);
+  } catch {
+    return fail("Unable to queue AI task execution.", ["task_persistence_failed"], 503);
   }
 }
 
@@ -96,6 +108,10 @@ export async function PUT(req: NextRequest, ctx: RouteCtx) {
   try {
     const existing = await db.aiTask.findUnique({ where: { id } });
     if (!existing) return fail("AI task not found.", ["not_found"], 404);
+    const isCanonicalWorkflow = existing.agentIdentityId === CANONICAL_AGENT_ID;
+    if (isCanonicalWorkflow) {
+      return fail("Canonical Agent workflow records are immutable through the generic task API; create a new workflow draft for revisions.", ["approval_locked"], 409);
+    }
     if (
       (existing.status === "approved" || existing.status === "delivered") &&
       !hasPermission(guard.session.role, "ai_approvals.decide")
@@ -107,17 +123,25 @@ export async function PUT(req: NextRequest, ctx: RouteCtx) {
       );
     }
 
-    const updated = await db.aiTask.update({
-      where: { id },
-      data: {
-        ...(b.status !== undefined ? { status: String(b.status) } : {}),
-        ...(b.result !== undefined ? { result: b.result ? String(b.result) : null } : {}),
-        ...(b.objective !== undefined ? { objective: String(b.objective) } : {}),
-        ...(b.prompt !== undefined ? { prompt: String(b.prompt) } : {}),
-        ...(b.reviewerId !== undefined ? { reviewerId: b.reviewerId ? String(b.reviewerId) : null } : {}),
-        ...(b.completedAt !== undefined ? { completedAt: b.completedAt ? new Date(String(b.completedAt)) : null } : {}),
-      },
+    const data = {
+      ...(b.status !== undefined ? { status: String(b.status) } : {}),
+      ...(b.result !== undefined ? { result: b.result ? String(b.result) : null } : {}),
+      ...(b.objective !== undefined ? { objective: String(b.objective) } : {}),
+      ...(b.prompt !== undefined ? { prompt: String(b.prompt) } : {}),
+      ...(b.reviewerId !== undefined ? { reviewerId: b.reviewerId ? String(b.reviewerId) : null } : {}),
+      ...(b.completedAt !== undefined ? { completedAt: b.completedAt ? new Date(String(b.completedAt)) : null } : {}),
+    };
+    const write = await db.aiTask.updateMany({
+      where: isCanonicalWorkflow
+        ? { id, agentIdentityId: CANONICAL_AGENT_ID, status: existing.status }
+        : { id },
+      data,
     });
+    if (write.count !== 1) {
+      return fail("The AI task changed while this update was being applied; reload before editing.", ["task_conflict"], 409);
+    }
+    const updated = await db.aiTask.findUnique({ where: { id } });
+    if (!updated) return fail("AI task not found.", ["not_found"], 404);
     await writeAudit(guard.session, "ai_task.update", "AiTask", id, {
       status: updated.status,
     });
@@ -132,6 +156,11 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx) {
   if (guard.denied) return guard.response;
   const { id } = await ctx.params;
   try {
+    const existing = await db.aiTask.findUnique({ where: { id }, select: { id: true, agentIdentityId: true, status: true } });
+    if (!existing) return fail("AI task not found.", ["not_found"], 404);
+    if (existing.agentIdentityId === CANONICAL_AGENT_ID) {
+      return fail("Canonical Agent workflow records are immutable audit history and cannot be deleted.", ["approval_locked"], 409);
+    }
     await db.aiTask.delete({ where: { id } });
     await writeAudit(guard.session, "ai_task.delete", "AiTask", id);
     return NextResponse.json({ success: true, message: "AI task deleted.", data: null, meta: {}, errors: [] });

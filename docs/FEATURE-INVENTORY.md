@@ -1,6 +1,8 @@
 # FEATURE INVENTORY — ALAMINN.INFO
 
-Audit date: 2026-09-30. Statuses: **VERIFIED COMPLETE** (evidence from executed commands/live checks) · **IMPLEMENTED BUT NOT VERIFIED** (code present, no live credential/infra to confirm) · **BLOCKED OR NOT IMPLEMENTED**.
+> **Historical snapshot from 2026-09-30, not current acceptance.** The “live” checks and status labels below belong to that older audit and were not reproduced during the current worktree review. Do not infer present-day production state or use this file as release evidence. See [`FEATURE-MATRIX.md`](FEATURE-MATRIX.md), [`combined/IMPLEMENTATION-STATUS.md`](combined/IMPLEMENTATION-STATUS.md), and [`combined/TEST-AND-ACCEPTANCE-REPORT.md`](combined/TEST-AND-ACCEPTANCE-REPORT.md) for current bounded evidence.
+
+Audit date: 2026-09-30. Historical statuses: **VERIFIED COMPLETE** (the prior report asserted executed commands/live checks) · **IMPLEMENTED BUT NOT VERIFIED** (code present, no live credential/infra to confirm) · **BLOCKED OR NOT IMPLEMENTED**.
 
 ## 1. Personal branding website
 

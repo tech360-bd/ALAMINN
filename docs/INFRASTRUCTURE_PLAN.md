@@ -48,7 +48,7 @@ Modest hardware remains viable through queues, concurrency caps, model routing, 
 
 ## 5. Queue and worker infrastructure
 
-Current docs mention Redis/BullMQ but runtime is not verified. Proposal: durable DB-backed task queue first (fits existing Prisma), with atomic lease/fencing; add Redis/BullMQ only if measured need and approved. Workers are separate processes/hosts with task-scoped credentials. Heavy media/RE jobs never share the web process.
+A narrow `AgentWorkflowJob` queue now uses the existing Prisma database and `AiTask` records for selected canonical chat, admin AI-task, and Higher Study proposal/SOP draft paths. Local isolated-SQLite tests exercise leases/fencing and bounded recovery; MySQL/MariaDB runtime, external cron scheduling, capacity, and deployment are not verified. This is not a general Agent scheduler or the separate-process worker topology proposed below. Redis/BullMQ are not used by this queue; consider them only after measured need and approval. Heavy media/RE jobs remain out of scope and must not be scheduled on the web process without a separately reviewed design.
 
 ## 6. Backups and recovery
 

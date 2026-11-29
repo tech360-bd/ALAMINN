@@ -1,6 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { db } from "@/lib/db";
+import { clientIp } from "@/lib/auth/ratelimit";
 export const hashSupportToken = (token: string) => createHash("sha256").update(token).digest("hex");
 export const newSupportToken = () => randomBytes(32).toString("hex");
 export async function visitorConversation(req: NextRequest, id: string) {
@@ -11,7 +12,7 @@ export async function visitorConversation(req: NextRequest, id: string) {
   const a = Buffer.from(row.tokenHash); const b = Buffer.from(hashSupportToken(token));
   return a.length === b.length && timingSafeEqual(a, b) ? row : null;
 }
-export function supportRateKey(req: NextRequest) { return `support:${hashSupportToken(req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local")}`; }
+export function supportRateKey(req: NextRequest) { return `support:${hashSupportToken(clientIp(req))}`; }
 export function sameOrigin(req: NextRequest) {
   const origin = req.headers.get("origin");
   if (!origin) return true; // Non-browser clients still need the session/token.

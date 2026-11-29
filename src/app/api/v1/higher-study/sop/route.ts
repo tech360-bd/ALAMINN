@@ -2,10 +2,9 @@
  * POST /api/v1/higher-study/sop
  * =================================
  * Public endpoint that accepts a Statement-of-Purpose draft assembled
- * by the SOP Builder (/higher-study/sop-builder) and queues it as an
- * AiTask for AI-assisted polish. The worker (scripts/agentos-worker.ts)
- * picks the task up and runs `runFreeAiRouter` — this route does not
- * invoke the router directly.
+ * by the SOP Builder (/higher-study/sop-builder) and persists an AiTask
+ * with a durable execution job. The authenticated /api/cron/agent-workflows
+ * worker processes it — this route does not invoke the router directly.
  *
  * - Inline rate limiter: 5 submissions per minute per IP.
  * - Zod validation: { message: ≤2000 chars, history?: turns[] }.
@@ -21,6 +20,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { createHash } from "crypto";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { clientIp } from "@/lib/auth/ratelimit";
+import { enqueueAgentWorkflowJob } from "@/lib/agent/workflow-queue";
 
 export const dynamic = "force-dynamic";
 
@@ -50,9 +51,7 @@ function rateLimited(key: string): boolean {
 
 function ipHash(req: NextRequest): string {
   const ip =
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    req.headers.get("x-real-ip") ||
-    "unknown";
+    clientIp(req);
   return createHash("sha256").update(ip).digest("hex").slice(0, 16);
 }
 
@@ -116,17 +115,21 @@ export async function POST(req: NextRequest) {
       : "";
     const prompt = `${historyBlock}DRAFT:\n${message}\n\nTASK: Rewrite this Statement of Purpose draft into a polished, authentic narrative. Do not invent credentials. Flag any unverifiable claims.`;
 
-    const task = await db.aiTask.create({
-      data: {
-        requesterId,
-        workflow: "sop-draft",
-        objective: "Polish user-supplied Statement of Purpose draft.",
-        prompt,
-        sensitivity: "confidential",
-        outputFormat: "markdown",
-        approvalRequired: true,
-        status: "queued",
-      } as never,
+    const queued = await db.$transaction(async (tx) => {
+      const task = await tx.aiTask.create({
+        data: {
+          requesterId,
+          workflow: "sop-draft",
+          objective: "Polish user-supplied Statement of Purpose draft.",
+          prompt,
+          sensitivity: "confidential",
+          outputFormat: "markdown",
+          approvalRequired: true,
+          status: "queued",
+        } as never,
+      });
+      const job = await enqueueAgentWorkflowJob(tx, { taskId: task.id, requestedProvider: "auto", requestedTier: "flagship" });
+      return { task, job };
     });
 
     // Audit log (best-effort)
@@ -136,8 +139,8 @@ export async function POST(req: NextRequest) {
           actorId: requesterId,
           action: "sop.submitted",
           resource: "ai-task",
-          resourceId: task.id,
-          meta: JSON.stringify({ workflow: "sop-draft", ipHash: hash, historyTurns: history?.length || 0 }),
+          resourceId: queued.task.id,
+          meta: JSON.stringify({ workflow: "sop-draft", jobId: queued.job.id, ipHash: hash, historyTurns: history?.length || 0 }),
           ipHash: hash,
         } as never,
       });
@@ -145,7 +148,7 @@ export async function POST(req: NextRequest) {
       // non-fatal
     }
 
-    return ok({ taskId: task.id }, "SOP draft queued for AI polish.", { workflow: "sop-draft" });
+    return ok({ taskId: queued.task.id, jobId: queued.job.id }, "SOP draft queued for durable AI polish and human review.", { workflow: "sop-draft" });
   } catch (e) {
     console.error("[higher-study/sop] error", e);
     return fail("Internal error.", ["server_error"], 500);

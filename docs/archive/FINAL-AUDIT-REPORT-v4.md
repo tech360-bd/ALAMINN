@@ -1,3 +1,5 @@
+> **ARCHIVED — DO NOT EXECUTE.** This historical document may contain stale commands, hosts, paths, versions, credential examples, and environment assumptions. It is not a current runbook or evidence of live state.
+
 # ALAMINN.INFO — Safe Repository Cleanup, DNS, GitHub & VPS Deployment Report (Session 4)
 
 **Date:** 2026-09-17 (Asia/Dhaka)
@@ -187,7 +189,7 @@ git commit -m "chore: add .gitignore and .env.example, untrack build artifacts a
 | File (in git HEAD) | Content | Real secret? |
 |---|---|---|
 | `.env` (root) | `DATABASE_URL=file:...` (local file path) | No — local path only |
-| `alaminn/.env` | `AUTH_SECRET="dev_only_secret_please_change_in_production_a8f3k2j9d7h1"` (synthetic dev placeholder, 58 chars) | No — obviously synthetic |
+| `alaminn/.env` | `AUTH_SECRET=<REDACTED-HISTORICAL-VALUE> (synthetic dev placeholder, 58 chars) | No — obviously synthetic |
 | `alaminn/.next/standalone/.env` | Same as `alaminn/.env` | No — same synthetic placeholder |
 | `alaminn/db/custom.db` | SQLite with 2 OWNER users; 1 (`admin@alaminn.info`) has a 168-char scrypt password hash | Yes — see rotation requirement below |
 | `db/custom.db` (root) | Same content | Yes — same rotation requirement |
@@ -196,14 +198,14 @@ git commit -m "chore: add .gitignore and .env.example, untrack build artifacts a
 
 | Affected service | What is exposed | Required action |
 |---|---|---|
-| `admin@alaminn.info` account | A real scrypt password hash (168 chars) committed to git. The seed password `ChangeMeNow!2024` is documented in `prisma/seed.ts:9` as the fallback default. Anyone with repo access can derive the password. | **MUST rotate** the `admin@alaminn.info` password after first production deploy, AND remove the `ChangeMeNow!2024` fallback from `prisma/seed.ts:9` so the seed script refuses to run without an explicit `ADMIN_BOOTSTRAP_PASSWORD` env var. |
+| `admin@alaminn.info` account | A real scrypt password hash (168 chars) committed to git. The seed password `[REDACTED HISTORICAL DEFAULT PASSWORD]` is documented in `prisma/seed.ts:9` as the fallback default. Anyone with repo access can derive the password. | **MUST rotate** the `admin@alaminn.info` password after first production deploy, AND remove the `[REDACTED HISTORICAL DEFAULT PASSWORD]` fallback from `prisma/seed.ts:9` so the seed script refuses to run without an explicit `ADMIN_BOOTSTRAP_PASSWORD` env var. |
 | No other services | No production API keys, no SMTP credentials, no WhatsApp tokens, no Telegram tokens, no real `AUTH_SECRET` | None |
 
 ### 4.3 History-rewrite assessment
 
 Per your safety rule "Do not rewrite history or force-push without my explicit approval":
 
-The committed `.env` files contain only synthetic dev placeholders. The committed `db/custom.db` contains a real password hash, but the corresponding plaintext (`ChangeMeNow!2024`) is documented in `prisma/seed.ts:9` which will remain in the repo as a fallback (until separately removed).
+The committed `.env` files contain only synthetic dev placeholders. The committed `db/custom.db` contains a real password hash, but the corresponding plaintext (`[REDACTED HISTORICAL DEFAULT PASSWORD]`) is documented in `prisma/seed.ts:9` which will remain in the repo as a fallback (until separately removed).
 
 **Recommendation:** Once you authorize the GitHub push, history rewrite with `git filter-repo` is **recommended** (not strictly required, because no real production secrets are leaked) to remove the 11,374 `.next/` build artifacts from every prior commit. This would dramatically reduce the repo size from ~hundreds of MB to ~20 MB.
 
@@ -235,7 +237,7 @@ git filter-repo --path .env \
 ### 4.4 What I will NOT do
 
 - Will not put replacement secrets in git or ordinary chat
-- Will not modify `prisma/seed.ts` to remove the `ChangeMeNow!2024` fallback without your explicit authorization (it's a code change, not just a doc change)
+- Will not modify `prisma/seed.ts` to remove the `[REDACTED HISTORICAL DEFAULT PASSWORD]` fallback without your explicit authorization (it's a code change, not just a doc change)
 - Will not push until you have reviewed the staged diff and authorized the push
 - Will not rewrite history without your explicit approval and a verified backup
 
@@ -605,7 +607,7 @@ Only required if you want to use n8n workflow templates as part of the Telegram 
 
 ### Action 10 — Rotate the admin password after first production deploy
 
-After the first production deploy, log in to the admin Command Center and change the `admin@alaminn.info` password. The current password hash is `ChangeMeNow!2024` (the seed fallback documented in `prisma/seed.ts:9`) — anyone with repo access knows it. After rotation, consider separately removing the `ChangeMeNow!2024` fallback from `prisma/seed.ts:9` (requires a code change + your authorization).
+After the first production deploy, log in to the admin Command Center and change the `admin@alaminn.info` password. The current password hash is `[REDACTED HISTORICAL DEFAULT PASSWORD]` (the seed fallback documented in `prisma/seed.ts:9`) — anyone with repo access knows it. After rotation, consider separately removing the `[REDACTED HISTORICAL DEFAULT PASSWORD]` fallback from `prisma/seed.ts:9` (requires a code change + your authorization).
 
 ---
 

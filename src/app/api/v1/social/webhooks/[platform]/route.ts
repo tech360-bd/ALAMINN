@@ -1,24 +1,48 @@
 import { NextRequest, NextResponse } from "next/server";
-export const dynamic = "force-dynamic"; export const runtime = "nodejs";
 import { createHash } from "crypto";
 import { verifyMetaSignature } from "@/lib/social/classifier";
 import { processSocialEvent } from "@/lib/social/pipeline";
+import { ingestSocialCommentEvent } from "@/lib/social/comments";
+import { parseMetaCommentEvents } from "@/lib/social/comment-webhook";
 import { parseInboundWebhookEvents, parseWhatsappDeliveryUpdates } from "@/lib/whatsapp/sender";
 import { db } from "@/lib/db";
-/** GET: Meta webhook verification (facebook/instagram/whatsapp). POST: signature-verified, deduplicated ingestion. */
-export async function GET(req: NextRequest, ctx: { params: Promise<{ platform: string }> }) { await ctx.params;
-  const u = new URL(req.url); const token = process.env.META_WEBHOOK_VERIFY_TOKEN || process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN;
-  if (!token) return new NextResponse("verify token not configured", { status: 503 });
-  if (u.searchParams.get("hub.mode") === "subscribe" && u.searchParams.get("hub.verify_token") === token) return new NextResponse(u.searchParams.get("hub.challenge") || "", { status: 200 });
-  return new NextResponse("Forbidden", { status: 403 }); }
-export async function POST(req: NextRequest, ctx: { params: Promise<{ platform: string }> }) { const { platform } = await ctx.params;
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+type Context = { params: Promise<{ platform: string }> };
+const PLATFORMS = new Set(["facebook", "instagram", "whatsapp"]);
+
+/** GET: Meta challenge verification. The platform's signed POST is independent. */
+export async function GET(req: NextRequest, ctx: Context) {
+  const { platform } = await ctx.params;
+  if (!PLATFORMS.has(platform)) return new NextResponse("Unsupported provider", { status: 404 });
+  const url = new URL(req.url);
+  const verifyToken = platform === "whatsapp"
+    ? process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN || process.env.META_WEBHOOK_VERIFY_TOKEN
+    : process.env.META_WEBHOOK_VERIFY_TOKEN;
+  if (!verifyToken) return new NextResponse("verify token not configured", { status: 503 });
+  if (url.searchParams.get("hub.mode") === "subscribe" && url.searchParams.get("hub.verify_token") === verifyToken) {
+    return new NextResponse(url.searchParams.get("hub.challenge") || "", { status: 200 });
+  }
+  return new NextResponse("Forbidden", { status: 403 });
+}
+
+export async function POST(req: NextRequest, ctx: Context) {
+  const { platform } = await ctx.params;
+  if (!PLATFORMS.has(platform)) return NextResponse.json({ error: "unsupported_provider" }, { status: 404 });
+  const declaredLength = Number(req.headers.get("content-length") || 0);
+  if (declaredLength > 1_000_000) return NextResponse.json({ error: "payload_too_large" }, { status: 413 });
   const raw = await req.text();
-  const secret = (process.env.META_APP_SECRET || process.env.WHATSAPP_APP_SECRET || process.env.WHATSAPP_WEBHOOK_SECRET || "").trim() || null;
-  if (!secret) return NextResponse.json({ success: false, error: "webhook_not_configured", message: "META_APP_SECRET not configured — webhook disabled" }, { status: 503 });
+  if (raw.length > 1_000_000) return NextResponse.json({ error: "payload_too_large" }, { status: 413 });
+  const secret = platform === "whatsapp"
+    ? (process.env.WHATSAPP_APP_SECRET || process.env.WHATSAPP_WEBHOOK_SECRET || process.env.META_APP_SECRET || "").trim() || null
+    : (process.env.META_APP_SECRET || "").trim() || null;
+  if (!secret) return NextResponse.json({ success: false, error: "webhook_not_configured", message: `${platform} webhook signing secret is not configured.` }, { status: 503 });
   if (!verifyMetaSignature(raw, req.headers.get("x-hub-signature-256"), secret)) return NextResponse.json({ success: false, error: "invalid_signature", message: "Invalid signature" }, { status: 401 });
-  let payload: unknown; try { payload = JSON.parse(raw); } catch { return NextResponse.json({ error: "invalid_json" }, { status: 400 }); }
-  const p = payload as { entry?: { id?: string; changes?: { value?: { metadata?: { phone_number_id?: string }; messages?: unknown[]; comments?: unknown[] } }[] }[] };
+  let payload: unknown;
+  try { payload = JSON.parse(raw); } catch { return NextResponse.json({ error: "invalid_json" }, { status: 400 }); }
   const results: string[] = [];
+
   if (platform === "whatsapp") {
     for (const inbound of parseInboundWebhookEvents(payload)) {
       if (!inbound.text.trim() || !inbound.accountExternalId) continue;
@@ -32,8 +56,25 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ platform: 
       if (deliveryStatus) await db.socialMessage.updateMany({ where: { providerMessageId: update.messageId, direction: "outbound" }, data: { deliveryStatus } });
     }
   } else {
-    for (const e of p.entry || []) for (const ch of e.changes || []) { const v = ch.value as { from?: { id?: string; name?: string }; message?: string; text?: string; id?: string };
-      const text = v?.message || v?.text || ""; const evId = v?.id || createHash("sha256").update(JSON.stringify(ch)).digest("hex").slice(0, 24);
-      if (text && v?.from?.id) { const r = await processSocialEvent({ platform, providerEventId: String(evId), accountExternalId: String(e.id), participantId: String(v.from.id), participantName: v.from.name, text, kind: "comment" }); results.push(r.outcome); } }
+    for (const event of parseMetaCommentEvents(payload, platform)) {
+      const result = await ingestSocialCommentEvent(event);
+      results.push(result.outcome);
+    }
+    // Preserve the existing generic social-message pipeline for non-comment
+    // changes. Public comments are handled only by the comment-specific parser.
+    const meta = payload as { entry?: Array<{ id?: string; changes?: Array<{ field?: string; value?: Record<string, unknown> }> }> };
+    for (const entry of meta.entry ?? []) for (const change of entry.changes ?? []) {
+      const field = String(change.field || "").toLowerCase();
+      if (["feed", "comments", "mentions"].includes(field)) continue;
+      const value = change.value ?? {};
+      const from = value.from && typeof value.from === "object" ? value.from as Record<string, unknown> : {};
+      const text = String(value.message || value.text || "").trim();
+      const participantId = String(from.id || "").trim();
+      if (!entry.id || !text || !participantId) continue;
+      const providerEventId = String(value.id || createHash("sha256").update(JSON.stringify(change)).digest("hex").slice(0, 32));
+      const result = await processSocialEvent({ platform, providerEventId, accountExternalId: entry.id, participantId, participantName: typeof from.name === "string" ? from.name : undefined, text, kind: "message" });
+      results.push(result.outcome);
+    }
   }
-  return NextResponse.json({ success: true, data: { results } }); }
+  return NextResponse.json({ success: true, data: { results } });
+}

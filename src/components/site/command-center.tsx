@@ -125,7 +125,7 @@ const OUTPUT_FORMATS = [
 ];
 
 // ─── RBAC Configuration ──────────────────────────────────────────────────
-// All 11 roles from the production RBAC spec. The `tabs` array drives
+// All 11 Command Center roles (excluding Community Member). The `tabs` array drives
 // which nav tabs are visible; `canAct` is a coarse UI hint — the real
 // permission check happens server-side on every API call.
 type UserRole =

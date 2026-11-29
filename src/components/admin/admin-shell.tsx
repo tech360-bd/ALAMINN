@@ -86,6 +86,13 @@ const NAV_GROUPS: {
       { href: "/admin/media", label: "Media", icon: ImageIcon },
       { href: "/admin/documents", label: "Documents", icon: FileBarChart },
       { href: "/admin/newsletter", label: "Newsletter", icon: Mail },
+      { href: "/admin/website-comments", label: "Website Comments", icon: MessageCircle },
+    ],
+  },
+  {
+    label: "Community",
+    items: [
+      { href: "/admin/community", label: "Community Moderation", icon: Users },
     ],
   },
   {
@@ -137,6 +144,7 @@ const NAV_GROUPS: {
       { href: "/admin/social", label: "Social Overview", icon: Share2 },
       { href: "/admin/social/accounts", label: "Connected Accounts", icon: Users },
       { href: "/admin/social/inbox", label: "Unified Inbox", icon: Inbox },
+      { href: "/admin/social/comments", label: "Social Comments", icon: MessageCircle },
       { href: "/admin/inbox", label: "Cross-Channel Inbox", icon: MessagesSquare },
       { href: "/admin/social/approvals", label: "Approval Queue", icon: ShieldCheck },
       { href: "/admin/social/personality", label: "AI Personality", icon: UserRound },

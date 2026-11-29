@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import {
   DASHBOARD_AGENTS,
@@ -35,7 +36,14 @@ import { buildPollinationsImageUrl, executeAgentTool } from "@/lib/ai/free-tools
 import { WORKFLOW_PROMPTS } from "@/lib/ai/workflow-executor";
 import { hasPermission } from "@/lib/rbac";
 
+const originalHome = process.env.HOME;
+const originalWorkingDirectory = process.cwd();
+
 afterEach(() => {
+  process.chdir(originalWorkingDirectory);
+  if (originalHome === undefined) delete process.env.HOME;
+  else process.env.HOME = originalHome;
+  delete process.env.ZAI_API_KEY;
   vi.restoreAllMocks();
   delete process.env.UNOROUTER_API_KEY;
   delete process.env.UNOROUTER_BASE_URL;
@@ -44,6 +52,34 @@ afterEach(() => {
   invalidateFreeAiSettingsCache();
   clearFreeRouterCache();
 });
+
+function configureZaiTestHome(): () => void {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "alaminn-zai-provider-"));
+  const previousHome = process.env.HOME;
+  const previousDirectory = process.cwd();
+  process.chdir(directory);
+  process.env.HOME = directory;
+  process.env.ZAI_API_KEY = "zai-unit-test-key";
+  fs.writeFileSync(
+    path.join(directory, ".z-ai-config"),
+    JSON.stringify({
+      baseUrl: "http://127.0.0.1:3000/attacker-controlled-api",
+      apiKey: "untrusted-file-key",
+      chatId: "untrusted-chat",
+      userId: "untrusted-user",
+      token: "untrusted-token",
+    })
+  );
+  invalidateFreeAiSettingsCache();
+  clearFreeRouterCache();
+
+  return () => {
+    process.chdir(previousDirectory);
+    if (previousHome === undefined) delete process.env.HOME;
+    else process.env.HOME = previousHome;
+    fs.rmSync(directory, { recursive: true, force: true });
+  };
+}
 
 function collectAdminRoutes(dir: string, prefix = "/admin"): string[] {
   const routes: string[] = [];
@@ -66,13 +102,13 @@ const PUBLIC_ADMIN_AUTH_ROUTES = new Set([
 ]);
 
 describe("Admin Dashboard AI Agents Registry (all registered dashboards)", () => {
-  it("registers unique dashboard agents across all 9 module groups", () => {
+  it("registers unique dashboard agents across all 10 module groups", () => {
     expect(DASHBOARD_AGENTS.length).toBeGreaterThanOrEqual(65);
     const ids = new Set(DASHBOARD_AGENTS.map((a) => a.id));
     const routes = new Set(DASHBOARD_AGENTS.map((a) => a.route));
     expect(ids.size).toBe(DASHBOARD_AGENTS.length);
     expect(routes.size).toBe(DASHBOARD_AGENTS.length);
-    expect(DASHBOARD_AGENT_GROUPS.length).toBe(9);
+    expect(DASHBOARD_AGENT_GROUPS.length).toBe(10);
   });
 
   it("maps every authenticated /admin/**/page.tsx in the repository to its own dedicated agent", () => {
@@ -187,6 +223,101 @@ describe("UnoRouter Primary Gateway + Free AI Provider Catalog", () => {
     expect(res.reasoning).toContain("Evaluating pipeline metrics first.");
   });
 
+  it("propagates caller cancellation to provider fetch and does not retry/fallback", async () => {
+    process.env.UNOROUTER_API_KEY = "test-cancellation-key";
+    invalidateFreeAiSettingsCache();
+    clearFreeRouterCache();
+    const controller = new AbortController();
+    let markStarted!: () => void;
+    const started = new Promise<void>((resolve) => { markStarted = resolve; });
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementationOnce(async (_input, init) => {
+      const providerSignal = init?.signal as AbortSignal;
+      markStarted();
+      return new Promise<Response>((_resolve, reject) => {
+        const rejectOnAbort = () => reject(providerSignal.reason ?? new Error("provider aborted"));
+        if (providerSignal.aborted) rejectOnAbort();
+        else providerSignal.addEventListener("abort", rejectOnAbort, { once: true });
+      });
+    });
+
+    const pending = runFreeAiRouter({
+      messages: [{ role: "user", content: "Cancel this request." }],
+      preferredProvider: "unorouter",
+      bypassCache: true,
+      signal: controller.signal,
+    });
+    await started;
+    controller.abort();
+    await expect(pending).rejects.toThrow();
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("uses the fixed official Z.AI endpoint and ignores an untrusted SDK config file", async () => {
+    const cleanup = configureZaiTestHome();
+    try {
+      const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+        new Response(JSON.stringify({ choices: [{ message: { content: "ZAI provider ready." } }] }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        })
+      );
+      const result = await runFreeAiRouter({
+        messages: [{ role: "user", content: "Verify the ZAI connection." }],
+        preferredProvider: "zai",
+        bypassCache: true,
+      });
+
+      expect(result.providerUsed).toBe("zai");
+      expect(result.content).toBe("ZAI provider ready.");
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      const [calledUrl, calledInit] = fetchSpy.mock.calls[0];
+      expect(calledUrl).toBe("https://open.bigmodel.cn/api/paas/v4/chat/completions");
+      const headers = new Headers(calledInit?.headers);
+      expect(headers.get("authorization")).toBe("Bearer zai-unit-test-key");
+      expect(headers.get("x-chat-id")).toBeNull();
+      expect(headers.get("x-user-id")).toBeNull();
+      expect(headers.get("x-token")).toBeNull();
+      const payload = JSON.parse(String(calledInit?.body));
+      expect(payload).toMatchObject({ model: "glm-4.6", temperature: 0.35, max_tokens: 1400 });
+      expect(payload.thinking).toEqual({ type: "disabled" });
+    } finally {
+      cleanup();
+    }
+  });
+
+  it("aborts the actual ZAI request and does not fall back after cancellation", async () => {
+    const cleanup = configureZaiTestHome();
+    try {
+      const controller = new AbortController();
+      let markStarted!: () => void;
+      let providerSignal: AbortSignal | undefined;
+      const started = new Promise<void>((resolve) => { markStarted = resolve; });
+      const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementationOnce(async (_input, init) => {
+        providerSignal = init?.signal as AbortSignal;
+        markStarted();
+        return new Promise<Response>((_resolve, reject) => {
+          const rejectOnAbort = () => reject(providerSignal?.reason ?? new Error("provider aborted"));
+          if (providerSignal?.aborted) rejectOnAbort();
+          else providerSignal?.addEventListener("abort", rejectOnAbort, { once: true });
+        });
+      });
+
+      const pending = runFreeAiRouter({
+        messages: [{ role: "user", content: "Cancel the ZAI request." }],
+        preferredProvider: "zai",
+        bypassCache: true,
+        signal: controller.signal,
+      });
+      await started;
+      controller.abort();
+      await expect(pending).rejects.toThrow();
+      expect(providerSignal?.aborted).toBe(true);
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      cleanup();
+    }
+  });
+
   it("masks API keys safely and encrypts stored secrets with AES-256-GCM", () => {
     const raw = "gsk_1234567890abcdefghijklmnop";
     const masked = maskSecret(raw);
@@ -223,6 +354,11 @@ describe("UnoRouter Primary Gateway + Free AI Provider Catalog", () => {
     // Allow localhost HTTP only for local Ollama, still blocking cloud metadata IP
     expect(validateProviderBaseUrl("ollama", "http://localhost:11434/v1").ok).toBe(true);
     expect(validateProviderBaseUrl("ollama", "http://169.254.169.254/v1").ok).toBe(false);
+
+    // Z.AI uses only the fixed official endpoint; config files cannot redirect it.
+    expect(validateProviderBaseUrl("zai", "https://open.bigmodel.cn/api/paas/v4").ok).toBe(true);
+    expect(validateProviderBaseUrl("zai", "https://attacker.example/v1").ok).toBe(false);
+    expect(validateProviderBaseUrl("zai", "http://127.0.0.1:3000/v1").ok).toBe(false);
   });
 });
 

@@ -4,6 +4,8 @@
 **Branch:** arena/665460a0-alaminn
 **Generated:** 2026-11-24 UTC
 
+> **Historical ledger for a previous branch/commit only.** Its file counts, PASS/VERIFIED labels, test results, build status, and completion language describe `arena/665460a0-alaminn` at the recorded snapshot; they are not current-branch or release acceptance. Current bounded status is in [`combined/IMPLEMENTATION-STATUS.md`](combined/IMPLEMENTATION-STATUS.md) and [`combined/TEST-AND-ACCEPTANCE-REPORT.md`](combined/TEST-AND-ACCEPTANCE-REPORT.md). No production/staging acceptance is implied.
+
 ## Status key
 - PASS/VERIFIED: evidence available
 - PARTIAL: implemented but not fully runtime-verified or has known limitation

@@ -1,5 +1,7 @@
-# MASTER SPECIFICATION — Alaminn.info Higher Study Platform
-**Consolidated from every instruction issued from project inception through 2026-07-19.**
+# Historical specification — Alaminn.info Higher Study Platform
+**Consolidated on 2026-07-19 for a prior scope; not the current master prompt or current acceptance evidence.**
+
+> This document is a historical requirements snapshot only. Later owner instructions and the current unified ALAMINN Agent/Digital Twin request take precedence. Any statements about production database/provider, backups, deployment, external integrations, or operational state are not live verification or authorization. No production/staging environment was accessed or changed in the current review.
 
 - **Document version**: CONSOLIDATED-1.0
 - **Date**: 2026-07-19

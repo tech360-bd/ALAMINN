@@ -1,6 +1,6 @@
 # Memory Architecture — Provenance-Aware Shared Memory
 
-> Phase 1 proposal. Not implemented. No supplied “AI Memory” repository is currently verified; the exact link is unavailable.
+> **Target architecture; the complete design below is not implemented.** The current worktree includes explicit owner-scoped `AgentMemoryRecord` facts and a separate `AgentKnowledgeDocument` private reference-text store, both retrieved lexically only for the authenticated owner and canonical identity. Knowledge supports owner-scoped CRUD and bounded excerpts but is not automatically ingested from files or the shared `KnowledgeChunk` corpus. Full source hashes/citations, classification, tenant sharing, retention/expiry, correction/versioning, export, embeddings and uploaded-document ingestion remain incomplete. See `docs/agent-platform/IMPLEMENTATION-REGISTER.md` for current evidence. No external “AI Memory” repository was verified or imported.
 
 ## 1. Goals
 

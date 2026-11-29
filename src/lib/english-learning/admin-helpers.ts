@@ -19,6 +19,7 @@ import {
   hashIp,
   slugify,
 } from "@/lib/english-learning/api-helpers";
+import { clientIp } from "@/lib/auth/ratelimit";
 
 // ─── Audit log writer ────────────────────────────────────────────────
 
@@ -84,9 +85,7 @@ export function resolveActor(
   userId?: string | null,
 ): { userId: string | null; ipHash: string; userAgent: string } {
   const ip =
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    req.headers.get("x-real-ip") ||
-    "unknown";
+    clientIp(req);
   return {
     userId: userId ?? null,
     ipHash: hashIp(

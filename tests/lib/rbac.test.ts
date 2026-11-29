@@ -2,7 +2,7 @@
  * tests/lib/rbac.test.ts — RBAC role & permission matrix
  *
  * Covers the critical paths of src/lib/rbac.ts:
- *   - 11 canonical roles are exported in ALL_ROLES
+ *   - 12 canonical roles are exported in ALL_ROLES
  *   - SUPER_ADMIN / OWNER receive every permission (expanded at runtime)
  *   - VIEWER receives only the minimal dashboard.view permission
  *   - normalizeRole accepts canonical uppercase roles and rejects unknown
@@ -31,6 +31,7 @@ import {
 const EXPECTED_ROLES: UserRole[] = [
   "SUPER_ADMIN",
   "OWNER",
+  "COMMUNITY_MEMBER",
   "EXECUTIVE_ASSISTANT",
   "CRM_MANAGER",
   "PARTNERSHIP_MANAGER",
@@ -43,8 +44,8 @@ const EXPECTED_ROLES: UserRole[] = [
 ];
 
 describe("ALL_ROLES — canonical role registry", () => {
-  it("exposes exactly 11 roles", () => {
-    expect(ALL_ROLES).toHaveLength(11);
+  it("exposes exactly 12 roles", () => {
+    expect(ALL_ROLES).toHaveLength(12);
   });
 
   it("includes every expected role", () => {
@@ -63,8 +64,8 @@ describe("SELECTABLE_ROLES — login picklist", () => {
     expect(SELECTABLE_ROLES).not.toContain("OWNER");
   });
 
-  it("contains all other 10 roles", () => {
-    expect(SELECTABLE_ROLES).toHaveLength(10);
+  it("contains all other 11 roles", () => {
+    expect(SELECTABLE_ROLES).toHaveLength(11);
     for (const r of ALL_ROLES) {
       if (r === "OWNER") continue;
       expect(SELECTABLE_ROLES).toContain(r);

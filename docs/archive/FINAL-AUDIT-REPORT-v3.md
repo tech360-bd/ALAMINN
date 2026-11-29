@@ -1,3 +1,5 @@
+> **ARCHIVED — DO NOT EXECUTE.** This historical document may contain stale commands, hosts, paths, versions, credential examples, and environment assumptions. It is not a current runbook or evidence of live state.
+
 # ALAMINN.INFO — Final Status Report (Session 3)
 
 **Date:** 2026-09-17 (Asia/Dhaka)
@@ -182,7 +184,7 @@ There is **no `.gitignore` file** in the repo. As a result, the following sensit
 | Tracked path | Count | Risk |
 |---|---|---|
 | `.env` (root) | 1 file | Contains `DATABASE_URL` (a local file path, no real secret) — committed in `01ac9ad`, then overwritten in `ed1dd27` to contain only `DATABASE_URL=file:/home/z/my-project/db/custom.db` |
-| `.next/standalone/.env` | 1 file | Contains the dev placeholder `AUTH_SECRET="dev_only_secret_please_change_in_production_a8f3k2j9d7h1"` (obviously synthetic, but still should not be in git) |
+| `.next/standalone/.env` | 1 file | Contains the dev placeholder `AUTH_SECRET=<REDACTED-HISTORICAL-VALUE> (obviously synthetic, but still should not be in git) |
 | `.next/` | **11,374 files** | Entire Next.js build output committed to git — this is build artifact bloat, not source |
 | `db/custom.db` | 1 file (1.13 MB SQLite) | Contains 2 OWNER-role users (`admin@alaminn.info`, `system@alaminn.info`) with scrypt-hashed passwords, plus 3 inquiries |
 
