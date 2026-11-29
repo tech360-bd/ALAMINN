@@ -1,3 +1,4 @@
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -33,7 +34,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
   if (!can(session.role, "users.manage")) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   const { id } = await ctx.params;
-  const parsed = patchSchema.safeParse(await req.json().catch(() => null));
+  const parsed = patchSchema.safeParse(await readBoundedJsonOrThrow(req).catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
   const patch = parsed.data;
 

@@ -1,3 +1,4 @@
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest } from "next/server";
 import { requireAuth } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -14,7 +15,7 @@ export async function PATCH(req: NextRequest, ctx: Context) {
   if (!post) return apiError("Post not found.", 404, "not_found");
   const access = await loadGroupAccess(post.groupId, auth.user);
   if (!access.canRead) return apiError("Post not found.", 404, "not_found");
-  const body = await req.json().catch(() => null) as { action?: unknown; body?: unknown } | null;
+  const body = await readBoundedJsonOrThrow(req, 256 * 1024).catch(() => null) as { action?: unknown; body?: unknown } | null;
   if (!body || typeof body.action !== "string") return apiError("A post action is required.", 400, "invalid_action");
   if (body.action === "edit") {
     if (post.authorId !== auth.user.userId || post.status === "deleted") return apiError("Only the post author can edit this post.", 403, "forbidden");

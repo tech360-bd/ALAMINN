@@ -5,7 +5,6 @@ import { NextRequest } from "next/server";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { isolatedDbPath } = vi.hoisted(() => {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { execFileSync } = require("node:child_process") as typeof import("node:child_process");
   const file = execFileSync(process.execPath, ["tests/fixtures/init-sqlite.mjs"], {
     encoding: "utf8",
@@ -20,6 +19,7 @@ import {
   POST as whatsappWebhookPost,
 } from "@/app/api/v1/whatsapp/webhook/route";
 import { POST as socialWebhookPost } from "@/app/api/v1/social/webhooks/[platform]/route";
+import { POST as inboxWebhookPost } from "@/app/api/v1/webhooks/inbox/[channel]/route";
 
 const TEST_SECRET = "whatsapp-meta-app-secret-for-integration-test-32b";
 
@@ -293,5 +293,58 @@ describe("Task 02 — WhatsApp & Social Webhook HMAC Signature, Fail-Closed & Re
       params: Promise.resolve({ platform: "facebook" }),
     });
     expect(badSigRes.status).toBe(401);
+  });
+
+  it("verifies unified-inbox Meta signatures against bounded raw bytes", async () => {
+    process.env.META_APP_SECRET = TEST_SECRET;
+    const bytes = Buffer.from(JSON.stringify({ entry: [], note: "বাংলা webhook" }), "utf8");
+    const req = new NextRequest("http://localhost/api/v1/webhooks/inbox/messenger", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-hub-signature-256": signBody(bytes.toString("utf8")),
+      },
+      body: bytes,
+    });
+    const response = await inboxWebhookPost(req, { params: Promise.resolve({ channel: "messenger" }) });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ success: true, data: { results: [] } });
+  });
+
+  it("limits Meta webhook bodies by streamed UTF-8 bytes before signature or parsing", async () => {
+    process.env.WHATSAPP_WEBHOOK_SECRET = TEST_SECRET;
+    process.env.META_APP_SECRET = TEST_SECRET;
+    const body = "é".repeat(500_001);
+    expect(body.length).toBeLessThan(1_000_000);
+    expect(Buffer.byteLength(body, "utf8")).toBeGreaterThan(1_000_000);
+
+    const socialReq = new NextRequest("http://localhost/api/v1/social/webhooks/facebook", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body,
+    });
+    const socialRes = await socialWebhookPost(socialReq, {
+      params: Promise.resolve({ platform: "facebook" }),
+    });
+    expect(socialRes.status).toBe(413);
+    expect(await socialRes.json()).toMatchObject({ error: "payload_too_large" });
+
+    const whatsappReq = new NextRequest("http://localhost/api/v1/whatsapp/webhook", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body,
+    });
+    const whatsappRes = await whatsappWebhookPost(whatsappReq);
+    expect(whatsappRes.status).toBe(413);
+    expect(await whatsappRes.json()).toMatchObject({ error: "payload_too_large" });
+
+    const inboxReq = new NextRequest("http://localhost/api/v1/webhooks/inbox/messenger", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body,
+    });
+    const inboxRes = await inboxWebhookPost(inboxReq, { params: Promise.resolve({ channel: "messenger" }) });
+    expect(inboxRes.status).toBe(413);
+    expect(await inboxRes.json()).toMatchObject({ errors: ["payload_too_large"] });
   });
 });

@@ -1,3 +1,4 @@
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { z } from "zod";
@@ -42,7 +43,7 @@ export async function POST(req: NextRequest) {
     note: z.string().max(4000).optional(),
     expectedVersion: z.number().int().nonnegative().optional(),
     fieldPatch: z.record(z.string().min(1).max(191), z.string().max(16_000)).optional(),
-  }).safeParse(await req.json().catch(() => null));
+  }).safeParse(await readBoundedJsonOrThrow(req).catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid review decision" }, { status: 400 });
   const body = parsed.data;
   const patch = body.fieldPatch && Object.keys(body.fieldPatch).length ? body.fieldPatch : null;

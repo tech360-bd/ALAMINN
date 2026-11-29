@@ -1,7 +1,9 @@
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth/session";
 import { can } from "@/lib/auth/rbac";
+import { readBoundedFormData } from "@/lib/http/bounded-body";
 
 export const dynamic = "force-dynamic";
 
@@ -45,15 +47,16 @@ export async function POST(req: NextRequest) {
   let entity = "";
   let csv = "";
   if (contentType.includes("multipart/form-data")) {
-    const form = await req.formData().catch(() => null);
-    if (!form) return NextResponse.json({ error: "Invalid multipart body" }, { status: 400 });
+    const parsedForm = await readBoundedFormData(req, 5_000_000 + 64 * 1024);
+    if (!parsedForm.ok) return NextResponse.json({ error: parsedForm.code }, { status: parsedForm.status });
+    const form = parsedForm.value;
     entity = String(form.get("entity") ?? "");
     const file = form.get("file");
     if (!(file instanceof File)) return NextResponse.json({ error: "file field is required" }, { status: 400 });
     if (file.size > 5_000_000) return NextResponse.json({ error: "File too large (max 5 MB)" }, { status: 413 });
     csv = await file.text();
   } else {
-    const body = (await req.json().catch(() => null)) as { entity?: string; csv?: string } | null;
+    const body = (await readBoundedJsonOrThrow(req, 10_000_000).catch(() => null)) as { entity?: string; csv?: string } | null;
     entity = body?.entity ?? "";
     csv = body?.csv ?? "";
   }

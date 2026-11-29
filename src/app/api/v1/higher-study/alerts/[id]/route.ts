@@ -6,6 +6,7 @@
  * Returns 200 on success, 404 if the alert doesn't exist or doesn't
  * belong to the caller.
  */
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import type { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import {
@@ -46,7 +47,7 @@ export async function DELETE(
       return jsonResponse(false, "ID is required.", null, {}, ["id_required"], 400);
     }
 
-    const body = await req.json().catch(() => null);
+    const body = await readBoundedJsonOrThrow(req).catch(() => null);
     const ctx = await resolveCaller(
       req,
       body && typeof body === "object" ? (body as Record<string, unknown>) : null,

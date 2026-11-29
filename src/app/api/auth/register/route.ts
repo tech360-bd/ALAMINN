@@ -1,3 +1,4 @@
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -25,7 +26,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Too many attempts, slow down." }, { status: 429, headers: { "retry-after": String(rl.retryAfterSec) } });
   }
 
-  const parsed = bodySchema.safeParse(await req.json().catch(() => null));
+  const parsed = bodySchema.safeParse(await readBoundedJsonOrThrow(req).catch(() => null));
   if (!parsed.success) {
     return NextResponse.json(
       { error: "Valid email, name and a password of at least 10 characters are required." },

@@ -5,10 +5,12 @@ import { db } from "@/lib/db";
 import { verifyMetaSignature } from "@/lib/social/classifier";
 import { processSocialEvent } from "@/lib/social/pipeline";
 import { whatsappConfig, parseInboundWebhookEvents, parseWhatsappDeliveryUpdates, processAgentMessage } from "@/lib/whatsapp";
+import { readBoundedBytes } from "@/lib/http/bounded-body";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 const MAX_WEBHOOK_AGE_MS = 15 * 60 * 1000;
+const MAX_WEBHOOK_BODY_BYTES = 1_000_000;
 
 export function resolveWhatsappWebhookSecret(): string | null {
   const secret = (process.env.WHATSAPP_WEBHOOK_SECRET || process.env.WHATSAPP_APP_SECRET || process.env.META_APP_SECRET || "").trim();
@@ -30,13 +32,14 @@ export async function POST(req: NextRequest) {
   const secret = resolveWhatsappWebhookSecret();
   if (!secret) return NextResponse.json({ success: false, error: "webhook_not_configured", errors: ["webhook_secret_not_configured"] }, { status: 503 });
 
-  const rawBody = await req.text();
-  if (!verifyMetaSignature(rawBody, req.headers.get("x-hub-signature-256"), secret)) {
+  const rawBody = await readBoundedBytes(req, MAX_WEBHOOK_BODY_BYTES);
+  if (!rawBody.ok) return NextResponse.json({ success: false, error: rawBody.code }, { status: rawBody.status });
+  if (!verifyMetaSignature(rawBody.bytes, req.headers.get("x-hub-signature-256"), secret)) {
     return NextResponse.json({ success: false, error: "invalid_signature" }, { status: 401 });
   }
 
   let payload: unknown;
-  try { payload = JSON.parse(rawBody); }
+  try { payload = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(rawBody.bytes)); }
   catch { return NextResponse.json({ success: false, error: "invalid_json" }, { status: 400 }); }
 
   const now = Date.now();

@@ -1,4 +1,5 @@
 /** CMS entry detail: content updates create immutable revisions. */
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requirePermission } from "@/lib/auth";
@@ -47,7 +48,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     return denied("Published content must be archived before editing.", ["published_locked"], 409);
   }
   let raw: unknown;
-  try { raw = await req.json(); } catch { return denied("Invalid JSON.", ["invalid_json"], 400); }
+  try { raw = await readBoundedJsonOrThrow(req, 2_000_000); } catch { return denied("Invalid JSON.", ["invalid_json"], 400); }
   const parsed = UpdateSchema.safeParse(raw);
   if (!parsed.success) return denied("Invalid update.", ["invalid_request"], 400);
 

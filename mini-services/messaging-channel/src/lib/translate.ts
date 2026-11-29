@@ -9,23 +9,23 @@
  */
 import type { TranslationProvider } from '../adapters/types';
 import { config } from '../config';
+import { createZaiChatCompletion } from './zai-client';
 
 export class LlmTranslationProvider implements TranslationProvider {
   readonly provider = 'llm';
 
   async translate(text: string, target: string): Promise<{ text: string; lang: string }> {
-    const { default: ZAI } = await import('z-ai-web-dev-sdk');
-    const zai = await ZAI.create();
     const langName =
       target === 'bn' ? 'Bengali (বাংলা)' : target === 'en' ? 'English' : target === 'banglish' ? 'Banglish (Bengali written in Latin script)' : target;
-    const completion = await zai.chat.completions.create({
+    const completion = await createZaiChatCompletion({
+      model: config.ai.model,
       messages: [
-        { role: 'assistant', content: `You are a precise translator. Translate the user text into ${langName}. Output ONLY the translation, nothing else. Keep names, numbers and URLs unchanged.` },
+        { role: 'system', content: `You are a precise translator. Translate the user text into ${langName}. Output ONLY the translation, nothing else. Keep names, numbers and URLs unchanged.` },
         { role: 'user', content: text },
       ],
       thinking: { type: 'disabled' },
     });
-    const out = completion.choices[0]?.message?.content?.trim();
+    const out = completion.choices?.[0]?.message?.content?.trim();
     if (!out) throw new Error('Empty translation response');
     return { text: out, lang: target };
   }

@@ -7,6 +7,7 @@
  *
  * GET /api/v1/higher-study/ai-services returns the service catalogue.
  */
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -75,7 +76,7 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   let raw: unknown;
   try {
-    raw = await req.json();
+    raw = await readBoundedJsonOrThrow(req);
   } catch {
     return fail("Invalid JSON body.", ["invalid_json"], 400);
   }

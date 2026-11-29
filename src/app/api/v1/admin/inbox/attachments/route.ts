@@ -3,7 +3,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { requirePermission } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/admin-api-server";
-import { storeInboxAttachment, AttachmentValidationError } from "@/lib/inbox/attachment-storage";
+import { storeInboxAttachment, AttachmentValidationError, MAX_INBOX_ATTACHMENT_BYTES } from "@/lib/inbox/attachment-storage";
+import { readBoundedFormData } from "@/lib/http/bounded-body";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -15,8 +16,9 @@ function failure(message: string, code: string, status: number) {
 export async function POST(req: NextRequest) {
   const guard = await requirePermission(req, "inquiries.update");
   if (guard.denied) return guard.response;
-  const form = await req.formData().catch(() => null);
-  if (!form) return failure("Expected multipart/form-data.", "invalid_form", 400);
+  const parsedForm = await readBoundedFormData(req, MAX_INBOX_ATTACHMENT_BYTES + 64 * 1024);
+  if (!parsedForm.ok) return failure("Invalid or oversized multipart form.", parsedForm.code, parsedForm.status);
+  const form = parsedForm.value;
   const file = form.get("file");
   const conversationId = String(form.get("conversationId") || "").trim();
   if (!(file instanceof File)) return failure("No file provided.", "missing_file", 400);

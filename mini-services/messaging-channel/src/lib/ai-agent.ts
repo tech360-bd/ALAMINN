@@ -19,6 +19,7 @@ import { db } from '../db';
 import { config } from '../config';
 import { adapters } from '../adapters/registry';
 import { audit } from './compliance';
+import { createZaiChatCompletion } from './zai-client';
 
 export const HANDOFF_TRIGGERS = [
   'customer_request',
@@ -129,17 +130,15 @@ export async function generateAiReply(messageId: string): Promise<void> {
     `"sentiment": "positive"|"neutral"|"negative"}`;
 
   try {
-    const { default: ZAI } = await import('z-ai-web-dev-sdk');
-    const zai = await ZAI.create();
-    const completion = await zai.chat.completions.create({
+    const completion = await createZaiChatCompletion({
       model: config.ai.model,
       messages: [
-        { role: 'assistant', content: systemPrompt },
+        { role: 'system', content: systemPrompt },
         { role: 'user', content: `Conversation transcript:\n${transcript}\n\nProduce the JSON decision now.` },
       ],
       thinking: { type: 'disabled' },
     });
-    const decision = safeParseJson(completion.choices[0]?.message?.content ?? '');
+    const decision = safeParseJson(completion.choices?.[0]?.message?.content ?? '');
     if (!decision) {
       await audit(tenant.id, 'ai.parse_error', { subjectType: 'message', subjectId: messageId });
       return;

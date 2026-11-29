@@ -5,6 +5,7 @@ import type { Permission } from "@/lib/rbac";
 import { checkAdminRateLimit, writeAudit } from "@/lib/admin-api-server";
 import type { Session } from "@/lib/auth";
 import { sameOrigin } from "./support";
+import { readBoundedJson } from "@/lib/http/bounded-body";
 
 export function kitOk(data: unknown, message = "Saved.", status = 200) {
   return NextResponse.json({ success: true, data, message, meta: {}, errors: [] }, { status, headers: { "Cache-Control": "no-store" } });
@@ -18,13 +19,14 @@ export async function kitAction<T>(req: NextRequest, permission: Permission, sch
   if (guard.denied) { const response = guard.response; response.headers.set("Cache-Control", "no-store"); return response; }
   if (!sameOrigin(req)) return kitError("Cross-origin request rejected.", 403);
   if (!checkAdminRateLimit(`kit:${guard.session.userId}`, 120).allowed) return kitError("Too many requests. Please wait a minute.", 429);
-  const length = Number(req.headers.get("content-length") || 0);
-  if (length > 150000) return kitError("Request is too large.", 413);
-  const raw = await req.text();
-  if (raw.length > 150000) return kitError("Request is too large.", 413);
-  let json: unknown;
-  try { json = JSON.parse(raw); } catch { return kitError("Invalid JSON body."); }
-  const parsed = schema.safeParse(json);
+  const boundedBody = await readBoundedJson(req, 150_000);
+  if (!boundedBody.ok) {
+    return kitError(
+      boundedBody.code === "payload_too_large" ? "Request is too large." : "Invalid JSON body.",
+      boundedBody.status,
+    );
+  }
+  const parsed = schema.safeParse(boundedBody.value);
   if (!parsed.success) return kitError(parsed.error.issues.map(i => `${i.path.join(".")}: ${i.message}`).join("; "), 422);
   try { return await action(parsed.data, guard.session); }
   catch (error) {

@@ -1,4 +1,5 @@
 /** CMS entries: list and create (always as draft). */
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requirePermission } from "@/lib/auth";
@@ -45,7 +46,7 @@ export async function POST(req: NextRequest) {
   const guard = await requirePermission(req, "articles.create");
   if (guard.denied) return guard.response;
   let raw: unknown;
-  try { raw = await req.json(); } catch {
+  try { raw = await readBoundedJsonOrThrow(req, 2_000_000); } catch {
     return NextResponse.json({ success: false, message: "Invalid JSON.", data: null, meta: {}, errors: ["invalid_json"] }, { status: 400 });
   }
   const parsed = CreateSchema.safeParse(raw);

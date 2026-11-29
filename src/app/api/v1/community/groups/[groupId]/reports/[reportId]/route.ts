@@ -1,3 +1,4 @@
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest } from "next/server";
 import { requireAuth } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -13,7 +14,7 @@ export async function PATCH(req: NextRequest, ctx: Context) {
   if (!access.group || !access.canModerate) return apiError("Group moderator permission required.", 403, "forbidden");
   const report = await db.communityReport.findFirst({ where: { id: reportId, groupId } });
   if (!report) return apiError("Report not found.", 404, "not_found");
-  const body = await req.json().catch(() => null) as { status?: unknown; action?: unknown } | null;
+  const body = await readBoundedJsonOrThrow(req, 8 * 1024).catch(() => null) as { status?: unknown; action?: unknown } | null;
   const status = typeof body?.status === "string" ? body.status : "reviewed";
   const action = typeof body?.action === "string" ? body.action : "none";
   if (!["reviewed", "dismissed", "actioned"].includes(status) || !["none", "hide_target", "ban_member", "lock_group"].includes(action)) return apiError("Invalid moderation action.", 400, "invalid_action");

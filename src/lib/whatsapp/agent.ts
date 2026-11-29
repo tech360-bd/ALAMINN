@@ -15,9 +15,10 @@
  *     and offers to connect with a human.
  *
  * AI PROVIDER:
- *   Uses z-ai-web-dev-sdk (backend-only — never imported in client code).
- *   Falls back to a deterministic rule-based response if the SDK is
- *   unavailable (dev/test environments without API access).
+ *   Uses the multi-provider router first (including its fixed-endpoint Z.AI
+ *   client), then the optional server-only z-ai-web-dev-sdk compatibility
+ *   path, and finally a deterministic rule-based response when no provider
+ *   is available.
  */
 import { db } from "@/lib/db";
 import { whatsappConfig } from "./config";
@@ -359,8 +360,9 @@ function generateRuleBasedResponse(
 // ─── LLM-based response generator ───────────────────────────────────────
 
 /**
- * Generate a response using the z-ai-web-dev-sdk LLM.
- * Falls back to rule-based if the SDK fails or is unavailable.
+ * Generate a response through the configured provider router, then the
+ * optional z-ai-web-dev-sdk compatibility path. Falls back to rule-based
+ * output if neither provider path returns a usable completion.
  *
  * IMPORTANT: This function is server-only. The z-ai-web-dev-sdk MUST
  * NOT be imported in client components.
@@ -378,19 +380,13 @@ async function generateLlmResponse(
 
   // 1. Primary path: Multi-Provider AI Router (defaults to UnoRouter `claude-opus-4-6-thinking`, cascading across configured cloud/local providers)
   try {
-    const { resolveAllProviderConfigs } = await import("@/lib/ai/free-providers");
+    const { getConfiguredRouterProviderIds, resolveAllProviderConfigs } = await import("@/lib/ai/free-providers");
     const { runFreeAiRouter } = await import("@/lib/ai/free-router");
     const { providers } = await resolveAllProviderConfigs();
-    const hasConfiguredProvider = providers.some(
-      (p) =>
-        p.enabled &&
-        p.configured &&
-        p.spec.id !== "local-grounded" &&
-        p.spec.id !== "zai" &&
-        p.spec.id !== "pollinations"
-    );
-    if (hasConfiguredProvider) {
+    const configuredProviderIds = getConfiguredRouterProviderIds(providers);
+    if (configuredProviderIds.length > 0) {
       const routed = await runFreeAiRouter({
+        preferredProvider: configuredProviderIds.length === 1 ? configuredProviderIds[0] : undefined,
         systemPrompt: `${SYSTEM_PROMPT}\n\nVERIFIED KNOWLEDGE CONTEXT:\n${knowledgeBlock}\n\nDETECTED INTENT: ${intent}`,
         messages: [
           ...history.slice(-6).map((m) => ({

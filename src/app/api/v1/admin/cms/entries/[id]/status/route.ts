@@ -1,4 +1,5 @@
 /** CMS state transitions with role-gated publishing and audit logging. */
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requirePermission } from "@/lib/auth";
@@ -14,7 +15,7 @@ const StatusSchema = z.object({ status: z.enum(["review", "approved", "published
 export async function POST(req: NextRequest, ctx: Ctx) {
   const { id } = await ctx.params;
   let raw: unknown;
-  try { raw = await req.json(); } catch {
+  try { raw = await readBoundedJsonOrThrow(req); } catch {
     return NextResponse.json({ success: false, message: "Invalid JSON.", data: null, meta: {}, errors: ["invalid_json"] }, { status: 400 });
   }
   const parsed = StatusSchema.safeParse(raw);

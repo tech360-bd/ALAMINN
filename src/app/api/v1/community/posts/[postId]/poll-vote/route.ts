@@ -1,3 +1,4 @@
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest } from "next/server";
 import { requireAuth } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -16,7 +17,7 @@ export async function POST(req: NextRequest, ctx: Context) {
   if (!access.canRead) return apiError("Poll not found.", 404, "not_found");
   if (!access.activeMember) return apiError("Join the group before voting.", 403, "membership_required");
   if (post.lockedAt || post.group.status !== "active" || (post.poll.endsAt && post.poll.endsAt <= new Date())) return apiError("This poll is closed.", 409, "poll_closed");
-  const body = await req.json().catch(() => null) as { optionId?: unknown } | null;
+  const body = await readBoundedJsonOrThrow(req, 8 * 1024).catch(() => null) as { optionId?: unknown } | null;
   if (typeof body?.optionId !== "string") return apiError("Select a poll option.", 400, "option_required");
   const option = await db.communityPollOption.findFirst({ where: { id: body.optionId, pollId: post.poll.id }, select: { id: true } });
   if (!option) return apiError("Invalid poll option.", 400, "invalid_option");

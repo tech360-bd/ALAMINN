@@ -1,4 +1,5 @@
 /** Persistent admin AI chat conversations — authenticated and user-owned. */
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requirePermission } from "@/lib/auth";
@@ -48,7 +49,7 @@ export async function POST(req: NextRequest) {
   const guard = await requirePermission(req, "ai_tasks.create");
   if (guard.denied) return guard.response;
   let raw: unknown;
-  try { raw = await req.json(); } catch { return fail("Invalid JSON.", ["invalid_json"], 400); }
+  try { raw = await readBoundedJsonOrThrow(req); } catch { return fail("Invalid JSON.", ["invalid_json"], 400); }
   const parsed = CreateSchema.safeParse(raw ?? {});
   if (!parsed.success) return fail("Invalid request.", ["invalid_request"], 400);
 

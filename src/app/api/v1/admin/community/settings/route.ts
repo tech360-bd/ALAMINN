@@ -1,3 +1,4 @@
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest } from "next/server";
 import { requirePermission } from "@/lib/auth";
 import { writeAudit, ok, fail } from "@/lib/admin-api-server";
@@ -13,7 +14,7 @@ export async function GET(req: NextRequest) {
 export async function PUT(req: NextRequest) {
   const guard = await requirePermission(req, "community.settings.manage");
   if (guard.denied) return guard.response;
-  const body = await req.json().catch(() => null) as Record<string, unknown> | null;
+  const body = await readBoundedJsonOrThrow(req, 64 * 1024).catch(() => null) as Record<string, unknown> | null;
   if (!body) return fail("Invalid JSON.", ["invalid_json"], 400);
   const groupCreation = body.groupCreation;
   const defaultJoinPolicy = body.defaultJoinPolicy;

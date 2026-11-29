@@ -1,3 +1,4 @@
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -33,7 +34,7 @@ export async function POST(req: NextRequest) {
   if (!session) return NextResponse.json({ error: "Authentication required" }, { status: 401 });
   if (!can(session.role, "users.manage")) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
-  const parsed = createSchema.safeParse(await req.json().catch(() => null));
+  const parsed = createSchema.safeParse(await readBoundedJsonOrThrow(req).catch(() => null));
   if (!parsed.success) {
     return NextResponse.json({ error: "email, name, password (min 10 chars) and role are required" }, { status: 400 });
   }

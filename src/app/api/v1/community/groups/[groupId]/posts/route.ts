@@ -1,7 +1,9 @@
+import { readBoundedFormData, readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest } from "next/server";
 import { requireAuth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { removeCommunityFile, storeCommunityFile } from "@/lib/community/attachments";
+import { MAX_INBOX_ATTACHMENT_BYTES } from "@/lib/inbox/attachment-storage";
 import {
   apiError, apiOk, blockedUserIds, checkContentRateLimit, getCommunityPolicy,
   hasBlockedWords, loadGroupAccess, notifyUsers, recordCommunityAction,
@@ -93,15 +95,16 @@ export async function POST(req: NextRequest, ctx: Context) {
   let text = ""; let pollQuestion = ""; let pollOptions: string[] = []; let mentionIds: string[] = []; let files: File[] = [];
   const contentType = req.headers.get("content-type") || "";
   if (contentType.includes("multipart/form-data")) {
-    const form = await req.formData().catch(() => null);
-    if (!form) return apiError("Invalid multipart form.", 400, "invalid_form");
+    const parsedForm = await readBoundedFormData(req, 5 * MAX_INBOX_ATTACHMENT_BYTES + 64 * 1024);
+    if (!parsedForm.ok) return apiError("Invalid or oversized multipart form.", parsedForm.status, parsedForm.code);
+    const form = parsedForm.value;
     text = String(form.get("body") || "");
     pollQuestion = String(form.get("pollQuestion") || "");
     pollOptions = parseArray(form.get("pollOptions"));
     mentionIds = parseArray(form.get("mentions"));
     files = form.getAll("files").filter((value): value is File => value instanceof File && value.size > 0);
   } else {
-    const body = await req.json().catch(() => null) as Record<string, unknown> | null;
+    const body = await readBoundedJsonOrThrow(req, 256 * 1024).catch(() => null) as Record<string, unknown> | null;
     if (!body) return apiError("Invalid JSON.", 400, "invalid_json");
     text = typeof body.body === "string" ? body.body : "";
     pollQuestion = typeof body.pollQuestion === "string" ? body.pollQuestion : "";

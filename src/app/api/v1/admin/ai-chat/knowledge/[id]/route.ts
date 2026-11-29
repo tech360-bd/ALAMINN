@@ -1,3 +1,4 @@
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requirePermission } from "@/lib/auth";
@@ -59,7 +60,7 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
   if (guard.denied) return guard.response;
   const { id } = await context.params;
   let body: unknown;
-  try { body = await req.json(); } catch {
+  try { body = await readBoundedJsonOrThrow(req); } catch {
     return response(false, "Invalid JSON.", null, ["invalid_json"], 400);
   }
   const parsed = UpdateKnowledgeSchema.safeParse(body);

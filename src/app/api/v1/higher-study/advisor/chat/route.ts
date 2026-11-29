@@ -25,6 +25,7 @@
  * Spec reference: docs/higher-study/architecture-and-platform-ownership.md
  */
 
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -295,7 +296,7 @@ export async function POST(req: NextRequest) {
   // 2. Parse + validate.
   let parsed: z.infer<typeof ChatRequestSchema>;
   try {
-    const body = await req.json();
+    const body = await readBoundedJsonOrThrow(req);
     parsed = ChatRequestSchema.parse(body);
   } catch (e) {
     const issues = e instanceof z.ZodError ? e.issues.map((i) => i.message) : ["invalid_json"];

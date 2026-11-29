@@ -1,3 +1,4 @@
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest } from "next/server";
 import { requireAuth } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -15,7 +16,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const auth = await requireAuth(req);
   if (!auth.user) return auth.error;
-  const body = await req.json().catch(() => null) as { userId?: unknown } | null;
+  const body = await readBoundedJsonOrThrow(req, 8 * 1024).catch(() => null) as { userId?: unknown } | null;
   const blockedId = typeof body?.userId === "string" ? body.userId : "";
   if (!blockedId || blockedId === auth.user.userId) return apiError("Choose another registered member to block.", 400, "invalid_member");
   const user = await db.user.findFirst({ where: { id: blockedId, status: "active" }, select: { id: true } });

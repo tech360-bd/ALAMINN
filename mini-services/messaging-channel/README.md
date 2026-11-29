@@ -67,5 +67,13 @@ Provider selection (Phase 3 owner-approval gate required for vendor adapters):
 UMC_MESSAGING_PROVIDER=builtin-umc      # only built-in provider in this deployment
 UMC_MODERATION_PROVIDER=builtin-wordlist
 UMC_TRANSLATION_PROVIDER=llm            # or 'libre' + UMC_TRANSLATION_ENDPOINT
+UMC_AI_MODEL=glm-4.5-air                 # optional chat/translation model override
 UMC_TELEPHONY_PROVIDER=none             # real transports register here with their own credentials
 ```
+
+For the built-in `llm` translation provider and UMC chatbot, configure the
+repository's `ZAI_API_KEY`; requests use the fixed official Z.AI endpoint. If
+that key is absent, the pinned `z-ai-web-dev-sdk` remains available as a
+compatibility fallback and requires its documented `.z-ai-config` file. To use
+a self-hosted translation service instead, select `UMC_TRANSLATION_PROVIDER=libre`
+and set `UMC_TRANSLATION_ENDPOINT`.

@@ -15,6 +15,7 @@ import {
   DEFAULT_FALLBACK_ORDER,
   decryptStoredAiSecret,
   encryptStoredAiSecret,
+  getConfiguredRouterProviderIds,
   invalidateFreeAiSettingsCache,
   maskSecret,
   normalizeOpenAiBaseUrl,
@@ -182,6 +183,33 @@ describe("UnoRouter Primary Gateway + Free AI Provider Catalog", () => {
 
     const resolved = await resolveAllProviderConfigs();
     expect(resolved.global.preferredProvider).toBe("unorouter");
+  });
+
+  it("recognizes a sole Z.AI credential as a routable chat provider", () => {
+    const resolved = (
+      id: keyof typeof FREE_PROVIDER_MAP,
+      enabled = true,
+      configured = true
+    ) => ({
+      spec: FREE_PROVIDER_MAP[id],
+      enabled,
+      configured,
+      apiKey: "test-key",
+      baseUrl: FREE_PROVIDER_MAP[id].defaultBaseUrl,
+      accountId: "",
+      customModel: "",
+      keySource: "env" as const,
+    });
+
+    const ids = getConfiguredRouterProviderIds([
+      resolved("zai"),
+      resolved("pollinations"),
+      resolved("local-grounded"),
+      resolved("groq", false),
+      resolved("gemini", true, false),
+    ]);
+    expect(ids).toEqual(["zai"]);
+    expect(ids.length === 1 ? ids[0] : undefined).toBe("zai");
   });
 
   it("calls UnoRouter https://api.unorouter.com/v1/chat/completions with claude-opus-4-6-thinking and parses SSE streams", async () => {

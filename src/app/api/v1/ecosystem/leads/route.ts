@@ -5,6 +5,7 @@ import { verifyEcosystemRequest, logEcosystemUsage } from "@/lib/ecosystem/gatew
 import { findDuplicateContacts, recomputeContactScore } from "@/lib/crm/lead-hygiene";
 import { fireAutomationEvent, contactEventFields } from "@/lib/automation/engine";
 import { emitWebhookEvent } from "@/lib/api-platform/webhooks";
+import { readBoundedBytes } from "@/lib/http/bounded-body";
 import type { ApiKeyScope } from "@/lib/api-platform/keys";
 
 export const dynamic = "force-dynamic";
@@ -86,7 +87,13 @@ export async function GET(req: NextRequest) {
  */
 export async function POST(req: NextRequest) {
   const started = Date.now();
-  const rawBody = await req.text();
+  const boundedBody = await readBoundedBytes(req, 32 * 1024);
+  if (!boundedBody.ok) {
+    return NextResponse.json({ success: false, message: "Invalid or oversized request body.", error: boundedBody.code, data: null, meta: {}, errors: [boundedBody.code] }, { status: boundedBody.status, headers: { "cache-control": "no-store" } });
+  }
+  let rawBody: string;
+  try { rawBody = new TextDecoder("utf-8", { fatal: true }).decode(boundedBody.bytes); }
+  catch { return NextResponse.json({ success: false, message: "Request body is not valid UTF-8.", error: "invalid_json", data: null, meta: {}, errors: ["invalid_json"] }, { status: 400, headers: { "cache-control": "no-store" } }); }
   const guard = await verifyEcosystemRequest(req, rawBody, { scope: "leads:write" as ApiKeyScope, route: "/api/v1/ecosystem/leads" });
   if (!guard.allowed) return guard.response;
 

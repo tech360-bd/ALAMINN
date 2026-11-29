@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { requirePermission } from "@/lib/auth";
 import { checkAdminRateLimit, ok, fail, readJson, writeAudit } from "@/lib/admin-api-server";
+import { readBoundedFormData } from "@/lib/http/bounded-body";
 import {
   buildPollinationsImageUrl,
   cosineSimilarity,
@@ -37,13 +38,11 @@ export async function POST(req: NextRequest) {
 
   const contentType = req.headers.get("content-type") || "";
   if (contentType.includes("multipart/form-data")) {
-    const contentLength = Number(req.headers.get("content-length") || "0");
-    if (contentLength > MAX_STT_UPLOAD_BYTES + 65_536) {
-      return fail("Audio upload exceeds 10 MB limit.", ["payload_too_large"], 413);
-    }
+    const parsedForm = await readBoundedFormData(req, MAX_STT_UPLOAD_BYTES + 65_536);
+    if (!parsedForm.ok) return fail("Invalid or oversized audio form.", [parsedForm.code], parsedForm.status);
+    const form = parsedForm.value;
 
     try {
-      const form = await req.formData();
       const file = form.get("file");
       if (!(file instanceof Blob)) {
         return fail("Missing audio file in form-data `file` field.");

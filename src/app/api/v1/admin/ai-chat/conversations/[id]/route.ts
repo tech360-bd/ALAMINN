@@ -1,4 +1,5 @@
 /** Get, rename/archive or delete a user-owned AI chat conversation. */
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requirePermission } from "@/lib/auth";
@@ -65,7 +66,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   const access = await ownedConversation(req, id, "ai_tasks.update");
   if (access.denied) return access.denied;
   let raw: unknown;
-  try { raw = await req.json(); } catch {
+  try { raw = await readBoundedJsonOrThrow(req); } catch {
     return NextResponse.json({ success: false, message: "Invalid JSON.", data: null, meta: {}, errors: ["invalid_json"] }, { status: 400 });
   }
   const parsed = PatchSchema.safeParse(raw);

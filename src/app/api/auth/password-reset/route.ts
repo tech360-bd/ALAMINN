@@ -1,3 +1,4 @@
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -19,7 +20,7 @@ const generic = { ok: true, message: "If the account is eligible, a code will be
 const headers = { "Cache-Control": "no-store" };
 
 export async function POST(req: NextRequest) {
-  const parsed = schema.safeParse(await req.json().catch(() => null));
+  const parsed = schema.safeParse(await readBoundedJsonOrThrow(req).catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid password reset request" }, { status: 400, headers });
   const input = parsed.data;
   const ip = clientIp(req);

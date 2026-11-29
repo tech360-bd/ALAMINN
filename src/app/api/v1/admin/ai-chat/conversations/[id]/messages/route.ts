@@ -6,6 +6,7 @@
  * invoke only the runtime's permission-gated, read-only public research tools;
  * no external side-effect adapters are exposed by this route.
  */
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { createHash, randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -138,7 +139,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
 
   let raw: unknown;
   try {
-    raw = await req.json();
+    raw = await readBoundedJsonOrThrow(req);
   } catch {
     return fail("Invalid JSON.", ["invalid_json"], 400);
   }

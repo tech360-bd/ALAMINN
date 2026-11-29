@@ -1,3 +1,4 @@
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest } from "next/server";
 import { requireAuth } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -13,7 +14,7 @@ export async function PATCH(req: NextRequest, ctx: Context) {
   if (!comment) return apiError("Community comment not found.", 404, "not_found");
   const access = await loadGroupAccess(comment.post.groupId, auth.user);
   if (!access.group || !access.canModerate) return apiError("Group moderator permission required.", 403, "forbidden");
-  const body = await req.json().catch(() => null) as { action?: unknown } | null;
+  const body = await readBoundedJsonOrThrow(req, 8 * 1024).catch(() => null) as { action?: unknown } | null;
   const action = typeof body?.action === "string" ? body.action : "";
   if (!["approve", "hide", "restore", "delete"].includes(action)) return apiError("Unsupported comment moderation action.", 400, "invalid_action");
   if (action === "approve" && comment.status !== "pending") return apiError("Only pending comments can be approved.", 409, "not_pending");

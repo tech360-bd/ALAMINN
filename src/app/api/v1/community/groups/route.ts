@@ -1,3 +1,4 @@
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest } from "next/server";
 import { randomUUID } from "node:crypto";
 import { requireAuth } from "@/lib/auth";
@@ -74,7 +75,7 @@ export async function POST(req: NextRequest) {
   }
   const rate = await checkContentRateLimit("community.group.create", auth.user.userId, 3, 24 * 60 * 60_000);
   if (!rate.allowed) return apiError("Group creation rate limit reached.", 429, "rate_limited");
-  const body = await req.json().catch(() => null) as Record<string, unknown> | null;
+  const body = await readBoundedJsonOrThrow(req, 8 * 1024).catch(() => null) as Record<string, unknown> | null;
   if (!body || typeof body.name !== "string") return apiError("A group name is required.", 400, "name_required");
   const name = body.name.trim().slice(0, 100);
   const description = typeof body.description === "string" ? body.description.trim().slice(0, 2000) : "";

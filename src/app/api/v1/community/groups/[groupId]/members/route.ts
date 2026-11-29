@@ -1,3 +1,4 @@
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest } from "next/server";
 import { requireAuth } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -35,7 +36,7 @@ export async function POST(req: NextRequest, ctx: Context) {
   const access = await loadGroupAccess(groupId, auth.user);
   if (!access.group) return apiError("Group not found.", 404, "not_found");
   if (!access.canModerate) return apiError("Group moderator permission required.", 403, "forbidden");
-  const input = await req.json().catch(() => null) as { action?: string; userId?: string; role?: string } | null;
+  const input = await readBoundedJsonOrThrow(req, 8 * 1024).catch(() => null) as { action?: string; userId?: string; role?: string } | null;
   if (!input?.action || !input.userId || input.userId === auth.user.userId) return apiError("A different member and action are required.", 400, "invalid_action");
   const target = await db.communityMembership.findUnique({ where: { groupId_userId: { groupId, userId: input.userId } } });
   if (!target) return apiError("Membership not found.", 404, "not_found");

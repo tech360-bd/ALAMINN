@@ -6,6 +6,7 @@ import { ingestSocialCommentEvent } from "@/lib/social/comments";
 import { parseMetaCommentEvents } from "@/lib/social/comment-webhook";
 import { parseInboundWebhookEvents, parseWhatsappDeliveryUpdates } from "@/lib/whatsapp/sender";
 import { db } from "@/lib/db";
+import { readBoundedBytes } from "@/lib/http/bounded-body";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -30,17 +31,15 @@ export async function GET(req: NextRequest, ctx: Context) {
 export async function POST(req: NextRequest, ctx: Context) {
   const { platform } = await ctx.params;
   if (!PLATFORMS.has(platform)) return NextResponse.json({ error: "unsupported_provider" }, { status: 404 });
-  const declaredLength = Number(req.headers.get("content-length") || 0);
-  if (declaredLength > 1_000_000) return NextResponse.json({ error: "payload_too_large" }, { status: 413 });
-  const raw = await req.text();
-  if (raw.length > 1_000_000) return NextResponse.json({ error: "payload_too_large" }, { status: 413 });
+  const raw = await readBoundedBytes(req, 1_000_000);
+  if (!raw.ok) return NextResponse.json({ error: raw.code }, { status: raw.status });
   const secret = platform === "whatsapp"
     ? (process.env.WHATSAPP_APP_SECRET || process.env.WHATSAPP_WEBHOOK_SECRET || process.env.META_APP_SECRET || "").trim() || null
     : (process.env.META_APP_SECRET || "").trim() || null;
   if (!secret) return NextResponse.json({ success: false, error: "webhook_not_configured", message: `${platform} webhook signing secret is not configured.` }, { status: 503 });
-  if (!verifyMetaSignature(raw, req.headers.get("x-hub-signature-256"), secret)) return NextResponse.json({ success: false, error: "invalid_signature", message: "Invalid signature" }, { status: 401 });
+  if (!verifyMetaSignature(raw.bytes, req.headers.get("x-hub-signature-256"), secret)) return NextResponse.json({ success: false, error: "invalid_signature", message: "Invalid signature" }, { status: 401 });
   let payload: unknown;
-  try { payload = JSON.parse(raw); } catch { return NextResponse.json({ error: "invalid_json" }, { status: 400 }); }
+  try { payload = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(raw.bytes)); } catch { return NextResponse.json({ error: "invalid_json" }, { status: 400 }); }
   const results: string[] = [];
 
   if (platform === "whatsapp") {

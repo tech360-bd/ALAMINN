@@ -142,6 +142,48 @@ describe("Task 11 — AI API Gateway & AuthMiddleware Runtime Verification", () 
     AuditLogger.clear();
   });
 
+  it("rejects streamed JSON bodies over the adapter limit with a JSON 413 response", async () => {
+    const gateway = createGateway();
+    const request = new Request("http://localhost/api/v1/inference", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ prompt: "x".repeat(1_000_001) }),
+    });
+
+    const response = await gateway.handleFetchRequest(request);
+    expect(response.status).toBe(413);
+    expect(response.headers.get("content-type")).toBe("application/json");
+    await expect(response.json()).resolves.toMatchObject({
+      success: false,
+      error: { code: "PAYLOAD_TOO_LARGE" },
+      requestId: "unknown",
+    });
+  });
+
+  it("maps Express-style oversized-body parser errors to 413", async () => {
+    const gateway = createGateway();
+    const app = gateway.getApp();
+    app.post(
+      "/test-parser-too-large",
+      (_req: unknown, _res: unknown, next: (error: unknown) => void) => {
+        next({ type: "entity.too.large", status: 413 });
+      },
+    );
+
+    const response = await gateway.handleFetchRequest(
+      new Request("http://localhost/test-parser-too-large", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}",
+      }),
+    );
+    expect(response.status).toBe(413);
+    await expect(response.json()).resolves.toMatchObject({
+      success: false,
+      error: { code: "PAYLOAD_TOO_LARGE" },
+    });
+  });
+
   it("rejects unauthenticated requests to protected /api/v1/knowledge and /api/v1/inference endpoints with 401", async () => {
     const gateway = createGateway();
 

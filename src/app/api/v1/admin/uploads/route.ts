@@ -5,6 +5,7 @@ import { ok, fail, writeAudit } from "@/lib/admin-api-server";
 import { writeFile, mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import sharp from "sharp";
+import { readBoundedFormData } from "@/lib/http/bounded-body";
 import {
   validateFileSignature,
   verifyImage,
@@ -59,8 +60,9 @@ export async function POST(req: NextRequest) {
   const guard = await requirePermission(req, "resources.create");
   if (guard.denied) return guard.response;
 
-  const form = await req.formData().catch(() => null);
-  if (!form) return fail("Expected multipart/form-data request.");
+  const parsedForm = await readBoundedFormData(req, MAX_SIZE + 64 * 1024);
+  if (!parsedForm.ok) return fail("Invalid or oversized multipart/form-data request.", [parsedForm.code], parsedForm.status);
+  const form = parsedForm.value;
 
   const file = form.get("file");
   if (!(file instanceof File)) {

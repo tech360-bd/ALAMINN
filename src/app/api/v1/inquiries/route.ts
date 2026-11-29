@@ -6,6 +6,7 @@ import { withObservability } from "@/lib/observability";
 import { getRequestId } from "@/lib/request-context";
 import { logger } from "@/lib/logger";
 import { clientIp } from "@/lib/auth/ratelimit";
+import { readBoundedJson } from "@/lib/http/bounded-body";
 
 function normalizeEmail(email: string) {
   return email.trim().toLowerCase();
@@ -58,8 +59,16 @@ function isSpam(body: Record<string, unknown>) {
 
 export const POST = withObservability(async (req: NextRequest) => {
   try {
-    const body = await req.json().catch(() => null);
-    if (!body || typeof body !== "object") return fail("Invalid request body.");
+    const parsed = await readBoundedJson(req, 64 * 1024);
+    if (!parsed.ok) {
+      const message = parsed.code === "payload_too_large"
+        ? "Request body exceeds the 64 KB limit."
+        : "Invalid request body.";
+      return fail(message, [parsed.code], parsed.status);
+    }
+    const parsedBody = parsed.value;
+    if (!parsedBody || typeof parsedBody !== "object") return fail("Invalid request body.");
+    const body = parsedBody as Record<string, unknown>;
 
     // honeypot + spam
     if (isSpam(body)) return fail("Submission rejected.", ["spam"]);

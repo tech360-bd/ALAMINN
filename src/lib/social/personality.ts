@@ -30,14 +30,13 @@ export async function generateSocialReply(opts: { profile: Awaited<ReturnType<ty
 
   // 1. Primary path: Multi-Provider AI Router (UnoRouter `claude-opus-4-6-thinking` preferred first, cascading across configured providers)
   try {
-    const { resolveAllProviderConfigs } = await import("@/lib/ai/free-providers");
+    const { getConfiguredRouterProviderIds, resolveAllProviderConfigs } = await import("@/lib/ai/free-providers");
     const { runFreeAiRouter } = await import("@/lib/ai/free-router");
     const { providers } = await resolveAllProviderConfigs();
-    const hasConfiguredCloud = providers.some(
-      (p) => p.enabled && p.configured && !["local-grounded", "zai", "pollinations"].includes(p.spec.id)
-    );
-    if (hasConfiguredCloud) {
+    const configuredProviderIds = getConfiguredRouterProviderIds(providers);
+    if (configuredProviderIds.length > 0) {
       const routed = await runFreeAiRouter({
+        preferredProvider: configuredProviderIds.length === 1 ? configuredProviderIds[0] : undefined,
         systemPrompt: `${buildSystemPrompt(opts.profile, opts.platform)}\n\nAPPROVED KNOWLEDGE:\n${kb}${examples ? `\n${examples}` : ""}`,
         messages: [{ role: "user", content: opts.message }],
         maxTokens: 500,

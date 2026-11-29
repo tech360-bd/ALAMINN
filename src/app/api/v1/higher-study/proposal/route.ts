@@ -18,6 +18,7 @@
  *
  * Spec: docs/higher-study/proposal-builder.md
  */
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest, NextResponse } from "next/server";
 import { createHash } from "crypto";
 import { z } from "zod";
@@ -94,7 +95,7 @@ export async function POST(req: NextRequest) {
       return fail("Too many submissions. Please try again shortly.", ["rate_limited"], 429);
     }
 
-    const body = await req.json().catch(() => null);
+    const body = await readBoundedJsonOrThrow(req).catch(() => null);
     if (!body || typeof body !== "object") return fail("Invalid request body.");
 
     const parsed = ProposalRequestSchema.safeParse(body);

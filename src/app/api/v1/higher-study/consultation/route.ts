@@ -13,6 +13,7 @@
  *
  * Rate limit: 5 requests per minute per IP hash (in-memory).
  */
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest, NextResponse } from "next/server";
 import { randomBytes } from "crypto";
 import { db } from "@/lib/db";
@@ -77,7 +78,7 @@ function normalizeEmail(email: string): string {
 
 export const POST = withObservability(async (req: NextRequest) => {
   try {
-    const body = await req.json().catch(() => null);
+    const body = await readBoundedJsonOrThrow(req).catch(() => null);
     if (!body || typeof body !== "object") {
       return jsonResponse(false, "Invalid request body.", null, {}, ["invalid_body"], 400);
     }

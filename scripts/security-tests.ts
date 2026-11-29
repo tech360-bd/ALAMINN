@@ -13,8 +13,9 @@
  * ------------
  * - Uses only built-in `fetch` (no external test framework).
  * - Each test returns a `TestResult` ({ pass, name, details, severity }).
- * - Tests are ordered to minimize cross-test interference from the
- *   in-memory rate limiters (5 inquiries/min/IP, 5 failed logins/15min/IP).
+ * - Inquiry probes use isolated proxy-supplied client addresses; repeated
+ *   requests inside rate-limit/replay checks deliberately reuse one address.
+ * - Login probes stay ordered so the brute-force lockout runs last.
  * - Inquiry tests use email `security-test@example.com` so generated rows
  *   can be identified in the fixture.
  * - Test users and inquiries are written only to the disposable database,
@@ -37,12 +38,18 @@ const TEST_EMAIL = "security-test@example.com";
 const TEST_PASSWORD = "TestPassword123!-secure";
 const TEST_USER_NAME = "Security Test User";
 // All probes run only after verifyDisposableTarget accepts the local test app.
-// Simulate a fresh proxy-supplied client address so earlier CI API tests cannot
-// consume this suite's inquiry rate-limit window; reuse it within this suite.
-const SECURITY_TEST_CLIENT_IP = `2001:db8:${randomBytes(12).toString("hex").match(/.{4}/g)!.join(":")}`;
+// Give each probe a proxy-supplied client address so earlier tests cannot
+// consume another probe's rate-limit window. Repeated requests inside an
+// individual rate-limit/replay test deliberately reuse that test's address.
+function newSecurityTestClientIp(): string {
+  return `2001:db8:${randomBytes(12).toString("hex").match(/.{4}/g)!.join(":")}`;
+}
 
-function inquiryHeaders(contentType = "application/json"): Record<string, string> {
-  return { "content-type": contentType, "x-real-ip": SECURITY_TEST_CLIENT_IP };
+function inquiryHeaders(
+  contentType = "application/json",
+  clientIp = newSecurityTestClientIp()
+): Record<string, string> {
+  return { "content-type": contentType, "x-real-ip": clientIp };
 }
 
 // ─── Types ──────────────────────────────────────────────────────────
@@ -267,11 +274,11 @@ async function test4_idor(): Promise<TestResult> {
  * submissions per 60s per IP. Expect that AT LEAST ONE of the 10
  * returns 429.
  *
- * NOTE: If prior inquiry tests have already exhausted the rate limit,
- * ALL 10 of these requests will return 429 — still a PASS (the rate
- * limiter is working).
+ * This test uses one fresh, stable client address so earlier probes cannot
+ * consume its rate-limit budget; repeat requests intentionally share it.
  */
 async function test5_rateLimit(): Promise<TestResult> {
+  const clientIp = newSecurityTestClientIp();
   const payload = {
     type: "business-consultation",
     fullName: "Rate Limit Test",
@@ -284,7 +291,7 @@ async function test5_rateLimit(): Promise<TestResult> {
   for (let i = 0; i < 10; i++) {
     const res = await fetch(`${BASE}/api/v1/inquiries`, {
       method: "POST",
-      headers: inquiryHeaders(),
+      headers: inquiryHeaders("application/json", clientIp),
       body: JSON.stringify(payload),
     });
     statuses.push(res.status);
@@ -677,14 +684,11 @@ async function test16_sessionFixation(): Promise<TestResult> {
 
 /**
  * Test 17 — Replay attacks
- * POST /api/v1/inquiries with the same body twice. Expect dedup or
- * rate limit on the second request.
- *
- * The inquiry route marks duplicates (same email + type within 24h) with
- * `duplicate: true` in the response. The rate limiter may also kick in.
- * PASS if second response indicates dedup OR rate-limit (429).
+ * POST /api/v1/inquiries with the same body twice from one stable client
+ * address. The second response should identify the repeated inquiry.
  */
 async function test17_replay(): Promise<TestResult> {
+  const clientIp = newSecurityTestClientIp();
   const payload = {
     type: "operations-review",
     fullName: "Replay Test",
@@ -695,30 +699,29 @@ async function test17_replay(): Promise<TestResult> {
   };
   const r1 = await fetch(`${BASE}/api/v1/inquiries`, {
     method: "POST",
-    headers: inquiryHeaders(),
+    headers: inquiryHeaders("application/json", clientIp),
     body: JSON.stringify(payload),
   });
   const b1 = await safeJson(r1);
   const r2 = await fetch(`${BASE}/api/v1/inquiries`, {
     method: "POST",
-    headers: inquiryHeaders(),
+    headers: inquiryHeaders("application/json", clientIp),
     body: JSON.stringify(payload),
   });
   const b2 = await safeJson(r2);
   const isDup = b2?.data?.duplicate === true;
-  const isRate = r2.status === 429;
-  const pass = isDup || isRate;
+  const pass = r1.ok && r2.ok && isDup;
   return {
     id: 17,
     name: "Replay attacks",
-    description: "POST /api/v1/inquiries with same body twice",
-    expected: "Second request: dedup flag OR 429 rate limit",
+    description: "POST /api/v1/inquiries with the same body twice",
+    expected: "Second successful response marks the inquiry as duplicate",
     pass,
     severity: "medium",
     observed: `r1=${r1.status} (dup=${b1?.data?.duplicate}), r2=${r2.status} (dup=${b2?.data?.duplicate})`,
     details: pass
-      ? `Replay handled — second request returned ${r2.status} ${isRate ? "(rate limited)" : "(marked duplicate)"}.`
-      : `Replay NOT mitigated. Both requests accepted as new. r1=${r1.status}, r2=${r2.status}, b2.duplicate=${b2?.data?.duplicate}.`,
+      ? `The repeated submission was marked duplicate in the second response.`
+      : `Replay handling did not identify the repeated inquiry. r1=${r1.status}, r2=${r2.status}, b2.duplicate=${b2?.data?.duplicate}.`,
   };
 }
 
@@ -762,11 +765,7 @@ async function test18_cookieTampering(): Promise<TestResult> {
 /**
  * Test 19 — Large payload
  * POST /api/v1/inquiries with ~1MB JSON body.
- * Expected: rejection (413 or 400), NOT a 500.
- *
- * Next.js Route Handlers do NOT enforce a body-size limit by default,
- * so the body may be accepted and stored (Prisma handles large strings).
- * This is a finding — body-size limits should be added.
+ * Expected: the route's bounded reader rejects it with 413 before parsing.
  */
 async function test19_largePayload(): Promise<TestResult> {
   // ~1MB string in the `notes` field
@@ -785,19 +784,18 @@ async function test19_largePayload(): Promise<TestResult> {
     headers: inquiryHeaders(),
     body: JSON.stringify(payload),
   });
-  // PASS if rejected with 413/400/422/429 (any non-500 rejection)
-  const isRejection = [400, 413, 422, 429].includes(res.status);
+  const pass = res.status === 413;
   return {
     id: 19,
     name: "Large payload",
     description: "POST /api/v1/inquiries with 1MB body",
-    expected: "413/400/422 rejection (NOT 500, NOT 200-accept)",
-    pass: isRejection,
+    expected: "413 Payload Too Large",
+    pass,
     severity: "medium",
     observed: `HTTP ${res.status}`,
-    details: isRejection
-      ? `Large payload rejected with ${res.status} — no 500.`
-      : `Large payload was accepted with status ${res.status}. No body-size limit enforced — recommend adding a 64KB-1MB limit to prevent memory-exhaustion DoS.`,
+    details: pass
+      ? "The bounded reader rejected the oversized body with 413 before JSON parsing."
+      : `Expected 413, received ${res.status}. The request-size guard may be missing or bypassed.`,
   };
 }
 
@@ -913,11 +911,9 @@ async function main() {
   // Setup test user
   await setupTestUser();
 
-  // Run tests in an order that minimizes rate-limit cross-contamination.
-  // 1) Non-inquiry tests first (header, clickjacking, traversal, IDOR, etc.)
-  // 2) Login tests (separate rate limit)
-  // 3) Inquiry tests (shared rate limit, 5/60s)
-  // 4) Brute force LAST (locks out IP for 15 min)
+  // Keep login probes ordered and the brute-force lockout last. Inquiry
+  // probes use independent addresses except where a test intentionally sends
+  // multiple requests from the same address to verify its rate/replay behavior.
   const tests: TestResult[] = [];
 
   const run = async (fn: () => Promise<TestResult>) => {
