@@ -103,6 +103,11 @@ export async function executeTool(db: Client, secret: string, call: ToolCall, no
     await auditDenial(db, secret, { type: 'tool.denied', tool: tool.action, callId: call.id, taskId: call.taskId, reason: 'no approval presented', at: now.toISOString() })
     throw new Error('Privileged effect requires a redeemed single-use approval')
   }
+  // TS narrowing does not survive into the atomic() closure, so bind the
+  // guard-proved values before it: `approval` exists for effect tools (the
+  // guard above denies and throws otherwise) and validate() proved draftId is
+  // an id string for the effect tool.
+  const approval = call.approval
   return atomic(db, async tx => {
     if (tool.class === 'read') {
       const summary = JSON.stringify({ agent: 'agentos-tools', status: 'experimental', network: false, shell: false })
@@ -119,14 +124,16 @@ export async function executeTool(db: Client, secret: string, call: ToolCall, no
       return { tool: tool.action, class: 'draft', draftId, summary: 'Draft record created; nothing was delivered' }
     }
     // class === 'effect' with an approval: redemption, state change and audit happen in this one transaction.
+    if (!approval) throw new Error('Privileged effect requires a redeemed single-use approval')
+    const draftId = String(call.input.draftId)
     const digest = payloadDigestOf(call.input)
-    await redeemApprovalInTx(tx, secret, { approvalId: call.approval.approvalId, approvalToken: call.approval.approvalToken, payloadDigest: digest }, now)
+    await redeemApprovalInTx(tx, secret, { approvalId: approval.approvalId, approvalToken: approval.approvalToken, payloadDigest: digest }, now)
     const updated = await tx.execute({
       sql: `UPDATE AgentOsDraft SET status = 'queued' WHERE id = ? AND taskId = ? AND tool = ? AND status = 'draft'`,
-      args: [call.input.draftId, call.taskId, tool.action],
+      args: [draftId, call.taskId, tool.action],
     })
     if (updated.rowsAffected !== 1) throw new Error('Draft not found, not owned by this task, or already queued')
-    await appendAudit(tx, secret, JSON.stringify({ type: 'tool.executed', class: 'effect', tool: tool.action, callId: call.id, taskId: call.taskId, draftId: call.input.draftId, approvalId: call.approval.approvalId, at: now.toISOString() }))
-    return { tool: tool.action, class: 'effect', draftId: String(call.input.draftId), summary: 'Draft queued locally; no external delivery was performed' }
+    await appendAudit(tx, secret, JSON.stringify({ type: 'tool.executed', class: 'effect', tool: tool.action, callId: call.id, taskId: call.taskId, draftId, approvalId: approval.approvalId, at: now.toISOString() }))
+    return { tool: tool.action, class: 'effect', draftId, summary: 'Draft queued locally; no external delivery was performed' }
   })
 }
