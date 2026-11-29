@@ -29,7 +29,7 @@ export const config = {
   },
 
   ai: {
-    model: 'glm-4.5-air',
+    model: process.env.UMC_AI_MODEL ?? 'glm-4.5-air',
     maxHistoryMessages: 10,
   },
 

@@ -52,7 +52,7 @@ The queue uses an existing `AiTask` as business record and a separate job row fo
 
 | Provider | Prisma schema | Source migration directories | Evidence / limit |
 |---|---|---|---|
-| SQLite/libSQL | `prisma/schema.prisma` | 20 directories under `prisma/migrations/sqlite/`; six Agent batches listed above | Disposable fresh/restored-copy/legacy replay passed. No shared/live DB use. |
-| MySQL/MariaDB | `prisma/schema.mysql.prisma` | 17 directories under `prisma/migrations/mysql/`; paired source batches listed above | Both schemas validate; no local engine replay. No shared/live DB use. |
+| SQLite/libSQL | `prisma/schema.prisma` | 21 directories under `prisma/migrations/sqlite/`; six Agent batches listed above | Disposable fresh/restored-copy/legacy replay passed. No shared/live DB use. |
+| MySQL/MariaDB | `prisma/schema.mysql.prisma` | 18 directories under `prisma/migrations/mysql/`; paired source batches listed above | Both schemas validate; no local engine replay. No shared/live DB use. |
 
-Both schemas currently contain 144 Prisma `model` blocks and zero Prisma `enum` blocks. Source directory/model counts do not identify any deployed provider, applied migration history, active schema, or live data.
+One additional paired `20261202000000_first_party_community_comment_centers` batch adds Community, Website Comments and Social Comment Center tables; it is separate from the six Agent batches listed above. Both schemas currently contain 162 Prisma `model` blocks and zero Prisma `enum` blocks. Source directory/model counts do not identify any deployed provider, applied migration history, active schema, or live data.

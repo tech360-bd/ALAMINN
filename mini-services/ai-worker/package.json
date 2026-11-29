@@ -2,7 +2,7 @@
   "name": "alaminn-ai-worker",
   "version": "1.0.0",
   "private": true,
-  "description": "AI task executor worker for Alaminn.info — polls queued AiTask records and executes them via z-ai-web-dev-sdk",
+  "description": "AI task executor worker for Alaminn.info — polls queued AiTask records and executes them through the shared multi-provider AI router",
   "type": "module",
   "scripts": {
     "dev": "bun --hot index.ts",

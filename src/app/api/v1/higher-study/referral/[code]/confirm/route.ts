@@ -27,6 +27,7 @@ import {
   safeString,
   verifyReferralCallback,
 } from "@/lib/higher-study/api-helpers";
+import { readBoundedBytes } from "@/lib/http/bounded-body";
 
 export const dynamic = "force-dynamic";
 
@@ -80,8 +81,24 @@ export async function POST(
       );
     }
 
-    // Read the raw body for HMAC verification before JSON parsing.
-    const rawBody = await req.text();
+    // Read only a bounded body for HMAC verification before JSON parsing.
+    const boundedBody = await readBoundedBytes(req, 16 * 1024);
+    if (!boundedBody.ok) {
+      return jsonResponse(
+        false,
+        "Invalid or oversized callback body.",
+        null,
+        {},
+        [boundedBody.code],
+        boundedBody.status,
+      );
+    }
+    let rawBody: string;
+    try {
+      rawBody = new TextDecoder("utf-8", { fatal: true }).decode(boundedBody.bytes);
+    } catch {
+      return jsonResponse(false, "Invalid JSON body.", null, {}, ["invalid_body"], 400);
+    }
     if (!verifyReferralCallback(referralCode, rawBody, signatureHeader, secret)) {
       return jsonResponse(
         false,

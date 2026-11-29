@@ -1,3 +1,4 @@
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
@@ -18,7 +19,7 @@ export async function POST(req: NextRequest) {
   if (!checkAdminRateLimit(`contacts-import:${guard.session.userId}`, 5).allowed) {
     return fail("Too many imports. Wait a minute and try again.", ["rate_limited"], 429);
   }
-  const parsed = importOptionsSchema.safeParse(await req.json().catch(() => null));
+  const parsed = importOptionsSchema.safeParse(await readBoundedJsonOrThrow(req).catch(() => null));
   if (!parsed.success) return fail(parsed.error.issues[0]?.message || "Invalid import request.", ["invalid_import"]);
   try {
     const summary = await runContactImport(db as unknown as ContactImportDb, parsed.data);

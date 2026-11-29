@@ -14,6 +14,7 @@
  * Auth: anonymous (sessionId) OR authenticated (signed session cookie).
  * Rate limit: 30 req/min per IP (write), 60/min per IP (read).
  */
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import type { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import {
@@ -113,7 +114,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const body = await req.json().catch(() => null);
+    const body = await readBoundedJsonOrThrow(req).catch(() => null);
     if (!body || typeof body !== "object") {
       return jsonResponse(false, "Invalid request body.", null, {}, ["invalid_body"], 400);
     }

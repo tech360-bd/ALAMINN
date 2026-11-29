@@ -1,3 +1,4 @@
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest } from "next/server";
 import { requireAuth } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -58,7 +59,7 @@ export async function POST(req: NextRequest, ctx: Context) {
   if (await usersAreBlocked(auth.user.userId, post.authorId)) return apiError("This interaction is unavailable due to a privacy block.", 403, "blocked");
   const rate = await checkContentRateLimit("community.comment.create", auth.user.userId, 40, 60 * 60_000);
   if (!rate.allowed) return apiError("Comment rate limit reached.", 429, "rate_limited");
-  const body = await req.json().catch(() => null) as { body?: unknown; parentId?: unknown; mentions?: unknown } | null;
+  const body = await readBoundedJsonOrThrow(req, 128 * 1024).catch(() => null) as { body?: unknown; parentId?: unknown; mentions?: unknown } | null;
   const text = typeof body?.body === "string" ? body.body.trim() : "";
   const policy = await getCommunityPolicy();
   if (!text || text.length > policy.maxCommentLength) return apiError(`Comment text must be 1–${policy.maxCommentLength} characters.`, 400, "invalid_comment");

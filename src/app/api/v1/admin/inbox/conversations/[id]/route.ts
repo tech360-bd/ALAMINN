@@ -1,4 +1,5 @@
 /** Inbox conversation detail and operator controls. */
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requirePermission } from "@/lib/auth";
@@ -50,7 +51,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   const existing = await db.inboxConversation.findUnique({ where: { id } });
   if (!existing) return notFound();
   let raw: unknown;
-  try { raw = await req.json(); } catch {
+  try { raw = await readBoundedJsonOrThrow(req); } catch {
     return NextResponse.json({ success: false, message: "Invalid JSON.", data: null, meta: {}, errors: ["invalid_json"] }, { status: 400 });
   }
   const parsed = PatchSchema.safeParse(raw);

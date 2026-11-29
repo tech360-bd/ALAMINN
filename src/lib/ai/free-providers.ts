@@ -737,6 +737,21 @@ export interface ResolvedProviderConfig {
   keySource: "db" | "env" | "none";
 }
 
+/** Provider credentials that should activate a real AI route for chat agents. */
+export function getConfiguredRouterProviderIds(
+  providers: readonly ResolvedProviderConfig[]
+): FreeProviderId[] {
+  return providers
+    .filter(
+      (provider) =>
+        provider.enabled &&
+        provider.configured &&
+        provider.spec.id !== "local-grounded" &&
+        provider.spec.id !== "pollinations"
+    )
+    .map((provider) => provider.spec.id);
+}
+
 export interface FreeAiGlobalSettings {
   preferredProvider: FreeProviderId | "auto";
   fallbackOrder: FreeProviderId[];

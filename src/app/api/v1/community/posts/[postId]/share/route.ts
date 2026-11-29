@@ -1,3 +1,4 @@
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest } from "next/server";
 import { requireAuth } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -14,7 +15,7 @@ export async function POST(req: NextRequest, ctx: Context) {
   if (!source || source.status !== "published") return apiError("Post not found.", 404, "not_found");
   const sourceAccess = await loadGroupAccess(source.groupId, auth.user);
   if (!sourceAccess.canRead || await usersAreBlocked(auth.user.userId, source.authorId)) return apiError("Post not found.", 404, "not_found");
-  const body = await req.json().catch(() => null) as { targetGroupId?: unknown; body?: unknown } | null;
+  const body = await readBoundedJsonOrThrow(req, 256 * 1024).catch(() => null) as { targetGroupId?: unknown; body?: unknown } | null;
   const targetGroupId = typeof body?.targetGroupId === "string" ? body.targetGroupId : source.groupId;
   const targetAccess = await loadGroupAccess(targetGroupId, auth.user);
   if (!targetAccess.group || !targetAccess.canRead) return apiError("Target group not found.", 404, "not_found");

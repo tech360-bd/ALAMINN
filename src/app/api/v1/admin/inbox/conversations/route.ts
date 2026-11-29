@@ -1,4 +1,5 @@
 /** Cross-channel unified inbox: list/ingest conversations (RBAC + idempotency). */
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requirePermission } from "@/lib/auth";
@@ -67,7 +68,7 @@ export async function POST(req: NextRequest) {
   const guard = await requirePermission(req, "inquiries.create");
   if (guard.denied) return guard.response;
   let raw: unknown;
-  try { raw = await req.json(); } catch { return json(null, "Invalid JSON.", 400); }
+  try { raw = await readBoundedJsonOrThrow(req); } catch { return json(null, "Invalid JSON.", 400); }
   const parsed = IngestSchema.safeParse(raw);
   if (!parsed.success) return json(null, "Invalid message payload.", 400);
   const input = parsed.data;

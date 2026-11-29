@@ -19,7 +19,7 @@ export function classifyMessage(text: string): { category: SocialCategory; confi
   }
   return { category: "general", confidence: t.length > 20 ? 0.6 : 0.45, risk: "medium", language };
 }
-export function verifyMetaSignature(rawBody: string, signature: string | null, appSecret: string | null): boolean {
+export function verifyMetaSignature(rawBody: string | Uint8Array, signature: string | null, appSecret: string | null): boolean {
   if (!signature || !appSecret) return false;
   const { createHmac, timingSafeEqual } = require("crypto") as typeof import("crypto");
   const expected = "sha256=" + createHmac("sha256", appSecret).update(rawBody).digest("hex");

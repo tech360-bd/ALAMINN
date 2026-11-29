@@ -1,3 +1,4 @@
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest } from "next/server";
 import { requireAuth } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -8,7 +9,7 @@ export const dynamic = "force-dynamic";
 export async function POST(req: NextRequest) {
   const auth = await requireAuth(req);
   if (!auth.user) return auth.error;
-  const input = await req.json().catch(() => null) as { targetType?: unknown; targetId?: unknown; groupId?: unknown; reason?: unknown; details?: unknown } | null;
+  const input = await readBoundedJsonOrThrow(req, 16 * 1024).catch(() => null) as { targetType?: unknown; targetId?: unknown; groupId?: unknown; reason?: unknown; details?: unknown } | null;
   const type = typeof input?.targetType === "string" ? input.targetType : "";
   const targetId = typeof input?.targetId === "string" ? input.targetId : "";
   const reason = typeof input?.reason === "string" ? input.reason : "";

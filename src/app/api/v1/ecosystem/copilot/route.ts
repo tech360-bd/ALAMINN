@@ -3,6 +3,7 @@ import { z } from "zod";
 import { verifyEcosystemRequest, logEcosystemUsage } from "@/lib/ecosystem/gateway";
 import { readConnectionSecrets } from "@/lib/integrations/store";
 import { runFreeAiRouter } from "@/lib/ai/free-router";
+import { readBoundedBytes } from "@/lib/http/bounded-body";
 import type { ApiKeyScope } from "@/lib/api-platform/keys";
 
 export const dynamic = "force-dynamic";
@@ -30,7 +31,13 @@ const LITELLM_TIMEOUT_MS = 20000;
  */
 export async function POST(req: NextRequest) {
   const started = Date.now();
-  const rawBody = await req.text();
+  const boundedBody = await readBoundedBytes(req, 128 * 1024);
+  if (!boundedBody.ok) {
+    return NextResponse.json({ success: false, message: "Invalid or oversized request body.", error: boundedBody.code, data: null, meta: {}, errors: [boundedBody.code] }, { status: boundedBody.status, headers: { "cache-control": "no-store" } });
+  }
+  let rawBody: string;
+  try { rawBody = new TextDecoder("utf-8", { fatal: true }).decode(boundedBody.bytes); }
+  catch { return NextResponse.json({ success: false, message: "Request body is not valid UTF-8.", error: "invalid_json", data: null, meta: {}, errors: ["invalid_json"] }, { status: 400, headers: { "cache-control": "no-store" } }); }
   const guard = await verifyEcosystemRequest(req, rawBody, { scope: "copilot:invoke" as ApiKeyScope, route: "/api/v1/ecosystem/copilot" });
   if (!guard.allowed) return guard.response;
 

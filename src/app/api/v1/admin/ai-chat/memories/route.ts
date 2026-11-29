@@ -1,3 +1,4 @@
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requirePermission } from "@/lib/auth";
@@ -30,7 +31,7 @@ export async function POST(req: NextRequest) {
   const guard = await requirePermission(req, "ai_tasks.create");
   if (guard.denied) return guard.response;
   let body: unknown;
-  try { body = await req.json(); } catch {
+  try { body = await readBoundedJsonOrThrow(req); } catch {
     return response(false, "Invalid JSON.", null, ["invalid_json"], 400);
   }
   const parsed = CreateMemorySchema.safeParse(body);

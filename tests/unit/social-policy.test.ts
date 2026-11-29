@@ -20,5 +20,6 @@ describe("classifier", () => {
 });
 describe("webhook signature", () => {
   it("accepts valid, rejects invalid", () => { const body = '{"a":1}'; const sig = "sha256=" + createHmac("sha256", "secret").update(body).digest("hex"); expect(verifyMetaSignature(body, sig, "secret")).toBe(true); expect(verifyMetaSignature(body, sig, "wrong")).toBe(false); expect(verifyMetaSignature(body, null, "secret")).toBe(false); });
+  it("verifies the exact raw bytes for multibyte UTF-8 payloads", () => { const body = new TextEncoder().encode('{"text":"বাংলা"}'); const sig = "sha256=" + createHmac("sha256", "secret").update(body).digest("hex"); expect(verifyMetaSignature(body, sig, "secret")).toBe(true); });
 });
 describe("token crypto", () => { it("round-trips and never stores plaintext", () => { const c = encryptToken("EAAB-example-token-1234"); expect(c).not.toContain("EAAB"); expect(decryptToken(c)).toBe("EAAB-example-token-1234"); expect(decryptToken("tampered")).toBeNull(); }); });

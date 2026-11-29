@@ -1,3 +1,4 @@
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest } from "next/server";
 import { requireAuth } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -48,7 +49,7 @@ export async function PATCH(req: NextRequest, ctx: Context) {
   if (!access.group) return apiError("Group not found.", 404, "not_found");
   const isOwner = access.group.ownerId === auth.user.userId || access.membership?.role === "owner";
   if (!access.canModerate || (!isOwner && !access.platformModerator)) return apiError("Group owner or moderator permission required.", 403, "forbidden");
-  const body = await req.json().catch(() => null) as Record<string, unknown> | null;
+  const body = await readBoundedJsonOrThrow(req, 8 * 1024).catch(() => null) as Record<string, unknown> | null;
   if (!body) return apiError("Invalid JSON.", 400, "invalid_json");
   const data: Record<string, unknown> = {};
   if (body.name !== undefined) {

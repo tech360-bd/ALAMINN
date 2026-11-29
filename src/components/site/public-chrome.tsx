@@ -7,6 +7,7 @@ import { Menu, X, MessageCircle, Calendar } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { LiveSupportWidget } from "@/components/site/live-support-widget";
+import { PublicScheduleMeetingHost } from "@/components/site/public-schedule-meeting-host";
 import { NAV_LINKS } from "@/lib/site-data";
 
 /**
@@ -188,6 +189,7 @@ export function PublicPage({ children }: { children: React.ReactNode }) {
       <PublicNav />
       <main id="main-content" className="flex-1">{children}</main>
       <PublicFooter />
+      <PublicScheduleMeetingHost />
       <LiveSupportWidget />
     </div>
   );

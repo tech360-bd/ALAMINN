@@ -12,6 +12,7 @@
  *
  * Rate limit: 10 requests per minute per IP hash (in-memory).
  */
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest } from "next/server";
 import { createHash } from "crypto";
 import { db } from "@/lib/db";
@@ -53,7 +54,7 @@ function parseNumber(v: unknown, fallback = 0): number {
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json().catch(() => null);
+    const body = await readBoundedJsonOrThrow(req).catch(() => null);
     if (!body || typeof body !== "object") {
       return jsonResponse(false, "Invalid request body.", null, {}, ["invalid_body"], 400);
     }

@@ -1,3 +1,4 @@
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest } from "next/server";
 import { requirePermission } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -23,7 +24,7 @@ export async function PATCH(req: NextRequest, ctx: Context) {
   const { commentId } = await ctx.params;
   const existing = await db.websiteComment.findUnique({ where: { id: commentId } });
   if (!existing) return fail("Comment not found.", ["not_found"], 404);
-  const body = await req.json().catch(() => null) as { action?: unknown; text?: unknown } | null;
+  const body = await readBoundedJsonOrThrow(req, 64 * 1024).catch(() => null) as { action?: unknown; text?: unknown } | null;
   const action = typeof body?.action === "string" ? body.action : "";
   if (action === "reply") {
     const text = typeof body?.text === "string" ? body.text.trim() : "";

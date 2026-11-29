@@ -1,4 +1,5 @@
 /** Unified reply/note endpoint with idempotency and global mode enforcement. */
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requirePermission } from "@/lib/auth";
@@ -33,7 +34,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   if (!conversation) return error("Conversation not found.", "not_found", 404);
 
   let raw: unknown;
-  try { raw = await req.json(); } catch { return error("Invalid JSON.", "invalid_json", 400); }
+  try { raw = await readBoundedJsonOrThrow(req); } catch { return error("Invalid JSON.", "invalid_json", 400); }
   const parsed = ReplySchema.safeParse(raw);
   if (!parsed.success) return error("Invalid reply.", "invalid_request", 400);
   const input = parsed.data;

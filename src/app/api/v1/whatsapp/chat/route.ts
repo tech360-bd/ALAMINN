@@ -11,6 +11,7 @@
  *
  * Rate limited: 20 messages / 10 min / IP (in-memory).
  */
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest, NextResponse } from "next/server";
 import { processAgentMessage, buildWhatsappHandoffUrl } from "@/lib/whatsapp";
 import { clientIp } from "@/lib/auth/ratelimit";
@@ -67,7 +68,7 @@ export async function POST(req: NextRequest) {
   // Parse body
   let body: { message?: string; history?: unknown };
   try {
-    body = await req.json();
+    body = await readBoundedJsonOrThrow(req);
   } catch {
     return NextResponse.json(
       { success: false, message: "Invalid JSON body.", data: null, meta: {}, errors: ["invalid_json"] },

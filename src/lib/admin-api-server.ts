@@ -11,6 +11,7 @@
  */
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { DEFAULT_JSON_BODY_LIMIT_BYTES, readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import type { Session } from "@/lib/auth";
 
 export type ApiMeta = Record<string, unknown>;
@@ -88,10 +89,11 @@ export async function writeAudit(
 
 /** Read JSON body safely. Returns null on parse error. */
 export async function readJson<T = Record<string, unknown>>(
-  req: Request
+  req: Request,
+  maxBytes = DEFAULT_JSON_BODY_LIMIT_BYTES,
 ): Promise<T | null> {
   try {
-    return (await req.json()) as T;
+    return await readBoundedJsonOrThrow<T>(req, maxBytes);
   } catch {
     return null;
   }

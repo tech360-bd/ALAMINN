@@ -1,3 +1,4 @@
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest } from "next/server";
 import { requirePermission } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -13,7 +14,7 @@ export async function PATCH(req: NextRequest, ctx: Context) {
   const { reportId } = await ctx.params;
   const report = await db.websiteCommentReport.findUnique({ where: { id: reportId }, include: { comment: { select: { contentType: true, targetSlug: true } } } });
   if (!report) return fail("Report not found.", ["not_found"], 404);
-  const body = await req.json().catch(() => null) as { status?: unknown; action?: unknown } | null;
+  const body = await readBoundedJsonOrThrow(req, 8 * 1024).catch(() => null) as { status?: unknown; action?: unknown } | null;
   const status = typeof body?.status === "string" ? body.status : "reviewed";
   const action = typeof body?.action === "string" ? body.action : "none";
   if (!["reviewed", "dismissed", "actioned"].includes(status) || !["none", "hide", "delete", "restore"].includes(action)) return fail("Invalid report decision.", ["invalid_decision"], 400);

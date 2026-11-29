@@ -1,3 +1,4 @@
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest } from "next/server";
 import { requireAuth } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -24,7 +25,7 @@ export async function POST(req: NextRequest, ctx: Context) {
   if (checked.error) return checked.error;
   const { post, auth } = checked;
   if (post.lockedAt || post.group.status !== "active") return apiError("Interactions are locked for this post.", 409, "post_locked");
-  const body = await req.json().catch(() => null) as { emoji?: unknown; commentId?: unknown } | null;
+  const body = await readBoundedJsonOrThrow(req, 8 * 1024).catch(() => null) as { emoji?: unknown; commentId?: unknown } | null;
   const emoji = typeof body?.emoji === "string" ? body.emoji : "";
   if (!EMOJI.has(emoji)) return apiError("Unsupported reaction.", 400, "invalid_reaction");
   const rate = await checkContentRateLimit("community.reaction", auth.user.userId, 120, 60 * 60_000);

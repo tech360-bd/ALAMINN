@@ -1,3 +1,4 @@
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -13,7 +14,7 @@ const bodySchema = z.object({ email: z.string().email().max(200), password: z.st
 /** POST /api/auth/login — real credential check, revocable DB session, httpOnly cookie. */
 export async function POST(req: NextRequest) {
   const ip = clientIp(req);
-  const parsed = bodySchema.safeParse(await req.json().catch(() => null));
+  const parsed = bodySchema.safeParse(await readBoundedJsonOrThrow(req).catch(() => null));
   if (!parsed.success) {
     return NextResponse.json({ error: "Email and password are required" }, { status: 400 });
   }

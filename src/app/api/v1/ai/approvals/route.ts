@@ -1,3 +1,4 @@
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -79,7 +80,7 @@ export async function POST(req: NextRequest) {
   const reviewerUser = guard.session;
 
   try {
-    const body = await req.json().catch(() => null);
+    const body = await readBoundedJsonOrThrow(req).catch(() => null);
     if (!body || typeof body !== "object") return fail("Invalid request body.");
 
     const parsed = DecisionSchema.safeParse(body);

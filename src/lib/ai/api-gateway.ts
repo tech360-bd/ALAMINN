@@ -20,6 +20,10 @@ import { LocalInferenceEngine } from "./inference-engine";
 import { RateLimiter } from "../middleware/rate-limiter";
 import { AuditLogger } from "../middleware/audit-logger";
 import { trustedProxyIp } from "../auth/ratelimit";
+import {
+  DEFAULT_JSON_BODY_LIMIT_BYTES,
+  readBoundedJson,
+} from "@/lib/http/bounded-body";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- Lightweight in-process HTTP router compatible with Express middleware */
 type ExpressApp = any;
@@ -264,10 +268,15 @@ export class ApiGateway {
     if (typeof expressShim === "function") {
       this.app = expressShim();
       if (typeof expressShim.json === "function") {
-        this.app.use(expressShim.json({ limit: "10mb" }));
+        this.app.use(expressShim.json({ limit: DEFAULT_JSON_BODY_LIMIT_BYTES }));
       }
       if (typeof expressShim.urlencoded === "function") {
-        this.app.use(expressShim.urlencoded({ extended: true, limit: "10mb" }));
+        this.app.use(
+          expressShim.urlencoded({
+            extended: true,
+            limit: DEFAULT_JSON_BODY_LIMIT_BYTES,
+          }),
+        );
       }
     } else {
       this.app = createInProcessGatewayApp();
@@ -284,12 +293,28 @@ export class ApiGateway {
     this.app.use(
       // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Error handler signature
       (err: any, req: ExpressRequest, res: ExpressResponse, _next: ExpressNextFunction) => {
+        const bodyParserError = err as {
+          status?: unknown;
+          statusCode?: unknown;
+          type?: unknown;
+        } | null;
+        const isPayloadTooLarge =
+          bodyParserError?.status === 413 ||
+          bodyParserError?.statusCode === 413 ||
+          bodyParserError?.type === "entity.too.large";
         const apiError =
           err instanceof ApiError
             ? err
-            : new ApiError("INTERNAL_ERROR", "Internal server error", {
-                originalError: err,
-              });
+            : isPayloadTooLarge
+              ? new ApiError(
+                  "PAYLOAD_TOO_LARGE",
+                  "Request body exceeds the allowed size",
+                  undefined,
+                  413,
+                )
+              : new ApiError("INTERNAL_ERROR", "Internal server error", {
+                  originalError: err,
+                });
         AuditLogger.logError(req, err);
         res.status(apiError.status || 500).json({
           success: false,
@@ -763,10 +788,48 @@ export class ApiGateway {
 
     let body: unknown = undefined;
     if (request.method !== "GET" && request.method !== "HEAD") {
-      try {
-        body = await request.json();
-      } catch {
+      const parsedBody = await readBoundedJson(
+        request,
+        DEFAULT_JSON_BODY_LIMIT_BYTES,
+      );
+      if (!parsedBody.ok) {
+        if (parsedBody.status === 413) {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              error: {
+                code: "PAYLOAD_TOO_LARGE",
+                message: "Request body exceeds the allowed size",
+              },
+              requestId: headers["x-request-id"] || "unknown",
+            }),
+            {
+              status: 413,
+              headers: new Headers({ "content-type": "application/json" }),
+            },
+          );
+        }
+        if (parsedBody.code === "invalid_content_length") {
+          return new Response(
+            JSON.stringify({
+              success: false,
+              error: {
+                code: "INVALID_CONTENT_LENGTH",
+                message: "Content-Length header is invalid",
+              },
+              requestId: headers["x-request-id"] || "unknown",
+            }),
+            {
+              status: 400,
+              headers: new Headers({ "content-type": "application/json" }),
+            },
+          );
+        }
+        // Preserve the adapter's existing behavior for malformed/empty JSON:
+        // route validation owns those responses, but the bytes were still capped.
         body = undefined;
+      } else {
+        body = parsedBody.value;
       }
     }
 

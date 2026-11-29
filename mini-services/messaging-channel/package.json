@@ -10,6 +10,6 @@
   "dependencies": {
     "@prisma/client": "^6.11.1",
     "socket.io": "^4.8.0",
-    "z-ai-web-dev-sdk": "latest"
+    "z-ai-web-dev-sdk": "^0.0.18"
   }
 }

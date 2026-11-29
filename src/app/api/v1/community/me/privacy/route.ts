@@ -1,3 +1,4 @@
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest } from "next/server";
 import { requireAuth } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -14,7 +15,7 @@ export async function GET(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   const auth = await requireAuth(req);
   if (!auth.user) return auth.error;
-  const body = await req.json().catch(() => null) as Record<string, unknown> | null;
+  const body = await readBoundedJsonOrThrow(req, 8 * 1024).catch(() => null) as Record<string, unknown> | null;
   if (!body) return apiError("Invalid JSON.", 400, "invalid_json");
   if (body.profileVisibility !== undefined && !["members", "private"].includes(String(body.profileVisibility))) return apiError("Profile visibility must be members or private.", 400, "invalid_visibility");
   const data = {

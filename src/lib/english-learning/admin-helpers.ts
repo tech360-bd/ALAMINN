@@ -20,6 +20,7 @@ import {
   slugify,
 } from "@/lib/english-learning/api-helpers";
 import { clientIp } from "@/lib/auth/ratelimit";
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 
 // ─── Audit log writer ────────────────────────────────────────────────
 
@@ -102,7 +103,7 @@ export async function parseBody<T = Record<string, unknown>>(
   req: NextRequest,
 ): Promise<T | null> {
   try {
-    const body = await req.json();
+    const body = await readBoundedJsonOrThrow(req);
     if (!body || typeof body !== "object" || Array.isArray(body)) return null;
     return body as T;
   } catch {

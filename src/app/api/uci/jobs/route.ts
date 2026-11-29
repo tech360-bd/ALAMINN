@@ -1,3 +1,4 @@
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { createHash } from "crypto";
@@ -146,7 +147,7 @@ export async function POST(req: NextRequest) {
   if (!session) return NextResponse.json({ error: "Authentication required" }, { status: 401 });
   if (!can(session.role, "uci.edit")) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
-  const parsed = z.object({ targetUrl: z.url().max(2048), sourceKey: z.string().min(1).max(191), type: z.enum(["SOURCE_CHECK", "DISCOVERY"]).optional() }).safeParse(await req.json().catch(() => null));
+  const parsed = z.object({ targetUrl: z.url().max(2048), sourceKey: z.string().min(1).max(191), type: z.enum(["SOURCE_CHECK", "DISCOVERY"]).optional() }).safeParse(await readBoundedJsonOrThrow(req).catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Valid targetUrl and sourceKey are required" }, { status: 400 });
   const body = parsed.data;
   const source = await db.uciSource.findUnique({ where: { key: body.sourceKey } });

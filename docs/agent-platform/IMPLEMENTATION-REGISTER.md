@@ -2,7 +2,7 @@
 
 **Current status: PARTIAL — NOT COMPLETE.** The current worktree contains a canonical AI Workspace slice, owner-scoped private knowledge, and a bounded durable queue for existing AI workflow drafts. Source/local tests do not establish live provider, MySQL/MariaDB runtime, scheduled worker, staging, production, or full-platform acceptance.
 
-**Repository:** `/home/user/ALAMINN`; branch `arena/391153e0-alaminn`; base `c56c04cc2476a31f5fec2975d5c9e0827bf0e7e2`. Existing broad worktree changes have been preserved; no reset, clean, branch switch, commit, push, persistent DB migration, or deployment occurred.
+**Repository:** `/home/user/ALAMINN`; branch `arena/391153e0-alaminn`; original base `c56c04cc2476a31f5fec2975d5c9e0827bf0e7e2`. PR #111 was merged into `main` with branch head `6b8be7b07737228b586814dec9a0b9cf54f03559`; this follow-up scope was reconciled against that merged tree so already-merged content is not duplicated. No persistent DB migration or deployment occurred.
 
 ## Status vocabulary
 
@@ -28,7 +28,7 @@
 | Existing tasks/approvals | Prisma `AiTask` / `AiApproval`; admin/compatibility/proposal review routes | Canonical drafts are protected from generic mutation/deletion/rerun and requester self-approval is denied through reviewed routes. Approval records a decision only; no exact-action executor exists. |
 | Experimental AgentOS | `src/lib/agentos/foundation.ts`, `scripts/agentos-worker.ts`, `AgentOs*` models | Separate narrow status-only SQLite/libSQL experiment; not promoted to the `AiTask` queue or the canonical Agent authorization boundary. |
 | Realtime | Next rewrites `/socket.io/umc` to external UMC; `server.js` hands off to Next standalone | No Agent room/event service or replay path was added/verified. |
-| Provider schemas/migrations | `prisma/schema.prisma`, `prisma/schema.mysql.prisma`, `prisma/migrations/{sqlite,mysql}/` | Both schemas contain 144 models. Source trees contain 20 SQLite and 17 MySQL migration directories. Counts are repository-only, not applied database state. Six Agent batches are paired. SQLite replay passed; no MySQL/MariaDB engine replay. |
+| Provider schemas/migrations | `prisma/schema.prisma`, `prisma/schema.mysql.prisma`, `prisma/migrations/{sqlite,mysql}/` | Both schemas contain 162 models. Source trees contain 21 SQLite and 18 MySQL migration directories. Counts are repository-only, not applied database state. Six Agent batches are paired; a separate Community/Website Comments/Social Comment Center batch is also paired. SQLite replay passed; no MySQL/MariaDB engine replay. |
 | Tests/build | `tests/unit/agent-*.test.ts`, `tests/integration/agent-*.test.ts`, migration tests and disposable harness | Current commands/results/limits are in `TEST-EVIDENCE-INDEX.md`. Provider behavior is mocked; browser/E2E, live MySQL, live provider and deployment acceptance are absent. |
 | External references | `docs/combined/EXTERNAL-REPOSITORY-ASSESSMENT.md`, `docs/combined/JARVIS-TOPIC-METADATA-INVENTORY.csv`, `docs/combined/UNIFIED-AGENT-ARCHITECTURE-AND-MIGRATION.md` | Reviewed as bounded references; no external source/package was imported. License/security/owner-approval gates remain. |
 

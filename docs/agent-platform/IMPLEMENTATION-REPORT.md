@@ -4,7 +4,7 @@
 
 ## Scope and preservation
 
-- Work stayed on `arena/391153e0-alaminn`, based on `c56c04cc2476a31f5fec2975d5c9e0827bf0e7e2`; the pre-existing broad worktree was preserved. No reset, clean, branch switch, commit, push, persistent migration, or deployment was performed.
+- Work stayed on `arena/391153e0-alaminn`, originally based on `c56c04cc2476a31f5fec2975d5c9e0827bf0e7e2`. PR #111 merged the earlier branch content into `main` at `c4ae60ec0f79e659ac3d73fe834cb4227884d881` with branch head `6b8be7b07737228b586814dec9a0b9cf54f03559`; the follow-up delta was restored and compared against that merged tree to avoid duplicating it. No persistent database migration or deployment was performed.
 - Mapped existing auth/RBAC, chat routes/UI, provider gateway/config, AI task/approval paths, experimental AgentOS worker, knowledge stores, realtime rewrite, SQLite/MySQL schemas and migration histories, and test harnesses.
 - Existing deployment-era documents were archived or replaced with bounded/current evidence notes in the existing worktree; the archived copies are historical and are not operational instructions.
 
@@ -23,13 +23,13 @@
 
 Exact commands/results and limitations are indexed in `TEST-EVIDENCE-INDEX.md`. Current local evidence includes:
 
-- `npm run test:unit -- --reporter=dot` — 75 files / 835 tests passed. Some legacy tests log non-fatal missing-table diagnostics against an intentionally uninitialized local test DB; the command exits successfully.
-- `npx vitest run tests/integration --reporter=dot` — 17 files / 60 tests passed, including owner-scoped knowledge/memory and workflow queue recovery/submission integration tests.
-- `npm run test:disposable` — exited 0; disposable API/integration run and security harness reported 22/22. This is not production-security acceptance.
-- Both Prisma schemas validated; SQLite Prisma Client generated; SQLite migration replay passed for fresh, restored-copy, legacy-chat, knowledge, and workflow-queue cases.
-- `npm run typecheck`, Agent UI/routes/libraries/executor-scoped ESLint with `--max-warnings=0`, and `git diff --check` passed.
-- Production `npm run build` completed using a disposable SQLite fixture and local test secrets only. Existing custom Cache-Control warning remains.
-- A standalone local production build smoke check returned HTTP 200 for `/` and `/admin/ai-chat`. The cron endpoint returned 503 without a configured cron secret, as expected. No browser/E2E session was run.
+- `npm run test:unit -- --reporter=dot` — 78 files / 860 tests passed. Some legacy tests log non-fatal missing-table diagnostics against an intentionally uninitialized local test DB; the command exits successfully.
+- `npx vitest run tests/integration --reporter=dot` — 18 files / 64 tests passed, including owner-scoped knowledge/memory and workflow queue recovery/submission integration tests.
+- `npm run test:disposable` — rerun after inquiry body-limit and security-probe isolation edits; exited 0 and the disposable security harness reported 22/22. This is not production-security acceptance.
+- Both Prisma schemas validated, SQLite Prisma Client generated, and SQLite migration replay passed during follow-up preparation for fresh, restored-copy, legacy-chat, knowledge, and workflow-queue cases.
+- `npm run typecheck`, targeted ESLint for the bounded-body/API-gateway sources and regression tests with `--no-ignore --max-warnings=0`, and `git diff --check` passed.
+- A prior production `npm run build` completed using a disposable SQLite fixture and local test secrets only. It predates the latest body-reader/API-gateway edits; no current production build was run. The existing custom Cache-Control warning remains.
+- Prior standalone local production-build smoke checks returned HTTP 200 for selected public pages, 401 for an anonymous admin dashboard request, and 503 for the cron endpoint without a configured cron secret. These checks predate the latest body-reader/API-gateway edits, were direct HTTP only, and are not browser/E2E, deployment, or production acceptance.
 
 No provider credentials were inspected and no live provider generation/health request was made. No MySQL/MariaDB migration engine replay was run. No cron schedule, staging, production, backup/restore, or release acceptance was verified. Schema validation is not migration application; SQLite replay is not MySQL proof; mocked providers are not live evidence.
 

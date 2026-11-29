@@ -1,3 +1,4 @@
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
@@ -56,7 +57,7 @@ export async function POST(req: NextRequest) {
   const guard = await requirePermission(req, "newsletter.send");
   if (guard.denied) return guard.response;
 
-  const body = await req.json().catch(() => null);
+  const body = await readBoundedJsonOrThrow(req).catch(() => null);
   if (!body) return fail("Invalid JSON body.");
 
   const { email, name, interest, status, consent } = body as Record<string, unknown>;

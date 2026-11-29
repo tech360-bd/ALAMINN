@@ -6,7 +6,7 @@
 
 | Gate | State | Evidence / note |
 |---|---|---|
-| Existing work preserved | PASS | Work stayed on `arena/391153e0-alaminn`; existing broad dirty changes were not reset, cleaned, or moved to another branch. |
+| Follow-up scope reconciled | PASS | PR #111's merged tree is the current branch predecessor; only the genuinely changed/new delta was retained for this follow-up. No database or deployment changes were made. |
 | Requirements/source mapping | PARTIAL | Existing auth/RBAC, chat, provider, task/approval, AgentOS, memory/knowledge, queue, realtime, schemas/migrations and tests mapped; full product acceptance remains open. |
 | Canonical Agent identity/runtime | PARTIAL — IMPLEMENTED FOR CHAT | Fixed identity and General/MAYA/Jara modes; no unified identity governance across all channels/tasks. |
 | Authorization and ownership | LOCAL TESTED | Existing `ai_tasks.*` permissions and owner-scoped chat/memory/knowledge operations; mock and isolated SQLite tests are not a browser/live-DB role matrix. |
@@ -16,8 +16,8 @@
 | Cron endpoint/schedule | ENDPOINT LOCAL-SMOKED; SCHEDULE NOT CONFIGURED | Authenticated `/api/cron/agent-workflows` exists. HTTP smoke without `CRON_SECRET` returned 503 as expected. No deployment schedule/secret installation or scheduled run is verified. |
 | SQLite schema/migration | PASS — DISPOSABLE REPLAY | Fresh, restored-copy, synthetic legacy chat/message, knowledge and queue migration checks passed. No migration applied to a shared/live DB. |
 | MySQL/MariaDB schema/migration | PARTIAL — NO ENGINE REPLAY | Both Prisma schemas validate. Static SQL/client checks are not a MySQL/MariaDB runtime replay. |
-| Unit/integration/API/security checks | PASS LOCALLY; LIMITED SCOPE | 75 unit files / 835 tests; 17 integration files / 60 tests; disposable API/security harness exited 0 with 22/22 security checks. Providers are mocked; browser acceptance is not included. |
-| Typecheck/lint/build | PASS LOCALLY | Typecheck and scoped changed-source ESLint passed. Production build completed with disposable SQLite and test-only secrets; an existing custom Cache-Control warning remains. |
+| Unit/integration/API/security checks | PASS LOCALLY; LIMITED SCOPE | 78 unit files / 860 tests; 18 integration files / 64 tests; focused body/webhook/schedule regressions 5 files / 32 tests; disposable API/security harness exited 0 with 22/22 checks. Providers are mocked; browser acceptance is not included. |
+| Typecheck/lint/build | PARTIAL — LOCAL CHECKS PASS; BUILD NOT CURRENT | Typecheck and scoped changed-source ESLint passed. The prior production build used disposable SQLite/test-only secrets and predates the latest body-reader/API-gateway edits; the current build was not rerun. |
 | Provider operation | NOT VERIFIED | No credentials were read and no live provider request/health check was made. |
 | Realtime/browser acceptance | NOT VERIFIED | No Agent realtime/event replay; no browser/E2E session. Direct HTTP smoke is not UI acceptance. |
 

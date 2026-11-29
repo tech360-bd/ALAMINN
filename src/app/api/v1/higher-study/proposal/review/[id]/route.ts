@@ -18,6 +18,7 @@
  *   rejected  → "rejected"
  *   revision  → "revision-requested"
  */
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -80,7 +81,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx) {
   const { id } = await ctx.params;
 
   try {
-    const body = await req.json().catch(() => null);
+    const body = await readBoundedJsonOrThrow(req).catch(() => null);
     const parsed = ReviewDecisionSchema.safeParse(body);
     if (!parsed.success) return fail("Invalid review decision.", ["invalid_request"], 422);
     const { decision } = parsed.data;

@@ -8,6 +8,7 @@ import {
   hasBlockedWords, notifyUsers, recordWebsiteCommentAction, sameOrigin, safeDisplayNames,
 } from "@/lib/community/server";
 import { countLinks, findPublishedCommentTarget, normalizeGuestEmail } from "@/lib/website-comments";
+import { readBoundedJson } from "@/lib/http/bounded-body";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -39,8 +40,17 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   if (!sameOrigin(req)) return apiError("Cross-origin comment submissions are not accepted.", 403, "origin_rejected");
-  const body = await req.json().catch(() => null) as Record<string, unknown> | null;
-  if (!body) return apiError("Invalid JSON.", 400, "invalid_json");
+  const parsed = await readBoundedJson(req, 64 * 1024);
+  if (!parsed.ok) {
+    const message = parsed.code === "payload_too_large"
+      ? "Comment request body exceeds the 64 KB limit."
+      : "Invalid JSON.";
+    return apiError(message, parsed.status, parsed.code);
+  }
+  if (!parsed.value || typeof parsed.value !== "object" || Array.isArray(parsed.value)) {
+    return apiError("Invalid JSON.", 400, "invalid_json");
+  }
+  const body = parsed.value as Record<string, unknown>;
   const target = await findPublishedCommentTarget(body.contentType, body.slug);
   if (!target) return apiError("Published content not found.", 404, "not_found");
   const policy = await getWebsiteCommentPolicy();

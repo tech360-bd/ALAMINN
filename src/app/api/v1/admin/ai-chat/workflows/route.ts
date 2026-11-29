@@ -1,3 +1,4 @@
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requirePermission } from "@/lib/auth";
@@ -28,7 +29,7 @@ export async function POST(req: NextRequest) {
   const guard = await requirePermission(req, "ai_tasks.create");
   if (guard.denied) return guard.response;
   let body: unknown;
-  try { body = await req.json(); } catch { return fail("Invalid JSON.", ["invalid_json"]); }
+  try { body = await readBoundedJsonOrThrow(req); } catch { return fail("Invalid JSON.", ["invalid_json"]); }
   const parsed = CreateWorkflowSchema.safeParse(body);
   if (!parsed.success) return fail("Invalid workflow request.", ["invalid_request"]);
 

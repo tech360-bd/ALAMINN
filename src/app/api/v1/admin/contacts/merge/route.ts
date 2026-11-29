@@ -1,3 +1,4 @@
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
@@ -14,7 +15,7 @@ export async function POST(req: NextRequest) {
   if (!checkAdminRateLimit(`contacts-merge:${guard.session.userId}`, 20).allowed) {
     return fail("Too many merges. Wait a minute and try again.", ["rate_limited"], 429);
   }
-  const body = await req.json().catch(() => null);
+  const body = await readBoundedJsonOrThrow(req).catch(() => null);
   const parsed = mergeSchema.safeParse(body);
   if (!parsed.success) return fail(parsed.error.issues[0]?.message || "Invalid merge request.", ["invalid_merge"]);
   const result = await runMergeContacts(db, parsed.data, guard.session.userId);

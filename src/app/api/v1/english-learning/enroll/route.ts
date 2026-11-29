@@ -17,6 +17,7 @@
  *
  * Rate limit: 20 req/min per IP.
  */
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import type { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { getSessionFromRequest } from "@/lib/auth";
@@ -50,7 +51,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const body = await req.json().catch(() => null);
+    const body = await readBoundedJsonOrThrow(req).catch(() => null);
     if (!body || typeof body !== "object") {
       return jsonResponse(
         false,

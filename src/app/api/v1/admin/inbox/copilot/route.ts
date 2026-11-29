@@ -1,3 +1,4 @@
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -24,7 +25,7 @@ export async function POST(req: NextRequest) {
   if (!checkAdminRateLimit(`inbox-copilot:${guard.session.userId}`, 15).allowed) {
     return fail("Copilot limit reached. Try again in a minute.", ["rate_limited"], 429);
   }
-  const body = await req.json().catch(() => null);
+  const body = await readBoundedJsonOrThrow(req).catch(() => null);
   const parsed = copilotSchema.safeParse(body);
   if (!parsed.success) return fail(parsed.error.issues[0]?.message || "Invalid copilot request.", ["invalid_request"]);
 

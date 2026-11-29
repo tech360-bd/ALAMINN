@@ -1,3 +1,4 @@
+import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth/session";
@@ -78,7 +79,7 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: "ADMIN role required to change settings" }, { status: 403 });
   }
 
-  const parsed = validatePatch(await req.json().catch(() => null));
+  const parsed = validatePatch(await readBoundedJsonOrThrow(req).catch(() => null));
   if (!parsed.ok) {
     return NextResponse.json({ error: `Invalid settings: ${parsed.errors.join("; ")}` }, { status: 400 });
   }
