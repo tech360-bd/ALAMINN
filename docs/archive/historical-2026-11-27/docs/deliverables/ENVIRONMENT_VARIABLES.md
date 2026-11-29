@@ -56,7 +56,7 @@
 | 10 | `DB_PORT` | No | MySQL port (informational). | `3306` | `.env` | Yes |
 | 11 | `DB_DATABASE` | No | Database name (informational). | `aloeduca_alamin_crm` | `.env` | Yes |
 | 12 | `DB_USERNAME` | No | Database user (informational). | `aloeduca_alamin_crm` | `.env` | Yes |
-| 13 | `DB_PASSWORD` | Yes (if using `scripts/backup.sh`) | Database password. Used by `scripts/backup.sh` and `scripts/restore.sh` when `DATABASE_URL` is not parseable. | `ALO2026a` | `.env` | **No** |
+| 13 | `DB_PASSWORD` | Yes (if using `scripts/backup.sh`) | Database password. Used by `scripts/backup.sh` and `scripts/restore.sh` when `DATABASE_URL` is not parseable. | `<DB_PASSWORD>` | `.env` | **No** |
 | 14 | `DB_CHARSET` | No | Database charset (informational). Must be `utf8mb4`. | `utf8mb4` | `.env` | Yes |
 | 15 | `DB_COLLATION` | No | Database collation (informational). Must be `utf8mb4_unicode_ci`. | `utf8mb4_unicode_ci` | `.env` | Yes |
 
@@ -64,7 +64,7 @@
 
 | # | Name | Required in prod | Description | Example | Where to set | Public-safe |
 |---|---|---|---|---|---|---|
-| 16 | `AUTH_SECRET` | Yes (≥ 32 bytes) | HMAC-SHA256 key for signing session cookies. Generate with `openssl rand -hex 32`. | `fa3cd58aef44d1b6496354dd51387bf4749902553b3fcc7079b88a91d12d6d72` | `.env` | **No** |
+| 16 | `AUTH_SECRET` | Yes (≥ 32 bytes) | HMAC-SHA256 key for signing session cookies. Generate with `openssl rand -hex 32`. | `<ROTATE-AUTH-SECRET>` | `.env` | **No** |
 | 17 | `JWT_SECRET` | No (NOT USED) | Listed for documentation only. The app uses custom HMAC-SHA256 session cookies (`src/lib/auth.ts`), NOT JWTs. If set, the value is ignored. | (unset) | — | — |
 | 18 | `NEXTAUTH_SECRET` | No (NOT USED) | Despite the name, **NextAuth is NOT installed**. The var is kept for backward-compat with cPanel auto-detection. Functionally inert. | (any value or unset) | `.env` | No (treat as secret) |
 | 19 | `NEXTAUTH_URL` | Yes (set to site URL) | Despite the NextAuth-prefixed name, this is read by `src/lib/env.ts` as the canonical site URL alias. Same value as `NEXT_PUBLIC_SITE_URL`. | `https://alaminn.info` | `.env` | Yes |
@@ -85,14 +85,14 @@
 | 24 | `ALO_EDUCATION_API_URL` | Yes (for ALO integration) | Base URL of the ALO Education application platform API. Used for server-to-server referral callbacks. | `https://aloeducation.com/api/v1` | `.env` | Yes |
 | 25 | `ALO_EDUCATION_API_KEY` | Yes (for ALO integration) | API key sent in the `Authorization` header when calling ALO Education's API. | `ak_live_abc123...` | `.env` | **No** |
 | 26 | `ALO_EDUCATION_SIGNING_SECRET` | Yes (for ALO integration) | Shared HMAC secret used to sign referral tokens. ALO Education verifies with the same secret. Generate with `openssl rand -hex 32`. | `e1f2a3b4c5d6e7f8...` | `.env` | **No** |
-| 27 | `HIGHER_STUDY_REFERRAL_SECRET` | Yes (for Higher Study referrals) | HMAC secret for signing Higher Study referral tokens (the cryptographic link between Alaminn.info audit row and ALO Education session). Generate with `openssl rand -hex 32`. | `85c1582248f80b976e35148cc2e5f401bccb43dec44ef3ab0d4cb8f5f3db1b78` | `.env` | **No** |
+| 27 | `HIGHER_STUDY_REFERRAL_SECRET` | Yes (for Higher Study referrals) | HMAC secret for signing Higher Study referral tokens (the cryptographic link between Alaminn.info audit row and ALO Education session). Generate with `openssl rand -hex 32`. | `<ROTATE-HIGHER-STUDY-REFERRAL-SECRET>` | `.env` | **No** |
 
 ### English Learning integration
 
 | # | Name | Required in prod | Description | Example | Where to set | Public-safe |
 |---|---|---|---|---|---|---|
 | 28 | `ENGLISH_PLATFORM_URL` | Yes (for English Learning referrals) | Base URL of the English Learning destination platform. Used to build referral redirect URLs. | `https://english.alaminn.info` or `https://aloeducation.com/english` | `.env` | Yes |
-| 29 | `ENGLISH_LEARNING_REFERRAL_SECRET` | Yes (for English Learning referrals) | HMAC secret for signing English Learning referral tokens. Parallel to `HIGHER_STUDY_REFERRAL_SECRET` but for the English platform. Generate with `openssl rand -hex 32`. | `95afc160897faff59bf8c93e796348a7db17e229e7c427b0b1e6c0a875a2ad0a` | `.env` | **No** |
+| 29 | `ENGLISH_LEARNING_REFERRAL_SECRET` | Yes (for English Learning referrals) | HMAC secret for signing English Learning referral tokens. Parallel to `HIGHER_STUDY_REFERRAL_SECRET` but for the English platform. Generate with `openssl rand -hex 32`. | `<ROTATE-ENGLISH-LEARNING-REFERRAL-SECRET>` | `.env` | **No** |
 
 ### SMTP / Email
 
@@ -167,7 +167,7 @@
 ```bash
 # AUTH_SECRET
 openssl rand -hex 32
-# Output: fa3cd58aef44d1b6496354dd51387bf4749902553b3fcc7079b88a91d12d6d72
+# Output: <ROTATE-AUTH-SECRET>
 
 # CRON_SECRET
 openssl rand -hex 32

@@ -201,7 +201,7 @@ The MySQL database is the single source of truth for all 55 Prisma models. Namin
 ### Command (cPanel UI)
 1. In the MySQL Database Wizard (continuing from Step 6):
 2. **Username**: `alamin_crm` → cPanel prefixes to `aloeduca_alamin_crm`
-3. **Password**: `ALO2026a` (or use the Password Generator for a stronger one)
+3. **Password**: `<DB_PASSWORD>` (or use the Password Generator for a stronger one)
 4. **Password Generator**: enable "I have copied this password in a safe place" → click **Use Password**
 5. Click **Create User**
 
@@ -232,7 +232,7 @@ Prisma requires CREATE, ALTER, DROP, INDEX, INSERT, SELECT, UPDATE, DELETE, REFE
 - cPanel → **MySQL Databases → Current Databases** shows `aloeduca_alamin_crm` with the user `aloeduca_alamin_crm` and a checkmark under "Privileged Users"
 - Terminal test:
   ```bash
-  mysql -u aloeduca_alamin_crm -p'ALO2026a' -e "SHOW DATABASES;" | grep alamin_crm
+  mysql -u aloeduca_alamin_crm -p'<DB_PASSWORD>' -e "SHOW DATABASES;" | grep alamin_crm
   ```
   Expect: `aloeduca_alamin_crm`
 
@@ -241,7 +241,7 @@ Prisma requires CREATE, ALTER, DROP, INDEX, INSERT, SELECT, UPDATE, DELETE, REFE
 - `ERROR 1044 (42000): Access denied for user ... to database` → user lacks privileges; re-grant ALL PRIVILEGES
 - Ensure the database collation is `utf8mb4_unicode_ci`:
   ```bash
-  mysql -u aloeduca_alamin_crm -p'ALO2026a' -e \
+  mysql -u aloeduca_alamin_crm -p'<DB_PASSWORD>' -e \
     "SELECT DEFAULT_CHARACTER_SET_NAME, DEFAULT_COLLATION_NAME \
      FROM information_schema.SCHEMATA WHERE SCHEMA_NAME='aloeduca_alamin_crm';"
   ```
@@ -463,7 +463,7 @@ npx prisma migrate deploy
 - Output: `Applied N migrations` or `No pending migrations to apply`
 - Verify table count:
   ```bash
-  mysql -u aloeduca_alamin_crm -p'ALO2026a' aloeduca_alamin_crm -e "SHOW TABLES;" | wc -l
+  mysql -u aloeduca_alamin_crm -p'<DB_PASSWORD>' aloeduca_alamin_crm -e "SHOW TABLES;" | wc -l
   ```
   Expect: **56** (55 model tables + 1 header row)
 

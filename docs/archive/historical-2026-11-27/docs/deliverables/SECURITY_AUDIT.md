@@ -388,7 +388,7 @@ Audit logs are NEVER auto-deleted. They grow indefinitely. For high-traffic depl
 
 ```bash
 # Query the latest audit log entries
-mysql -u aloeduca_alamin_crm -p'ALO2026a' aloeduca_alamin_crm -e "
+mysql -u aloeduca_alamin_crm -p'<DB_PASSWORD>' aloeduca_alamin_crm -e "
   SELECT action, resource, resourceId, ipHash, createdAt
   FROM AuditLog
   ORDER BY createdAt DESC

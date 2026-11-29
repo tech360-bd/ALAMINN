@@ -174,8 +174,8 @@ For each URL, `curl -sI <url> | head -1` should return `HTTP/2 200`.
 | # | Check | Command | Expected | Result |
 |---|---|---|---|---|
 | 102 | `/api/health` reports DB OK | `curl -s https://alaminn.info/api/health \| python3 -m json.tool` | `{"status":"ok", "db": "connected", ...}` or similar | ☐ PASS ☐ FAIL |
-| 103 | DB has 55 tables | `mysql -u aloeduca_alamin_crm -p'ALO2026a' aloeduca_alamin_crm -e "SHOW TABLES;" \| wc -l` | `56` (55 tables + 1 header) | ☐ PASS ☐ FAIL |
-| 104 | Admin user exists | `mysql -u aloeduca_alamin_crm -p'ALO2026a' aloeduca_alamin_crm -e "SELECT email, role FROM User WHERE email='admin@alaminn.info';"` | 1 row, role=SUPER_ADMIN | ☐ PASS ☐ FAIL |
+| 103 | DB has 55 tables | `mysql -u aloeduca_alamin_crm -p'<DB_PASSWORD>' aloeduca_alamin_crm -e "SHOW TABLES;" \| wc -l` | `56` (55 tables + 1 header) | ☐ PASS ☐ FAIL |
+| 104 | Admin user exists | `mysql -u aloeduca_alamin_crm -p'<DB_PASSWORD>' aloeduca_alamin_crm -e "SELECT email, role FROM User WHERE email='admin@alaminn.info';"` | 1 row, role=SUPER_ADMIN | ☐ PASS ☐ FAIL |
 | 105 | Higher Study data exists | `mysql ... -e "SELECT COUNT(*) FROM HigherStudyUniversity;"` | ≥ 20 | ☐ PASS ☐ FAIL |
 | 106 | English Learning data exists | `mysql ... -e "SELECT COUNT(*) FROM EnglishLearningCourse;"` | ≥ 12 | ☐ PASS ☐ FAIL |
 
