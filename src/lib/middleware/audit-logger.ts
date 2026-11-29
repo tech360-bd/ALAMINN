@@ -42,13 +42,13 @@ function incrementSafeCount<Key extends string | number>(counts: Record<Key, num
   });
 }
 
-function defineSafeProperty(target: Record<string, unknown>, key: string, value: unknown): void {
-  Object.defineProperty(target, key, {
-    value,
-    enumerable: true,
-    configurable: true,
-    writable: true,
-  });
+function parseWithNullPrototypes(serialized: string): unknown {
+  return JSON.parse(serialized, (_key, value: unknown) => {
+    if (typeof value === "object" && value !== null && !Array.isArray(value)) {
+      Object.setPrototypeOf(value, null);
+    }
+    return value;
+  }) as unknown;
 }
 
 export class AuditLogger {
@@ -283,39 +283,39 @@ export class AuditLogger {
   private static sanitizeBody(body: unknown): unknown {
     if (!body) return body;
 
-    const sanitized = JSON.parse(JSON.stringify(body));
+    const serializedBody = JSON.stringify(body);
+    if (serializedBody === undefined) return body;
+    const clonedBody: unknown = JSON.parse(serializedBody);
     const maxLength = this.config.maxBodyLength || 10000;
 
-    // Recursively sanitize sensitive fields
-    const sensitiveFields = ["password", "token", "secret", "apiKey", "authorization", "auth", "credential"];
-    const sanitize = (obj: unknown): unknown => {
-      if (typeof obj !== "object" || obj === null) return obj;
-
-      if (Array.isArray(obj)) {
-        return obj.map(sanitize);
+    // Encode object entries as JSON instead of assigning untrusted keys to a
+    // JavaScript object. JSON.parse treats names such as "__proto__" as data,
+    // and the reviver gives every parsed object a null prototype.
+    const sensitiveFields = ["password", "token", "secret", "apikey", "authorization", "auth", "credential"];
+    const encodeSanitizedJson = (value: unknown): string => {
+      if (Array.isArray(value)) {
+        return `[${value.map(encodeSanitizedJson).join(",")}]`;
       }
 
-      const result = Object.create(null) as Record<string, unknown>;
-      for (const [key, value] of Object.entries(obj)) {
-        const safeValue = sensitiveFields.some(f => key.toLowerCase().includes(f))
-          ? "[REDACTED]"
-          : typeof value === "object" && value !== null
-            ? sanitize(value)
-            : value;
-        defineSafeProperty(result, key, safeValue);
+      if (typeof value === "object" && value !== null) {
+        const entries = Object.entries(value).map(([key, entryValue]) => {
+          const encodedValue = sensitiveFields.some((field) => key.toLowerCase().includes(field))
+            ? JSON.stringify("[REDACTED]")
+            : encodeSanitizedJson(entryValue);
+          return `${JSON.stringify(key)}:${encodedValue}`;
+        });
+        return `{${entries.join(",")}}`;
       }
-      return result;
+
+      return JSON.stringify(value) ?? "null";
     };
 
-    const result = sanitize(sanitized);
-
-    // Truncate if too large
-    const jsonString = JSON.stringify(result);
+    const jsonString = encodeSanitizedJson(clonedBody);
     if (jsonString.length > maxLength) {
-      return { ...(result as Record<string, unknown>), _truncated: true, _originalLength: jsonString.length };
+      return parseWithNullPrototypes(`{"_truncated":true,"_originalLength":${jsonString.length}}`);
     }
 
-    return result;
+    return parseWithNullPrototypes(jsonString);
   }
 
   /**

@@ -1021,6 +1021,13 @@ function printSummaryTable(tests: TestResult[], passed: number, failed: number):
   console.log(bot);
 }
 
+function escapeMarkdownTableCell(value: string): string {
+  return value
+    .replace(/\\/g, "\\\\")
+    .replace(/\|/g, "\\|")
+    .replace(/[\r\n]/g, " ");
+}
+
 function buildMarkdownReport(tests: TestResult[], passed: number, failed: number): string {
   const date = new Date().toISOString();
   const total = tests.length;
@@ -1050,7 +1057,7 @@ function buildMarkdownReport(tests: TestResult[], passed: number, failed: number
   md += `|---|------|----------|--------|----------|\n`;
   for (const t of tests) {
     const mark = t.pass ? "PASS" : "FAIL";
-    md += `| ${t.id} | ${t.name} | ${t.severity} | ${mark} | ${(t.observed ?? "").replace(/\|/g, "\\|")} |\n`;
+    md += `| ${t.id} | ${t.name} | ${t.severity} | ${mark} | ${escapeMarkdownTableCell(t.observed ?? "")} |\n`;
   }
   md += `\n`;
 
