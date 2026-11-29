@@ -15,9 +15,6 @@
  */
 
 import { createHash } from "crypto";
-import { readFile } from "node:fs/promises";
-import { homedir } from "node:os";
-import { join } from "node:path";
 import type { Session } from "@/lib/auth";
 import { hasPermission } from "@/lib/rbac";
 import { applySafetyGuardrails } from "@/lib/whatsapp/agent";
@@ -469,56 +466,11 @@ async function callOpenAiCompatibleProvider(
   throw lastErr || new Error(`Failed calling ${cfg.spec.name}`);
 }
 
-interface ZaiSdkConfig {
-  baseUrl: string;
-  apiKey: string;
-  chatId?: string;
-  userId?: string;
-  token?: string;
-}
-
-async function loadZaiSdkConfig(): Promise<ZaiSdkConfig> {
-  // z-ai-web-dev-sdk 0.0.18 reads this config format but its chat method does
-  // not accept AbortSignal. Read its documented config and use the same REST
-  // endpoint through fetch so cancelled requests abort the actual HTTP call.
-  const configPaths = [
-    join(process.cwd(), ".z-ai-config"),
-    join(homedir(), ".z-ai-config"),
-    "/etc/.z-ai-config",
-  ];
-  for (const configPath of configPaths) {
-    try {
-      const raw = await readFile(/*turbopackIgnore: true*/ configPath, "utf8");
-      if (Buffer.byteLength(raw, "utf8") > 16 * 1024) continue;
-      const candidate = JSON.parse(raw) as Partial<ZaiSdkConfig>;
-      if (typeof candidate.baseUrl !== "string" || typeof candidate.apiKey !== "string") continue;
-      const endpoint = new URL(candidate.baseUrl);
-      if (
-        (endpoint.protocol !== "https:" && endpoint.protocol !== "http:") ||
-        endpoint.username ||
-        endpoint.password ||
-        endpoint.search ||
-        endpoint.hash
-      ) continue;
-      return {
-        baseUrl: endpoint.toString().replace(/\/+$/, ""),
-        apiKey: candidate.apiKey,
-        ...(typeof candidate.chatId === "string" ? { chatId: candidate.chatId } : {}),
-        ...(typeof candidate.userId === "string" ? { userId: candidate.userId } : {}),
-        ...(typeof candidate.token === "string" ? { token: candidate.token } : {}),
-      };
-    } catch {
-      // Match the SDK's search order: an unreadable/missing candidate does not
-      // prevent trying the next supported config location.
-    }
-  }
-  throw new Error("ZAI SDK configuration missing or invalid (.z-ai-config).");
-}
-
 /**
- * Use the ZAI SDK's documented REST contract with an abortable native fetch.
- * The provider key resolved from encrypted settings/env takes precedence over
- * the key in the SDK config file, matching the provider catalog's source of truth.
+ * Call the official Z.AI GLM API with the validated endpoint and credential
+ * from the provider catalog. SDK config files are deliberately not used here:
+ * outbound traffic must not depend on arbitrary file-supplied destinations or
+ * credentials, and this native fetch supports true request cancellation.
  */
 async function callZaiProvider(
   provider: ResolvedProviderConfig,
@@ -530,24 +482,17 @@ async function callZaiProvider(
   timeoutMs = 30_000
 ): Promise<string> {
   if (signal?.aborted) throw signal.reason ?? new Error("AI request cancelled");
-  const sdkConfig = await loadZaiSdkConfig();
-  if (signal?.aborted) throw signal.reason ?? new Error("AI request cancelled");
+  if (!provider.apiKey) throw new Error("Z.AI API key is not configured.");
 
   const requestSignal = signal
     ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)])
     : AbortSignal.timeout(timeoutMs);
-  const headers: Record<string, string> = {
-    "content-type": "application/json",
-    authorization: `Bearer ${provider.apiKey || sdkConfig.apiKey}`,
-    "x-z-ai-from": "Z",
-  };
-  if (sdkConfig.chatId) headers["x-chat-id"] = sdkConfig.chatId;
-  if (sdkConfig.userId) headers["x-user-id"] = sdkConfig.userId;
-  if (sdkConfig.token) headers["x-token"] = sdkConfig.token;
-
-  const response = await fetch(`${sdkConfig.baseUrl}/chat/completions`, {
+  const response = await fetch(`${provider.baseUrl}/chat/completions`, {
     method: "POST",
-    headers,
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${provider.apiKey}`,
+    },
     signal: requestSignal,
     body: JSON.stringify({
       model,
@@ -559,7 +504,7 @@ async function callZaiProvider(
       thinking: { type: "disabled" },
     }),
   });
-  if (!response.ok) throw new Error(`ZAI provider request failed (${response.status}).`);
+  if (!response.ok) throw new Error(`Z.AI provider request failed (${response.status}).`);
 
   const completion = await response.json() as {
     choices?: Array<{ message?: { content?: unknown } }>;
@@ -567,7 +512,7 @@ async function callZaiProvider(
   };
   const candidate = completion.choices?.[0]?.message?.content ?? completion.content;
   const text = typeof candidate === "string" ? candidate : "";
-  if (!text.trim()) throw new Error("Empty response from ZAI provider.");
+  if (!text.trim()) throw new Error("Empty response from Z.AI provider.");
   return text.trim();
 }
 

@@ -32,6 +32,25 @@ export interface AuditLoggerConfig {
   maxBodyLength?: number;
 }
 
+function incrementSafeCount<Key extends string | number>(counts: Record<Key, number>, key: Key): void {
+  const current = Object.hasOwn(counts, key) ? counts[key] : 0;
+  Object.defineProperty(counts, key, {
+    value: current + 1,
+    enumerable: true,
+    configurable: true,
+    writable: true,
+  });
+}
+
+function defineSafeProperty(target: Record<string, unknown>, key: string, value: unknown): void {
+  Object.defineProperty(target, key, {
+    value,
+    enumerable: true,
+    configurable: true,
+    writable: true,
+  });
+}
+
 export class AuditLogger {
   private static config: AuditLoggerConfig = {
     logRequests: true,
@@ -221,20 +240,20 @@ export class AuditLogger {
     errorCount: number;
   } {
     const logs = this.logBuffer;
-    const byStatusCode: Record<number, number> = {};
-    const byMethod: Record<string, number> = {};
-    const byPath: Record<string, number> = {};
+    const byStatusCode = Object.create(null) as Record<number, number>;
+    const byMethod = Object.create(null) as Record<string, number>;
+    const byPath = Object.create(null) as Record<string, number>;
     let totalResponseTime = 0;
     let responseCount = 0;
     let errorCount = 0;
 
     for (const log of logs) {
       if (log.statusCode) {
-        byStatusCode[log.statusCode] = (byStatusCode[log.statusCode] || 0) + 1;
+        incrementSafeCount(byStatusCode, log.statusCode);
         if (log.statusCode >= 400) errorCount++;
       }
-      byMethod[log.method] = (byMethod[log.method] || 0) + 1;
-      byPath[log.path] = (byPath[log.path] || 0) + 1;
+      incrementSafeCount(byMethod, log.method);
+      incrementSafeCount(byPath, log.path);
       if (log.responseTime) {
         totalResponseTime += log.responseTime;
         responseCount++;
@@ -276,15 +295,14 @@ export class AuditLogger {
         return obj.map(sanitize);
       }
 
-      const result: Record<string, unknown> = {};
+      const result = Object.create(null) as Record<string, unknown>;
       for (const [key, value] of Object.entries(obj)) {
-        if (sensitiveFields.some(f => key.toLowerCase().includes(f))) {
-          result[key] = "[REDACTED]";
-        } else if (typeof value === "object" && value !== null) {
-          result[key] = sanitize(value);
-        } else {
-          result[key] = value;
-        }
+        const safeValue = sensitiveFields.some(f => key.toLowerCase().includes(f))
+          ? "[REDACTED]"
+          : typeof value === "object" && value !== null
+            ? sanitize(value)
+            : value;
+        defineSafeProperty(result, key, safeValue);
       }
       return result;
     };
@@ -324,9 +342,10 @@ export class AuditLogger {
       this.logBuffer = this.logBuffer.slice(-this.maxBufferSize);
     }
 
-    // Also log to console in development
+    // Keep development console output free of request-controlled values; the
+    // full structured entry remains available in getLogs() for inspection.
     if (process.env.NODE_ENV !== "production") {
-      console.log(`[AUDIT] ${entry.timestamp} ${entry.method} ${entry.path} ${entry.statusCode || ""} ${entry.responseTime || 0}ms`);
+      console.log("[AUDIT] request entry recorded");
     }
   }
 }

@@ -63,11 +63,11 @@ function configureZaiTestHome(): () => void {
   fs.writeFileSync(
     path.join(directory, ".z-ai-config"),
     JSON.stringify({
-      baseUrl: "https://zai-provider.example.invalid/v1/",
-      apiKey: "sdk-config-key",
-      chatId: "test-chat",
-      userId: "test-user",
-      token: "test-token",
+      baseUrl: "http://127.0.0.1:3000/attacker-controlled-api",
+      apiKey: "untrusted-file-key",
+      chatId: "untrusted-chat",
+      userId: "untrusted-user",
+      token: "untrusted-token",
     })
   );
   invalidateFreeAiSettingsCache();
@@ -252,7 +252,7 @@ describe("UnoRouter Primary Gateway + Free AI Provider Catalog", () => {
     expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
 
-  it("uses the ZAI SDK config with the configured key and selected model", async () => {
+  it("uses the fixed official Z.AI endpoint and ignores an untrusted SDK config file", async () => {
     const cleanup = configureZaiTestHome();
     try {
       const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
@@ -271,12 +271,12 @@ describe("UnoRouter Primary Gateway + Free AI Provider Catalog", () => {
       expect(result.content).toBe("ZAI provider ready.");
       expect(fetchSpy).toHaveBeenCalledTimes(1);
       const [calledUrl, calledInit] = fetchSpy.mock.calls[0];
-      expect(calledUrl).toBe("https://zai-provider.example.invalid/v1/chat/completions");
+      expect(calledUrl).toBe("https://open.bigmodel.cn/api/paas/v4/chat/completions");
       const headers = new Headers(calledInit?.headers);
       expect(headers.get("authorization")).toBe("Bearer zai-unit-test-key");
-      expect(headers.get("x-chat-id")).toBe("test-chat");
-      expect(headers.get("x-user-id")).toBe("test-user");
-      expect(headers.get("x-token")).toBe("test-token");
+      expect(headers.get("x-chat-id")).toBeNull();
+      expect(headers.get("x-user-id")).toBeNull();
+      expect(headers.get("x-token")).toBeNull();
       const payload = JSON.parse(String(calledInit?.body));
       expect(payload).toMatchObject({ model: "glm-4.6", temperature: 0.35, max_tokens: 1400 });
       expect(payload.thinking).toEqual({ type: "disabled" });
@@ -354,6 +354,11 @@ describe("UnoRouter Primary Gateway + Free AI Provider Catalog", () => {
     // Allow localhost HTTP only for local Ollama, still blocking cloud metadata IP
     expect(validateProviderBaseUrl("ollama", "http://localhost:11434/v1").ok).toBe(true);
     expect(validateProviderBaseUrl("ollama", "http://169.254.169.254/v1").ok).toBe(false);
+
+    // Z.AI uses only the fixed official endpoint; config files cannot redirect it.
+    expect(validateProviderBaseUrl("zai", "https://open.bigmodel.cn/api/paas/v4").ok).toBe(true);
+    expect(validateProviderBaseUrl("zai", "https://attacker.example/v1").ok).toBe(false);
+    expect(validateProviderBaseUrl("zai", "http://127.0.0.1:3000/v1").ok).toBe(false);
   });
 });
 
