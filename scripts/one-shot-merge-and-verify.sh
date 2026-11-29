@@ -60,6 +60,8 @@ pr_create() { # $1 = branch, $2 = title, $3 = body; echoes PR number
   api -X POST "$API/repos/$REPO/pulls" -d "{\"title\":\"$2\",\"head\":\"$1\",\"base\":\"main\",\"body\":$(python3 -c 'import json,sys;print(json.dumps(sys.argv[1]))' "$3")}"
 }
 declare -A PR_NUM=()
+declare -A TITLES=()
+declare -A BODIES=()
 TITLES=(
   ["fix/verify-intel-live-null-fallback"]="fix(verify-intel-live): null-safe playwright fallback + launch degradation + E2E suite"
   ["security/redact-env-doc-secrets"]="security(docs): redact credential values from committed documentation"
