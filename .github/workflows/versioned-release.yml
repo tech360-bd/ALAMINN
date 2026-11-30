@@ -50,7 +50,7 @@ jobs:
       sha: ${{ steps.make_tag.outputs.sha }}
     steps:
       - name: Checkout verified commit with tags
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 1

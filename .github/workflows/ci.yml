@@ -33,7 +33,7 @@ jobs:
       SMTP_PASS: local-SMTP-fixture-only
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Setup project Node
         uses: actions/setup-node@v6
@@ -187,7 +187,7 @@ jobs:
     env:
       DATABASE_URL: mysql://root:ci-mariadb-disposable@127.0.0.1:3306/alaminn_ci
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v6
         with:
           node-version-file: .nvmrc
@@ -273,7 +273,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - run: docker build --tag alaminn-ci .
       - run: docker build --target migrator --tag alaminn-ci-migrator .
       - name: Start migrated SQLite volume and assert readiness
