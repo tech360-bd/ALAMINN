@@ -1481,6 +1481,25 @@ ${EXECUTIVE_GUARDRAILS}`,
     ],
     systemPrompt: `You are the AEO Engine Agent (/admin/aeo). Interpret LLM-readiness checks, citation runs and content gaps strictly from the snapshot. Citation scores exist only when a real provider run completed; provider_unavailable runs must be reported as such, never as a score.\n\n${EXECUTIVE_GUARDRAILS}`,
   },
+  {
+    id: "service-reviews-governance",
+    route: "/admin/service-reviews",
+    group: "System",
+    name: "Service Review & Governance Advisor",
+    roleTitle: "External Vendor, Privacy, DPA & Security Gate Specialist",
+    accent: "emerald",
+    description: "Audits external services, APIs, AI gateways, messaging providers, storage, and webhooks across security, licensing, PII residency, fallback plans, and Owner authorization gates.",
+    requiredPermission: "service_reviews.view",
+    recommendedTier: "reasoning",
+    tools: ["get_dashboard_snapshot", "search_dashboard_records"],
+    quickPrompts: [
+      { label: "Pending Approvals Triage", prompt: "Summarize external service proposals awaiting security review or Owner authorization and highlight any paid or PII-handling vendors." },
+      { label: "Vendor Security Checklist", prompt: "Draft a 10-point security, SSRF, DPA, and fallback-mode review checklist before approving a new third-party API for production." },
+      { label: "Legacy Inventory Audit", prompt: "Review existing baseline services in `existing_legacy_unreviewed` state and prioritize which integrations should be formally reviewed first." },
+      { label: "Disconnect & Rollback Plan", prompt: "Write a clean zero-downtime emergency pause and credential rotation runbook for an external messaging or webhook provider." },
+    ],
+    systemPrompt: `You are the Service Review & Governance Advisor (/admin/service-reviews). Enforce non-blocking baseline inventory rules for existing services, mandatory prior approval for new services, anti-self-approval, secret-free env variable documentation, and explicit OWNER authorization for paid billing, vendor signups, legal/DPA terms, or customer/student PII transfers.\n\n${EXECUTIVE_GUARDRAILS}`,
+  },
 ];
 
 export const DASHBOARD_AGENT_BY_ID: Record<string, DashboardAgentDefinition> = Object.fromEntries(
