@@ -110,8 +110,8 @@ export function verifyInternalServiceRequest(req: Request): InternalAuthResult {
     };
   }
 
-  const secret = (process.env.INTERNAL_SERVICE_SECRET ?? "").trim();
-  if (Buffer.byteLength(secret, "utf8") < MIN_SECRET_BYTES) {
+  const signingKey = (process.env.INTERNAL_SERVICE_SECRET ?? "").trim();
+  if (Buffer.byteLength(signingKey, "utf8") < MIN_SECRET_BYTES) {
     return {
       ok: false,
       status: 503,
@@ -119,16 +119,16 @@ export function verifyInternalServiceRequest(req: Request): InternalAuthResult {
     };
   }
 
-  // Option 1: Direct secret header (`x-internal-service-secret` or `Authorization: Bearer`)
-  const headerSecret = req.headers.get("x-internal-service-secret")?.trim();
-  const authHeader = req.headers.get("authorization")?.trim() ?? "";
-  const bearerSecret = authHeader.toLowerCase().startsWith("bearer ")
-    ? authHeader.slice(7).trim()
+  // Option 1: Direct header (`x-internal-service-secret` or `Authorization: Bearer`)
+  const headerKey = req.headers.get("x-internal-service-secret")?.trim();
+  const authorizationHeader = req.headers.get("authorization")?.trim() ?? "";
+  const bearerKey = authorizationHeader.toLowerCase().startsWith("bearer ")
+    ? authorizationHeader.slice(7).trim()
     : undefined;
-  const candidate = headerSecret || bearerSecret;
+  const candidateKey = headerKey || bearerKey;
 
-  if (candidate) {
-    if (constantTimeSecretMatches(candidate, secret)) {
+  if (candidateKey) {
+    if (constantTimeSecretMatches(candidateKey, signingKey)) {
       return { ok: true };
     }
     return { ok: false, status: 401, error: "Invalid internal service credentials." };
@@ -144,7 +144,9 @@ export function verifyInternalServiceRequest(req: Request): InternalAuthResult {
     }
     const url = new URL(req.url);
     const canonical = `${tsMs}:${req.method.toUpperCase()}:${url.pathname}`;
-    const expectedSig = createHmac("sha256", secret).update(canonical).digest("hex");
+    const expectedSig = createHmac("sha256", Buffer.from(signingKey, "utf8"))
+      .update(canonical)
+      .digest("hex");
     if (constantTimeSecretMatches(sigHeader.toLowerCase(), expectedSig.toLowerCase())) {
       return { ok: true };
     }

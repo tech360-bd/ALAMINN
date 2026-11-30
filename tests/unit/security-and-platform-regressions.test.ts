@@ -38,9 +38,9 @@ describe("Finding 1 — Internal mini-services loopback, CORS/browser block, & H
     expect(() => resolveBindHostname("0.0.0.0")).toThrow(/non-loopback/);
   });
 
-  it("rejects browser-originated requests and unauthenticated callers, accepting valid secret or HMAC", () => {
-    const secret = "internal-service-secret-at-least-32-bytes-long";
-    vi.stubEnv("INTERNAL_SERVICE_SECRET", secret);
+  it("rejects browser-originated requests and unauthenticated callers, accepting valid key or HMAC", () => {
+    const signingKey = "internal-service-key-with-at-least-32-bytes-long";
+    vi.stubEnv("INTERNAL_SERVICE_SECRET", signingKey);
 
     const browserReq = new Request("http://127.0.0.1:3005/send", {
       method: "POST",
@@ -49,17 +49,17 @@ describe("Finding 1 — Internal mini-services loopback, CORS/browser block, & H
     expect(isBrowserOriginatedRequest(browserReq)).toBe(true);
     expect(verifyInternalServiceRequest(browserReq)).toMatchObject({ ok: false, status: 403 });
 
-    const noAuthReq = new Request("http://127.0.0.1:3005/send", { method: "POST" });
-    expect(verifyInternalServiceRequest(noAuthReq)).toMatchObject({ ok: false, status: 401 });
+    const anonymousReq = new Request("http://127.0.0.1:3005/send", { method: "POST" });
+    expect(verifyInternalServiceRequest(anonymousReq)).toMatchObject({ ok: false, status: 401 });
 
-    const authedReq = new Request("http://127.0.0.1:3005/send", {
+    const directCallerReq = new Request("http://127.0.0.1:3005/send", {
       method: "POST",
-      headers: { "x-internal-service-secret": secret },
+      headers: { "x-internal-service-secret": signingKey },
     });
-    expect(verifyInternalServiceRequest(authedReq)).toEqual({ ok: true });
+    expect(verifyInternalServiceRequest(directCallerReq)).toEqual({ ok: true });
 
     const tsMs = String(Date.now());
-    const sig = createHmac("sha256", secret).update(`${tsMs}:POST:/send`).digest("hex");
+    const sig = createHmac("sha256", signingKey).update(`${tsMs}:POST:/send`).digest("hex");
     const hmacReq = new Request("http://127.0.0.1:3005/send", {
       method: "POST",
       headers: {
