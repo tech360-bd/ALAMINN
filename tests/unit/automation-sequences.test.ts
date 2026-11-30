@@ -47,7 +47,7 @@ function stubDb(overrides: Partial<{
         return {};
       },
     },
-    contact: { findUnique: async () => opts.contact },
+    contact: { findUnique: async () => (opts.contact ? { country: null, organization: null, ...opts.contact } : null) },
     inquiry: { findFirst: async () => ({ marketingConsent: opts.marketingConsent }) },
     suppressEntry: { findFirst: async () => (opts.suppressed ? { id: "x" } : null) },
   };

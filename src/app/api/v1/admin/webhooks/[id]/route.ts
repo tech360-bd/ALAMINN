@@ -3,7 +3,11 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
 import { ok, fail, writeAudit, readJson } from "@/lib/admin-api-server";
-import { WEBHOOK_EVENTS } from "@/lib/api-platform/webhooks";
+import {
+  maskWebhookSecret,
+  validateWebhookEndpointUrl,
+  WEBHOOK_EVENTS,
+} from "@/lib/api-platform/webhooks";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +17,7 @@ const webhookUpdateSchema = z.object({
   status: z.enum(["active", "paused"]).optional(),
 });
 
-/** PUT /api/v1/admin/webhooks/[id] — update an endpoint */
+/** PUT /api/v1/admin/webhooks/[id] — update an endpoint (validates SSRF on URL change) */
 export async function PUT(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const guard = await requirePermission(req, "integration_settings.update");
   if (guard.denied) return guard.response;
@@ -23,17 +27,32 @@ export async function PUT(req: NextRequest, ctx: { params: Promise<{ id: string 
   const body = await readJson(req);
   if (!body) return fail("Invalid JSON body.");
   const parsed = webhookUpdateSchema.safeParse(body);
-  if (!parsed.success) return fail(parsed.error.issues[0]?.message || "Invalid webhook update.", ["invalid_webhook"]);
+  if (!parsed.success) {
+    return fail(parsed.error.issues[0]?.message || "Invalid webhook update.", ["invalid_webhook"]);
+  }
+
+  let validatedUrl: string | undefined;
+  if (parsed.data.url) {
+    try {
+      validatedUrl = (await validateWebhookEndpointUrl(parsed.data.url)).toString();
+    } catch (err) {
+      return fail((err as Error).message || "Unsafe webhook URL.", ["unsafe_webhook_url"], 400);
+    }
+  }
+
   const updated = await db.webhookEndpoint.update({
     where: { id },
     data: {
-      ...(parsed.data.url ? { url: parsed.data.url } : {}),
+      ...(validatedUrl ? { url: validatedUrl } : {}),
       ...(parsed.data.events ? { events: JSON.stringify(parsed.data.events) } : {}),
       ...(parsed.data.status ? { status: parsed.data.status } : {}),
     },
   });
   await writeAudit(guard.session, "webhook.update", "WebhookEndpoint", id, { url: updated.url });
-  return ok({ ...updated, secret: undefined }, "Webhook endpoint updated.");
+  return ok(
+    { ...updated, secret: undefined, secretHint: maskWebhookSecret(updated.secret) },
+    "Webhook endpoint updated.",
+  );
 }
 
 /** DELETE /api/v1/admin/webhooks/[id] — remove an endpoint (deliveries kept) */

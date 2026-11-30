@@ -86,14 +86,16 @@ describe('messaging on a migrated SQLite database', () => {
   });
 
   it('keeps socket rooms scoped and joins only the authenticated member', async () => {
+    const waitSocketEvent = (s: ReturnType<typeof socket>, ev: string) =>
+      new Promise<void>((resolve) => { s.once(ev, () => resolve()); });
     const denied = socket('one', 'charlie');
-    const rejected = once(denied, 'connect_error');
+    const rejected = waitSocketEvent(denied, 'connect_error');
     denied.connect();
     await rejected;
     expect(denied.connected).toBe(false);
     const alice = socket('one', 'alice');
     const bob = socket('one', 'bob');
-    const ready = [alice, bob].map((client) => { const event = once(client, 'auth:ok'); client.connect(); return event; });
+    const ready = [alice, bob].map((client) => { const event = waitSocketEvent(client, 'auth:ok'); client.connect(); return event; });
     await Promise.all(ready);
     expect(realtime.sockets.adapter.rooms.get('conv:private')).toEqual(new Set([alice.id]));
     const joined = await call('/conversations/public/join', 'bob', { userId: 'alice' });

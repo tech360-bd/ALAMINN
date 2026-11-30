@@ -34,6 +34,7 @@ describe("Task 01, 08, 10, 14, 15, 16 — Provisioning, CI, Portability & Repo H
         execFileSync("bash", [join(ROOT, "remote-setup.sh")], {
           cwd: tempDir,
           env: {
+            NODE_ENV: "test",
             PATH: process.env.PATH || "/usr/bin:/bin",
             HOME: tempDir,
           },

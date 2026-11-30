@@ -46,7 +46,7 @@ export function initRealtime(httpServer: HttpServer): Server {
       await socket.join([...rooms]);
     };
     const timer = setInterval(() => {
-      void refresh().then((valid) => valid && syncConversationRooms()).catch(() => socket.disconnect(true));
+      void refresh().then((valid) => { if (valid) return syncConversationRooms(); }).catch(() => socket.disconnect(true));
     }, 10_000);
     socket.on('disconnect', () => {
       clearInterval(timer);

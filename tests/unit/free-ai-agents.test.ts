@@ -355,7 +355,7 @@ describe("UnoRouter Primary Gateway + Free AI Provider Catalog", () => {
     expect(maskSecret("short")).toBe("••••••••");
 
     const encrypted = encryptStoredAiSecret("uno_sample_secret_value");
-    expect(encrypted.startsWith("v1:")).toBe(true);
+    expect(/^v2d?:/.test(encrypted)).toBe(true);
     expect(encrypted).not.toContain("uno_sample_secret_value");
     expect(decryptStoredAiSecret(encrypted)).toBe("uno_sample_secret_value");
   });

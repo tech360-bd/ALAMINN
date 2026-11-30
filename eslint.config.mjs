@@ -44,6 +44,11 @@ const eslintConfig = [...nextCoreWebVitals, ...nextTypescript, {
     "no-unused-vars": "off", // Use @typescript-eslint/no-unused-vars instead
     "no-console": "off", // Server-side logging uses console (logger.ts wraps it)
     "no-debugger": "error",
+    "no-eval": "error",
+    "no-implied-eval": "error",
+    "no-var": "error",
+    "no-constant-binary-expression": "error",
+    "no-self-compare": "error",
     "no-empty": "warn",
     "no-irregular-whitespace": "warn",
     "no-case-declarations": "off",
@@ -64,14 +69,14 @@ const eslintConfig = [...nextCoreWebVitals, ...nextTypescript, {
     "examples/**",
     "skills/**",
     "coverage/**",
-    "tests/**",
     "dist/**",
     "reports/**",
     "tool-results/**",
     "agent-ctx/**",
     "download/**",
     "upload/**",
-    "mini-services/**",
+    "mini-services/**/node_modules/**",
+    "mini-services/**/dist/**",
     "csvbox-io/**", // Vendored third-party reference clone — not app code
     "automation-stack/**", // Vendored AI-automation reference repos (git submodules) — not app code
   ],

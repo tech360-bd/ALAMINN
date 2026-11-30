@@ -128,12 +128,52 @@ async function sessionFromToken(token: string | undefined): Promise<Session | nu
   try {
     const record = await db.adminSession.findUnique({
       where: { id: payload.sessionId },
-      include: { user: { select: { id: true, email: true, name: true, role: true, status: true } } },
+      include: {
+        user: {
+          select: {
+            id: true,
+            email: true,
+            name: true,
+            role: true,
+            status: true,
+            sessionVersion: true,
+            passwordChangedAt: true,
+          },
+        },
+      },
     });
-    if (!record || record.userId !== payload.userId || record.expiresAt.getTime() <= Date.now() || record.user.status !== "active") return null;
+    if (
+      !record ||
+      record.userId !== payload.userId ||
+      record.expiresAt.getTime() <= Date.now() ||
+      record.user.status !== "active"
+    ) {
+      return null;
+    }
+    // Reject JWTs issued for a superseded sessionVersion or prior to passwordChangedAt.
+    if (
+      typeof payload.sessionVersion === "number" &&
+      typeof record.user.sessionVersion === "number" &&
+      payload.sessionVersion !== record.user.sessionVersion
+    ) {
+      return null;
+    }
+    if (
+      record.user.passwordChangedAt instanceof Date &&
+      typeof payload.issuedAt === "number" &&
+      payload.issuedAt * 1000 < record.user.passwordChangedAt.getTime() - 1000
+    ) {
+      return null;
+    }
     const role = normalizeRole(record.user.role);
     if (!role) return null;
-    return { userId: record.user.id, role, email: record.user.email, name: record.user.name, expiresAt: payload.expiresAt };
+    return {
+      userId: record.user.id,
+      role,
+      email: record.user.email,
+      name: record.user.name,
+      expiresAt: payload.expiresAt,
+    };
   } catch {
     // An unavailable session store must never authorize a request.
     return null;

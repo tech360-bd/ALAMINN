@@ -46,7 +46,7 @@ describe("AuditLogger input safety", () => {
       expect(Object.getPrototypeOf(body)).toBeNull();
       expect(Object.hasOwn(body, "__proto__")).toBe(true);
       expect((body["__proto__"] as Record<string, unknown>).polluted).toBe(true);
-      expect((body.constructor as Record<string, unknown>).password).toBe("[REDACTED]");
+      expect((body.constructor as unknown as Record<string, unknown>).password).toBe("[REDACTED]");
       expect((body.nested as Record<string, unknown>).authorization).toBe("[REDACTED]");
       expect(({} as { polluted?: boolean }).polluted).toBeUndefined();
 
@@ -92,9 +92,8 @@ describe("Task 11 — AI API Gateway & AuthMiddleware Runtime Verification", () 
     const registry = new ModelRegistry({
       localModels: [],
       externalModels: [],
-      defaultProvider: "local",
       fallbackEnabled: true,
-    });
+    } as unknown as ConstructorParameters<typeof ModelRegistry>[0]);
     const authStub = {} as Auth;
     const auditLogger = new AuditLogger();
     return new ApiGateway(engine, registry, authStub, auditLogger);

@@ -111,9 +111,9 @@ describe("fireAutomationEvent (stub db)", () => {
 
   it("rejects invalid action params honestly (status error, logged)", async () => {
     const dbSeam = stubDb();
-    (dbSeam.automationRule.findMany as unknown as () => Promise<unknown[]> = async () => [
+    (dbSeam.automationRule as { findMany: () => Promise<unknown[]> }).findMany = async () => [
       { id: "rbad", name: "Bad", trigger: "contact.created", conditions: "[]", actions: JSON.stringify([{ type: "set_status", params: { status: "banana" } }]) },
-    ]);
+    ];
     const results = await fireAutomationEvent({ trigger: "contact.created", contactId: "c1", fields: {} }, dbSeam);
     expect(results[0].status).toBe("error");
     expect(results[0].outcomes[0].detail).toMatch(/Invalid status/i);

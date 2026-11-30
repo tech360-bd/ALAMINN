@@ -9,6 +9,7 @@ import { createHmac, randomInt, randomUUID } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { cookies } from "next/headers";
 import { db } from "@/lib/db";
+import { AUTH_COOKIE, verifyToken } from "./jwt";
 import { SESSION_COOKIE, SESSION_TTL_SECONDS, signToken } from "./token";
 import { resolveStaffSecret } from "./secret";
 import { authenticateStaffToken, staffTokenHash } from "./staff-token-session";
@@ -64,11 +65,99 @@ export async function clearSessionCookie(): Promise<void> {
   jar.set(SESSION_COOKIE, "", { httpOnly: true, path: "/", maxAge: 0 });
 }
 
-/** Full verification: HMAC + DB row + active account. Returns null when unauthenticated. */
+function mapUserRoleToStaffRole(role: string): StaffRole | null {
+  switch (role) {
+    case "SUPER_ADMIN":
+    case "OWNER":
+      return "ADMIN";
+    case "CONTENT_MANAGER":
+    case "PROJECT_MANAGER":
+    case "PARTNERSHIP_MANAGER":
+      return "EDITOR";
+    case "CRM_MANAGER":
+    case "EXECUTIVE_ASSISTANT":
+    case "MARKETING_MANAGER":
+    case "AI_REVIEWER":
+      return "AGENT";
+    case "SECURITY_AUDITOR":
+    case "VIEWER":
+      return "VIEWER";
+    default:
+      return null;
+  }
+}
+
+/**
+ * Full verification: checks legacy `StaffSession` cookie first for backward
+ * compatibility, then falls back to the canonical `auth_token` Command Center
+ * JWT + `AdminSession` record so there is a single unified authentication
+ * source of truth across admin, UCI, and UMC routes.
+ */
 export async function getSessionUser(): Promise<SessionUser | null> {
   const jar = await cookies();
-  const token = jar.get(SESSION_COOKIE)?.value;
-  return authenticateStaffToken(db, token);
+  const staffCookie = jar.get(SESSION_COOKIE)?.value;
+  if (staffCookie) {
+    const staffUser = await authenticateStaffToken(db, staffCookie);
+    if (staffUser) return staffUser;
+  }
+
+  const adminToken = jar.get(AUTH_COOKIE)?.value;
+  if (!adminToken) return null;
+  const payload = await verifyToken(adminToken);
+  if (!payload) return null;
+
+  try {
+    const record = await db.adminSession.findUnique({
+      where: { id: payload.sessionId },
+      include: {
+        user: {
+          select: {
+            id: true,
+            email: true,
+            name: true,
+            role: true,
+            status: true,
+            sessionVersion: true,
+            passwordChangedAt: true,
+          },
+        },
+      },
+    });
+    if (
+      !record ||
+      record.userId !== payload.userId ||
+      record.expiresAt.getTime() <= Date.now() ||
+      record.user.status !== "active"
+    ) {
+      return null;
+    }
+    if (
+      typeof payload.sessionVersion === "number" &&
+      typeof record.user.sessionVersion === "number" &&
+      payload.sessionVersion !== record.user.sessionVersion
+    ) {
+      return null;
+    }
+    if (
+      record.user.passwordChangedAt instanceof Date &&
+      typeof payload.issuedAt === "number" &&
+      payload.issuedAt * 1000 < record.user.passwordChangedAt.getTime() - 1000
+    ) {
+      return null;
+    }
+    const mappedRole = mapUserRoleToStaffRole(record.user.role);
+    if (!mappedRole) return null;
+
+    return {
+      sessionId: record.id,
+      accountId: record.user.id,
+      email: record.user.email,
+      name: record.user.name,
+      role: mappedRole,
+    };
+  } catch {
+    return null;
+  }
 }
 
 export async function destroySession(): Promise<void> {

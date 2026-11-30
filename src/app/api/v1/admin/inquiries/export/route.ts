@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
 import { writeAudit } from "@/lib/admin-api-server";
-import { toCsv, yyyymmdd, type CsvColumn } from "@/lib/csv";
+import { streamCursorCsvResponse, yyyymmdd, type CsvColumn } from "@/lib/csv";
 
 export const dynamic = "force-dynamic";
 
@@ -26,51 +26,55 @@ const COLUMNS: CsvColumn<InquiryRow>[] = [
   { header: "createdAt", get: (r) => r.createdAt.toISOString() },
 ];
 
-/** GET /api/v1/admin/inquiries/export — CSV download of all inquiries. */
 export async function GET(req: NextRequest) {
   const guard = await requirePermission(req, "inquiries.export");
   if (guard.denied) return guard.response;
 
+  const requestedLimit = Number(req.nextUrl.searchParams.get("limit") || "25000");
+  const maxRows = Number.isFinite(requestedLimit) ? Math.min(Math.max(requestedLimit, 1), 50_000) : 25_000;
+  const filename = `inquiries-${yyyymmdd()}.csv`;
+
   try {
-    const rows = await db.inquiry.findMany({
-      orderBy: { createdAt: "desc" },
-      select: {
-        id: true,
-        reference: true,
-        type: true,
-        status: true,
-        createdAt: true,
-        contact: { select: { fullName: true, email: true } },
-      },
-    });
-    const mapped: InquiryRow[] = rows.map((r) => ({
-      id: r.id,
-      reference: r.reference,
-      type: r.type,
-      status: r.status,
-      contactName: r.contact?.fullName ?? "",
-      contactEmail: r.contact?.email ?? "",
-      createdAt: r.createdAt,
-    }));
-    const csv = toCsv(mapped, COLUMNS);
-    const filename = `inquiries-${yyyymmdd()}.csv`;
-    await writeAudit(guard.session, "inquiries.exported", "Inquiry", undefined, {
-      count: mapped.length,
+    return await streamCursorCsvResponse({
       filename,
-    });
-    return new NextResponse(csv, {
-      status: 200,
-      headers: {
-        "content-type": "text/csv; charset=utf-8",
-        "content-disposition": `attachment; filename="${filename}"`,
-        "cache-control": "no-store",
+      columns: COLUMNS,
+      maxRows,
+      fetchBatch: ({ take, cursor }) =>
+        db.inquiry.findMany({
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          take,
+          ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+          select: {
+            id: true,
+            reference: true,
+            type: true,
+            status: true,
+            createdAt: true,
+            contact: { select: { fullName: true, email: true } },
+          },
+        }),
+      mapRow: (r) => ({
+        id: r.id,
+        reference: r.reference,
+        type: r.type,
+        status: r.status,
+        contactName: r.contact?.fullName ?? "",
+        contactEmail: r.contact?.email ?? "",
+        createdAt: r.createdAt,
+      }),
+      onComplete: async ({ exportedRows, truncated }) => {
+        await writeAudit(guard.session, "inquiries.exported", "Inquiry", undefined, {
+          count: exportedRows,
+          truncated,
+          filename,
+        });
       },
     });
   } catch (e) {
     console.error("[inquiries/export] error", e);
     return NextResponse.json(
       { success: false, message: "Export failed.", data: null, meta: {}, errors: [(e as Error).message] },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

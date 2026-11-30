@@ -13,7 +13,10 @@ type Params = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug } = await params;
-  const a = await db.article.findUnique({ where: { slug }, select: { title: true, summary: true } });
+  const a = await db.article.findFirst({
+    where: { slug, status: "published" },
+    select: { title: true, summary: true },
+  });
   if (!a) return { title: "Article not found" };
   return { title: a.title, description: a.summary };
 }

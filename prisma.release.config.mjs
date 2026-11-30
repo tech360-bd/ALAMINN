@@ -1,8 +1,48 @@
-// Migration-only config for the packaged release; runtime env is wired by the
-// host service, not copied into the build artifact.
-const url = process.env.DATABASE_URL ?? '';
+// Migration-only config for packaged releases and production containers (`NODE_ENV=production`).
+// Supports both SQLite (`file:/abs/path.db`) and MySQL/MariaDB (`mysql://user:pass@host:3306/db`)
+// while enforcing `DATABASE_PROVIDER` alignment and fail-closed validation.
+import fs from 'node:fs';
+import path from 'node:path';
+import dotenv from 'dotenv';
+
+function loadFallbackEnvFile() {
+  if (process.env.DATABASE_URL?.trim()) return;
+  for (const candidate of ['.env.config', '.env']) {
+    const full = path.resolve(process.cwd(), candidate);
+    if (!fs.existsSync(full)) continue;
+    const parsed = dotenv.parse(fs.readFileSync(full, 'utf8'));
+    for (const [k, v] of Object.entries(parsed)) {
+      if (process.env[k] === undefined) process.env[k] = v;
+    }
+    break;
+  }
+}
+
+loadFallbackEnvFile();
+
+const url = (process.env.DATABASE_URL ?? '').trim();
+const declaredProvider = (process.env.DATABASE_PROVIDER ?? '').trim().toLowerCase();
+if (declaredProvider && declaredProvider !== 'sqlite' && declaredProvider !== 'mysql') {
+  throw new Error('Unsupported DATABASE_PROVIDER; expected "sqlite" or "mysql"');
+}
+
 const mysql = url.startsWith('mysql://');
-if (!mysql && !url.startsWith('file:/')) throw new Error('Release requires an explicit absolute SQLite or MySQL DATABASE_URL');
+const sqlite = url.startsWith('file:/') && !/[\u0000\r\n?#]/.test(url.slice(5));
+if (!mysql && !sqlite) {
+  throw new Error('Release requires an explicit absolute SQLite (file:/...) or MySQL (mysql://...) DATABASE_URL');
+}
+if (declaredProvider === 'mysql' && !mysql) {
+  throw new Error('DATABASE_URL does not match DATABASE_PROVIDER=mysql');
+}
+if (declaredProvider === 'sqlite' && !sqlite) {
+  throw new Error('DATABASE_URL does not match DATABASE_PROVIDER=sqlite');
+}
+if (mysql) {
+  const parsed = new URL(url);
+  if (!parsed.username || parsed.pathname.length < 2 || parsed.search || parsed.hash) {
+    throw new Error('MariaDB connection requires an explicit user and database without URL query/hash options');
+  }
+}
 
 const releaseConfig = {
   schema: mysql ? './prisma/schema.mysql.prisma' : './prisma/schema.prisma',

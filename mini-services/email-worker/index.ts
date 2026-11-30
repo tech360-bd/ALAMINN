@@ -1,82 +1,45 @@
 /**
  * Alaminn.info — email-worker (port 3002)
  *
- * An in-memory retry queue for failed email sends. Other services (or the
- * main Next.js app) POST failed send descriptors to /queue; the worker then
- * attempts retries with exponential backoff (2s, 4s, 8s, 16s, 32s, capped at
- * 60s) up to a max number of attempts.
+ * Internal email delivery worker backed by the canonical durable
+ * `OutboundEmailJob` Prisma state machine (`src/lib/email/queue.ts`).
  *
- * Endpoints:
- *   POST /queue                — enqueue a failed send
- *                                { messageId, recipient, subject, body, reason? }
- *   GET  /queue                — list pending retries (and recently processed)
- *   POST /retry/:messageId     — manually trigger a retry attempt now
- *   DELETE /queue/:messageId   — drop a queued item (give up)
- *   POST /send                 — synchronous one-shot send (no queue)
- *                                { to, subject, html?, text? }
- *   GET  /health               — { status, pending, processed, failed, uptime }
- *
- * Email transport (lazy, cached on first use):
- *   1. If SMTP_HOST is set      → nodemailer SMTP transport
- *      (SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_SECURE=ssl|starttls, EMAIL_FROM)
- *   2. Else if RESEND_API_KEY    → Resend HTTPS API (https://api.resend.com/emails)
- *   3. Else                     → simulation (logs a clear warning on boot +
- *      every send; returns synthetic success so the queue can drain). This
- *      is a development fallback — production MUST set SMTP_* or RESEND_API_KEY.
- *
- * Auto-restarts on file change via `bun --hot`.
+ * Security:
+ *   - Binds to 127.0.0.1 by default (via `bun-shim`).
+ *   - Rejects browser-originated requests and emits no CORS headers.
+ *   - Requires `INTERNAL_SERVICE_SECRET` on `/queue`, `/send`, `/retry/*`,
+ *     and `DELETE /queue/*` (closing the open SMTP/Resend relay).
  */
 
-import nodemailer from "nodemailer";
+import { db } from "../../src/lib/db";
+import { sendEmail as sendViaTransport } from "../../src/lib/email/transport";
+import {
+  dropOutboundEmailJob,
+  enqueueOutboundEmail,
+  processOutboundEmailJobs,
+  retryOutboundEmailJob,
+} from "../../src/lib/email/queue";
+import {
+  Bun_,
+  internalJsonResponse,
+  isBrowserOriginatedRequest,
+  requireInternalServiceAuth,
+  verifyInternalServiceRequest,
+  type ServerLike,
+} from "../_shared/bun-shim";
 
-const PORT = 3002;
 const SERVICE_NAME = "email-worker";
-
-const MAX_ATTEMPTS = 6;
-const BASE_BACKOFF_MS = 2000; // 2s
-const MAX_BACKOFF_MS = 60_000; // 60s cap
-const TICK_INTERVAL_MS = 2000; // poll queue every 2s
-const RETENTION_PROCESSED = 200; // keep last 200 processed/failed for inspection
-
-type ItemStatus = "pending" | "processing" | "delivered" | "failed" | "dropped";
-
-interface QueueItem {
-  messageId: string;
-  recipient: string;
-  subject: string;
-  body: string;
-  reason: string | null;
-  meta: Record<string, unknown> | null;
-  enqueuedAt: string; // ISO
-  nextAttemptAt: number; // epoch ms
-  attempts: number;
-  status: ItemStatus;
-  lastError: string | null;
-  lastAttemptAt: number | null;
-  history: Array<{ at: string; attempt: number; result: "success" | "failure"; error?: string }>;
-}
+const DEFAULT_PORT = Number.parseInt(process.env.EMAIL_WORKER_PORT || "3002", 10) || 3002;
+const TICK_INTERVAL_MS = Number.parseInt(process.env.EMAIL_WORKER_TICK_MS || "5000", 10) || 5000;
 
 const startedAt = Date.now();
-const queue = new Map<string, QueueItem>();
-const processed: QueueItem[] = []; // recently terminal items (delivered/failed/dropped)
 
-// ─── Helpers ──────────────────────────────────────────────────────
 function uptimeSeconds(): number {
   return Math.round((Date.now() - startedAt) / 1000);
 }
 
 function json(body: unknown, status = 200, extraHeaders: Record<string, string> = {}): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      "Content-Type": "application/json; charset=utf-8",
-      "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type, X-Request-Id",
-      "X-Service": SERVICE_NAME,
-      ...extraHeaders,
-    },
-  });
+  return internalJsonResponse(SERVICE_NAME, body, status, extraHeaders);
 }
 
 function structuredLog(level: "info" | "warn" | "error", event: string, fields: Record<string, unknown> = {}): void {
@@ -102,513 +65,484 @@ async function readJsonBody(req: Request): Promise<unknown | null> {
   }
 }
 
-function backoffMs(attempt: number): number {
-  // attempt is 1-based for the NEXT attempt
-  const raw = BASE_BACKOFF_MS * Math.pow(2, attempt - 1);
-  return Math.min(raw, MAX_BACKOFF_MS);
-}
-
-function moveToProcessed(item: QueueItem): void {
-  queue.delete(item.messageId);
-  processed.push(item);
-  while (processed.length > RETENTION_PROCESSED) processed.shift();
-}
-
-function publicItem(item: QueueItem) {
+function formatJob(job: {
+  id: string;
+  idempotencyKey: string;
+  recipient: string;
+  subject: string;
+  reason: string | null;
+  status: string;
+  attempts: number;
+  maxAttempts: number;
+  createdAt: Date;
+  nextAttemptAt: Date;
+  lastAttemptAt: Date | null;
+  sentAt: Date | null;
+  provider: string | null;
+  providerId: string | null;
+  error: string | null;
+}) {
   return {
-    messageId: item.messageId,
-    recipient: item.recipient,
-    subject: item.subject,
-    reason: item.reason,
-    status: item.status,
-    attempts: item.attempts,
-    enqueuedAt: item.enqueuedAt,
-    nextAttemptAt: item.nextAttemptAt ? new Date(item.nextAttemptAt).toISOString() : null,
-    lastAttemptAt: item.lastAttemptAt ? new Date(item.lastAttemptAt).toISOString() : null,
-    lastError: item.lastError,
-    history: item.history,
+    id: job.id,
+    messageId: job.idempotencyKey,
+    recipient: job.recipient,
+    subject: job.subject,
+    reason: job.reason,
+    status: job.status,
+    attempts: job.attempts,
+    maxAttempts: job.maxAttempts,
+    enqueuedAt: job.createdAt.toISOString(),
+    nextAttemptAt: job.nextAttemptAt.toISOString(),
+    lastAttemptAt: job.lastAttemptAt ? job.lastAttemptAt.toISOString() : null,
+    sentAt: job.sentAt ? job.sentAt.toISOString() : null,
+    provider: job.provider,
+    providerId: job.providerId,
+    error: job.error,
   };
 }
 
-// ─── Transport (lazy, cached) ────────────────────────────────────
-// Three modes, in priority order:
-//   1. SMTP (nodemailer) — when SMTP_HOST is set
-//   2. Resend HTTP API   — when RESEND_API_KEY is set
-//   3. Simulation        — fallback (warns on every send; does NOT crash)
-// The transport is created on first send and cached for the process lifetime.
-// Reconfiguration requires a restart.
-type TransportMode = "smtp" | "resend" | "simulation";
+export const MAX_RAW_EMAIL_INPUT_LENGTH = 320;
+export const MAX_EMAIL_ADDRESS_LENGTH = 254;
+export const MAX_SUBJECT_LENGTH = 500;
+export const MAX_BODY_TEXT_LENGTH = 262_144;
+export const MAX_IDEMPOTENCY_KEY_LENGTH = 191;
+export const MAX_REASON_LENGTH = 1_000;
 
-interface Transport {
-  mode: TransportMode;
-  from: string;
-  // SMTP-only fields
-  transporter?: nodemailer.Transporter;
-  // Resend-only fields
-  apiKey?: string;
-}
-
-let cachedTransport: Transport | null = null;
-let transportWarnedOnce = false;
-
-function getTransport(): Transport {
-  if (cachedTransport) return cachedTransport;
-
-  const from = process.env.EMAIL_FROM || "no-reply@alaminn.info";
-  const smtpHost = process.env.SMTP_HOST;
-  const resendKey = process.env.RESEND_API_KEY;
-
-  if (smtpHost) {
-    const port = parseInt(process.env.SMTP_PORT || "587", 10);
-    // SMTP_SECURE accepts "ssl" (true, port 465) or "starttls" (false, port 587).
-    // Default to starttls (false) because 587 is the more common modern default.
-    const secure = process.env.SMTP_SECURE === "ssl";
-    const user = process.env.SMTP_USER;
-    // Accept both SMTP_PASS (main app convention) and SMTP_PASSWORD (legacy)
-    const pass = process.env.SMTP_PASS || process.env.SMTP_PASSWORD;
-    const transporter = nodemailer.createTransport({
-      host: smtpHost,
-      port,
-      secure,
-      ...(user ? { auth: { user, pass: pass || "" } } : {}),
-    });
-    cachedTransport = { mode: "smtp", from, transporter };
-    structuredLog("info", "transport.initialized", {
-      mode: "smtp",
-      host: smtpHost,
-      port,
-      secure,
-      auth: !!user,
-      from,
-    });
-    return cachedTransport;
-  }
-
-  if (resendKey) {
-    cachedTransport = { mode: "resend", from, apiKey: resendKey };
-    structuredLog("info", "transport.initialized", { mode: "resend", from });
-    return cachedTransport;
-  }
-
-  cachedTransport = { mode: "simulation", from };
-  structuredLog("warn", "transport.initialized", {
-    mode: "simulation",
-    reason:
-      "Neither SMTP_HOST nor RESEND_API_KEY is set; emails will be SIMULATED (not actually sent). " +
-      "Set SMTP_HOST (+ SMTP_PORT/SMTP_USER/SMTP_PASS/SMTP_SECURE/EMAIL_FROM) or RESEND_API_KEY in the environment to enable real delivery.",
-    from,
-  });
-  return cachedTransport;
-}
-
-interface SendArgs {
-  to: string;
-  subject: string;
-  html?: string;
-  text?: string;
-}
-
-type SendResult =
-  | { ok: true; mode: TransportMode; messageId: string | null }
-  | { ok: false; mode: TransportMode; error: string };
-
-async function sendEmail(args: SendArgs): Promise<SendResult> {
-  const t = getTransport();
-
-  if (t.mode === "simulation") {
-    // Simulate network latency so the queue processor behaves realistically.
-    await new Promise((r) => setTimeout(r, 50));
-    if (!transportWarnedOnce) {
-      transportWarnedOnce = true;
-      // Already logged on transport init; this is just a per-process reminder.
-    }
-    structuredLog("warn", "send.simulated", {
-      to: args.to.slice(0, 64),
-      subject: args.subject.slice(0, 80),
-      reason: "No SMTP_HOST or RESEND_API_KEY configured — simulated success only.",
-    });
-    return {
-      ok: true,
-      mode: "simulation",
-      messageId: `sim_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`,
-    };
-  }
-
-  if (t.mode === "smtp" && t.transporter) {
-    try {
-      const info = await t.transporter.sendMail({
-        from: t.from,
-        to: args.to,
-        subject: args.subject,
-        ...(args.html ? { html: args.html } : {}),
-        ...(args.text ? { text: args.text } : {}),
-      });
-      return { ok: true, mode: "smtp", messageId: info.messageId };
-    } catch (err) {
-      return {
-        ok: false,
-        mode: "smtp",
-        error: err instanceof Error ? err.message : String(err),
-      };
-    }
-  }
-
-  if (t.mode === "resend" && t.apiKey) {
-    try {
-      const res = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${t.apiKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          from: t.from,
-          to: [args.to],
-          subject: args.subject,
-          ...(args.html ? { html: args.html } : {}),
-          ...(args.text ? { text: args.text } : {}),
-        }),
-      });
-      if (!res.ok) {
-        const errText = await res.text().catch(() => "");
-        return {
-          ok: false,
-          mode: "resend",
-          error: `Resend API ${res.status}: ${errText.slice(0, 200)}`,
-        };
-      }
-      const data = (await res.json().catch(() => ({}))) as { id?: string };
-      return { ok: true, mode: "resend", messageId: data.id ?? null };
-    } catch (err) {
-      return {
-        ok: false,
-        mode: "resend",
-        error: err instanceof Error ? err.message : String(err),
-      };
-    }
-  }
-
-  // Defensive — should be unreachable
-  return { ok: false, mode: t.mode, error: "Transport not configured" };
-}
-
-// ─── Queue processor ──────────────────────────────────────────────
 /**
- * Attempts a real send via the configured transport (SMTP / Resend) or falls
- * back to simulation when neither is configured. Returns { ok, error? }.
- * If meta.forceFail is true, always fails — useful for testing backoff/retry.
- * If meta.flaky is true, fails ~50% on the first attempt (testing backoff).
+ * Bounded, regex-free RFC 5321/5322 email validator.
+ * Enforces hard input length limits BEFORE trimming or scanning so pathological
+ * inputs (e.g. `'!@!.' + '!.' * 100_000` or multi-megabyte strings) terminate
+ * in O(1) without catastrophic regex backtracking.
  */
-async function attemptSend(item: QueueItem): Promise<{ ok: true } | { ok: false; error: string }> {
-  // Test-only override: always fail when explicitly requested.
-  if (item.meta && item.meta.forceFail === true) {
-    return { ok: false, error: "synthetic_failure_forced" };
+export function validateBoundedEmailAddress(
+  raw: unknown,
+): { valid: true; email: string } | { valid: false; reason: string } {
+  if (typeof raw !== "string") {
+    return { valid: false, reason: "non_string" };
   }
-  // Test-only flaky mode: fail ~50% on the first attempt.
-  if (item.meta && item.meta.flaky === true && item.attempts === 0 && Math.random() < 0.5) {
-    return { ok: false, error: "transient_smtp_timeout" };
+  if (raw.length === 0 || raw.length > MAX_RAW_EMAIL_INPUT_LENGTH) {
+    return { valid: false, reason: "exceeds_max_length" };
   }
-  // Real send via the configured transport.
-  const result = await sendEmail({
-    to: item.recipient,
-    subject: item.subject,
-    text: item.body, // existing queue items store the body as plain text
-  });
-  if (result.ok) return { ok: true };
-  return { ok: false, error: result.error };
+  const email = raw.trim();
+  if (email.length < 3 || email.length > MAX_EMAIL_ADDRESS_LENGTH) {
+    return { valid: false, reason: "invalid_length" };
+  }
+
+  let atIdx = -1;
+  for (let i = 0; i < email.length; i++) {
+    const code = email.charCodeAt(i);
+    // Reject ASCII control chars, whitespace, DEL, non-ASCII, and header/delimiter chars
+    if (
+      code <= 32 ||
+      code >= 127 ||
+      code === 34 || // "
+      code === 44 || // ,
+      code === 59 || // ;
+      code === 60 || // <
+      code === 62 || // >
+      code === 92 // \
+    ) {
+      return { valid: false, reason: "disallowed_character" };
+    }
+    if (code === 64) {
+      if (atIdx !== -1) {
+        return { valid: false, reason: "multiple_at_symbols" };
+      }
+      atIdx = i;
+    }
+  }
+
+  // RFC 5321 local-part: 1..64 octets, no leading/trailing/consecutive dots
+  if (atIdx <= 0 || atIdx > 64) {
+    return { valid: false, reason: "invalid_local_part_length" };
+  }
+  if (email.charCodeAt(0) === 46 || email.charCodeAt(atIdx - 1) === 46) {
+    return { valid: false, reason: "local_part_boundary_dot" };
+  }
+  for (let i = 1; i < atIdx; i++) {
+    if (email.charCodeAt(i) === 46 && email.charCodeAt(i - 1) === 46) {
+      return { valid: false, reason: "local_part_consecutive_dots" };
+    }
+  }
+
+  // Domain part: 3..253 chars, >= 2 labels, each label 1..63 [A-Za-z0-9-] without boundary '-'
+  const domain = email.slice(atIdx + 1);
+  if (domain.length < 3 || domain.length > 253) {
+    return { valid: false, reason: "invalid_domain_length" };
+  }
+
+  const labels = domain.split(".");
+  if (labels.length < 2) {
+    return { valid: false, reason: "missing_domain_tld" };
+  }
+
+  for (let l = 0; l < labels.length; l++) {
+    const label = labels[l];
+    if (label.length === 0 || label.length > 63) {
+      return { valid: false, reason: "invalid_domain_label_length" };
+    }
+    if (label.charCodeAt(0) === 45 || label.charCodeAt(label.length - 1) === 45) {
+      return { valid: false, reason: "domain_label_boundary_hyphen" };
+    }
+    for (let i = 0; i < label.length; i++) {
+      const code = label.charCodeAt(i);
+      const isDigit = code >= 48 && code <= 57;
+      const isUpper = code >= 65 && code <= 90;
+      const isLower = code >= 97 && code <= 122;
+      const isHyphen = code === 45;
+      if (!isDigit && !isUpper && !isLower && !isHyphen) {
+        return { valid: false, reason: "invalid_domain_character" };
+      }
+    }
+  }
+
+  const tld = labels[labels.length - 1];
+  if (tld.length < 2) {
+    return { valid: false, reason: "invalid_tld_length" };
+  }
+  let tldHasAlpha = false;
+  for (let i = 0; i < tld.length; i++) {
+    const code = tld.charCodeAt(i);
+    if ((code >= 65 && code <= 90) || (code >= 97 && code <= 122)) {
+      tldHasAlpha = true;
+      break;
+    }
+  }
+  if (!tldHasAlpha) {
+    return { valid: false, reason: "numeric_only_tld" };
+  }
+
+  return { valid: true, email };
 }
 
-function processQueue(): void {
-  const now = Date.now();
-  for (const item of Array.from(queue.values())) {
-    if (item.status !== "pending") continue;
-    if (item.nextAttemptAt > now) continue;
+export function validateHeaderSafeSubject(
+  raw: unknown,
+): { valid: true; subject: string } | { valid: false; reason: string } {
+  if (typeof raw !== "string") {
+    return { valid: false, reason: "non_string" };
+  }
+  if (raw.length === 0 || raw.length > MAX_SUBJECT_LENGTH + 32) {
+    return { valid: false, reason: "exceeds_max_length" };
+  }
+  for (let i = 0; i < raw.length; i++) {
+    const code = raw.charCodeAt(i);
+    if (code === 0 || code === 10 || code === 13) {
+      return { valid: false, reason: "header_injection_char" };
+    }
+  }
+  const subject = raw.trim();
+  if (subject.length === 0 || subject.length > MAX_SUBJECT_LENGTH) {
+    return { valid: false, reason: "invalid_length" };
+  }
+  return { valid: true, subject };
+}
 
-    item.status = "processing";
-    item.attempts += 1;
-    item.lastAttemptAt = now;
+function escapeHtmlLinear(input: string): string {
+  let out = "";
+  for (let i = 0; i < input.length; i++) {
+    const ch = input.charCodeAt(i);
+    if (ch === 38) out += "&amp;";
+    else if (ch === 60) out += "&lt;";
+    else if (ch === 62) out += "&gt;";
+    else out += input[i];
+  }
+  return out;
+}
 
-    attemptSend(item)
-      .then((res) => {
-        const attemptedAt = new Date().toISOString();
-        if (res.ok) {
-          item.status = "delivered";
-          item.history.push({ at: attemptedAt, attempt: item.attempts, result: "success" });
-          structuredLog("info", "retry.delivered", {
-            messageId: item.messageId,
-            attempts: item.attempts,
-          });
-          moveToProcessed(item);
-        } else {
-          item.lastError = res.error;
-          item.history.push({ at: attemptedAt, attempt: item.attempts, result: "failure", error: res.error });
-          if (item.attempts >= MAX_ATTEMPTS) {
-            item.status = "failed";
-            structuredLog("error", "retry.exhausted", {
-              messageId: item.messageId,
-              attempts: item.attempts,
-              lastError: res.error,
-            });
-            moveToProcessed(item);
-          } else {
-            item.status = "pending";
-            item.nextAttemptAt = Date.now() + backoffMs(item.attempts);
-            structuredLog("warn", "retry.scheduled", {
-              messageId: item.messageId,
-              attempt: item.attempts,
-              nextAttemptInMs: backoffMs(item.attempts),
-              error: res.error,
-            });
-          }
-        }
-      })
-      .catch((err: unknown) => {
-        // Should not happen — attemptSend catches its own errors — but guard anyway
-        item.status = "pending";
-        item.lastError = err instanceof Error ? err.message : String(err);
-        item.nextAttemptAt = Date.now() + backoffMs(item.attempts);
-        structuredLog("error", "retry.processor_exception", {
-          messageId: item.messageId,
-          error: item.lastError,
-        });
-      });
+function extractSinglePathSegment(pathname: string, prefix: string): string | null {
+  if (pathname.length <= prefix.length || pathname.length > 512) return null;
+  if (!pathname.startsWith(prefix)) return null;
+  const rawSeg = pathname.slice(prefix.length);
+  if (rawSeg.length === 0 || rawSeg.length > MAX_IDEMPOTENCY_KEY_LENGTH || rawSeg.includes("/")) {
+    return null;
+  }
+  try {
+    const decoded = decodeURIComponent(rawSeg);
+    if (!decoded || decoded.length > MAX_IDEMPOTENCY_KEY_LENGTH || decoded.includes("/")) {
+      return null;
+    }
+    for (let i = 0; i < decoded.length; i++) {
+      const code = decoded.charCodeAt(i);
+      if (code <= 31 || code === 127) return null;
+    }
+    return decoded;
+  } catch {
+    return null;
   }
 }
 
-// Kick off the background tick. setInterval is fine for an in-memory worker.
-setInterval(processQueue, TICK_INTERVAL_MS);
-
-// ─── Handlers ─────────────────────────────────────────────────────
 async function handleEnqueue(req: Request): Promise<Response> {
   const body = (await readJsonBody(req)) as Record<string, unknown> | null;
-  if (!body || typeof body !== "object") {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
     return json({ success: false, error: "Invalid JSON body" }, 400);
   }
-  const messageId =
-    typeof body.messageId === "string" && body.messageId.length > 0 ? body.messageId : `msg_${Date.now().toString(36)}`;
-  const recipient = typeof body.recipient === "string" ? body.recipient : "";
-  const subject = typeof body.subject === "string" ? body.subject : "";
-  const bodyText = typeof body.body === "string" ? body.body : "";
+
+  const rawKey =
+    typeof body.messageId === "string"
+      ? body.messageId
+      : typeof body.idempotencyKey === "string"
+        ? body.idempotencyKey
+        : undefined;
+  if (rawKey !== undefined && rawKey.length > MAX_IDEMPOTENCY_KEY_LENGTH + 16) {
+    return json({ success: false, error: "'idempotencyKey' exceeds maximum length" }, 422);
+  }
+  const idempotencyKey = rawKey?.trim() ? rawKey.trim() : undefined;
+  if (idempotencyKey && idempotencyKey.length > MAX_IDEMPOTENCY_KEY_LENGTH) {
+    return json({ success: false, error: "'idempotencyKey' exceeds maximum length" }, 422);
+  }
+
+  // Finding 1.2: Independent bounded validation on /queue recipient
+  const recipientCheck = validateBoundedEmailAddress(body.recipient);
+  if (!recipientCheck.valid) {
+    return json({ success: false, error: "A valid 'recipient' email is required" }, 422);
+  }
+  const subjectCheck = validateHeaderSafeSubject(body.subject);
+  if (!subjectCheck.valid) {
+    return json({ success: false, error: "'subject' is required and must be <= 500 single-line chars" }, 422);
+  }
+
+  const html = typeof body.html === "string" ? body.html : null;
+  const text =
+    typeof body.text === "string"
+      ? body.text
+      : typeof body.body === "string"
+        ? body.body
+        : null;
+  if (
+    (html !== null && html.length > MAX_BODY_TEXT_LENGTH) ||
+    (text !== null && text.length > MAX_BODY_TEXT_LENGTH)
+  ) {
+    return json({ success: false, error: "Email body exceeds maximum permitted length" }, 422);
+  }
+
   const reason = typeof body.reason === "string" ? body.reason : null;
-  const meta = body.meta && typeof body.meta === "object" && !Array.isArray(body.meta)
-    ? (body.meta as Record<string, unknown>)
-    : null;
-
-  if (!recipient) {
-    return json({ success: false, error: "'recipient' is required" }, 422);
+  if (reason !== null && reason.length > MAX_REASON_LENGTH) {
+    return json({ success: false, error: "'reason' exceeds maximum permitted length" }, 422);
   }
+  const meta =
+    body.meta && typeof body.meta === "object" && !Array.isArray(body.meta)
+      ? (body.meta as Record<string, unknown>)
+      : null;
 
-  if (queue.has(messageId)) {
-    // Idempotent re-enqueue — return existing
-    const existing = queue.get(messageId)!;
-    return json({ success: true, data: publicItem(existing), reused: true }, 200);
-  }
-
-  const item: QueueItem = {
-    messageId,
-    recipient,
-    subject,
-    body: bodyText,
+  const { job, reused } = await enqueueOutboundEmail({
+    idempotencyKey,
+    recipient: recipientCheck.email,
+    subject: subjectCheck.subject,
+    html: html ?? `<p>${escapeHtmlLinear(text ?? "")}</p>`,
+    text: text ?? "",
     reason,
     meta,
-    enqueuedAt: new Date().toISOString(),
-    nextAttemptAt: Date.now(), // eligible immediately
-    attempts: 0,
-    status: "pending",
-    lastError: null,
-    lastAttemptAt: null,
-    history: [],
-  };
-  queue.set(messageId, item);
-  structuredLog("info", "queue.enqueued", { messageId, recipient: recipient.slice(0, 64), subject: subject.slice(0, 80), reason });
-  return json({ success: true, data: publicItem(item) }, 202);
+    triggeredBy: "email-worker.api",
+  });
+
+  return json({ success: true, data: formatJob(job), reused }, reused ? 200 : 202);
 }
 
-function handleListQueue(): Response {
-  const pending = Array.from(queue.values()).filter((i) => i.status === "pending").map(publicItem);
-  const processing = Array.from(queue.values()).filter((i) => i.status === "processing").map(publicItem);
-  const recent = processed.slice(-50).map(publicItem);
+async function handleListQueue(): Promise<Response> {
+  const [pending, sending, recent] = await Promise.all([
+    db.outboundEmailJob.findMany({
+      where: { status: "pending" },
+      orderBy: { nextAttemptAt: "asc" },
+      take: 100,
+    }),
+    db.outboundEmailJob.findMany({
+      where: { status: "sending" },
+      orderBy: { updatedAt: "desc" },
+      take: 50,
+    }),
+    db.outboundEmailJob.findMany({
+      where: { status: { in: ["sent", "dead_letter", "dropped"] } },
+      orderBy: { updatedAt: "desc" },
+      take: 50,
+    }),
+  ]);
+
   return json({
     success: true,
     data: {
       pendingCount: pending.length,
-      processingCount: processing.length,
-      pending,
-      processing,
-      recent,
+      sendingCount: sending.length,
+      pending: pending.map(formatJob),
+      sending: sending.map(formatJob),
+      recent: recent.map(formatJob),
     },
   });
 }
 
-function handleManualRetry(messageId: string): Response {
-  const item = queue.get(messageId);
-  if (!item) {
+async function handleManualRetry(messageId: string): Promise<Response> {
+  const job = await retryOutboundEmailJob(messageId);
+  if (!job) {
     return json({ success: false, error: "Not found", messageId }, 404);
   }
-  // Force eligibility now
-  item.status = "pending";
-  item.nextAttemptAt = Date.now();
-  structuredLog("info", "retry.manual_trigger", { messageId, attempts: item.attempts });
-  return json({ success: true, data: publicItem(item), message: "Retry scheduled immediately" });
+  return json({ success: true, data: formatJob(job), message: "Retry scheduled immediately" });
 }
 
-function handleDrop(messageId: string): Response {
-  const item = queue.get(messageId);
-  if (!item) {
+async function handleDrop(messageId: string): Promise<Response> {
+  const job = await dropOutboundEmailJob(messageId);
+  if (!job) {
     return json({ success: false, error: "Not found", messageId }, 404);
   }
-  item.status = "dropped";
-  item.history.push({ at: new Date().toISOString(), attempt: item.attempts, result: "failure", error: "dropped_by_operator" });
-  moveToProcessed(item);
-  structuredLog("warn", "queue.dropped", { messageId });
-  return json({ success: true, message: "Item dropped", messageId });
+  return json({ success: true, message: "Item dropped", messageId: job.idempotencyKey });
 }
 
-function handleHealth(): Response {
-  let pending = 0;
-  let processing = 0;
-  for (const i of queue.values()) {
-    if (i.status === "pending") pending += 1;
-    else if (i.status === "processing") processing += 1;
+async function handleSend(req: Request): Promise<Response> {
+  const body = (await readJsonBody(req)) as Record<string, unknown> | null;
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return json({ success: false, error: "Invalid JSON body" }, 400);
   }
-  const processedDelivered = processed.filter((i) => i.status === "delivered").length;
-  const processedFailed = processed.filter((i) => i.status === "failed" || i.status === "dropped").length;
+
+  // Finding 1.3: Independent bounded validation on /send `to` and `subject` BEFORE trimming
+  const toCheck = validateBoundedEmailAddress(body.to);
+  if (!toCheck.valid) {
+    return json({ success: false, error: "A valid 'to' address is required" }, 422);
+  }
+  const subjectCheck = validateHeaderSafeSubject(body.subject);
+  if (!subjectCheck.valid) {
+    return json({ success: false, error: "'subject' is required and must be <= 500 single-line chars" }, 422);
+  }
+
+  const html = typeof body.html === "string" ? body.html : undefined;
+  const text = typeof body.text === "string" ? body.text : undefined;
+  if (!html && !text) {
+    return json({ success: false, error: "Either 'html' or 'text' is required" }, 422);
+  }
+  if (
+    (html !== undefined && html.length > MAX_BODY_TEXT_LENGTH) ||
+    (text !== undefined && text.length > MAX_BODY_TEXT_LENGTH)
+  ) {
+    return json({ success: false, error: "Email body exceeds maximum permitted length" }, 422);
+  }
+
+  const result = await sendViaTransport({
+    to: toCheck.email,
+    subject: subjectCheck.subject,
+    html: html ?? (text || ""),
+    text: text ?? "",
+  });
+  if (result.success) {
+    return json({
+      success: true,
+      data: {
+        to: toCheck.email,
+        subject: subjectCheck.subject,
+        provider: result.provider,
+        messageId: result.messageId ?? null,
+        simulated: result.provider === "console",
+      },
+    });
+  }
+  return json({ success: false, error: result.error ?? "Delivery failed", provider: result.provider }, 502);
+}
+
+async function handleHealth(req: Request): Promise<Response> {
+  const isAuthed = verifyInternalServiceRequest(req).ok;
+  if (!isAuthed) {
+    return json({
+      status: "ok",
+      service: SERVICE_NAME,
+      uptime: uptimeSeconds(),
+      timestamp: new Date().toISOString(),
+    });
+  }
+
+  const [pending, sending, sent, deadLetter] = await Promise.all([
+    db.outboundEmailJob.count({ where: { status: "pending" } }),
+    db.outboundEmailJob.count({ where: { status: "sending" } }),
+    db.outboundEmailJob.count({ where: { status: "sent" } }),
+    db.outboundEmailJob.count({ where: { status: "dead_letter" } }),
+  ]);
+
   return json({
     status: "ok",
     service: SERVICE_NAME,
     uptime: uptimeSeconds(),
     pending,
-    processing,
-    processed: processedDelivered,
-    failed: processedFailed,
-    transport: getTransport().mode,
-    config: {
-      maxAttempts: MAX_ATTEMPTS,
-      baseBackoffMs: BASE_BACKOFF_MS,
-      maxBackoffMs: MAX_BACKOFF_MS,
-      tickIntervalMs: TICK_INTERVAL_MS,
-    },
+    sending,
+    sent,
+    deadLetter,
     timestamp: new Date().toISOString(),
   });
 }
 
-// ─── Synchronous send handler ────────────────────────────────────
-// POST /send { to, subject, html?, text? }
-// Sends immediately via the configured transport (no queue, no retry).
-// Returns 200 on success, 502 on transport failure, 422 on validation error.
-async function handleSend(req: Request): Promise<Response> {
-  const body = (await readJsonBody(req)) as Record<string, unknown> | null;
-  if (!body || typeof body !== "object") {
-    return json({ success: false, error: "Invalid JSON body" }, 400);
-  }
-  const to = typeof body.to === "string" ? body.to : "";
-  const subject = typeof body.subject === "string" ? body.subject : "";
-  const html = typeof body.html === "string" ? body.html : undefined;
-  const text = typeof body.text === "string" ? body.text : undefined;
-
-  if (!to) {
-    return json({ success: false, error: "'to' is required" }, 422);
-  }
-  if (!subject) {
-    return json({ success: false, error: "'subject' is required" }, 422);
-  }
-  if (!html && !text) {
-    return json({ success: false, error: "Either 'html' or 'text' is required" }, 422);
-  }
-
-  const result = await sendEmail({ to, subject, html, text });
-  if (result.ok) {
-    return json(
-      {
-        success: true,
-        data: {
-          to,
-          subject,
-          mode: result.mode,
-          messageId: result.messageId,
-          simulated: result.mode === "simulation",
-        },
-      },
-      200,
-    );
-  }
-  return json(
-    {
-      success: false,
-      error: result.error,
-      mode: result.mode,
-    },
-    502,
-  );
-}
-
-// ─── Router ───────────────────────────────────────────────────────
-async function router(req: Request): Promise<Response> {
+export async function router(req: Request): Promise<Response> {
   const url = new URL(req.url);
   const { pathname } = url;
   const method = req.method.toUpperCase();
 
-  if (method === "OPTIONS") {
-    return new Response(null, {
-      status: 204,
-      headers: {
-        "Access-Control-Allow-Origin": "*",
-        "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
-        "Access-Control-Allow-Headers": "Content-Type, X-Request-Id",
-      },
-    });
+  if (isBrowserOriginatedRequest(req) || method === "OPTIONS") {
+    return json(
+      { success: false, error: "Browser-originated requests to internal services are forbidden." },
+      403,
+    );
   }
 
-  if (pathname === "/health" && method === "GET") return handleHealth();
+  if (pathname === "/health" && method === "GET") return handleHealth(req);
+
+  const authErr = requireInternalServiceAuth(req, SERVICE_NAME);
+  if (authErr) return authErr;
+
   if (pathname === "/queue" && method === "GET") return handleListQueue();
   if (pathname === "/queue" && method === "POST") return handleEnqueue(req);
   if (pathname === "/send" && method === "POST") return handleSend(req);
 
-  // /retry/:messageId
-  const retryMatch = pathname.match(/^\/retry\/([^/]+)$/);
-  if (retryMatch && method === "POST") return handleManualRetry(decodeURIComponent(retryMatch[1]));
+  if (method === "POST" && pathname.startsWith("/retry/")) {
+    const retryId = extractSinglePathSegment(pathname, "/retry/");
+    if (!retryId) return json({ success: false, error: "Invalid message identifier" }, 400);
+    return handleManualRetry(retryId);
+  }
 
-  // /queue/:messageId (DELETE)
-  const dropMatch = pathname.match(/^\/queue\/([^/]+)$/);
-  if (dropMatch && method === "DELETE") return handleDrop(decodeURIComponent(dropMatch[1]));
+  if (method === "DELETE" && pathname.startsWith("/queue/")) {
+    const dropId = extractSinglePathSegment(pathname, "/queue/");
+    if (!dropId) return json({ success: false, error: "Invalid message identifier" }, 400);
+    return handleDrop(dropId);
+  }
 
   return json({ success: false, error: "Not found", path: pathname, method }, 404);
 }
 
-// ─── Boot ─────────────────────────────────────────────────────────
-import { Bun_ } from "../_shared/bun-shim";
-
-const server = await Bun_.serve({
-  port: PORT,
-  fetch(req) {
-    return router(req).catch((err: unknown) => {
-      const errorId = `err_${Date.now().toString(36)}`;
-      structuredLog("error", "request.unhandled", {
-        errorId,
-        message: err instanceof Error ? err.message : String(err),
-        stack: err instanceof Error ? err.stack : undefined,
+export async function startEmailWorker(
+  port = DEFAULT_PORT,
+  hostname?: string,
+): Promise<ServerLike> {
+  const server = await Bun_.serve({
+    port,
+    hostname,
+    fetch(req) {
+      return router(req).catch((err: unknown) => {
+        const errorId = `err_${Date.now().toString(36)}`;
+        structuredLog("error", "request.unhandled", {
+          errorId,
+          message: err instanceof Error ? err.message : String(err),
+        });
+        return json({ success: false, error: "Internal server error", errorId }, 500);
       });
-      return json({ success: false, error: "Internal server error", errorId }, 500);
+    },
+  });
+  structuredLog("info", "service.started", {
+    hostname: server.hostname,
+    port: server.port,
+    pid: process.pid,
+  });
+  return server;
+}
+
+if (process.env.MINI_SERVICE_NO_LISTEN !== "1" && !process.env.VITEST) {
+  const server = await startEmailWorker();
+  const timer = setInterval(() => {
+    void processOutboundEmailJobs({ workerId: `${SERVICE_NAME}:${process.pid}` }).catch((err) => {
+      structuredLog("error", "queue.tick_failed", {
+        message: err instanceof Error ? err.message : String(err),
+      });
     });
-  },
-});
+  }, TICK_INTERVAL_MS);
+  console.log(`[${SERVICE_NAME}] listening on ${server.hostname}:${server.port}`);
 
-structuredLog("info", "service.started", {
-  port: server.port,
-  pid: process.pid,
-  maxAttempts: MAX_ATTEMPTS,
-  baseBackoffMs: BASE_BACKOFF_MS,
-  transport: getTransport().mode,
-});
-console.log(`[${SERVICE_NAME}] listening on :${server.port}`);
-
-process.on("SIGTERM", () => {
-  structuredLog("info", "service.stopping", { signal: "SIGTERM" });
-  server.stop(true);
-  process.exit(0);
-});
-process.on("SIGINT", () => {
-  structuredLog("info", "service.stopping", { signal: "SIGINT" });
-  server.stop(true);
-  process.exit(0);
-});
+  const shutdown = (signal: string) => {
+    clearInterval(timer);
+    structuredLog("info", "service.stopping", { signal });
+    server.stop(true);
+    process.exit(0);
+  };
+  process.on("SIGTERM", () => shutdown("SIGTERM"));
+  process.on("SIGINT", () => shutdown("SIGINT"));
+}

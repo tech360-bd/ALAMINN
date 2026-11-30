@@ -1213,23 +1213,33 @@ export async function executeAgentTool(
         const workflow = String(rawArgs.workflow || "operations-audit");
         const objective = String(rawArgs.objective || "Dashboard AI Task");
         const prompt = String(rawArgs.prompt || objective);
-        const task = await db.aiTask.create({
-          data: {
-            requesterId: ctx.session.userId,
-            workflow,
-            objective,
-            prompt,
-            sensitivity: "internal",
-            approvalRequired: true,
-            status: "queued",
-          },
+        const { enqueueAgentWorkflowJob } = await import("@/lib/agent/workflow-queue");
+        const { task, job } = await db.$transaction(async (tx) => {
+          const createdTask = await tx.aiTask.create({
+            data: {
+              requesterId: ctx.session.userId,
+              workflow,
+              objective,
+              prompt,
+              sensitivity: "internal",
+              approvalRequired: true,
+              status: "queued",
+            },
+          });
+          const queuedJob = await enqueueAgentWorkflowJob(tx, {
+            taskId: createdTask.id,
+            requestedProvider: "auto",
+            requestedTier: "flagship",
+          });
+          return { task: createdTask, job: queuedJob };
         });
         await writeAudit(ctx.session, "ai_task.create", "AiTask", task.id, {
           workflow,
+          jobId: job.id,
           viaDashboardAgent: ctx.agent.id,
         });
         return {
-          output: { taskId: task.id, workflow, status: task.status, approvalRequired: true },
+          output: { taskId: task.id, jobId: job.id, workflow, status: task.status, approvalRequired: true },
           trace: {
             tool: toolName,
             args: { workflow, objective },

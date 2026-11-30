@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
+import { hasPermission } from "@/lib/rbac";
 
 export const dynamic = "force-dynamic";
 
@@ -11,19 +12,28 @@ function ok(data: unknown, message = "OK", meta: Record<string, unknown> = {}) {
 /**
  * GET /api/v1/admin/dashboard
  *
- * Returns the full Command Center dataset (inquiries, opportunities,
- * AI tasks, meetings, contacts count, newsletter count, pending approvals,
- * recent audit logs, KPI summary, privacy-friendly analytics summary).
- *
- * Requires an authenticated session with `dashboard.view` permission.
- * Returns 401 if unauthenticated, 403 if the role lacks the permission.
+ * Returns the Command Center dataset gated per domain permission so roles
+ * with `dashboard.view` (e.g., `VIEWER`) never receive unredacted CRM,
+ * meeting, AI task, or audit-log records outside their granted permissions.
  */
 export async function GET(req: NextRequest) {
   const guard = await requirePermission(req, "dashboard.view");
   if (guard.denied) return guard.response;
 
+  const role = guard.session.role;
+  const canViewInquiries = hasPermission(role, "inquiries.view");
+  const canViewOpportunities = hasPermission(role, "opportunities.view");
+  const canViewMeetings = hasPermission(role, "meetings.view");
+  const canViewContacts = hasPermission(role, "contacts.view");
+  const canViewNewsletter = hasPermission(role, "newsletter.view");
+  const canViewAiTasks = hasPermission(role, "ai_tasks.view");
+  const canViewAiApprovals = hasPermission(role, "ai_approvals.view");
+  const canViewArticles = hasPermission(role, "articles.view");
+  const canViewAuditLogs = hasPermission(role, "audit_logs.view");
+
   const [
     inquiries,
+    inquiriesCount,
     opportunities,
     aiTasks,
     meetings,
@@ -36,44 +46,63 @@ export async function GET(req: NextRequest) {
     recentAuditLogs,
     analyticsSummary,
   ] = await Promise.all([
-    db.inquiry.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 25,
-      include: { contact: { select: { fullName: true, organization: true } } },
-    }),
-    db.opportunity.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 30,
-      include: { contact: { select: { fullName: true } } },
-    }),
-    db.aiTask.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 20,
-      include: { requester: { select: { name: true } } },
-    }),
-    db.meetingRequest.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 20,
-    }),
-    db.contact.count(),
-    db.newsletterSubscriber.count(),
-    db.aiTask.count({ where: { status: "awaiting-approval" } }),
-    db.article.count({ where: { status: "published" } }),
-    db.task.count({
-      where: {
-        status: { in: ["open", "in-progress"] },
-        dueDate: { lte: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) },
-      },
-    }),
-    db.opportunity.aggregate({
-      _sum: { value: true },
-      where: { stage: { notIn: ["won", "lost", "archived"] } },
-    }),
-    db.auditLog.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 15,
-      include: { actor: { select: { name: true, email: true } } },
-    }),
+    canViewInquiries
+      ? db.inquiry.findMany({
+          orderBy: { createdAt: "desc" },
+          take: 25,
+          include: { contact: { select: { fullName: true, organization: true } } },
+        })
+      : Promise.resolve([]),
+    canViewInquiries ? db.inquiry.count() : Promise.resolve(0),
+    canViewOpportunities
+      ? db.opportunity.findMany({
+          orderBy: { createdAt: "desc" },
+          take: 30,
+          include: { contact: { select: { fullName: true } } },
+        })
+      : Promise.resolve([]),
+    canViewAiTasks
+      ? db.aiTask.findMany({
+          orderBy: { createdAt: "desc" },
+          take: 20,
+          include: { requester: { select: { name: true } } },
+        })
+      : Promise.resolve([]),
+    canViewMeetings
+      ? db.meetingRequest.findMany({
+          orderBy: { createdAt: "desc" },
+          take: 20,
+        })
+      : Promise.resolve([]),
+    canViewContacts ? db.contact.count() : Promise.resolve(0),
+    canViewNewsletter ? db.newsletterSubscriber.count() : Promise.resolve(0),
+    canViewAiApprovals
+      ? db.aiTask.count({
+          where: { status: { in: ["awaiting_approval", "awaiting-approval"] } },
+        })
+      : Promise.resolve(0),
+    canViewArticles ? db.article.count({ where: { status: "published" } }) : Promise.resolve(0),
+    canViewAiTasks
+      ? db.task.count({
+          where: {
+            status: { in: ["open", "in-progress"] },
+            dueDate: { lte: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) },
+          },
+        })
+      : Promise.resolve(0),
+    canViewOpportunities
+      ? db.opportunity.aggregate({
+          _sum: { value: true },
+          where: { stage: { notIn: ["won", "lost", "archived"] } },
+        })
+      : Promise.resolve({ _sum: { value: 0 } }),
+    canViewAuditLogs
+      ? db.auditLog.findMany({
+          orderBy: { createdAt: "desc" },
+          take: 15,
+          include: { actor: { select: { name: true, email: true } } },
+        })
+      : Promise.resolve([]),
     computeAnalyticsSummary(),
   ]);
 
@@ -130,13 +159,23 @@ export async function GET(req: NextRequest) {
         meta: a.meta,
       })),
       kpis: {
-        inquiries: inquiries.length,
+        inquiries: inquiriesCount,
         opportunitiesValue: openOpportunitiesValue._sum.value || 0,
         tasksDue: tasksDueCount,
         articlesPublished: articlesPublishedCount,
         contacts: contactsCount,
         pendingApprovals: pendingApprovalsCount,
         newsletterSubscribers: newslettersCount,
+      },
+      redactedSections: {
+        inquiries: !canViewInquiries,
+        opportunities: !canViewOpportunities,
+        meetings: !canViewMeetings,
+        contacts: !canViewContacts,
+        newsletter: !canViewNewsletter,
+        aiTasks: !canViewAiTasks,
+        aiApprovals: !canViewAiApprovals,
+        auditLogs: !canViewAuditLogs,
       },
       session: {
         userId: guard.session.userId,
@@ -147,13 +186,10 @@ export async function GET(req: NextRequest) {
       },
       analytics: analyticsSummary,
     },
-    "Dashboard data loaded."
+    "Dashboard data loaded.",
   );
 }
 
-/**
- * Compute a 7-day privacy-friendly analytics summary.
- */
 async function computeAnalyticsSummary() {
   const windowStartsAt = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
 

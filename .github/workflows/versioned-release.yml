@@ -21,7 +21,9 @@ name: Versioned Release & Rollback
 # ─────────────────────────────────────────────────────────────────────
 
 on:
-  push:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
     branches: ["main"]
   workflow_dispatch:
     inputs:
@@ -39,18 +41,20 @@ concurrency:
 
 jobs:
   tag:
-    name: Tag commit (deterministic release id)
-    if: github.event_name == 'push'
+    name: Tag commit after green CI (deterministic release id)
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       tag: ${{ steps.make_tag.outputs.tag }}
       sha: ${{ steps.make_tag.outputs.sha }}
     steps:
-      - name: Checkout
+      - name: Checkout verified commit with tags
         uses: actions/checkout@v6
         with:
+          ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 1
+          fetch-tags: true
 
       - name: Configure git identity
         run: |
@@ -60,7 +64,7 @@ jobs:
       - name: Build deterministic release tag
         id: make_tag
         env:
-          GH_SHA: ${{ github.sha }}
+          GH_SHA: ${{ github.event.workflow_run.head_sha }}
           GH_RUN: ${{ github.run_id }}
         run: |
           set -euo pipefail
@@ -283,7 +287,7 @@ jobs:
           ssh -i ~/.ssh/deploy_key -p "$PORT" -o StrictHostKeyChecking=yes -o BatchMode=yes \
               "${DEPLOY_USER}@${DEPLOY_HOST}" bash -s <<EOF
             set -euo pipefail
-            APP_DIR="\$HOME/alaminn"
+            APP_DIR="/home/${DEPLOY_USER}/alaminn"
             echo "=== Current release ==="
             readlink -f "\$APP_DIR/current" 2>/dev/null || echo "(no current symlink)"
             echo

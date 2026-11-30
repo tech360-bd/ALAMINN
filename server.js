@@ -110,8 +110,13 @@ function validateRuntimeEnv() {
     warnings.push("CRON_SECRET is not set; scheduled cron endpoints will reject requests.");
   }
 
-  if (!process.env.DATABASE_URL) {
-    warnings.push("DATABASE_URL is not set; runtime will use its configured default/fail-fast behavior.");
+  if (!process.env.DATABASE_URL || !process.env.DATABASE_URL.trim()) {
+    errors.push("DATABASE_URL is required in production (absolute file:/... path or mysql://...).");
+  } else if (
+    process.env.DATABASE_URL.startsWith("file:") &&
+    !path.isAbsolute(process.env.DATABASE_URL.slice(5))
+  ) {
+    errors.push("DATABASE_URL with SQLite in production must use an absolute file:/... path.");
   }
 
   for (const w of warnings) console.warn(`[alaminn.info] CONFIG WARNING: ${w}`);

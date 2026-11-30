@@ -387,7 +387,7 @@ export default async function PhdResearchPage({ searchParams }: PageProps) {
   const tabItems = TAB_VALUES.map((t) => ({
     value: t,
     label: TAB_LABELS[t],
-    count: tabCounts[t] ?? 0,
+    count: (tabCounts as Record<string, number>)[t] ?? 0,
     content: t === activeTab ? (
       <ResearchGrid items={items} error={error} meta={meta} />
     ) : (

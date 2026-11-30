@@ -26,6 +26,8 @@ describe("Task 07 — Proxy Dual-Auth Gating, RBAC, Security Headers & Secret En
   const origJwtSecret = process.env.JWT_SECRET;
   const origAuthSecret = process.env.AUTH_SECRET;
   const origSessionSecret = process.env.SESSION_SECRET;
+  const origIntegrationKey = process.env.INTEGRATION_ENCRYPTION_KEY;
+  const origSocialKey = process.env.SOCIAL_ENCRYPTION_KEY;
   const origNodeEnv = process.env.NODE_ENV;
 
   afterEach(() => {
@@ -35,6 +37,10 @@ describe("Task 07 — Proxy Dual-Auth Gating, RBAC, Security Headers & Secret En
     else process.env.AUTH_SECRET = origAuthSecret;
     if (origSessionSecret === undefined) delete process.env.SESSION_SECRET;
     else process.env.SESSION_SECRET = origSessionSecret;
+    if (origIntegrationKey === undefined) delete process.env.INTEGRATION_ENCRYPTION_KEY;
+    else process.env.INTEGRATION_ENCRYPTION_KEY = origIntegrationKey;
+    if (origSocialKey === undefined) delete process.env.SOCIAL_ENCRYPTION_KEY;
+    else process.env.SOCIAL_ENCRYPTION_KEY = origSocialKey;
     (process.env as Record<string, string | undefined>).NODE_ENV = origNodeEnv;
   });
 
@@ -167,6 +173,8 @@ describe("Task 07 — Proxy Dual-Auth Gating, RBAC, Security Headers & Secret En
     delete process.env.JWT_SECRET;
     delete process.env.AUTH_SECRET;
     delete process.env.SESSION_SECRET;
+    delete process.env.INTEGRATION_ENCRYPTION_KEY;
+    delete process.env.SOCIAL_ENCRYPTION_KEY;
 
     expect(() => resolveAuthSecret()).toThrow(/at least 32 bytes/i);
     expect(resolveStaffSecret()).toBeNull();

@@ -8,7 +8,8 @@ import { toast } from "sonner";
 
 interface FieldDef { key: string; label: string; secret: boolean; required: boolean; placeholder: string | null }
 interface Connection { id: string; enabled: boolean; values: Record<string, string>; configured: boolean; lastTestAt: string | null; lastTestOk: boolean | null; lastTestMessage: string | null }
-interface Integration { id: string; name: string; url: string; category: string; mode: string; license: string; language: string; summary: string; integrationNote: string; docsUrl: string | null; fields: FieldDef[]; connection: Connection | null }
+interface GovernanceInfo { reviewId: string; approvalStatus: string; lifecycleState: string; isExistingLegacy: boolean }
+interface Integration { id: string; name: string; url: string; category: string; mode: string; license: string; language: string; summary: string; integrationNote: string; docsUrl: string | null; fields: FieldDef[]; connection: Connection | null; governance?: GovernanceInfo | null }
 interface Payload { categories: string[]; integrations: Integration[] }
 
 const MODE_META: Record<string, { label: string; tone: string; icon: typeof Plug }> = {
@@ -93,6 +94,7 @@ export default function IntegrationsKit() {
             <span className="rounded bg-muted px-1.5 py-0.5">{i.license}</span>
             <span className="rounded bg-muted px-1.5 py-0.5">{i.language}</span>
             {c?.enabled && c?.configured && <StatusBadge status="active" />}
+            {i.governance && <a href="/admin/service-reviews" className="rounded bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300 px-1.5 py-0.5 hover:underline">gov: {i.governance.approvalStatus}</a>}
           </div>
           <p className="text-[10px] text-muted-foreground mt-3 leading-relaxed border-t pt-3">{i.integrationNote}</p>
           {c?.lastTestMessage && <p className={`text-[10px] mt-2 ${c.lastTestOk ? "text-emerald-700 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}>{c.lastTestMessage}</p>}

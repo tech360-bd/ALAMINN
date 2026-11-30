@@ -52,7 +52,10 @@ jobs:
       - name: Generate per-run secrets
         run: |
           echo "AUTH_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          echo "SESSION_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
           echo "CRON_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          echo "INTEGRATION_ENCRYPTION_KEY=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          echo "INTERNAL_SERVICE_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
           echo "STAFF_BOOTSTRAP_PASSWORD=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
           echo "ALAMINN_TEST_INSTANCE=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
           echo "ALAMINN_ECOSYSTEM_API_KEY=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
@@ -290,9 +293,16 @@ jobs:
             exit "$status"
           }
           trap cleanup EXIT
-          docker run --rm -v alaminn-ci-db:/app/db -e DATABASE_URL=file:/app/db/ci.sqlite alaminn-ci-migrator
+          docker run --rm -v alaminn-ci-db:/app/db \
+            -e NODE_ENV=production -e DATABASE_PROVIDER=sqlite -e DATABASE_URL=file:/app/db/ci.sqlite \
+            alaminn-ci-migrator
           docker run --name alaminn-ci -d -v alaminn-ci-db:/app/db -p 127.0.0.1:3300:3000 \
-            -e DATABASE_URL=file:/app/db/ci.sqlite -e JWT_SECRET="$(openssl rand -hex 32)" \
+            -e DATABASE_PROVIDER=sqlite -e DATABASE_URL=file:/app/db/ci.sqlite \
+            -e JWT_SECRET="$(openssl rand -hex 32)" \
+            -e SESSION_SECRET="$(openssl rand -hex 32)" \
+            -e CRON_SECRET="$(openssl rand -hex 32)" \
+            -e INTEGRATION_ENCRYPTION_KEY="$(openssl rand -hex 32)" \
+            -e INTERNAL_SERVICE_SECRET="$(openssl rand -hex 32)" \
             -e EMAIL_FROM=ci@example.invalid alaminn-ci
           for attempt in $(seq 1 45); do
             if curl -fsS --max-time 3 http://127.0.0.1:3300/api/health/ready; then exit 0; fi

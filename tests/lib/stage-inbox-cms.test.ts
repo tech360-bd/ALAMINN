@@ -65,7 +65,7 @@ describe("Channel adapter failure handling", () => {
   });
 
   it("does not create fake calendar events", async () => {
-    await expect(getCalendarAdapter("google").createEvent()).rejects.toThrow(/not connected|authorised/i);
+    await expect((getCalendarAdapter("google").createEvent as () => Promise<unknown>)()).rejects.toThrow(/not connected|authorised/i);
   });
 });
 

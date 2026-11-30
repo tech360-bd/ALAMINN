@@ -74,10 +74,10 @@ describe("bounded request body readers", () => {
 
   it("throws a typed over-limit error from the Request.json drop-in", async () => {
     const request = requestWithStream(chunks(new TextEncoder().encode("12345678")));
-    await expect(readBoundedJsonOrThrow(request, 7)).rejects.toMatchObject<Partial<BoundedBodyReadError>>({
+    await expect(readBoundedJsonOrThrow(request, 7)).rejects.toMatchObject({
       status: 413,
       code: "payload_too_large",
-    });
+    } satisfies Partial<BoundedBodyReadError>);
   });
 
   it("bounds multipart bytes before parsing fields and files", async () => {

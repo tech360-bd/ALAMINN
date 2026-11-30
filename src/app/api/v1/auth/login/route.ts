@@ -155,7 +155,12 @@ export async function POST(req: NextRequest) {
       return true;
     });
     if (!issued) return fail("Invalid email or password.", ["credentials_invalid"], 401);
-    const token = await createToken(user.id, role, { email: user.email, name: user.name, sessionId });
+    const token = await createToken(user.id, role, {
+      email: user.email,
+      name: user.name,
+      sessionId,
+      sessionVersion: user.sessionVersion,
+    });
     await setSessionCookie(token);
 
     // Audit log (successful login)

@@ -5,6 +5,7 @@
  */
 import { db } from "@/lib/db";
 import { encryptStoredAiSecret, decryptStoredAiSecret, maskSecret } from "@/lib/ai/free-providers";
+import { assertSafeOutboundUrlSync } from "@/lib/security/ssrf";
 import { INTEGRATION_BY_ID, isConnectable, type IntegrationDefinition } from "./registry";
 
 const PREFIX = "integration:";
@@ -68,6 +69,8 @@ export async function saveConnection(id: string, input: { enabled?: boolean; val
   const def = INTEGRATION_BY_ID[id];
   if (!def || !isConnectable(def.mode) || !def.fields) throw new Error("This integration is not connectable.");
   const upserts: { key: string; value: string }[] = [];
+  const hasSecretFields = def.fields.some((f) => Boolean(f.secret));
+  const isSelfHosted = def.mode === "service";
   for (const f of def.fields) {
     const submitted = input.values?.[f.key];
     if (submitted === undefined) continue;
@@ -78,7 +81,13 @@ export async function saveConnection(id: string, input: { enabled?: boolean; val
       upserts.push({ key: settingKey(id, f.key), value: encryptStoredAiSecret(trimmed) });
     } else {
       if (trimmed.length > 2000) throw new Error(`Value for ${f.label} is too long.`);
-      if (trimmed && (f.key.toLowerCase().includes("url")) && !/^https?:\/\//i.test(trimmed)) throw new Error(`${f.label} must start with http:// or https://`);
+      if (trimmed && f.key.toLowerCase().includes("url")) {
+        const allowDevLoopback = isSelfHosted && !hasSecretFields;
+        assertSafeOutboundUrlSync(trimmed, {
+          requireHttps: hasSecretFields || !isSelfHosted,
+          allowLoopbackInDev: allowDevLoopback || isSelfHosted,
+        });
+      }
       upserts.push({ key: settingKey(id, f.key), value: trimmed });
     }
   }

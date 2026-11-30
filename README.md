@@ -9,10 +9,14 @@ ALAMINN is a Next.js application repository containing public executive, Higher 
 - `src/app/` — public pages, authenticated administration, and API route handlers.
 - `src/lib/ai/` — existing provider routing, chat, knowledge retrieval, and provider-specific services.
 - `src/lib/agent/` — a limited canonical Agent identity/capability runtime, owner-scoped explicit memories and private reference documents, fixed read-only Jara research tools, and reviewed workflow drafts. Supported workflows use a durable `AiTask`-linked queue with lease recovery; this is not the complete cross-channel Digital Twin, general task/approval governance, realtime, or full memory lifecycle.
-- `src/lib/auth/`, `src/lib/rbac.ts`, and `src/proxy.ts` — authentication, permissions, and request-boundary checks.
-- `src/lib/higher-study/`, `src/lib/english-learning/`, `src/lib/social/`, and UCI/UMC modules — product-specific services.
-- `prisma/` — SQLite and MySQL/MariaDB schemas with provider-specific migrations. Schema presence does not identify an active database or establish migration parity in a live environment.
-- `tests/` — unit, disposable API/security, integration, migration-replay, and schema-parity coverage.
+- `src/lib/auth/`, `src/lib/rbac.ts`, and `src/proxy.ts` — unified authentication (`StaffSession` + `AdminSession`), exhaustive `PERMISSION_REGISTRY`, `sessionVersion`/`passwordChangedAt` revocation, and request-boundary CSP/static guards.
+- `src/lib/service-reviews/` and `/admin/service-reviews` — **Service Review & Approval Center**: non-blocking inventory of existing integrations, mandatory approval gate for new external services, anti-self-approval, and explicit `OWNER` authorization gate for paid services, vendor signups/legal terms, or PII transfers.
+- `src/lib/email/queue.ts` (`OutboundEmailJob`) and `src/lib/agent/workflow-queue.ts` (`AgentWorkflowJob`) — single canonical lease-based durable queues for outbound email/campaigns and governed AI drafts.
+- `src/lib/security/ssrf.ts`, `src/lib/social/crypto.ts`, `src/lib/upload-validation.ts`, and `src/lib/csv.ts` — DNS-pinned SSRF + redirect rejection, dedicated `INTEGRATION_ENCRYPTION_KEY` versioned AES-256-GCM envelopes (`v2:`), persistent upload validation/storage outside `public/`, and formula-safe streaming CSV exports.
+- `mini-services/` — loopback-bound (`127.0.0.1`) internal workers (`audit-worker`, `notification-service`, `health-monitor`, `email-worker`, `ai-worker`, `messaging-channel`) authenticated via `INTERNAL_SERVICE_SECRET` and Prisma 7 driver adapters.
+- `src/lib/higher-study/`, `src/lib/english-learning/`, `src/lib/social/`, and UCI/UMC modules — centralized capability-aware admin CRUD factories and product-specific services.
+- `prisma/` — dual SQLite (`schema.prisma`) and MySQL/MariaDB (`schema.mysql.prisma`) schemas in full 166-model parity, with `prisma.release.config.mjs` supporting production container and packaged release migrations.
+- `tests/` — unit, component, integration, disposable API/security (dynamic port allocation), migration-replay, and schema-parity coverage.
 
 ## Safe local checks
 
@@ -20,6 +24,8 @@ Use the pinned npm lockfile. API/security integration tests must use the generat
 
 ```bash
 npm ci --no-audit --no-fund
+npm run env:check
+npm run db:schema:check
 npm run typecheck
 npm run lint
 npm run test:unit
@@ -38,6 +44,8 @@ npm run test:disposable
 
 ## Current status and documentation
 
+- [`docs/SERVICE_REVIEW_AND_GOVERNANCE.md`](docs/SERVICE_REVIEW_AND_GOVERNANCE.md) documents the Service Review & Approval Center, approval statuses, lifecycle states, and Owner gates.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) documents local setup, dual-schema parity rules, environment configuration, and quality gates.
 - [`docs/combined/IMPLEMENTATION-STATUS.md`](docs/combined/IMPLEMENTATION-STATUS.md) records current local evidence and limitations.
 - [`docs/combined/MASTER-REQUIREMENTS-REGISTER.md`](docs/combined/MASTER-REQUIREMENTS-REGISTER.md) is an incomplete requirements register, not a completion claim.
 - [`docs/combined/SECURITY-FINDINGS-REMEDIATION.md`](docs/combined/SECURITY-FINDINGS-REMEDIATION.md) records security evidence and unresolved deployment-boundary risks.

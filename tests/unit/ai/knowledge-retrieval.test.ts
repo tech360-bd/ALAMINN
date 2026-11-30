@@ -34,21 +34,22 @@ class StubInferenceEngine {
 }
 
 describe("KnowledgeRetrievalService — access control", () => {
+  const envMut = process.env as Record<string, string | undefined>;
   let service: KnowledgeRetrievalService;
   let originalNodeEnv: string | undefined;
 
   beforeEach(() => {
-    originalNodeEnv = process.env.NODE_ENV;
-    process.env.NODE_ENV = "development";
+    originalNodeEnv = envMut.NODE_ENV;
+    envMut.NODE_ENV = "development";
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     service = new KnowledgeRetrievalService(new StubInferenceEngine() as any);
   });
 
   afterEach(() => {
     if (originalNodeEnv !== undefined) {
-      process.env.NODE_ENV = originalNodeEnv;
+      envMut.NODE_ENV = originalNodeEnv;
     } else {
-      delete process.env.NODE_ENV;
+      delete envMut.NODE_ENV;
     }
   });
 
@@ -101,14 +102,14 @@ describe("KnowledgeRetrievalService — access control", () => {
 
   describe("ingestText — production fail-closed", () => {
     it("throws KnowledgeAuthError in production when auth is missing", async () => {
-      process.env.NODE_ENV = "production";
+      envMut.NODE_ENV = "production";
       await expect(
         service.ingestText("Doc", "test", "content".repeat(20), undefined, "en", undefined)
       ).rejects.toThrow(KnowledgeAuthError);
     });
 
     it("throws KnowledgeAuthError in production when userId is empty", async () => {
-      process.env.NODE_ENV = "production";
+      envMut.NODE_ENV = "production";
       const auth = { userId: "", role: "STAFF" };
       await expect(
         service.ingestText("Doc", "test", "content".repeat(20), undefined, "en", auth)
@@ -116,7 +117,7 @@ describe("KnowledgeRetrievalService — access control", () => {
     });
 
     it("error code is UNAUTHENTICATED", async () => {
-      process.env.NODE_ENV = "production";
+      envMut.NODE_ENV = "production";
       try {
         await service.ingestText("Doc", "test", "content".repeat(20), undefined, "en", undefined);
         expect.fail("should have thrown");
@@ -217,7 +218,7 @@ describe("KnowledgeRetrievalService — access control", () => {
 
   describe("searchForUser — production fail-closed", () => {
     it("throws KnowledgeAuthError in production when auth is missing", () => {
-      process.env.NODE_ENV = "production";
+      envMut.NODE_ENV = "production";
       expect(() =>
         service.searchForUser(undefined, "query", 5)
       ).toThrow(KnowledgeAuthError);

@@ -161,6 +161,7 @@ const NAV_GROUPS: {
       { href: "/admin/roles", label: "Roles & Perms", icon: UserCog },
       { href: "/admin/users", label: "Users", icon: Users },
       { href: "/admin/integrations", label: "Integration Hub", icon: Plug },
+      { href: "/admin/service-reviews", label: "Service Reviews", icon: ShieldCheck },
       { href: "/admin/settings", label: "Settings", icon: Settings },
     ],
   },

@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { createHash } from "crypto";
 import { requirePermission } from "@/lib/auth";
 import { clientIp } from "@/lib/auth/ratelimit";
+import { enqueueAgentWorkflowJob } from "@/lib/agent/workflow-queue";
 
 // ─── JSON envelope helpers ──────────────────────────────────────
 function ok(data: unknown, message = "OK", meta: Record<string, unknown> = {}) {
@@ -166,25 +167,37 @@ export async function POST(req: NextRequest) {
       : true;
     const project = body.project ? String(body.project) : null;
     const deadline = body.deadline ? new Date(String(body.deadline)) : null;
+    const executeNow = body.executeNow !== false && body.draftOnly !== true;
 
-    // Determine initial status
-    const status = approvalRequired ? "awaiting-approval" : "draft";
+    // Never jump directly to `awaiting-approval` before a draft is generated.
+    // Enqueue into the single canonical `AgentWorkflowJob` lease queue when `executeNow` is true.
+    const initialStatus = executeNow ? "queued" : "draft";
 
-    // Create the task — requester is the authenticated user
-    const task = await db.aiTask.create({
-      data: {
-        requesterId: requester.userId,
-        workflow,
-        objective,
-        prompt,
-        sensitivity,
-        outputFormat,
-        approvalRequired,
-        project,
-        deadline,
-        status,
-      },
-      include: { requester: { select: { name: true, email: true } } },
+    const { task, job } = await db.$transaction(async (tx) => {
+      const createdTask = await tx.aiTask.create({
+        data: {
+          requesterId: requester.userId,
+          workflow,
+          objective,
+          prompt,
+          sensitivity,
+          outputFormat,
+          approvalRequired,
+          project,
+          deadline,
+          status: initialStatus,
+        },
+        include: { requester: { select: { name: true, email: true } } },
+      });
+      const queuedJob = executeNow
+        ? await enqueueAgentWorkflowJob(tx, {
+            taskId: createdTask.id,
+            requestedProvider: body.preferredProvider ? String(body.preferredProvider) : "auto",
+            requestedModel: body.preferredModel ? String(body.preferredModel) : undefined,
+            requestedTier: body.tier ? String(body.tier) : "flagship",
+          })
+        : null;
+      return { task: createdTask, job: queuedJob };
     });
 
     // Audit log
@@ -194,7 +207,13 @@ export async function POST(req: NextRequest) {
         action: "ai-task.created",
         resource: "ai-task",
         resourceId: task.id,
-        meta: JSON.stringify({ workflow, sensitivity, status, requesterEmail: requester.email }),
+        meta: JSON.stringify({
+          workflow,
+          sensitivity,
+          status: task.status,
+          jobId: job?.id ?? null,
+          requesterEmail: requester.email,
+        }),
         ipHash: hash,
       },
     });
@@ -209,11 +228,12 @@ export async function POST(req: NextRequest) {
         approvalRequired: task.approvalRequired,
         project: task.project,
         status: task.status,
+        jobId: job?.id ?? null,
         createdAt: task.createdAt.toISOString(),
         requestedBy: requester.email,
       },
-      "AI task created.",
-      { requestId: task.id }
+      executeNow ? "AI task queued for durable background generation." : "AI task draft created.",
+      { requestId: task.id, jobId: job?.id ?? null }
     );
   } catch (e) {
     console.error("[ai/tasks] error", e);

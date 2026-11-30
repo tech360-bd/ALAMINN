@@ -14,7 +14,7 @@
  */
 
 import { db } from "@/lib/db";
-import { decryptToken, encryptToken } from "@/lib/social/crypto";
+import { decryptToken, encryptToken, isEncryptedTokenPayload } from "@/lib/social/crypto";
 
 export type FreeProviderId =
   | "unorouter"
@@ -593,7 +593,7 @@ export const DEFAULT_FALLBACK_ORDER: FreeProviderId[] = [
 export function encryptStoredAiSecret(plain: string): string {
   const trimmed = plain.trim();
   if (!trimmed) return "";
-  if (trimmed.startsWith("v1:")) return trimmed;
+  if (isEncryptedTokenPayload(trimmed)) return trimmed;
   return encryptToken(trimmed);
 }
 
@@ -602,7 +602,7 @@ export function decryptStoredAiSecret(stored: string | undefined | null): string
   if (!stored) return "";
   const trimmed = stored.trim();
   if (!trimmed) return "";
-  if (trimmed.startsWith("v1:")) {
+  if (isEncryptedTokenPayload(trimmed)) {
     return decryptToken(trimmed) || "";
   }
   return trimmed;

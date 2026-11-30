@@ -65,7 +65,36 @@ async function staffGate(req: NextRequest): Promise<NextResponse | null> {
   if (!roles) return null;
 
   const token = req.cookies.get(SESSION_COOKIE)?.value;
-  const payload = token ? await authenticateStaffToken(db, token).catch(() => null) : null;
+  let payload = token ? await authenticateStaffToken(db, token).catch(() => null) : null;
+  if (!payload) {
+    const adminSession = await getSessionFromRequest(req);
+    if (adminSession) {
+      const mapped =
+        adminSession.role === "SUPER_ADMIN" || adminSession.role === "OWNER"
+          ? "ADMIN"
+          : adminSession.role === "CONTENT_MANAGER" ||
+              adminSession.role === "PROJECT_MANAGER" ||
+              adminSession.role === "PARTNERSHIP_MANAGER"
+            ? "EDITOR"
+            : adminSession.role === "CRM_MANAGER" ||
+                adminSession.role === "EXECUTIVE_ASSISTANT" ||
+                adminSession.role === "MARKETING_MANAGER" ||
+                adminSession.role === "AI_REVIEWER"
+              ? "AGENT"
+              : adminSession.role === "SECURITY_AUDITOR" || adminSession.role === "VIEWER"
+                ? "VIEWER"
+                : null;
+      if (mapped) {
+        payload = {
+          sessionId: "admin-bridge",
+          accountId: adminSession.userId,
+          email: adminSession.email,
+          name: adminSession.name,
+          role: mapped,
+        };
+      }
+    }
+  }
   const isApi = pathname.startsWith("/api/");
 
   if (!payload) {
@@ -260,12 +289,10 @@ export async function proxy(req: NextRequest) {
 }
 
 export const config = {
-  // Match all routes EXCEPT static assets + Next.js internals. This
-  // ensures security headers (CSP, X-Frame-Options, HSTS, etc.) are
-  // applied to every page and API response, not just /api/* and /.
-  // Excluded: /_next/static, /_next/image, favicon, icon files,
-  // manifest, robots, sitemap, and well-known file extensions.
+  // Match all routes EXCEPT Next.js static chunks, image optimizer, and
+  // root/public static asset directories. Never exclude `/admin/*` or `/api/*`
+  // even when a URL path happens to end with a static-looking file extension.
   matcher: [
-    "/((?!_next/static|_next/image|favicon\\.ico|favicon\\.svg|icon|apple-icon|manifest\\.webmanifest|robots\\.txt|sitemap\\.xml|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|xml|css|js|woff|woff2|ttf|map)$).*)",
+    "/((?!_next/static|_next/image|favicon\\.ico$|favicon\\.svg$|icon$|apple-icon$|manifest\\.webmanifest$|robots\\.txt$|sitemap\\.xml$|(?:images|assets|fonts|icons|brand)/.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff|woff2|ttf|css|js|map)$).*)",
   ],
 };

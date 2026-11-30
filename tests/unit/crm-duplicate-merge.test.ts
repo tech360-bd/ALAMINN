@@ -30,7 +30,7 @@ describe("planFieldMerge", () => {
 
 function stubDb(): MergeDb & { moves: Array<[string, string]>; deleted: string[]; logs: Array<Record<string, unknown>> } {
   const state = { moves: [] as Array<[string, string]>, deleted: [] as string[], logs: [] as Array<Record<string, unknown>> };
-  const rows: Record<string, unknown> = { m1: { ...master }, d1: { ...duplicate } };
+  const rows: Record<string, Record<string, unknown>> = { m1: { ...master }, d1: { ...duplicate } };
   const updateMany = (label: string) => async (args: { where: { contactId: string }; data: { contactId: string } }) => {
     state.moves.push([label, args.where.contactId]);
     return { count: args.where.contactId === "d1" ? 1 : 0 };

@@ -45,7 +45,6 @@ export default defineConfig({
       // signal — the 40% threshold is a starting point on the lib layer.
       include: ["src/lib/**", "src/app/api/**"],
       exclude: [
-        "src/lib/email/queue.ts",
         "node_modules/**",
         "**/*.d.ts",
         "**/*.config.*",

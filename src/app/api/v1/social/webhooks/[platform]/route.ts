@@ -59,6 +59,44 @@ export async function POST(req: NextRequest, ctx: Context) {
       const result = await ingestSocialCommentEvent(event);
       results.push(result.outcome);
     }
+    // Canonical Messenger & Instagram `entry[].messaging[]` DM events
+    const metaDm = payload as {
+      entry?: Array<{
+        id?: string;
+        messaging?: Array<{
+          sender?: { id?: string; name?: string };
+          recipient?: { id?: string };
+          timestamp?: number | string;
+          message?: { mid?: string; text?: string; is_echo?: boolean };
+        }>;
+      }>;
+    };
+    for (const entry of metaDm.entry ?? []) {
+      for (const dm of entry.messaging ?? []) {
+        if (dm.message?.is_echo) continue;
+        const text = String(dm.message?.text || "").trim();
+        const participantId = String(dm.sender?.id || "").trim();
+        const accountExternalId = String(entry.id || dm.recipient?.id || "").trim();
+        if (!accountExternalId || !text || !participantId || participantId === accountExternalId) continue;
+        const providerEventId =
+          dm.message?.mid ||
+          createHash("sha256")
+            .update(`${accountExternalId}:${participantId}:${dm.timestamp ?? ""}:${text}`)
+            .digest("hex")
+            .slice(0, 32);
+        const result = await processSocialEvent({
+          platform,
+          providerEventId,
+          accountExternalId,
+          participantId,
+          participantName: typeof dm.sender?.name === "string" ? dm.sender.name : undefined,
+          text,
+          kind: "message",
+        });
+        results.push(result.outcome);
+      }
+    }
+
     // Preserve the existing generic social-message pipeline for non-comment
     // changes. Public comments are handled only by the comment-specific parser.
     const meta = payload as { entry?: Array<{ id?: string; changes?: Array<{ field?: string; value?: Record<string, unknown> }> }> };

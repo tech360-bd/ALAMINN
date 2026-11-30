@@ -1,88 +1,150 @@
 /**
- * Alaminn.info — Standalone Background AI Worker
+ * Alaminn.info — Standalone Background AI Worker (Port 3007)
  *
- * Polls `AiTask` rows in status="queued" and executes them via the Multi-Provider
- * AI Router (UnoRouter `claude-opus-4-6-thinking` preferred first, cascading across
- * Groq, Gemini, Cerebras, OpenRouter :free, GitHub Models, Pollinations, Ollama,
- * or deterministic grounded synthesis) before moving them to `awaiting-approval` or `delivered`.
- *
- * Run: `npx tsx mini-services/ai-worker/index.ts`
+ * Uses the canonical `AgentWorkflowJob` lease queue (`processAgentWorkflowQueue`)
+ * with atomic compare-and-set claims, heartbeats, `agentIdentityId` enforcement,
+ * pre-approval execution block, and lease-expiry recovery.
  */
 
+import "../../src/lib/load-env";
 import { db } from "../../src/lib/db";
-import { WORKFLOW_PROMPTS } from "../../src/lib/ai/workflow-executor";
-import { runFreeAiRouter } from "../../src/lib/ai/free-router";
+import {
+  enqueueAgentWorkflowJob,
+  processAgentWorkflowQueue,
+} from "../../src/lib/agent/workflow-queue";
+import Bun_, {
+  isBrowserOriginatedRequest,
+  verifyInternalServiceRequest,
+} from "../_shared/bun-shim";
 
-const POLL_MS = Number(process.env.AI_WORKER_POLL_MS || 5000);
+const PORT = parseInt(process.env.AI_WORKER_PORT || "3007", 10);
+const POLL_MS = Math.max(1000, Number(process.env.AI_WORKER_POLL_MS || 5000));
+const MAX_CONCURRENCY = 2;
 
-async function generateWithRouterStack(systemPrompt: string, userPrompt: string): Promise<string> {
-  const res = await runFreeAiRouter({
-    systemPrompt,
-    messages: [{ role: "user", content: userPrompt }],
-    tier: "flagship",
-    maxTokens: 2000,
-    bypassCache: true,
+let activeRuns = 0;
+let lastPollAt: string | null = null;
+let totalCompleted = 0;
+let totalFailed = 0;
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
   });
-  return res.content;
 }
 
-async function processNext(): Promise<boolean> {
-  const task = await db.aiTask.findFirst({
-    where: { status: "queued" },
+export async function backfillLegacyQueuedAiTasks(limit = 5): Promise<number> {
+  const orphans = await db.aiTask.findMany({
+    where: {
+      status: "queued",
+      agentIdentityId: null,
+      workflowJobs: { none: {} },
+    },
     orderBy: { createdAt: "asc" },
+    take: limit,
+    select: { id: true },
   });
-  if (!task) return false;
 
-  await db.aiTask.update({ where: { id: task.id }, data: { status: "processing" } });
-  console.log(`[ai-worker] Processing task ${task.id} (${task.workflow})`);
-
-  try {
-    const sys = WORKFLOW_PROMPTS[task.workflow] || "You are a concise executive assistant.";
-    const userPrompt = `Objective: ${task.objective}\n\nBrief:\n${task.prompt}`;
-    const output = await generateWithRouterStack(sys, userPrompt);
-    const nextStatus = task.approvalRequired ? "awaiting-approval" : "delivered";
-    await db.aiTask.update({
-      where: { id: task.id },
-      data: {
-        result: output,
-        status: nextStatus,
-        ...(nextStatus === "delivered" ? { completedAt: new Date() } : {}),
-      },
-    });
-    if (task.requesterId) {
-      await db.notification.create({
-        data: {
-          userId: task.requesterId,
-          type: "ai_task",
-          title:
-            nextStatus === "awaiting-approval"
-              ? `AI draft ready for approval: ${task.objective}`
-              : `AI task delivered: ${task.objective}`,
-          message:
-            nextStatus === "awaiting-approval"
-              ? `Workflow "${task.workflow}" generated a draft deliverable and is awaiting human review.`
-              : `Workflow "${task.workflow}" completed and is ready in AI Assistant.`,
-          link: nextStatus === "awaiting-approval" ? "/admin/approvals" : "/admin/ai-assistant",
+  let backfilled = 0;
+  for (const orphan of orphans) {
+    const created = await db.$transaction(async (tx) => {
+      const stillOrphan = await tx.aiTask.findFirst({
+        where: {
+          id: orphan.id,
+          status: "queued",
+          agentIdentityId: null,
+          workflowJobs: { none: {} },
         },
+        select: { id: true },
       });
-    }
-    console.log(`[ai-worker] Finished ${task.id} -> ${nextStatus}`);
-  } catch (err) {
-    console.error(`[ai-worker] Failed ${task.id}:`, err);
-    await db.aiTask.update({
-      where: { id: task.id },
-      data: { status: "failed", result: `Worker error: ${(err as Error).message}` },
+      if (!stillOrphan) return false;
+      await enqueueAgentWorkflowJob(tx, {
+        taskId: orphan.id,
+        requestedProvider: "auto",
+        requestedTier: "flagship",
+      });
+      return true;
     });
+    if (created) backfilled += 1;
   }
-  return true;
+  return backfilled;
+}
+
+export async function runAiWorkerCycle(limit = 5) {
+  const backfilled = await backfillLegacyQueuedAiTasks(limit);
+  const summary = await processAgentWorkflowQueue({ limit });
+  lastPollAt = new Date().toISOString();
+  totalCompleted += summary.completed;
+  totalFailed += summary.failed;
+  return { backfilled, ...summary };
+}
+
+export async function handleAiWorkerRequest(req: Request): Promise<Response> {
+  if (isBrowserOriginatedRequest(req)) {
+    return json({ success: false, error: "Browser requests forbidden" }, 403);
+  }
+  const url = new URL(req.url);
+  const path = url.pathname;
+
+  if (path === "/health" && req.method === "GET") {
+    try {
+      const [queuedJobs, runningJobs] = await Promise.all([
+        db.agentWorkflowJob.count({ where: { status: "queued" } }),
+        db.agentWorkflowJob.count({ where: { status: "running" } }),
+      ]);
+      return json({
+        status: "healthy",
+        service: "ai-worker",
+        timestamp: new Date().toISOString(),
+        queuedJobs,
+        runningJobs,
+        activeRuns,
+        lastPollAt,
+        totalCompleted,
+        totalFailed,
+      });
+    } catch {
+      return json({ status: "unhealthy", service: "ai-worker", error: "Database unavailable" }, 503);
+    }
+  }
+
+  const auth = verifyInternalServiceRequest(req);
+  if (!auth.ok) {
+    return json({ success: false, error: auth.error }, auth.status);
+  }
+
+  if (activeRuns >= MAX_CONCURRENCY) {
+    return json({ success: false, error: "Service busy" }, 503);
+  }
+
+  activeRuns += 1;
+  try {
+    if (path === "/process" && req.method === "POST") {
+      const rawBody = await req.text();
+      const parsed = rawBody ? (JSON.parse(rawBody) as { limit?: number }) : {};
+      const summary = await runAiWorkerCycle(parsed.limit ?? 5);
+      return json({ success: true, data: summary });
+    }
+    return json({ error: "Not found" }, 404);
+  } catch (err) {
+    return json({ success: false, error: err instanceof Error ? err.message : "Internal error" }, 500);
+  } finally {
+    activeRuns -= 1;
+  }
 }
 
 async function loop() {
-  console.log(`[ai-worker] Started (UnoRouter + Free AI Router Stack). Polling every ${POLL_MS}ms.`);
+  console.log(`[ai-worker] Started canonical AgentWorkflowJob consumer on 127.0.0.1:${PORT} (poll=${POLL_MS}ms).`);
   while (true) {
     try {
-      const processed = await processNext();
-      if (!processed) await new Promise((r) => setTimeout(r, POLL_MS));
+      const res = await runAiWorkerCycle(5);
+      if (res.claimed === 0) {
+        await new Promise((r) => setTimeout(r, POLL_MS));
+      }
     } catch (e) {
       console.error("[ai-worker] Loop error:", e);
       await new Promise((r) => setTimeout(r, POLL_MS));
@@ -90,4 +152,7 @@ async function loop() {
   }
 }
 
-void loop();
+if (process.env.MINI_SERVICE_NO_LISTEN !== "1") {
+  void Bun_.serve({ port: PORT, fetch: handleAiWorkerRequest });
+  void loop();
+}

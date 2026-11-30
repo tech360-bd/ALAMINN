@@ -405,6 +405,10 @@ jobs:
           TARBALL="${ARTIFACT_NAME}.tar.gz"
           STAGE="$(mktemp -d)"
           cp -a .next/standalone/. "$STAGE/"
+          mv "$STAGE/server.js" "$STAGE/server.standalone.js"
+          cp server.js ecosystem.config.cjs "$STAGE/"
+          mkdir -p "$STAGE/node_modules"
+          cp -a node_modules/dotenv "$STAGE/node_modules/dotenv"
           {
             echo "release_id=${RELEASE_ID}"
             echo "commit_sha=${SHA}"
@@ -412,6 +416,7 @@ jobs:
             echo "built_by=github-actions run ${RUN_ID}"
             echo "node_version=$(node --version)"
           } > "$STAGE/RELEASE-INFO"
+          cp "$STAGE/RELEASE-INFO" ./RELEASE-INFO
           tar -C "$STAGE" -czf "$TARBALL" .
           DIGEST=$(sha256sum "$TARBALL" | awk '{print $1}')
           ls -la "$TARBALL"
@@ -555,10 +560,10 @@ jobs:
             done
             umask 077
             BACKUP_DIR="\$APP_DIR/backups"
-            mkdir -p "\$BACKUP_DIR"
-            cd "\$APP_DIR/current"
+            mkdir -p "\$BACKUP_DIR" "\$APP_DIR/logs" "\$RELEASE_DIR/storage/logs"
+            cd "\$RELEASE_DIR"
             test -r "\$APP_DIR/shared/.env"
-            ln -s "\$APP_DIR/shared/.env" "\$RELEASE_DIR/.env.config"
+            ln -sfn "\$APP_DIR/shared/.env" "\$RELEASE_DIR/.env.config"
             # Read the trusted host environment without sourcing secrets as shell code.
             NODE_ENV=production node --env-file="\$APP_DIR/shared/.env" -e '
               const { spawnSync } = require("node:child_process");
@@ -629,8 +634,8 @@ jobs:
             echo "Current release before activation: \$CURRENT_BEFORE"
             ln -sfn "\$RELEASE_DIR" "\$CURRENT_LINK.new"
             mv -Tf "\$CURRENT_LINK.new" "\$CURRENT_LINK"
-            pm2 reload alaminn || pm2 restart alaminn
-            echo "PM2 app 'alaminn' reloaded."
+            ALAMINN_APP_CWD="\$CURRENT_LINK" ALAMINN_LOG_DIR="\$APP_DIR/logs" pm2 reload alaminn --update-env || ALAMINN_APP_CWD="\$CURRENT_LINK" ALAMINN_LOG_DIR="\$APP_DIR/logs" pm2 restart alaminn --update-env || ALAMINN_APP_CWD="\$CURRENT_LINK" ALAMINN_LOG_DIR="\$APP_DIR/logs" pm2 start "\$CURRENT_LINK/ecosystem.config.cjs"
+            echo "PM2 app 'alaminn' active."
             sleep 5
             HEALTHY=false
             for i in \$(seq 1 30); do

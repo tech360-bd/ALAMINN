@@ -18,10 +18,13 @@ export async function GET(req: NextRequest) {
   if (!can(session.role, "export.run")) return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: { "content-type": "application/json" } });
 
   const entity = req.nextUrl.searchParams.get("entity") ?? "institutions";
+  const requestedLimit = Number(req.nextUrl.searchParams.get("limit") || "10000");
+  const maxRows = Number.isFinite(requestedLimit) ? Math.min(Math.max(requestedLimit, 1), 25_000) : 10_000;
   let csv = "";
   if (entity === "records") {
     const rows = await db.uciRequirementRecord.findMany({
       orderBy: { collectedAt: "asc" },
+      take: maxRows,
       include: { institution: { select: { canonicalName: true, country: true } } },
     });
     const header = [
@@ -42,7 +45,7 @@ export async function GET(req: NextRequest) {
       }
     }
   } else if (entity === "programmes") {
-    const rows = await db.uciProgramme.findMany({ orderBy: { institutionName: "asc" } });
+    const rows = await db.uciProgramme.findMany({ orderBy: { institutionName: "asc" }, take: maxRows });
     const header = ["institution", "country", "level", "program_name", "duration", "tuition", "verification_status", "source_file", "sheet", "row"];
     csv = header.join(",") + "\n";
     for (const p of rows) {
@@ -52,6 +55,7 @@ export async function GET(req: NextRequest) {
   } else {
     const rows = await db.uciInstitution.findMany({
       orderBy: { canonicalName: "asc" },
+      take: maxRows,
       include: { _count: { select: { records: true, programmes: true } } },
     });
     const header = ["canonical_name", "as_written", "country", "institution_type", "priority_cohort", "official_website", "status", "record_count", "programme_count"];
@@ -69,6 +73,8 @@ export async function GET(req: NextRequest) {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition": `attachment; filename="alo_uci_${entity}_${new Date().toISOString().slice(0, 10)}.csv"`,
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
     },
   });
 }

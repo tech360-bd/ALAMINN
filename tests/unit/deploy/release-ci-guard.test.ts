@@ -15,7 +15,7 @@ const jobs = [
 ].map(name => `${name}\tsuccess`).join('\n');
 const run = ['412', '2', sha, 'main', 'push', 'completed', 'success'].join('\t');
 
-function guard(overrides: Record<string, string> = {}) {
+function guard(overrides: Record<string, string | undefined> = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'alaminn-ci-guard-'));
   const output = join(dir, 'output');
   try {

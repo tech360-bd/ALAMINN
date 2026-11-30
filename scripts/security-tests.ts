@@ -326,7 +326,8 @@ async function test6_brokenAuth(): Promise<TestResult> {
   });
   const body = await safeJson(res);
   // The route returns 422 for missing creds, 400 for invalid JSON body
-  const pass = (res.status === 422 || res.status === 400) && res.status !== 500;
+  const status: number = res.status;
+  const pass = status === 422 || status === 400;
   return {
     id: 6,
     name: "Broken authentication",

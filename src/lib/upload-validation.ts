@@ -104,7 +104,8 @@ export function looksLikePlainText(b: Buffer): boolean {
   }
   // Full-file UTF-8 validity (decodes malformed sequences to replacement char).
   const text = new TextDecoder("utf-8", { fatal: false }).decode(sample);
-  return !text.includes("\uFFFD");
+  if (text.includes("\uFFFD")) return false;
+  return true;
 }
 
 /**

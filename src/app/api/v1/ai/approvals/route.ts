@@ -9,6 +9,8 @@ import { sendTransactional } from "@/lib/email";
 import { env } from "@/lib/env";
 import { clientIp } from "@/lib/auth/ratelimit";
 
+export const dynamic = "force-dynamic";
+
 // ─── JSON envelope helpers ──────────────────────────────────────
 function ok(data: unknown, message = "OK", meta: Record<string, unknown> = {}) {
   return NextResponse.json({ success: true, message, data, meta, errors: [] });

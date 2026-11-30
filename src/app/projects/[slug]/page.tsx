@@ -13,7 +13,10 @@ type Params = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug } = await params;
-  const project = await db.project.findUnique({ where: { slug }, select: { name: true, shortDescription: true } });
+  const project = await db.project.findFirst({
+    where: { slug, visibility: "public" },
+    select: { name: true, shortDescription: true },
+  });
   if (!project) return { title: "Project not found" };
   return { title: project.name, description: project.shortDescription };
 }

@@ -1,0 +1,38 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noImplicitAny": true,
+    "noEmit": true
+  },
+  "include": [
+    "next-env.d.ts",
+    "server-ai-service.ts",
+    "prisma.config.ts",
+    "prisma.config.mysql.ts",
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "mini-services/**/*.ts",
+    "scripts/**/*.ts",
+    "prisma/**/*.ts",
+    "tests/**/*.ts",
+    "tests/**/*.tsx",
+    ".next/types/**/*.ts",
+    ".next/dev/types/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "mini-services/**/node_modules",
+    "examples",
+    "csvbox-io",
+    "automation-stack",
+    "tool-results",
+    "agent-ctx",
+    "download",
+    "upload",
+    "db",
+    ".zscripts",
+    ".next",
+    "dist",
+    "reports"
+  ]
+}
