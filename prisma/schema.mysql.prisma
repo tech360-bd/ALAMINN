@@ -20,6 +20,8 @@ model User {
   passwordHash           String?      @db.VarChar(500)
   passwordResetToken     String?      @db.VarChar(500)
   passwordResetExpiresAt DateTime?
+  sessionVersion         Int          @default(1)
+  passwordChangedAt      DateTime?
   lastLoginAt            DateTime?
   createdAt              DateTime     @default(now())
   updatedAt              DateTime     @updatedAt
@@ -3218,4 +3220,125 @@ model WebsiteCommentAudit {
 
   @@index([commentId, createdAt])
   @@index([actorId, createdAt])
+}
+
+// ─── Canonical Outbound Email Queue & Service Review Center ─────────
+
+model OutboundEmailJob {
+  id             String    @id @default(cuid()) @db.VarChar(191)
+  idempotencyKey String    @unique @db.VarChar(191)
+  recipient      String    @db.VarChar(320)
+  cc             String?   @db.Text
+  bcc            String?   @db.Text
+  subject        String    @db.VarChar(500)
+  html           String?   @db.LongText
+  text           String?   @db.LongText
+  templateKey    String?   @db.VarChar(191)
+  triggeredBy    String?   @db.VarChar(191)
+  reason         String?   @db.Text
+  meta           String?   @db.LongText
+  status         String    @default("pending") @db.VarChar(191) // pending | sending | sent | dead_letter | dropped
+  attempts       Int       @default(0)
+  maxAttempts    Int       @default(5)
+  nextAttemptAt  DateTime  @default(now())
+  leaseOwner     String?   @db.VarChar(191)
+  leaseExpiresAt DateTime?
+  provider       String?   @db.VarChar(191)
+  providerId     String?   @db.VarChar(320)
+  error          String?   @db.Text
+  lastAttemptAt  DateTime?
+  sentAt         DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([status, nextAttemptAt])
+  @@index([status, leaseExpiresAt])
+  @@index([createdAt])
+}
+
+model ServiceReview {
+  id                             String               @id @default(cuid()) @db.VarChar(191)
+  slug                           String               @unique @db.VarChar(191)
+  serviceKey                     String?              @db.VarChar(191)
+  serviceName                    String               @db.VarChar(255)
+  officialWebsite                String               @db.VarChar(500)
+  docsUrl                        String?              @db.VarChar(500)
+  providerIdentity               String               @db.VarChar(255)
+  providerOwnership              String               @db.VarChar(255)
+  isExistingService              Boolean              @default(false)
+  category                       String               @default("FREE_OPEN_SOURCE") @db.VarChar(191)
+  intendedUse                    String               @db.Text
+  capabilities                   String               @db.Text
+  limitations                    String               @db.Text
+  licenseTerms                   String               @db.Text
+  commercialUseAllowed           Boolean              @default(true)
+  pricingSummary                 String               @db.Text
+  usageLimits                    String               @db.Text
+  freeTierRestrictions           String               @db.Text
+  pricingEvidenceDate            DateTime?
+  isPricingEstimate              Boolean              @default(false)
+  dataProcessed                  String               @db.Text
+  dataLocationResidency          String               @db.Text
+  subprocessors                  String               @db.Text
+  privacyRetentionTerms          String               @db.Text
+  securityArchitecture           String               @db.Text
+  authRequirements               String               @db.Text
+  webhookApiSecurity             String               @db.Text
+  technicalCompatibility         String               @db.Text
+  reliabilityRequirements        String               @db.Text
+  vendorApprovalRequirements     String               @db.Text
+  lockInRisk                     String               @default("low") @db.VarChar(191)
+  exitMigrationPlan              String               @db.Text
+  selfHostedAlternatives         String               @db.Text
+  recommendedDecision            String               @db.VarChar(191)
+  missingEvidence                String?              @db.Text
+  evidenceSummary                String               @db.Text
+  evidenceUrls                   String?              @db.LongText
+  riskLevel                      String               @default("medium") @db.VarChar(191)
+  approvalStatus                 String               @default("PENDING_OWNER_DECISION") @db.VarChar(191)
+  lifecycleState                 String               @default("DISCOVERED") @db.VarChar(191)
+  requiresOwnerAuthorization     Boolean              @default(true)
+  credentialsConfigured          Boolean              @default(false)
+  sandboxTestedAt                DateTime?
+  sandboxTestEvidence            String?              @db.Text
+  productionVerifiedAt           DateTime?
+  productionVerificationEvidence String?              @db.Text
+  requestedByUserId              String?              @db.VarChar(191)
+  requestedByType                String               @default("human") @db.VarChar(191)
+  reviewerUserId                 String?              @db.VarChar(191)
+  reviewDate                     DateTime?
+  approverUserId                 String?              @db.VarChar(191)
+  ownerDecisionByUserId          String?              @db.VarChar(191)
+  ownerDecisionAt                DateTime?
+  ownerDecisionNotes             String?              @db.Text
+  nextReviewDueAt                DateTime?
+  createdAt                      DateTime             @default(now())
+  updatedAt                      DateTime             @updatedAt
+  events                         ServiceReviewEvent[]
+
+  @@index([serviceKey])
+  @@index([isExistingService, approvalStatus])
+  @@index([lifecycleState, approvalStatus])
+  @@index([category, riskLevel])
+  @@index([nextReviewDueAt])
+}
+
+model ServiceReviewEvent {
+  id                 String        @id @default(cuid()) @db.VarChar(191)
+  serviceReviewId    String        @db.VarChar(191)
+  serviceReview      ServiceReview @relation(fields: [serviceReviewId], references: [id], onDelete: Cascade)
+  actorUserId        String?       @db.VarChar(191)
+  actorRole          String?       @db.VarChar(191)
+  actorType          String        @default("human") @db.VarChar(191)
+  action             String        @db.VarChar(191)
+  fromLifecycle      String?       @db.VarChar(191)
+  toLifecycle        String?       @db.VarChar(191)
+  fromApprovalStatus String?       @db.VarChar(191)
+  toApprovalStatus   String?       @db.VarChar(191)
+  notes              String?       @db.Text
+  evidenceSnapshot   String?       @db.LongText
+  createdAt          DateTime      @default(now())
+
+  @@index([serviceReviewId, createdAt])
+  @@index([actorUserId, createdAt])
 }

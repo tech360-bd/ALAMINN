@@ -2,20 +2,21 @@
 #  Alaminn.info — Docker Compose (production stack)
 #  Usage:
 #    cp .env.config.example .env.config   # canonical env file
-#    # fill required secrets (JWT_SECRET, SESSION_SECRET, CRON_SECRET, ...)
+#    # fill required secrets (DATABASE_URL, JWT_SECRET, SESSION_SECRET,
+#    # CRON_SECRET, INTEGRATION_ENCRYPTION_KEY, INTERNAL_SERVICE_SECRET)
+#    # For containerized SQLite: DATABASE_URL=file:/app/db/custom.db
+#    # For MariaDB/MySQL:        DATABASE_URL=mysql://user:pass@host:3306/db
 #    docker compose --profile tools run --build --rm migrate
 #    docker compose up -d --build
 #    docker compose logs -f
 #    docker compose down
 #
 #  Notes:
-#  - Canonical env file is .env.config (no $ expansion). Legacy .env is
-#    supported by the app runtime but .env.config is preferred.
-#  - Do NOT add secret values here. Provide them via env_file or a
-#    deployment secret manager.
-#  - Avoid ${VAR} interpolation for values that should come from env_file;
-#    Compose interpolates ${VAR} from the host/Compose environment, not
-#    from env_file, and can override env_file values with empty strings.
+#  - Canonical env file is .env.config (no $ expansion). Both `app` and
+#    `migrate` fail closed if `DATABASE_URL` or production secrets are missing.
+#  - `migrate` executes `prisma migrate deploy --config prisma.release.config.mjs`,
+#    which automatically selects `./prisma/schema.mysql.prisma` + MySQL migrations
+#    or `./prisma/schema.prisma` + SQLite migrations and enforces `DATABASE_PROVIDER`.
 # ═══════════════════════════════════════════════════════════════════
 
 services:
@@ -51,6 +52,7 @@ services:
     build:
       context: .
       target: migrator
+    command: ["npm", "run", "db:migrate:release"]
     env_file:
       - path: .env.config
         required: false
@@ -59,7 +61,10 @@ services:
     environment:
       NODE_ENV: production
     volumes:
+      - app-storage:/app/storage
       - app-db:/app/db
+    networks:
+      - alaminn-net
 
 volumes:
   app-storage:

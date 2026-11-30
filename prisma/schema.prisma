@@ -20,6 +20,8 @@ model User {
   passwordHash           String?
   passwordResetToken     String?
   passwordResetExpiresAt DateTime?
+  sessionVersion         Int          @default(1)
+  passwordChangedAt      DateTime?
   lastLoginAt            DateTime?
   createdAt              DateTime     @default(now())
   updatedAt              DateTime     @updatedAt
@@ -3217,4 +3219,125 @@ model WebsiteCommentAudit {
 
   @@index([commentId, createdAt])
   @@index([actorId, createdAt])
+}
+
+// ─── Canonical Outbound Email Queue & Service Review Center ─────────
+
+model OutboundEmailJob {
+  id             String    @id @default(cuid())
+  idempotencyKey String    @unique
+  recipient      String
+  cc             String?
+  bcc            String?
+  subject        String
+  html           String?
+  text           String?
+  templateKey    String?
+  triggeredBy    String?
+  reason         String?
+  meta           String?
+  status         String    @default("pending") // pending | sending | sent | dead_letter | dropped
+  attempts       Int       @default(0)
+  maxAttempts    Int       @default(5)
+  nextAttemptAt  DateTime  @default(now())
+  leaseOwner     String?
+  leaseExpiresAt DateTime?
+  provider       String?
+  providerId     String?
+  error          String?
+  lastAttemptAt  DateTime?
+  sentAt         DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([status, nextAttemptAt])
+  @@index([status, leaseExpiresAt])
+  @@index([createdAt])
+}
+
+model ServiceReview {
+  id                             String               @id @default(cuid())
+  slug                           String               @unique
+  serviceKey                     String?
+  serviceName                    String
+  officialWebsite                String
+  docsUrl                        String?
+  providerIdentity               String
+  providerOwnership              String
+  isExistingService              Boolean              @default(false)
+  category                       String               @default("FREE_OPEN_SOURCE")
+  intendedUse                    String
+  capabilities                   String
+  limitations                    String
+  licenseTerms                   String
+  commercialUseAllowed           Boolean              @default(true)
+  pricingSummary                 String
+  usageLimits                    String
+  freeTierRestrictions           String
+  pricingEvidenceDate            DateTime?
+  isPricingEstimate              Boolean              @default(false)
+  dataProcessed                  String
+  dataLocationResidency          String
+  subprocessors                  String
+  privacyRetentionTerms          String
+  securityArchitecture           String
+  authRequirements               String
+  webhookApiSecurity             String
+  technicalCompatibility         String
+  reliabilityRequirements        String
+  vendorApprovalRequirements     String
+  lockInRisk                     String               @default("low")
+  exitMigrationPlan              String
+  selfHostedAlternatives         String
+  recommendedDecision            String
+  missingEvidence                String?
+  evidenceSummary                String
+  evidenceUrls                   String?
+  riskLevel                      String               @default("medium") // low | medium | high | critical
+  approvalStatus                 String               @default("PENDING_OWNER_DECISION")
+  lifecycleState                 String               @default("DISCOVERED")
+  requiresOwnerAuthorization     Boolean              @default(true)
+  credentialsConfigured          Boolean              @default(false)
+  sandboxTestedAt                DateTime?
+  sandboxTestEvidence            String?
+  productionVerifiedAt           DateTime?
+  productionVerificationEvidence String?
+  requestedByUserId              String?
+  requestedByType                String               @default("human") // human | ai_agent
+  reviewerUserId                 String?
+  reviewDate                     DateTime?
+  approverUserId                 String?
+  ownerDecisionByUserId          String?
+  ownerDecisionAt                DateTime?
+  ownerDecisionNotes             String?
+  nextReviewDueAt                DateTime?
+  createdAt                      DateTime             @default(now())
+  updatedAt                      DateTime             @updatedAt
+  events                         ServiceReviewEvent[]
+
+  @@index([serviceKey])
+  @@index([isExistingService, approvalStatus])
+  @@index([lifecycleState, approvalStatus])
+  @@index([category, riskLevel])
+  @@index([nextReviewDueAt])
+}
+
+model ServiceReviewEvent {
+  id                 String        @id @default(cuid())
+  serviceReviewId    String
+  serviceReview      ServiceReview @relation(fields: [serviceReviewId], references: [id], onDelete: Cascade)
+  actorUserId        String?
+  actorRole          String?
+  actorType          String        @default("human")
+  action             String
+  fromLifecycle      String?
+  toLifecycle        String?
+  fromApprovalStatus String?
+  toApprovalStatus   String?
+  notes              String?
+  evidenceSnapshot   String?
+  createdAt          DateTime      @default(now())
+
+  @@index([serviceReviewId, createdAt])
+  @@index([actorUserId, createdAt])
 }

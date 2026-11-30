@@ -2,9 +2,16 @@ import path from 'node:path';
 
 export function resolveDatabaseUrl(raw = process.env.DATABASE_URL, cwd = process.cwd()): string {
   const mode = process.env.NODE_ENV;
+  const declaredProvider = process.env.DATABASE_PROVIDER?.trim().toLowerCase();
+  if (declaredProvider && declaredProvider !== 'sqlite' && declaredProvider !== 'mysql') {
+    throw new Error('Unsupported DATABASE_PROVIDER; expected "sqlite" or "mysql"');
+  }
   const source = raw?.trim() || (mode === 'production' ? '' : 'file:./db/custom.db');
   if (!source) throw new Error('DATABASE_URL is required in production');
   if (source.startsWith('file:')) {
+    if (declaredProvider === 'mysql') {
+      throw new Error('DATABASE_URL does not match DATABASE_PROVIDER=mysql');
+    }
     const file = source.slice(5);
     if (!file || /[\u0000\r\n?#]/.test(file) || (mode === 'production' && !path.isAbsolute(file))) {
       throw new Error('Specify a database file path; production requires an absolute path');
@@ -14,6 +21,12 @@ export function resolveDatabaseUrl(raw = process.env.DATABASE_URL, cwd = process
   let url: URL;
   try { url = new URL(source); } catch { throw new Error('Invalid DATABASE_URL'); }
   if (!['mysql:', 'libsql:', 'http:', 'https:'].includes(url.protocol) || !url.hostname) throw new Error('Unsupported database URL');
+  if (declaredProvider === 'sqlite' && url.protocol === 'mysql:') {
+    throw new Error('DATABASE_URL does not match DATABASE_PROVIDER=sqlite');
+  }
+  if (declaredProvider === 'mysql' && url.protocol !== 'mysql:') {
+    throw new Error('DATABASE_URL does not match DATABASE_PROVIDER=mysql');
+  }
   if (url.protocol === 'mysql:' && (!url.username || url.pathname.length < 2 || url.search || url.hash)) {
     throw new Error('MariaDB connection requires an explicit user and database; URL options are not supported by the runtime adapter');
   }
