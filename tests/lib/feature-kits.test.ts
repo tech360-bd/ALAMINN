@@ -34,7 +34,7 @@ describe("feature kit contracts", () => {
 });
 describe("safe email rendering", () => {
   it("escapes subscriber content and includes a real unsubscribe URL in both formats", () => {
-    const content = { subject: "Update", preheader: "", bodyText: '<script>alert("x")</script>', ctaLabel: "Read", ctaUrl: "https://alaminn.info", accent: "blue" as const };
+    const content = { subject: "Update", preheader: "", bodyText: '<script>alert("x")</script>', ctaLabel: "Read", ctaUrl: "https://alaminn.info", accent: "blue" as const, bodyHtmlOverride: "" };
     const result = renderCampaignEmail(content, "<b>Visitor</b>", "https://alaminn.info/newsletter/unsubscribe?token=abc");
     expect(result.html).not.toContain("<script>"); expect(result.html).toContain("&lt;script&gt;"); expect(result.html).toContain("&lt;b&gt;Visitor&lt;/b&gt;");
     expect(result.html).toContain("token=abc"); expect(result.text).toContain("token=abc"); expect(escapeHtml('&"')).toBe("&amp;&quot;");

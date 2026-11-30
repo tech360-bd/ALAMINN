@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it, expect } from "vitest";
 
@@ -83,5 +83,12 @@ describe("environment documentation honesty", () => {
       }
     }
     expect(ghosts).toEqual([]);
+  });
+
+  it("keeps canonical .env.config.example in full parity with .env.example and free of live secrets", () => {
+    const envExample = readFileSync(join(REPO_ROOT, ".env.example"), "utf8");
+    const envConfigExample = readFileSync(join(REPO_ROOT, ".env.config.example"), "utf8");
+    expect(envConfigExample).toBe(envExample);
+    expect(envConfigExample).not.toMatch(/\b(sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{30,}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z-_]{35})\b/);
   });
 });

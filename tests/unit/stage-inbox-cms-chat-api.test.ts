@@ -29,7 +29,7 @@ vi.mock("@/lib/db", () => ({
     cmsEntry: {
       findMany: async () => store.entries,
       findUnique: async ({ where }: { where: { id?: string; slug?: string } }) => store.entries.find((e) => e.id === where.id || e.slug === where.slug) ?? null,
-      findFirst: async ({ where }: { where: { slug?: string } }) => store.entries.find((e) => e.slug === where.slug && e.status === "published") ?? null,
+      findFirst: async ({ where }: { where: { slug?: string } }) => store.entries.find((e) => e.slug === where.slug && (e.status as string) === "published") ?? null,
       create: async ({ data }: { data: Record<string, unknown> }) => {
         const entry = { id: `e${store.entries.length + 1}`, tags: "[]", seoTitle: null, seoDescription: null, reviewerId: null, publishedAt: null, updatedAt: new Date().toISOString(), ...data } as typeof store.entries[number];
         store.entries.push(entry);
@@ -214,8 +214,11 @@ beforeEach(async () => {
   vi.mocked(requirePermission).mockImplementation(async (_req: unknown, permission: string) => {
     const denied = permission === "articles.publish" || permission === "articles.update";
     return denied
-      ? { denied: true as const, response: new Response(JSON.stringify({ error: "denied" }), { status: 403 }) }
-      : { denied: false as const, session: { userId: "u1" } };
+      ? { denied: true as const, response: new Response(JSON.stringify({ error: "denied" }), { status: 403 }) as never }
+      : {
+          denied: false as const,
+          session: { userId: "u1", role: "SUPER_ADMIN", email: "u1@example.invalid", name: "User 1", expiresAt: Date.now() + 60_000 },
+        };
   });
 });
 
@@ -250,7 +253,10 @@ describe("CMS API authorization and revision restore", () => {
 
   it("restores a revision as draft, never published", async () => {
     const { requirePermission } = await import("@/lib/auth");
-    vi.mocked(requirePermission).mockResolvedValue({ denied: false, session: { userId: "u1" } });
+    vi.mocked(requirePermission).mockResolvedValue({
+      denied: false,
+      session: { userId: "u1", role: "SUPER_ADMIN", email: "u1@example.invalid", name: "User 1", expiresAt: Date.now() + 60_000 },
+    });
     store.revisions.push({ id: "r99", entryId: "e1", revisionNumber: 7, title: "Old", summary: "old", body: "old body", seoTitle: null, seoDescription: null, status: "draft", authorId: "u1" });
     const { POST } = await import("@/app/api/v1/admin/cms/entries/[id]/revisions/[revisionId]/restore/route");
     const response = await POST(req("http://localhost/restore"), { params: Promise.resolve({ id: "e1", revisionId: "r99" }) });

@@ -1,38 +1,18 @@
-// ────────────────────────────────────────────────────────────────
-// deploy/ecosystem.pm2.cjs — PM2 ecosystem for versioned releases
-//
-// This ecosystem configures PM2 to run the ALAMINN standalone server
-// for the live alaminn.info deployment.
-// ────────────────────────────────────────────────────────────────
+/**
+ * deploy/ecosystem.pm2.cjs — Re-exports the single canonical PM2 contract
+ * (`ecosystem.config.cjs`) pinned to the production release symlink
+ * (`/home/${DEPLOY_USER:-alamin}/alaminn/current`, app `alaminn`, port `3056`)
+ * so `deploy/` and repo-root PM2 configurations can never drift.
+ */
+const fs = require("node:fs");
+const path = require("node:path");
 
-module.exports = {
-  apps: [
-    {
-      name: "alaminn",
-      cwd: "/var/www/alaminn-info/current",
-      script: ".next/standalone/server.js",
-      instances: "1",
-      exec_mode: "fork",
-      env: {
-        NODE_ENV: "production",
-        PORT: 3056,
-        NODE_OPTIONS: "--max-old-space-size=512",
-      },
-      env_file: ".env",
-      // ── Restart policy ──────────────────────────────────────
-      max_restarts: 10,
-      min_uptime: "10s",
-      restart_delay: 5000,
-      max_memory_restart: "768M",
-      // ── Logs ────────────────────────────────────────────────
-      out_file: "/var/www/alaminn-info/logs/out.log",
-      error_file: "/var/www/alaminn-info/logs/error.log",
-      merge_logs: true,
-      time: true,
-      // ── Graceful shutdown ───────────────────────────────────
-      kill_timeout: 5000,
-      listen_timeout: 10000,
-      watch: false,
-    },
-  ],
-};
+const defaultReleaseDir = "/home/alamin/alaminn/current";
+if (!process.env.ALAMINN_APP_CWD && fs.existsSync(defaultReleaseDir)) {
+  process.env.ALAMINN_APP_CWD = defaultReleaseDir;
+}
+if (!process.env.ALAMINN_LOG_DIR && fs.existsSync("/home/alamin/alaminn")) {
+  process.env.ALAMINN_LOG_DIR = "/home/alamin/alaminn/logs";
+}
+
+module.exports = require(path.resolve(__dirname, "..", "ecosystem.config.cjs"));

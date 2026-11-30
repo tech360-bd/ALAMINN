@@ -130,12 +130,11 @@ describe("normalizeEmailForMatch", () => {
 interface Row { id: string; fullName: string; email: string; phone: string | null }
 
 function stubLookup(rows: Row[]): ContactDuplicateLookup & { calls: number } {
-  const calls = { n: 0 };
+  const counter = { n: 0 };
   return {
-    calls: 0,
     contact: {
       async findMany(args: Parameters<ContactDuplicateLookup["contact"]["findMany"]>[0]) {
-        calls.n += 1;
+        counter.n += 1;
         const where = args?.where ?? {};
         return rows.filter((row) => {
           if (where.id?.not && row.id === where.id.not) return false;
@@ -145,8 +144,8 @@ function stubLookup(rows: Row[]): ContactDuplicateLookup & { calls: number } {
         });
       },
     },
-    get calls() { return calls.n; },
-  } as ContactDuplicateLookup & { calls: number };
+    get calls() { return counter.n; },
+  };
 }
 
 describe("findDuplicateContacts", () => {

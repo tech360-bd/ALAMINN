@@ -46,10 +46,10 @@ afterEach(() => {
 });
 
 function setDev() {
-  process.env.NODE_ENV = "development";
+  (process.env as Record<string, string | undefined>).NODE_ENV = "development";
 }
 function setProd() {
-  process.env.NODE_ENV = "production";
+  (process.env as Record<string, string | undefined>).NODE_ENV = "production";
 }
 function clearAuthSecret() {
   delete process.env.JWT_SECRET;

@@ -33,7 +33,7 @@ describe("service worker privacy", () => {
     const w = worker(); let task: Promise<unknown> | undefined;
     w.handlers.activate({ waitUntil: (value: Promise<unknown>) => { task = value; } });
     await task;
-    expect(w.caches.delete.mock.calls.map(([key]) => key)).toEqual(["alaminn-v2-pages", "alaminn-v2-shell"]);
+    expect((w.caches.delete.mock.calls as string[][]).map(([key]) => key)).toEqual(["alaminn-v2-pages", "alaminn-v2-shell"]);
   });
   it.each(["/admin", "/dashboard", "/console", "/reports", "/admin/reset-password?token=secret", "/?token=secret"])("never caches %s", async (path) => {
     const w = worker(); expect((await w.navigate(path)).status).toBe(200);

@@ -48,7 +48,7 @@ afterAll(async () => {
 });
 
 function req(url: string, init?: RequestInit): NextRequest {
-  return new NextRequest(url, init);
+  return new NextRequest(url, init ? { ...init, signal: init.signal ?? undefined } : undefined);
 }
 
 async function adminReq(url: string, init: RequestInit = {}, role = "SUPER_ADMIN") {

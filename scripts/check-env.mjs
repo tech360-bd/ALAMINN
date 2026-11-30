@@ -1,67 +1,124 @@
 #!/usr/bin/env node
 /**
- * Environment sanity check (Phase 1).
- * Loads .env.config exactly like the app does, then reports whether the
- * variables required to boot are present. Secrets are never printed —
- * only whether they are set and their length.
+ * Environment sanity check (`npm run env:check` — Finding 16).
  *
- *   npm run env:check
+ * - Matches `src/lib/load-env.ts` & `server.js` precedence exactly:
+ *   process.env > .env.config.local > .env.config > legacy .env.local > .env
+ *   (no `$` variable expansion).
+ * - Never prints secret values — only presence, byte-length compliance, and
+ *   provider alignment (`DATABASE_PROVIDER` vs `DATABASE_URL`).
+ * - Enforces strict production requirements (`NODE_ENV=production`) for
+ *   `DATABASE_URL` (absolute `file:/...` or `mysql://...`), `JWT_SECRET`,
+ *   `SESSION_SECRET`, `CRON_SECRET`, `INTEGRATION_ENCRYPTION_KEY`, and
+ *   `INTERNAL_SERVICE_SECRET`.
  */
 import fs from "node:fs";
 import path from "node:path";
 import { parse } from "dotenv";
 
-for (const file of [".env.config.local", ".env.config"]) {
-  const full = path.resolve(process.cwd(), file);
+const CANONICAL_FILES = [".env.config.local", ".env.config"];
+const LEGACY_FILES = [".env.local", ".env"];
+
+const cwd = process.cwd();
+const hasCanonical = CANONICAL_FILES.some((f) => fs.existsSync(path.resolve(cwd, f)));
+const filesToLoad = hasCanonical ? CANONICAL_FILES : [...CANONICAL_FILES, ...LEGACY_FILES];
+const loadedSources = [];
+
+for (const file of filesToLoad) {
+  const full = path.resolve(cwd, file);
   if (!fs.existsSync(full)) continue;
-  const parsed = parse(fs.readFileSync(full));
+  const parsed = parse(fs.readFileSync(full, "utf8"));
   for (const [key, value] of Object.entries(parsed)) {
     if (process.env[key] === undefined) process.env[key] = value;
   }
+  loadedSources.push(file);
 }
 
 const isProd = process.env.NODE_ENV === "production";
-
-const required = [
-  ["DATABASE_URL", false],
-  ["JWT_SECRET", true],
-];
-const recommended = [
-  ["SESSION_SECRET", true],
-  ["CRON_SECRET", true],
-  ["EMAIL_FROM", false],
-  ["NEXT_PUBLIC_SITE_URL", false],
-  ["OLLAMA_BASE_URL", false],
-  ["OLLAMA_MODEL", false],
-];
-
 let failures = 0;
 
-function report(name, critical) {
-  const value = process.env[name] || (name === "JWT_SECRET" ? process.env.AUTH_SECRET : undefined);
-  const ok = Boolean(value && value.trim());
-  if (!ok && critical) failures++;
-  const shown = ok ? "set" : critical ? "MISSING" : "not configured";
-  console.log(`${ok ? "  ✓" : critical ? "  ✗" : "  -"} ${name.padEnd(22)} ${shown}`);
+function checkVar(name, { required, minBytes = 0, fallbackNames = [] }) {
+  let raw = process.env[name];
+  let resolvedVia = name;
+  if (!raw || !raw.trim()) {
+    for (const alt of fallbackNames) {
+      if (process.env[alt] && process.env[alt].trim()) {
+        raw = process.env[alt];
+        resolvedVia = `${name} (via ${alt})`;
+        break;
+      }
+    }
+  }
+  const present = Boolean(raw && raw.trim());
+  const byteLen = present ? Buffer.byteLength(raw.trim(), "utf8") : 0;
+  const entropyOk = !present || minBytes === 0 || byteLen >= minBytes;
+
+  if (!present && required) {
+    failures++;
+    console.log(`  ✗ ${name.padEnd(28)} MISSING (required)`);
+    return;
+  }
+  if (present && !entropyOk) {
+    if (required || isProd) {
+      failures++;
+      console.log(`  ✗ ${resolvedVia.padEnd(28)} TOO SHORT (< ${minBytes} bytes)`);
+    } else {
+      console.log(`  ! ${resolvedVia.padEnd(28)} weak (< ${minBytes} bytes; allowed only in dev)`);
+    }
+    return;
+  }
+  console.log(`  ${present ? "✓" : "-"} ${resolvedVia.padEnd(28)} ${present ? "set" : "not configured"}`);
 }
 
 console.log(`\n[env:check] NODE_ENV=${process.env.NODE_ENV ?? "(unset)"}  mode=${isProd ? "production" : "development"}\n`);
-console.log("Required:");
-for (const [name] of required) report(name, true);
 
-console.log("\nRecommended:");
-for (const [name] of recommended) report(name, false);
+console.log("Core & Security Secrets:");
+checkVar("DATABASE_URL", { required: isProd });
+checkVar("JWT_SECRET", { required: true, minBytes: 32, fallbackNames: ["AUTH_SECRET"] });
+checkVar("SESSION_SECRET", { required: isProd, minBytes: 32 });
+checkVar("CRON_SECRET", { required: isProd, minBytes: 32 });
+checkVar("INTEGRATION_ENCRYPTION_KEY", { required: isProd, minBytes: 32 });
+checkVar("INTERNAL_SERVICE_SECRET", { required: isProd, minBytes: 32 });
 
-const jwt = process.env.JWT_SECRET ?? process.env.AUTH_SECRET ?? "";
-if (jwt && Buffer.byteLength(jwt) < 32) {
-  console.log("\n  ✗ JWT_SECRET must be at least 32 bytes.");
+console.log("\nApplication & Provider Settings:");
+checkVar("DATABASE_PROVIDER", { required: false });
+checkVar("NEXT_PUBLIC_SITE_URL", { required: isProd });
+checkVar("EMAIL_FROM", { required: false, fallbackNames: ["SMTP_FROM"] });
+checkVar("OLLAMA_BASE_URL", { required: false });
+checkVar("OLLAMA_MODEL", { required: false });
+
+// Validate DATABASE_URL <-> DATABASE_PROVIDER alignment without printing URLs/credentials.
+const dbUrl = (process.env.DATABASE_URL || "").trim();
+const declaredProvider = (process.env.DATABASE_PROVIDER || "").trim().toLowerCase();
+if (declaredProvider && declaredProvider !== "sqlite" && declaredProvider !== "mysql") {
+  console.log(`\n  ✗ DATABASE_PROVIDER must be "sqlite" or "mysql".`);
   failures++;
 }
+if (dbUrl) {
+  if (dbUrl.startsWith("file:")) {
+    const filePart = dbUrl.slice(5);
+    if (isProd && !path.isAbsolute(filePart)) {
+      console.log("\n  ✗ DATABASE_URL in production SQLite mode must be an absolute path (file:/...).");
+      failures++;
+    }
+    if (declaredProvider === "mysql") {
+      console.log("\n  ✗ DATABASE_URL (SQLite) conflicts with DATABASE_PROVIDER=mysql.");
+      failures++;
+    }
+  } else if (dbUrl.startsWith("mysql://")) {
+    if (declaredProvider === "sqlite") {
+      console.log("\n  ✗ DATABASE_URL (MySQL) conflicts with DATABASE_PROVIDER=sqlite.");
+      failures++;
+    }
+  } else if (!dbUrl.startsWith("libsql:") && !dbUrl.startsWith("http:") && !dbUrl.startsWith("https:")) {
+    console.log("\n  ✗ DATABASE_URL uses an unsupported protocol.");
+    failures++;
+  }
+}
 
-const source = fs.existsSync(path.resolve(process.cwd(), ".env.config"))
-  ? ".env.config"
-  : "(no .env.config found — using process environment only)";
-console.log(`\nConfig source: ${source}`);
+console.log(
+  `\nConfig source(s): ${loadedSources.length ? loadedSources.join(", ") : "(process environment only)"}`,
+);
 
 if (failures > 0) {
   console.error(`\n[env:check] ${failures} problem(s) found.\n`);

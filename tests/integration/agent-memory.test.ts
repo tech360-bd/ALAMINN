@@ -53,7 +53,8 @@ describe("canonical Agent persistent memory API", () => {
       return `${AUTH_COOKIE}=${token}`;
     };
     const request = (url: string, cookie: string, init: RequestInit = {}) => new NextRequest(url, {
-      ...init,
+      method: init.method,
+      body: init.body,
       headers: { cookie, ...(init.headers as Record<string, string> | undefined) },
     });
     const ownerCookie = await cookieFor(ownerId, "OWNER");

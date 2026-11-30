@@ -42,7 +42,7 @@ describe("WhatsApp SocialAccount send isolation", () => {
     }
 
     expect(request).toHaveBeenCalledTimes(4);
-    request.mock.calls.forEach(([url, init], index) => {
+    (request.mock.calls as unknown as Array<[unknown, RequestInit | undefined]>).forEach(([url, init], index) => {
       const accountNumber = index + 1;
       expect(String(url)).toBe(`https://graph.facebook.com/v18.0/phone-number-id-${accountNumber}/messages`);
       expect((init?.headers as Record<string, string>).Authorization).toBe(`Bearer account-${accountNumber}-secret-token`);

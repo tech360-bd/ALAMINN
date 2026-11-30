@@ -91,7 +91,7 @@ describe("Task 04 & Task 05 — XSS-Safe JSON-LD Serialization & React Rendering
         buildHsFaqJsonLd([{ question: XSS_PAYLOAD, answer: XSS_PAYLOAD }]),
       ),
       hsSerializeJsonLd(
-        buildHsBreadcrumbJsonLd([{ name: XSS_PAYLOAD, href: "/higher-study" }]),
+        buildHsBreadcrumbJsonLd([{ name: XSS_PAYLOAD, url: "/higher-study" }]),
       ),
       elSerializeJsonLd(
         buildElCourseJsonLd({
@@ -106,7 +106,7 @@ describe("Task 04 & Task 05 — XSS-Safe JSON-LD Serialization & React Rendering
       ),
       elSerializeJsonLd(
         buildElBreadcrumbJsonLd([
-          { name: XSS_PAYLOAD, href: "/english-learning" },
+          { name: XSS_PAYLOAD, url: "/english-learning" },
         ]),
       ),
     ];

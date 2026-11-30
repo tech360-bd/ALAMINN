@@ -6,7 +6,7 @@ import { verifyDisposableTarget } from '../fixtures/disposable-target.mjs';
 
 it('probes only the provisioned local fixture, with timeout and no redirects', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'alaminn-test-'));
-  const env = { DATABASE_URL: `file:${join(dir, 'test.sqlite')}`, ALAMINN_TEST_INSTANCE: 't'.repeat(32) };
+  const env = { NODE_ENV: 'test' as const, DATABASE_URL: `file:${join(dir, 'test.sqlite')}`, ALAMINN_TEST_INSTANCE: 't'.repeat(32) };
   const request = vi.fn<typeof fetch>();
   const base = 'http://127.0.0.1:3000';
   try {
