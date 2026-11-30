@@ -29,11 +29,12 @@ export interface ExportResult {
   rows: ExportRow[];
 }
 
+import { csvCell as canonicalCsvCell } from "@/lib/csv";
+
 const MAX_EXPORT_ROWS = 10_000;
 
 function csvCell(value: string | null | undefined): string {
-  const v = value ?? "";
-  return /[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+  return canonicalCsvCell(value);
 }
 
 export async function exportEvidence(

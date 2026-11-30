@@ -72,14 +72,23 @@ export async function writeAudit(
   resourceId?: string,
   meta?: Record<string, unknown>
 ) {
+  const isSyntheticActor =
+    !session.userId ||
+    session.userId === "webhook" ||
+    session.userId === "system" ||
+    session.email?.endsWith("@system.local");
+  const mergedMeta = isSyntheticActor
+    ? { ...(meta ?? {}), syntheticActor: session.userId || "system" }
+    : meta;
+
   try {
     await db.auditLog.create({
       data: {
-        actorId: session.userId,
+        actorId: isSyntheticActor ? null : session.userId,
         action,
         resource,
         resourceId,
-        meta: meta ? JSON.stringify(meta) : null,
+        meta: mergedMeta ? JSON.stringify(mergedMeta) : null,
       },
     });
   } catch {

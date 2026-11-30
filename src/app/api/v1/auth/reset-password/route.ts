@@ -106,9 +106,16 @@ export async function POST(req: NextRequest) {
     // database statement. A competing request or newly issued token must not
     // be overwritten after the earlier lookup.
     const claimed = await db.$transaction(async (tx) => {
+      const now = new Date();
       const result = await tx.user.updateMany({
-        where: { id: user.id, passwordResetToken: token, passwordResetExpiresAt: { gt: new Date() } },
-        data: { passwordHash: newHash, passwordResetToken: null, passwordResetExpiresAt: null },
+        where: { id: user.id, passwordResetToken: token, passwordResetExpiresAt: { gt: now } },
+        data: {
+          passwordHash: newHash,
+          passwordChangedAt: now,
+          sessionVersion: { increment: 1 },
+          passwordResetToken: null,
+          passwordResetExpiresAt: null,
+        },
       });
       if (result.count !== 1) return false;
       await tx.adminSession.deleteMany({ where: { userId: user.id } });

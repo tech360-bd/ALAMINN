@@ -1,30 +1,25 @@
 import { lookup } from "node:dns/promises";
 import { request } from "node:https";
-import { BlockList, isIP } from "node:net";
-
-const blocked = new BlockList();
-for (const [address, bits] of [
-  ["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8],
-  ["169.254.0.0", 16], ["172.16.0.0", 12], ["192.0.0.0", 24], ["192.0.2.0", 24],
-  ["192.88.99.0", 24], ["192.168.0.0", 16], ["198.18.0.0", 15], ["198.51.100.0", 24],
-  ["203.0.113.0", 24], ["224.0.0.0", 4], ["240.0.0.0", 4],
-] as const) blocked.addSubnet(address, bits, "ipv4");
-const globalV6 = new BlockList();
-globalV6.addSubnet("2000::", 3, "ipv6");
-for (const [address, bits] of [["2001::", 23], ["2001:db8::", 32], ["2002::", 16], ["3fff::", 20]] as const) {
-  blocked.addSubnet(address, bits, "ipv6");
-}
+import { isIP } from "node:net";
+import { isDisallowedHostname, isPublicIpAddress } from "@/lib/security/ssrf";
 
 export function isPublicSourceAddress(address: string): boolean {
-  const family = isIP(address);
-  if (family === 4) return !blocked.check(address, "ipv4");
-  return family === 6 && globalV6.check(address, "ipv6") && !blocked.check(address, "ipv6");
+  return isPublicIpAddress(address);
 }
 
 export function approvedSourceUrl(value: string, source: URL): URL {
   const url = new URL(value, source);
-  if (url.protocol !== "https:" || url.hostname.endsWith(".") || isIP(url.hostname.replace(/^\[|\]$/g, "")) ||
-      url.origin !== source.origin || url.port || url.username || url.password) {
+  const cleanHost = url.hostname.replace(/^\[|\]$/g, "");
+  if (
+    url.protocol !== "https:" ||
+    url.hostname.endsWith(".") ||
+    isDisallowedHostname(cleanHost) ||
+    isIP(cleanHost) !== 0 ||
+    url.origin !== source.origin ||
+    url.port ||
+    url.username ||
+    url.password
+  ) {
     throw new Error("URL must belong to the approved public HTTPS source");
   }
   url.hash = "";

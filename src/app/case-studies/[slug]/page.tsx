@@ -13,14 +13,19 @@ type Params = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug } = await params;
-  const cs = await db.caseStudy.findUnique({ where: { slug }, select: { title: true, outcome: true } });
+  const cs = await db.caseStudy.findFirst({
+    where: { slug, confidentiality: { notIn: ["private", "internal", "draft"] } },
+    select: { title: true, outcome: true },
+  });
   if (!cs) return { title: "Case study not found" };
   return { title: cs.title, description: cs.outcome };
 }
 
 export default async function CaseStudyDetailPage({ params }: Params) {
   const { slug } = await params;
-  const cs = await db.caseStudy.findUnique({ where: { slug } });
+  const cs = await db.caseStudy.findFirst({
+    where: { slug, confidentiality: { notIn: ["private", "internal", "draft"] } },
+  });
   if (!cs) notFound();
 
   return (

@@ -1,89 +1,305 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { requirePermission, hashPassword } from "@/lib/auth";
+import { requireAuth, hashPassword } from "@/lib/auth";
 import { ok, fail, readJson, writeAudit } from "@/lib/admin-api-server";
-import { normalizeRole } from "@/lib/rbac";
+import { hasPermission, normalizeRole, ROLE_RANK, type UserRole } from "@/lib/rbac";
 import { validateAdminPassword } from "@/lib/auth/password-policy";
 
 export const dynamic = "force-dynamic";
 
-interface RouteCtx { params: Promise<{ id: string }> }
+const VALID_USER_STATUSES = new Set(["active", "suspended", "inactive"]);
+
+interface RouteCtx {
+  params: Promise<{ id: string }>;
+}
+
+function forbidden(message: string, code: string) {
+  return fail(message, [code], 403);
+}
+
+/**
+ * Ensures at least one active OWNER and at least one active top-tier admin
+ * (`OWNER` or `SUPER_ADMIN`) remain when demoting, suspending, or deleting.
+ */
+async function assertNotLastPrivilegedAdmin(
+  tx: { user: { count: typeof db.user.count } },
+  target: { id: string; role: string; status: string },
+): Promise<{ ok: true } | { ok: false; message: string; code: string }> {
+  if (target.status !== "active") return { ok: true };
+  if (target.role !== "OWNER" && target.role !== "SUPER_ADMIN") return { ok: true };
+
+  if (target.role === "OWNER") {
+    const remainingOwners = await tx.user.count({
+      where: {
+        role: "OWNER",
+        status: "active",
+        id: { not: target.id },
+      },
+    });
+    if (remainingOwners === 0) {
+      return {
+        ok: false,
+        message: "Cannot remove, suspend, or demote the last active OWNER account.",
+        code: "last_active_owner",
+      };
+    }
+  }
+
+  const remainingTopAdmins = await tx.user.count({
+    where: {
+      role: { in: ["OWNER", "SUPER_ADMIN"] },
+      status: "active",
+      id: { not: target.id },
+    },
+  });
+  if (remainingTopAdmins === 0) {
+    return {
+      ok: false,
+      message: "Cannot remove, suspend, or demote the last active SUPER_ADMIN/OWNER account.",
+      code: "last_active_super_admin",
+    };
+  }
+
+  return { ok: true };
+}
 
 export async function GET(req: NextRequest, ctx: RouteCtx) {
-  const guard = await requirePermission(req, "users.view");
-  if (guard.denied) return guard.response;
+  const auth = await requireAuth(req);
+  if (!auth.user) return auth.error;
+  if (!hasPermission(auth.user.role, "users.view")) {
+    return forbidden("Insufficient permissions.", "forbidden");
+  }
   const { id } = await ctx.params;
   const item = await db.user.findUnique({
     where: { id },
-    select: { id: true, email: true, name: true, role: true, status: true, lastLoginAt: true, createdAt: true, updatedAt: true },
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      role: true,
+      status: true,
+      lastLoginAt: true,
+      createdAt: true,
+      updatedAt: true,
+    },
   });
   if (!item) return fail("User not found.", ["not_found"], 404);
   return ok(item);
 }
 
 export async function PUT(req: NextRequest, ctx: RouteCtx) {
+  // Authenticate BEFORE reading request body.
+  const auth = await requireAuth(req);
+  if (!auth.user) return auth.error;
+  const session = auth.user;
+
+  if (!hasPermission(session.role, "users.update") && !hasPermission(session.role, "users.role_assign")) {
+    return forbidden("Insufficient permissions.", "forbidden");
+  }
+
   const { id } = await ctx.params;
   const body = await readJson(req);
-  if (!body) return fail("Invalid JSON body.");
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return fail("Invalid JSON body.", ["invalid_json"], 400);
+  }
   const b = body as Record<string, unknown>;
 
-  // Role change requires the higher users.role_assign permission
+  // Role change requires `users.role_assign`, rank ceiling, and last-owner protection
   if (b.role !== undefined) {
-    if (Object.keys(b).some((key) => key !== "role")) return fail("Role changes must be submitted separately.", ["mixed_role_update"], 400);
-    const guard = await requirePermission(req, "users.role_assign");
-    if (guard.denied) return guard.response;
-    const normalizedRole = normalizeRole(b.role as string);
-    if (!normalizedRole) return fail("Invalid role.", ["invalid_role"]);
+    if (!hasPermission(session.role, "users.role_assign")) {
+      return forbidden("Insufficient permissions.", "forbidden");
+    }
+    if (Object.keys(b).some((key) => key !== "role")) {
+      return fail("Role changes must be submitted separately.", ["mixed_role_update"], 400);
+    }
+    if (typeof b.role !== "string") {
+      return fail("role must be a string.", ["invalid_field_type"], 400);
+    }
+    const normalizedRole = normalizeRole(b.role);
+    if (!normalizedRole) return fail("Invalid role.", ["invalid_role"], 400);
+
+    if (ROLE_RANK[normalizedRole] > ROLE_RANK[session.role]) {
+      return forbidden(
+        `Cannot assign role ${normalizedRole} above your own role (${session.role}).`,
+        "role_escalation_denied",
+      );
+    }
+
+    const target = await db.user.findUnique({
+      where: { id },
+      select: { id: true, role: true, status: true },
+    });
+    if (!target) return fail("User not found.", ["not_found"], 404);
+
+    const targetRole = normalizeRole(target.role) ?? ("VIEWER" as UserRole);
+    if (ROLE_RANK[targetRole] > ROLE_RANK[session.role]) {
+      return forbidden("Cannot modify a user with higher authority than your own.", "insufficient_role_rank");
+    }
+
     try {
-      const updated = await db.user.update({ where: { id }, data: { role: normalizedRole }, select: { id: true, email: true, name: true, role: true, status: true } });
-      await writeAudit(guard.session, "user.role_change", "User", id, { newRole: normalizedRole });
-      return ok(updated, "User role updated.");
+      const outcome = await db.$transaction(async (tx) => {
+        if (normalizedRole !== "OWNER" && normalizedRole !== "SUPER_ADMIN") {
+          const guardResult = await assertNotLastPrivilegedAdmin(tx, target);
+          if (!guardResult.ok) return guardResult;
+        } else if (target.role === "OWNER" && normalizedRole !== "OWNER") {
+          const guardResult = await assertNotLastPrivilegedAdmin(tx, target);
+          if (!guardResult.ok) return guardResult;
+        }
+
+        const updated = await tx.user.update({
+          where: { id },
+          data: {
+            role: normalizedRole,
+            sessionVersion: { increment: 1 },
+          },
+          select: { id: true, email: true, name: true, role: true, status: true },
+        });
+        await tx.adminSession.deleteMany({ where: { userId: id } });
+        return { ok: true as const, updated };
+      });
+
+      if (!outcome.ok) {
+        return fail(outcome.message, [outcome.code], 409);
+      }
+
+      await writeAudit(session, "user.role_change", "User", id, {
+        previousRole: target.role,
+        newRole: normalizedRole,
+      });
+      return ok(outcome.updated, "User role updated.");
     } catch (e) {
       return fail("Failed to update user role.", [(e as Error).message], 500);
     }
   }
 
-  // Other updates (name, status) only need users.update
-  const guard = await requirePermission(req, "users.update");
-  if (guard.denied) return guard.response;
+  // Non-role updates require `users.update`
+  if (!hasPermission(session.role, "users.update")) {
+    return forbidden("Insufficient permissions.", "forbidden");
+  }
+
+  if (b.name !== undefined && typeof b.name !== "string") {
+    return fail("name must be a string.", ["invalid_field_type"], 400);
+  }
+  if (b.email !== undefined && typeof b.email !== "string") {
+    return fail("email must be a string.", ["invalid_field_type"], 400);
+  }
+  if (b.status !== undefined && (typeof b.status !== "string" || !VALID_USER_STATUSES.has(b.status))) {
+    return fail("Invalid status. Allowed: active, suspended, inactive.", ["invalid_status"], 400);
+  }
   if (b.password !== undefined) {
+    if (typeof b.password !== "string") {
+      return fail("password must be a string.", ["invalid_field_type"], 400);
+    }
     const passwordError = validateAdminPassword(b.password);
     if (passwordError) return fail(passwordError.message, [passwordError.code], 422);
   }
+  if (typeof b.email === "string" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email.trim())) {
+    return fail("A valid email address is required.", ["invalid_email"], 400);
+  }
+
+  const target = await db.user.findUnique({
+    where: { id },
+    select: { id: true, role: true, status: true },
+  });
+  if (!target) return fail("User not found.", ["not_found"], 404);
+
+  const targetRole = normalizeRole(target.role) ?? ("VIEWER" as UserRole);
+  if (ROLE_RANK[targetRole] > ROLE_RANK[session.role]) {
+    return forbidden("Cannot modify a user with higher authority than your own.", "insufficient_role_rank");
+  }
+
   try {
     const passwordHash = typeof b.password === "string" ? hashPassword(b.password) : undefined;
-    const updated = await db.$transaction(async (tx) => {
+    const nextStatus = typeof b.status === "string" ? b.status : undefined;
+    const shouldRevokeSessions =
+      passwordHash !== undefined || (nextStatus !== undefined && nextStatus !== "active");
+
+    const outcome = await db.$transaction(async (tx) => {
+      if (nextStatus !== undefined && nextStatus !== "active") {
+        const guardResult = await assertNotLastPrivilegedAdmin(tx, target);
+        if (!guardResult.ok) return guardResult;
+      }
+
       const user = await tx.user.update({
         where: { id },
         data: {
-          ...(b.name !== undefined ? { name: String(b.name) } : {}),
-          ...(b.status !== undefined ? { status: String(b.status) } : {}),
-          ...(b.email !== undefined ? { email: String(b.email).toLowerCase() } : {}),
-          ...(passwordHash !== undefined ? { passwordHash, passwordResetToken: null, passwordResetExpiresAt: null } : {}),
+          ...(typeof b.name === "string" ? { name: b.name.trim() } : {}),
+          ...(nextStatus !== undefined ? { status: nextStatus } : {}),
+          ...(typeof b.email === "string" ? { email: b.email.trim().toLowerCase() } : {}),
+          ...(passwordHash !== undefined
+            ? {
+                passwordHash,
+                passwordChangedAt: new Date(),
+                passwordResetToken: null,
+                passwordResetExpiresAt: null,
+              }
+            : {}),
+          ...(shouldRevokeSessions ? { sessionVersion: { increment: 1 } } : {}),
         },
         select: { id: true, email: true, name: true, role: true, status: true },
       });
-      if (passwordHash !== undefined || (b.status !== undefined && b.status !== "active")) {
+
+      if (shouldRevokeSessions) {
         await tx.adminSession.deleteMany({ where: { userId: id } });
       }
-      return user;
+      return { ok: true as const, user };
     });
-    await writeAudit(guard.session, "user.update", "User", id, { fields: Object.keys(b) });
-    return ok(updated, "User updated.");
+
+    if (!outcome.ok) {
+      return fail(outcome.message, [outcome.code], 409);
+    }
+
+    await writeAudit(session, "user.update", "User", id, { fields: Object.keys(b) });
+    return ok(outcome.user, "User updated.");
   } catch (e) {
     return fail("Failed to update user.", [(e as Error).message], 500);
   }
 }
 
 export async function DELETE(req: NextRequest, ctx: RouteCtx) {
-  const guard = await requirePermission(req, "users.delete");
-  if (guard.denied) return guard.response;
+  const auth = await requireAuth(req);
+  if (!auth.user) return auth.error;
+  if (!hasPermission(auth.user.role, "users.delete")) {
+    return forbidden("Insufficient permissions.", "forbidden");
+  }
+
   const { id } = await ctx.params;
-  if (id === guard.session.userId) return fail("You cannot delete your own account.", ["self_delete"], 400);
+  if (id === auth.user.userId) {
+    return fail("You cannot delete your own account.", ["self_delete"], 400);
+  }
+
+  const target = await db.user.findUnique({
+    where: { id },
+    select: { id: true, role: true, status: true },
+  });
+  if (!target) return fail("User not found.", ["not_found"], 404);
+
+  const targetRole = normalizeRole(target.role) ?? ("VIEWER" as UserRole);
+  if (ROLE_RANK[targetRole] > ROLE_RANK[auth.user.role]) {
+    return forbidden("Cannot delete a user with higher authority than your own.", "insufficient_role_rank");
+  }
+
   try {
-    await db.user.delete({ where: { id } });
-    await writeAudit(guard.session, "user.delete", "User", id);
-    return NextResponse.json({ success: true, message: "User deleted.", data: null, meta: {}, errors: [] });
+    const outcome = await db.$transaction(async (tx) => {
+      const guardResult = await assertNotLastPrivilegedAdmin(tx, target);
+      if (!guardResult.ok) return guardResult;
+      await tx.adminSession.deleteMany({ where: { userId: id } });
+      await tx.user.delete({ where: { id } });
+      return { ok: true as const };
+    });
+
+    if (!outcome.ok) {
+      return fail(outcome.message, [outcome.code], 409);
+    }
+
+    await writeAudit(auth.user, "user.delete", "User", id);
+    return NextResponse.json({
+      success: true,
+      message: "User deleted.",
+      data: null,
+      meta: {},
+      errors: [],
+    });
   } catch (e) {
     return fail("Failed to delete user.", [(e as Error).message], 500);
   }

@@ -6,24 +6,26 @@
  * - Never returns raw secrets or full upstream bodies to the client.
  */
 import type { IntegrationDefinition } from "./registry";
+import { assertSafeOutboundUrlSync } from "@/lib/security/ssrf";
 
 export interface TestResult { ok: boolean; message: string; status?: number; latencyMs: number; }
 
 const TIMEOUT = 12000;
 
-function guardUrl(raw: string): URL {
-  let u: URL;
-  try { u = new URL(raw); } catch { throw new Error("Invalid base URL."); }
-  if (!["http:", "https:"].includes(u.protocol)) throw new Error("Only http/https URLs are allowed.");
-  const host = u.hostname.toLowerCase();
-  if (host === "169.254.169.254" || host === "metadata.google.internal" || host.endsWith(".internal") && host === "metadata.google.internal") {
-    throw new Error("Cloud metadata endpoints are not allowed.");
-  }
-  return u;
+function guardUrl(raw: string, opts: { requireHttps?: boolean; allowSelfHostedLoopback?: boolean } = {}): URL {
+  return assertSafeOutboundUrlSync(raw, {
+    requireHttps: opts.requireHttps ?? true,
+    allowLoopbackInDev: opts.allowSelfHostedLoopback ?? false,
+  });
 }
 
 async function probe(url: string, init: RequestInit): Promise<Response> {
-  return fetch(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(TIMEOUT) });
+  const res = await fetch(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(TIMEOUT) });
+  // Never treat 3xx redirects as valid health responses or follow them
+  if (res.status >= 300 && res.status < 400) {
+    throw new Error(`Redirects are not permitted for connector probes (status ${res.status}).`);
+  }
+  return res;
 }
 
 function trimBase(base: string): string { return base.replace(/\/+$/, ""); }
@@ -241,9 +243,9 @@ async function testActivepieces(cfg: Record<string, string>): Promise<TestResult
 async function testTemporal(cfg: Record<string, string>): Promise<TestResult> {
   const start = Date.now();
   const raw = (cfg.baseUrl || "").trim();
-  if (!raw) return { ok: false, message: "Add the Temporal frontend address (host:port, e.g. 127.0.0.1:7233) first.", latencyMs: 0 };
-  const base = /^https?:\/\//i.test(raw) ? trimBase(raw) : `http://${raw.replace(/^\/+/, "")}`;
-  try { guardUrl(base); } catch (e) { return { ok: false, message: e instanceof Error ? e.message : "Invalid address.", latencyMs: 0 }; }
+  if (!raw) return { ok: false, message: "Add the Temporal frontend address (https://host:port) first.", latencyMs: 0 };
+  const base = /^https?:\/\//i.test(raw) ? trimBase(raw) : `https://${raw.replace(/^\/+/, "")}`;
+  try { guardUrl(base, { requireHttps: process.env.NODE_ENV === "production", allowSelfHostedLoopback: true }); } catch (e) { return { ok: false, message: e instanceof Error ? e.message : "Invalid address.", latencyMs: 0 }; }
   try {
     const r = await probe(`${base}/health`, { headers: { Accept: "text/plain, application/json" } });
     const latencyMs = Date.now() - start;

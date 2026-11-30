@@ -198,8 +198,9 @@ export function detectOutdated(records: (FieldRecord & { institutionName: string
   return out;
 }
 
-/** Escape a value for CSV output. */
+import { csvCell as canonicalCsvCell } from "@/lib/csv";
+
+/** Escape a value for CSV output (canonical RFC 4180 + formula neutralization). */
 export function csvCell(v: unknown): string {
-  const s = v === null || v === undefined ? "" : String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  return canonicalCsvCell(v);
 }
