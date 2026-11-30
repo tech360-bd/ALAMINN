@@ -101,6 +101,19 @@ function formatJob(job: {
   };
 }
 
+function isValidEmailAddress(value: string): boolean {
+  if (!value || value.length > 254) return false;
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code <= 32 || code === 127) return false;
+  }
+  const atIdx = value.indexOf("@");
+  if (atIdx <= 0 || atIdx !== value.lastIndexOf("@")) return false;
+  const domain = value.slice(atIdx + 1);
+  const dotIdx = domain.lastIndexOf(".");
+  return dotIdx > 0 && dotIdx < domain.length - 1;
+}
+
 async function handleEnqueue(req: Request): Promise<Response> {
   const body = (await readJsonBody(req)) as Record<string, unknown> | null;
   if (!body || typeof body !== "object" || Array.isArray(body)) {
@@ -128,7 +141,7 @@ async function handleEnqueue(req: Request): Promise<Response> {
       ? (body.meta as Record<string, unknown>)
       : null;
 
-  if (!recipient || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) {
+  if (!recipient || !isValidEmailAddress(recipient)) {
     return json({ success: false, error: "A valid 'recipient' email is required" }, 422);
   }
   if (!subject) {
@@ -206,7 +219,7 @@ async function handleSend(req: Request): Promise<Response> {
   const html = typeof body.html === "string" ? body.html : undefined;
   const text = typeof body.text === "string" ? body.text : undefined;
 
-  if (!to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
+  if (!to || !isValidEmailAddress(to)) {
     return json({ success: false, error: "A valid 'to' address is required" }, 422);
   }
   if (!subject) {

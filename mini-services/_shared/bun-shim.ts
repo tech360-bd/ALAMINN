@@ -17,7 +17,7 @@
  *      `timingSafeEqual` on all operational internal endpoints.
  */
 
-import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import type { AddressInfo } from "node:net";
 
 export type ServeHandler = (req: Request) => Response | Promise<Response>;
@@ -83,9 +83,13 @@ export function isBrowserOriginatedRequest(req: Request): boolean {
 }
 
 function constantTimeSecretMatches(provided: string, expected: string): boolean {
-  const digestA = createHash("sha256").update(provided, "utf8").digest();
-  const digestB = createHash("sha256").update(expected, "utf8").digest();
-  return timingSafeEqual(digestA, digestB);
+  const bufA = Buffer.from(provided, "utf8");
+  const bufB = Buffer.from(expected, "utf8");
+  if (bufA.length !== bufB.length) {
+    timingSafeEqual(bufB, bufB);
+    return false;
+  }
+  return timingSafeEqual(bufA, bufB);
 }
 
 export type InternalAuthResult =

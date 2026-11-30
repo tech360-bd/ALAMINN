@@ -19,6 +19,7 @@ const { isolatedDbPath } = vi.hoisted(() => {
 });
 
 import { db } from "@/lib/db";
+import { setWebhookFetchForTests } from "@/lib/api-platform/webhooks";
 import { AUTH_COOKIE, createToken, verifyToken } from "@/lib/auth/jwt";
 import { ALL_PERMISSIONS } from "@/lib/rbac";
 import { GET as getDashboard } from "@/app/api/v1/admin/dashboard/route";
@@ -501,10 +502,8 @@ describe("RBAC, Auth Revocation, CRUD Factories, Newsletter/EmailQueue, Webhooks
     const listedEp1 = listWh.data.find((w: { id: string }) => w.id === ep1.id);
     expect(listedEp1.secret ?? "").not.toBe(storedEp1?.secret);
 
-    // Mock global fetch so `[id]/test` never touches outbound network and verify ONLY ep1 receives delivery!
-    const fetchSpy = vi
-      .spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(new Response("ok", { status: 200 }));
+    // Inject mock webhook transport so `[id]/test` never touches outbound network and verify ONLY ep1 receives delivery!
+    setWebhookFetchForTests(async () => new Response("ok", { status: 200 }));
     try {
       const testRes = await testAdminWebhook(
         new NextRequest(`http://localhost/api/v1/admin/webhooks/${ep1.id}/test`, {
@@ -514,10 +513,12 @@ describe("RBAC, Auth Revocation, CRUD Factories, Newsletter/EmailQueue, Webhooks
         { params: Promise.resolve({ id: ep1.id }) },
       );
       expect(testRes.status).toBe(200);
+      const testBody = await testRes.json();
+      expect(testBody.data?.delivered).toBe(1);
       expect(await db.webhookDelivery.count({ where: { endpointId: ep1.id } })).toBe(1);
       expect(await db.webhookDelivery.count({ where: { endpointId: ep2.id } })).toBe(0);
     } finally {
-      fetchSpy.mockRestore();
+      setWebhookFetchForTests(null);
     }
   });
 
