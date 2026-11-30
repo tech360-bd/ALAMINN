@@ -1,12 +1,22 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { createHmac } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { NextRequest } from "next/server";
 import {
+  SCRYPT_PARAMS,
+  hashInternalCredential,
   isBrowserOriginatedRequest,
   isLoopbackHostname,
   resolveBindHostname,
+  verifyInternalCredential,
   verifyInternalServiceRequest,
 } from "../../mini-services/_shared/bun-shim";
+import {
+  MAX_RAW_EMAIL_INPUT_LENGTH,
+  validateBoundedEmailAddress,
+  validateHeaderSafeSubject,
+} from "../../mini-services/email-worker/index";
 import {
   assertSafeOutboundUrl,
   assertSafeOutboundUrlSync,
@@ -68,6 +78,116 @@ describe("Finding 1 — Internal mini-services loopback, CORS/browser block, & H
       },
     });
     expect(verifyInternalServiceRequest(hmacReq)).toEqual({ ok: true });
+
+    // Pre-hashed scrypt credential configured in INTERNAL_SERVICE_SECRET
+    const preHashed = hashInternalCredential(signingKey);
+    vi.stubEnv("INTERNAL_SERVICE_SECRET", preHashed);
+    const hashedBearerReq = new Request("http://127.0.0.1:3005/send", {
+      method: "POST",
+      headers: { authorization: `Bearer ${signingKey}` },
+    });
+    expect(verifyInternalServiceRequest(hashedBearerReq)).toEqual({ ok: true });
+
+    const wrongKeyReq = new Request("http://127.0.0.1:3005/send", {
+      method: "POST",
+      headers: { authorization: "Bearer wrong-internal-service-key-at-least-32-bytes" },
+    });
+    expect(verifyInternalServiceRequest(wrongKeyReq)).toMatchObject({ ok: false, status: 401 });
+  });
+
+  it("hashes and verifies internal credentials with scryptSync + timingSafeEqual, rejecting wrong keys and malformed hashes", () => {
+    expect(SCRYPT_PARAMS.N).toBeGreaterThanOrEqual(16_384);
+    expect(SCRYPT_PARAMS.r).toBe(8);
+    expect(SCRYPT_PARAMS.p).toBe(1);
+    expect(SCRYPT_PARAMS.keyLen).toBe(32);
+
+    const validKey = "production-internal-credential-32-bytes-minimum!!";
+    const encodedA = hashInternalCredential(validKey);
+    const encodedB = hashInternalCredential(validKey);
+    expect(encodedA).toMatch(/^scrypt\$16384\$8\$1\$[0-9a-f]{32}\$[0-9a-f]{64}$/);
+    // Unique CSPRNG salt per hash invocation
+    expect(encodedA).not.toBe(encodedB);
+
+    // Correct credentials verify against both scrypt hash and raw key
+    expect(verifyInternalCredential(validKey, encodedA)).toBe(true);
+    expect(verifyInternalCredential(validKey, encodedB)).toBe(true);
+    expect(verifyInternalCredential(validKey, validKey)).toBe(true);
+
+    // Incorrect credentials fail (same length, shorter, longer)
+    expect(verifyInternalCredential("production-internal-credential-32-bytes-minimum??", encodedA)).toBe(false);
+    expect(verifyInternalCredential("short-wrong-key-16b", encodedA)).toBe(false);
+    expect(verifyInternalCredential(`${validKey}-extra-suffix`, encodedA)).toBe(false);
+    expect(verifyInternalCredential("short-wrong-key-16b", validKey)).toBe(false);
+
+    // Malformed / downgraded hashes fail closed without throwing
+    expect(() => hashInternalCredential("too-short")).toThrow(/between 16 and 1024/);
+    expect(verifyInternalCredential(validKey, "scrypt$malformed")).toBe(false);
+    expect(verifyInternalCredential(validKey, "scrypt$1024$8$1$" + "aa".repeat(16) + "$" + "bb".repeat(32))).toBe(false);
+    expect(verifyInternalCredential(validKey, "scrypt$20000$8$1$" + "aa".repeat(16) + "$" + "bb".repeat(32))).toBe(false);
+    expect(verifyInternalCredential(validKey, "scrypt$16384$8$1$not_hex_at_all_1234567890123456$" + "bb".repeat(32))).toBe(false);
+    expect(verifyInternalCredential(validKey, "scrypt$16384$8$1$" + "aa".repeat(16) + "$short")).toBe(false);
+    expect(verifyInternalCredential(validKey, "sha256$deadbeef$" + "bb".repeat(32))).toBe(false);
+    expect(verifyInternalCredential("", encodedA)).toBe(false);
+    expect(verifyInternalCredential("x".repeat(2048), encodedA)).toBe(false);
+  });
+
+  it("validates email-worker inputs in bounded linear time without regex backtracking on both /queue and /send paths", () => {
+    // Valid email addresses
+    expect(validateBoundedEmailAddress("student.applicant+2026@sub.university.edu")).toEqual({
+      valid: true,
+      email: "student.applicant+2026@sub.university.edu",
+    });
+    expect(validateBoundedEmailAddress("  ops@alaminn-example.org  ")).toEqual({
+      valid: true,
+      email: "ops@alaminn-example.org",
+    });
+
+    // Invalid structures & header injection attempts
+    expect(validateBoundedEmailAddress("")).toMatchObject({ valid: false });
+    expect(validateBoundedEmailAddress("plainaddress")).toMatchObject({ valid: false });
+    expect(validateBoundedEmailAddress("@domain.com")).toMatchObject({ valid: false });
+    expect(validateBoundedEmailAddress(".leading@domain.com")).toMatchObject({ valid: false });
+    expect(validateBoundedEmailAddress("trailing.@domain.com")).toMatchObject({ valid: false });
+    expect(validateBoundedEmailAddress("double..dot@domain.com")).toMatchObject({ valid: false });
+    expect(validateBoundedEmailAddress("two@at@domain.com")).toMatchObject({ valid: false });
+    expect(validateBoundedEmailAddress("user@-badlabel.com")).toMatchObject({ valid: false });
+    expect(validateBoundedEmailAddress("user@singlelabel")).toMatchObject({ valid: false });
+    expect(validateBoundedEmailAddress("user@domain.123")).toMatchObject({ valid: false });
+    expect(validateBoundedEmailAddress("victim@example.com\r\nBcc: attacker@evil.org")).toMatchObject({
+      valid: false,
+    });
+    expect(validateHeaderSafeSubject("Reset link\r\nBcc: leak@evil.org")).toMatchObject({
+      valid: false,
+      reason: "header_injection_char",
+    });
+
+    // Pathological CodeQL ReDoS vector ('!@!.' + '!.'.repeat(100_000)) and 1 MB input
+    const redosPayload = "!@!." + "!.".repeat(100_000);
+    const megabytePayload = "a".repeat(1_000_000) + "@example.com";
+    expect(redosPayload.length).toBeGreaterThan(MAX_RAW_EMAIL_INPUT_LENGTH);
+
+    const start = performance.now();
+    for (let i = 0; i < 100; i++) {
+      expect(validateBoundedEmailAddress(redosPayload)).toEqual({
+        valid: false,
+        reason: "exceeds_max_length",
+      });
+      expect(validateBoundedEmailAddress(megabytePayload)).toEqual({
+        valid: false,
+        reason: "exceeds_max_length",
+      });
+    }
+    const elapsedMs = performance.now() - start;
+    expect(elapsedMs).toBeLessThan(50);
+
+    // Ensure mini-services/email-worker/index.ts contains zero RegExp literals or constructors
+    const emailWorkerSource = readFileSync(
+      resolve(process.cwd(), "mini-services/email-worker/index.ts"),
+      "utf8",
+    );
+    expect(emailWorkerSource).not.toContain("new RegExp");
+    expect(emailWorkerSource).not.toContain("[^\\s@]+@");
+    expect(emailWorkerSource).not.toMatch(/\.match\s*\(/);
   });
 });
 

@@ -13,11 +13,12 @@
  *      (default 64 in-flight -> 503).
  *   3. Blocks browser-originated requests (`Origin` / cross-site Fetch
  *      Metadata) and never emits permissive wildcard CORS headers.
- *   4. Verifies `INTERNAL_SERVICE_SECRET` in constant time via SHA-256 +
+ *   4. Verifies `INTERNAL_SERVICE_SECRET` in constant time via maintained
+ *      OpenSSL `scrypt` (`node:crypto` `scryptSync`, N=16384, r=8, p=1) +
  *      `timingSafeEqual` on all operational internal endpoints.
  */
 
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import type { AddressInfo } from "node:net";
 
 export type ServeHandler = (req: Request) => Response | Promise<Response>;
@@ -42,6 +43,145 @@ const DEFAULT_MAX_BODY_BYTES = 1_048_576; // 1 MiB
 const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
 const DEFAULT_MAX_CONCURRENT = 64;
 const MIN_SECRET_BYTES = 16;
+const MAX_SECRET_BYTES = 1024;
+
+/**
+ * Production parameters for OpenSSL scrypt (RFC 7914 / OWASP interactive KDF):
+ * N = 16384 (2^14 CPU/memory cost), r = 8, p = 1, 32-byte derived key, 16-byte CSPRNG salt.
+ */
+export const SCRYPT_PARAMS = Object.freeze({
+  N: 16_384,
+  r: 8,
+  p: 1,
+  keyLen: 32,
+  saltBytes: 16,
+  maxMem: 64 * 1024 * 1024,
+});
+
+const SCRYPT_PREFIX = "scrypt$";
+const MAX_CACHED_RAW_SECRETS = 8;
+const rawSecretScryptCache = new Map<string, string>();
+
+function isValidHexString(value: string, minChars: number, maxChars: number): boolean {
+  if (value.length < minChars || value.length > maxChars || value.length % 2 !== 0) {
+    return false;
+  }
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    const isDigit = code >= 48 && code <= 57;
+    const isUpperHex = code >= 65 && code <= 70;
+    const isLowerHex = code >= 97 && code <= 102;
+    if (!isDigit && !isUpperHex && !isLowerHex) return false;
+  }
+  return true;
+}
+
+/**
+ * Hash an internal service credential using Node's maintained `scryptSync` KDF.
+ * Format: `scrypt$<N>$<r>$<p>$<saltHex>$<derivedKeyHex>`
+ */
+export function hashInternalCredential(credential: string): string {
+  if (typeof credential !== "string") {
+    throw new Error("Credential must be a string.");
+  }
+  const byteLen = Buffer.byteLength(credential, "utf8");
+  if (byteLen < MIN_SECRET_BYTES || byteLen > MAX_SECRET_BYTES) {
+    throw new Error(
+      `Credential must be between ${MIN_SECRET_BYTES} and ${MAX_SECRET_BYTES} UTF-8 bytes.`,
+    );
+  }
+  const salt = randomBytes(SCRYPT_PARAMS.saltBytes);
+  const derived = scryptSync(credential, salt, SCRYPT_PARAMS.keyLen, {
+    N: SCRYPT_PARAMS.N,
+    r: SCRYPT_PARAMS.r,
+    p: SCRYPT_PARAMS.p,
+    maxmem: SCRYPT_PARAMS.maxMem,
+  });
+  return `scrypt$${SCRYPT_PARAMS.N}$${SCRYPT_PARAMS.r}$${SCRYPT_PARAMS.p}$${salt.toString("hex")}$${derived.toString("hex")}`;
+}
+
+function verifyScryptEncodedHash(candidate: string, encodedHash: string): boolean {
+  const parts = encodedHash.split("$");
+  if (parts.length !== 6 || parts[0] !== "scrypt") {
+    return false;
+  }
+  const [, nRaw, rRaw, pRaw, saltHex, expectedHex] = parts;
+  const N = Number.parseInt(nRaw, 10);
+  const r = Number.parseInt(rRaw, 10);
+  const p = Number.parseInt(pRaw, 10);
+  if (
+    !Number.isSafeInteger(N) ||
+    !Number.isSafeInteger(r) ||
+    !Number.isSafeInteger(p) ||
+    String(N) !== nRaw ||
+    String(r) !== rRaw ||
+    String(p) !== pRaw
+  ) {
+    return false;
+  }
+  // N must be a power of two >= 16384 and within safe memory bounds
+  if (N < 16_384 || N > 524_288 || (N & (N - 1)) !== 0) return false;
+  if (r < 1 || r > 32 || p < 1 || p > 16) return false;
+  if (128 * N * r > SCRYPT_PARAMS.maxMem) return false;
+  if (!isValidHexString(saltHex, 32, 128) || !isValidHexString(expectedHex, 64, 128)) {
+    return false;
+  }
+
+  const salt = Buffer.from(saltHex, "hex");
+  const expected = Buffer.from(expectedHex, "hex");
+  try {
+    const derived = scryptSync(candidate, salt, expected.length, {
+      N,
+      r,
+      p,
+      maxmem: SCRYPT_PARAMS.maxMem,
+    });
+    return derived.length === expected.length && timingSafeEqual(derived, expected);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Verify a candidate credential against either:
+ *   1. A pre-hashed `scrypt$16384$8$1$<saltHex>$<hashHex>` credential, OR
+ *   2. A raw `INTERNAL_SERVICE_SECRET` (hashed once per process with CSPRNG salt
+ *      via `scryptSync` so verification is always constant-length & KDF-backed).
+ */
+export function verifyInternalCredential(
+  candidate: string,
+  configuredSecretOrHash: string,
+): boolean {
+  if (typeof candidate !== "string" || typeof configuredSecretOrHash !== "string") {
+    return false;
+  }
+  const candidateBytes = Buffer.byteLength(candidate, "utf8");
+  if (candidateBytes === 0 || candidateBytes > MAX_SECRET_BYTES) {
+    return false;
+  }
+  const configuredTrimmed = configuredSecretOrHash.trim();
+  if (configuredTrimmed.startsWith(SCRYPT_PREFIX)) {
+    return verifyScryptEncodedHash(candidate, configuredTrimmed);
+  }
+  // Reject malformed modular hash prefixes (e.g. `argon2$...`, `sha256$...`, `scrypt:bad`)
+  if (configuredTrimmed.includes("$")) {
+    return false;
+  }
+  const configuredBytes = Buffer.byteLength(configuredTrimmed, "utf8");
+  if (configuredBytes < MIN_SECRET_BYTES || configuredBytes > MAX_SECRET_BYTES) {
+    return false;
+  }
+
+  let cachedScrypt = rawSecretScryptCache.get(configuredTrimmed);
+  if (!cachedScrypt) {
+    if (rawSecretScryptCache.size >= MAX_CACHED_RAW_SECRETS) {
+      rawSecretScryptCache.clear();
+    }
+    cachedScrypt = hashInternalCredential(configuredTrimmed);
+    rawSecretScryptCache.set(configuredTrimmed, cachedScrypt);
+  }
+  return verifyScryptEncodedHash(candidate, cachedScrypt);
+}
 
 export function isLoopbackHostname(hostname: string): boolean {
   const normalized = hostname.trim().toLowerCase();
@@ -82,14 +222,13 @@ export function isBrowserOriginatedRequest(req: Request): boolean {
   return false;
 }
 
-function constantTimeSecretMatches(provided: string, expected: string): boolean {
-  const bufA = Buffer.from(provided, "utf8");
-  const bufB = Buffer.from(expected, "utf8");
-  if (bufA.length !== bufB.length) {
-    timingSafeEqual(bufB, bufB);
+function constantTimeHexMacMatches(providedHex: string, expectedMac: Buffer): boolean {
+  if (!isValidHexString(providedHex, expectedMac.length * 2, expectedMac.length * 2)) {
+    timingSafeEqual(expectedMac, expectedMac);
     return false;
   }
-  return timingSafeEqual(bufA, bufB);
+  const providedBuf = Buffer.from(providedHex, "hex");
+  return providedBuf.length === expectedMac.length && timingSafeEqual(providedBuf, expectedMac);
 }
 
 export type InternalAuthResult =
@@ -98,8 +237,8 @@ export type InternalAuthResult =
 
 /**
  * Verify an internal service-to-service request using INTERNAL_SERVICE_SECRET
- * (either direct Bearer / x-internal-service-secret header or timestamped HMAC
- * `x-internal-timestamp` + `x-internal-signature`).
+ * (either direct Bearer / x-internal-service-secret header verified via scrypt +
+ * timingSafeEqual, or timestamped HMAC `x-internal-timestamp` + `x-internal-signature`).
  */
 export function verifyInternalServiceRequest(req: Request): InternalAuthResult {
   if (isBrowserOriginatedRequest(req)) {
@@ -110,8 +249,8 @@ export function verifyInternalServiceRequest(req: Request): InternalAuthResult {
     };
   }
 
-  const signingKey = (process.env.INTERNAL_SERVICE_SECRET ?? "").trim();
-  if (Buffer.byteLength(signingKey, "utf8") < MIN_SECRET_BYTES) {
+  const configuredKey = (process.env.INTERNAL_SERVICE_SECRET ?? "").trim();
+  if (Buffer.byteLength(configuredKey, "utf8") < MIN_SECRET_BYTES) {
     return {
       ok: false,
       status: 503,
@@ -128,26 +267,37 @@ export function verifyInternalServiceRequest(req: Request): InternalAuthResult {
   const candidateKey = headerKey || bearerKey;
 
   if (candidateKey) {
-    if (constantTimeSecretMatches(candidateKey, signingKey)) {
+    if (verifyInternalCredential(candidateKey, configuredKey)) {
       return { ok: true };
     }
     return { ok: false, status: 401, error: "Invalid internal service credentials." };
   }
 
   // Option 2: Scoped HMAC (`x-internal-timestamp` + `x-internal-signature` over `ts:METHOD:pathname`)
+  // Only available when `INTERNAL_SERVICE_SECRET` is a raw shared key (not a one-way scrypt hash).
   const tsHeader = req.headers.get("x-internal-timestamp")?.trim();
   const sigHeader = req.headers.get("x-internal-signature")?.trim();
   if (tsHeader && sigHeader) {
+    if (configuredKey.startsWith(SCRYPT_PREFIX)) {
+      return {
+        ok: false,
+        status: 401,
+        error: "HMAC request signing requires a shared key; use Bearer/header credential with scrypt hash.",
+      };
+    }
+    if (tsHeader.length > 20 || sigHeader.length !== 64) {
+      return { ok: false, status: 401, error: "Invalid internal service signature." };
+    }
     const tsMs = Number.parseInt(tsHeader, 10);
     if (!Number.isFinite(tsMs) || Math.abs(Date.now() - tsMs) > 5 * 60 * 1000) {
       return { ok: false, status: 401, error: "Expired or invalid internal request timestamp." };
     }
     const url = new URL(req.url);
     const canonical = `${tsMs}:${req.method.toUpperCase()}:${url.pathname}`;
-    const expectedSig = createHmac("sha256", Buffer.from(signingKey, "utf8"))
+    const expectedMac = createHmac("sha256", Buffer.from(configuredKey, "utf8"))
       .update(canonical)
-      .digest("hex");
-    if (constantTimeSecretMatches(sigHeader.toLowerCase(), expectedSig.toLowerCase())) {
+      .digest();
+    if (constantTimeHexMacMatches(sigHeader, expectedMac)) {
       return { ok: true };
     }
     return { ok: false, status: 401, error: "Invalid internal service signature." };
