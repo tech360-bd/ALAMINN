@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
+import { CANONICAL_AGENT_ID } from "@/lib/agent/capabilities";
 import { resolveChatProvider } from "@/lib/ai/chat-providers";
 import type { ModelSpeedTier } from "@/lib/ai/free-providers";
 import { generateAiTaskDraft } from "@/lib/ai/workflow-executor";
@@ -165,15 +166,52 @@ async function recoverExpiredAgentWorkflowJobs(now = new Date()): Promise<Recove
   return summary;
 }
 
-async function claimNextAgentWorkflowJob(now = new Date()) {
+async function claimNextAgentWorkflowJob(
+  now = new Date(),
+  filter?: { agentIdentityId?: string | null },
+) {
   // Multiple workers may read the same row; only one compare-and-set succeeds.
   for (let attempt = 0; attempt < 10; attempt++) {
     const candidate = await db.agentWorkflowJob.findFirst({
-      where: { status: "queued", attempts: { lt: AGENT_WORKFLOW_JOB_MAX_ATTEMPTS } },
+      where: {
+        status: "queued",
+        attempts: { lt: AGENT_WORKFLOW_JOB_MAX_ATTEMPTS },
+        ...(filter?.agentIdentityId !== undefined
+          ? { task: { agentIdentityId: filter.agentIdentityId } }
+          : {}),
+      },
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-      select: { id: true, taskId: true, attempts: true, requestedProvider: true, requestedModel: true, requestedTier: true },
+      select: {
+        id: true,
+        taskId: true,
+        attempts: true,
+        requestedProvider: true,
+        requestedModel: true,
+        requestedTier: true,
+        task: {
+          select: {
+            id: true,
+            status: true,
+            agentIdentityId: true,
+            approvalRequired: true,
+            requesterId: true,
+            workflow: true,
+            objective: true,
+          },
+        },
+      },
     });
     if (!candidate) return null;
+
+    // If the underlying AiTask is no longer queued (e.g. cancelled/deleted/already finalized), cancel the stale job atomically.
+    if (!candidate.task || candidate.task.status !== "queued") {
+      await db.agentWorkflowJob.updateMany({
+        where: { id: candidate.id, status: "queued", attempts: candidate.attempts },
+        data: { status: "failed", errorCode: "task_not_queued", finishedAt: now },
+      });
+      continue;
+    }
+
     const token = randomUUID();
     const changed = await db.agentWorkflowJob.updateMany({
       where: { id: candidate.id, status: "queued", attempts: candidate.attempts },
@@ -238,10 +276,21 @@ function startLeaseHeartbeat(jobId: string, leaseToken: string, controller: Abor
 }
 
 async function finishWorkflowJobSuccess(
-  job: { id: string; taskId: string; leaseToken: string },
+  job: {
+    id: string;
+    taskId: string;
+    leaseToken: string;
+    agentIdentityId?: string | null;
+    requesterId?: string | null;
+    workflow?: string;
+    objective?: string;
+  },
   generated: Awaited<ReturnType<typeof generateAiTaskDraft>>,
 ): Promise<void> {
   const now = new Date();
+  // Canonical Agent workflows MUST NEVER bypass human approval (pre-approval execution block).
+  const nextStatus =
+    job.agentIdentityId === CANONICAL_AGENT_ID ? "awaiting-approval" : generated.nextStatus;
   await db.$transaction(async (tx) => {
     const completed = await tx.agentWorkflowJob.updateMany({
       where: {
@@ -257,9 +306,30 @@ async function finishWorkflowJobSuccess(
     if (completed.count !== 1) throw new AgentWorkflowLeaseLostError();
     const task = await tx.aiTask.updateMany({
       where: { id: job.taskId, status: "processing" },
-      data: { status: generated.nextStatus, result: generated.result, completedAt: now },
+      data: {
+        status: nextStatus,
+        result: generated.result,
+        ...(nextStatus === "delivered" ? { completedAt: now } : {}),
+      },
     });
     if (task.count !== 1) throw new Error("Agent workflow changed before its result was persisted.");
+    if (job.requesterId) {
+      await tx.notification.create({
+        data: {
+          userId: job.requesterId,
+          type: "ai_task",
+          title:
+            nextStatus === "awaiting-approval"
+              ? `AI draft ready for approval: ${job.objective ?? job.taskId}`
+              : `AI task delivered: ${job.objective ?? job.taskId}`,
+          message:
+            nextStatus === "awaiting-approval"
+              ? `Workflow "${job.workflow ?? "task"}" generated a draft deliverable and is awaiting human review.`
+              : `Workflow "${job.workflow ?? "task"}" completed and is ready in AI Assistant.`,
+          link: nextStatus === "awaiting-approval" ? "/admin/approvals" : "/admin/ai-assistant",
+        },
+      }).catch(() => undefined);
+    }
     await tx.auditLog.create({
       data: {
         action: "agent.workflow_completed",
@@ -267,7 +337,8 @@ async function finishWorkflowJobSuccess(
         resourceId: job.id,
         meta: JSON.stringify({
           taskId: job.taskId,
-          status: generated.nextStatus,
+          agentIdentityId: job.agentIdentityId ?? null,
+          status: nextStatus,
           providerUsed: generated.providerUsed.slice(0, 60),
           modelUsed: generated.modelUsed.slice(0, 100),
         }),
@@ -306,7 +377,9 @@ async function finishWorkflowJobFailure(job: { id: string; taskId: string; lease
 }
 
 /** Process queued drafts without external side effects. Results are persisted only while the worker still holds its lease. */
-export async function processAgentWorkflowQueue(options: { limit?: number } = {}) {
+export async function processAgentWorkflowQueue(
+  options: { limit?: number; agentIdentityId?: string | null } = {},
+) {
   const recovery = await recoverExpiredAgentWorkflowJobs();
   const limit = Number.isInteger(options.limit) ? Math.max(1, Math.min(options.limit!, MAX_BATCH_SIZE)) : 1;
   let claimed = 0;
@@ -315,10 +388,21 @@ export async function processAgentWorkflowQueue(options: { limit?: number } = {}
   let lostLease = 0;
 
   while (claimed < limit) {
-    const queued = await claimNextAgentWorkflowJob();
+    const queued = await claimNextAgentWorkflowJob(
+      new Date(),
+      options.agentIdentityId !== undefined ? { agentIdentityId: options.agentIdentityId } : undefined,
+    );
     if (!queued) break;
     claimed++;
-    const job = { id: queued.id, taskId: queued.taskId, leaseToken: queued.leaseToken };
+    const job = {
+      id: queued.id,
+      taskId: queued.taskId,
+      leaseToken: queued.leaseToken,
+      agentIdentityId: queued.task?.agentIdentityId ?? null,
+      requesterId: queued.task?.requesterId ?? null,
+      workflow: queued.task?.workflow,
+      objective: queued.task?.objective,
+    };
     const controller = new AbortController();
     let heartbeat: ReturnType<typeof setInterval> | null = null;
     try {

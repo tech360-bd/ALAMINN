@@ -13,36 +13,78 @@ const ApprovalSchema = z.object({
   note: z.string().trim().max(500).nullable().optional(),
 }).strict();
 
-/** GET /api/v1/admin/approvals — list pending AI approvals */
+/** GET /api/v1/admin/approvals — list pending AI approvals and decided records */
 export async function GET(req: NextRequest) {
   const guard = await requirePermission(req, "ai_approvals.view");
   if (guard.denied) return guard.response;
   const url = new URL(req.url);
-  const status = url.searchParams.get("status") || "pending";
+  const status = (url.searchParams.get("status") || "pending").trim().toLowerCase();
   const { skip, take, page, pageSize } = pagination(req);
 
-  const where = status === "all" ? {} : { task: { status } };
-  const [items, total] = await Promise.all([
+  const where =
+    status === "all"
+      ? {}
+      : status === "pending" || status === "awaiting-approval"
+        ? { task: { status: "awaiting-approval", approvalRequired: true } }
+        : status === "revision" || status === "revision-requested"
+          ? { OR: [{ decision: "revision" }, { task: { status: "revision-requested" } }] }
+          : status === "approved" || status === "rejected"
+            ? { OR: [{ decision: status }, { task: { status } }] }
+            : { task: { status } };
+
+  const [items, total, pendingTasks, pendingTotal] = await Promise.all([
     db.aiApproval.findMany({
       where,
       orderBy: { createdAt: "desc" },
       skip,
       take,
       include: {
-        task: { select: { id: true, workflow: true, objective: true, status: true, sensitivity: true, result: true, prompt: true } },
+        task: {
+          select: {
+            id: true,
+            workflow: true,
+            objective: true,
+            status: true,
+            sensitivity: true,
+            result: true,
+            prompt: true,
+            agentIdentityId: true,
+            approvalRequired: true,
+          },
+        },
         reviewer: { select: { id: true, name: true, email: true } },
       },
     }),
     db.aiApproval.count({ where }),
+    db.aiTask.findMany({
+      where: { status: "awaiting-approval", approvalRequired: true },
+      include: {
+        requester: { select: { id: true, name: true, email: true } },
+        approvals: { include: { reviewer: { select: { id: true, name: true } } } },
+      },
+      orderBy: { createdAt: "desc" },
+      take: Math.min(take, 50),
+      skip: status === "pending" || status === "awaiting-approval" ? skip : 0,
+    }),
+    db.aiTask.count({
+      where: { status: "awaiting-approval", approvalRequired: true },
+    }),
   ]);
-  // Also surface AiTasks awaiting-approval that have no approval row yet
-  const pendingTasks = await db.aiTask.findMany({
-    where: { status: "awaiting-approval" },
-    include: { requester: { select: { name: true } }, approvals: true },
-    orderBy: { createdAt: "desc" },
-    take: 50,
-  });
-  return ok({ approvals: items, pendingTasks }, "Approvals loaded.", { total, page, pageSize, count: items.length, pendingCount: pendingTasks.length });
+  const effectiveTotal =
+    status === "pending" || status === "awaiting-approval"
+      ? Math.max(total, pendingTotal)
+      : total;
+  return ok(
+    { approvals: items, pendingTasks },
+    "Approvals loaded.",
+    {
+      total: effectiveTotal,
+      page,
+      pageSize,
+      count: items.length,
+      pendingCount: pendingTotal,
+    },
+  );
 }
 
 /** POST /api/v1/admin/approvals — decide (approve/reject/revision) on a task */

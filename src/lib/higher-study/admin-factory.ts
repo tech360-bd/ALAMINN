@@ -1,18 +1,14 @@
 /**
  * Generic admin CRUD factory for Higher Study entities.
  * --------------------------------------------------------------------
- * Each Higher Study entity (universities, courses, scholarships, etc.)
- * has the same admin route shape: GET (list), POST (create), GET-by-id,
- * PUT (update), DELETE. This factory centralises the common logic —
- * permission gating, pagination, audit logging, slug uniqueness — so
- * each route file is just a thin config + a call to the factory.
- *
- * The factory is type-loose (uses `Record<string, unknown>` for the
- * Prisma data payload) because each entity's Prisma input type differs.
- * Callers cast to their specific Prisma input type at the call site.
+ * Enforces capability-aware query filters (`hasVerificationStatus`,
+ * `hasPublicationStatus`), optional `slugField` (`null` for slugless models),
+ * `.verify` and `.publish` permission gates, and blocks primary-key or
+ * audit-column spoofing (`id`, `createdByUserId`, `lastVerifiedBy`).
  */
 import type { NextRequest } from "next/server";
 import { requirePermission } from "@/lib/auth";
+import { hasPermission, type Permission } from "@/lib/rbac";
 import {
   jsonResponse,
   parsePaginationParams,
@@ -27,29 +23,27 @@ import {
   parseBody,
   applyVerificationUpdate,
   validationError,
+  forbiddenError,
   notFoundError,
   internalError,
   toNumberOrNull,
   toBooleanOrNull,
   toDateOrNull,
 } from "@/lib/higher-study/admin-helpers";
-import type { Permission } from "@/lib/rbac";
 
-// ─── Types ────────────────────────────────────────────────────────────
+const IMMUTABLE_SYSTEM_FIELDS = new Set(["id", "createdAt", "updatedAt", "createdByUserId", "lastVerifiedBy"]);
 
 export interface EntityConfig {
-  /** Singular entity name (used for audit log entityType). */
   name: string;
-  /** Plural label used in messages. */
   pluralLabel: string;
-  /** Permissions keyed by action. */
   permissions: {
     view: Permission;
     create: Permission;
     update: Permission;
     delete: Permission;
+    verify?: Permission;
+    publish?: Permission;
   };
-  /** Prisma delegate (e.g. `db.higherStudyUniversity`). */
   delegate: {
     findMany: (args: unknown) => Promise<unknown[]>;
     findUnique: (args: unknown) => Promise<unknown>;
@@ -59,31 +53,61 @@ export interface EntityConfig {
     update: (args: unknown) => Promise<unknown>;
     delete: (args: unknown) => Promise<unknown>;
   };
-  /** Search fields for `?q` (case-insensitive contains). */
   searchFields?: string[];
-  /** Required fields for create validation. */
   requiredFields?: string[];
-  /** Whitelisted fields for create/update. */
   allowedFields: readonly string[];
-  /** Fields that should be coerced to boolean. */
   booleanFields?: string[];
-  /** Fields that should be coerced to number. */
   numberFields?: string[];
-  /** Fields that should be coerced to Date. */
   dateFields?: string[];
-  /** Field name for the slug (default: "slug"). */
-  slugField?: string;
-  /** Field name for the display name (used to auto-generate slug). */
+  /** Field name for the slug (`"slug"` default; `null` when entity has no slug column). */
+  slugField?: string | null;
   nameField?: string;
-  /** Optional relations to include in list/detail responses. */
   include?: Record<string, unknown>;
-  /** Default order-by for list. */
+  detailInclude?: Record<string, unknown>;
   orderBy?: Record<string, "asc" | "desc">;
-  /** Whether the entity supports verification status tracking. */
   hasVerificationStatus?: boolean;
+  hasLastVerifiedBy?: boolean;
+  hasPublicationStatus?: boolean;
+  trackCreatedByUser?: boolean;
+  customListFilter?: (url: URL, where: Record<string, unknown>) => void;
 }
 
-// ─── List + Create handlers ──────────────────────────────────────────
+function resolveSlugField(cfg: EntityConfig): string | null {
+  if (cfg.slugField === null) return null;
+  const candidate = cfg.slugField ?? "slug";
+  // Never treat primary key `id` as a slug column.
+  if (candidate === "id") return null;
+  return candidate;
+}
+
+function enforceWorkflowPermissions(
+  cfg: EntityConfig,
+  role: Parameters<typeof hasPermission>[0],
+  before: Record<string, unknown> | null,
+  data: Record<string, unknown>,
+): Response | null {
+  if (
+    cfg.permissions.verify &&
+    data.verificationStatus === "verified" &&
+    before?.verificationStatus !== "verified" &&
+    !hasPermission(role, cfg.permissions.verify)
+  ) {
+    return forbiddenError(
+      `Requires ${cfg.permissions.verify} permission to mark ${cfg.name} as verified.`,
+      "verify_permission_required",
+    );
+  }
+  const wantsPublish =
+    (data.publicationStatus === "published" && before?.publicationStatus !== "published") ||
+    (data.isPublished === true && before?.isPublished !== true);
+  if (cfg.permissions.publish && wantsPublish && !hasPermission(role, cfg.permissions.publish)) {
+    return forbiddenError(
+      `Requires ${cfg.permissions.publish} permission to publish ${cfg.name}.`,
+      "publish_permission_required",
+    );
+  }
+  return null;
+}
 
 export function makeListHandler(cfg: EntityConfig) {
   return async (req: NextRequest) => {
@@ -105,8 +129,13 @@ export function makeListHandler(cfg: EntityConfig) {
           [f]: { contains: q },
         }));
       }
-      if (verifiedStatus) where.verificationStatus = verifiedStatus;
-      if (publicationStatus) where.publicationStatus = publicationStatus;
+      if (verifiedStatus && cfg.hasVerificationStatus) {
+        where.verificationStatus = verifiedStatus;
+      }
+      if (publicationStatus && (cfg.hasPublicationStatus ?? cfg.hasVerificationStatus)) {
+        where.publicationStatus = publicationStatus;
+      }
+      cfg.customListFilter?.(url, where);
 
       const findManyArgs: Record<string, unknown> = {
         where,
@@ -143,7 +172,6 @@ export function makeCreateHandler(cfg: EntityConfig) {
     if (!body) return validationError("Invalid request body.", ["invalid_body"]);
 
     try {
-      // Validate required fields.
       const errors: string[] = [];
       for (const f of cfg.requiredFields ?? []) {
         const v = body[f];
@@ -155,31 +183,31 @@ export function makeCreateHandler(cfg: EntityConfig) {
         return validationError("Validation failed.", errors);
       }
 
-      const slugField = cfg.slugField ?? "slug";
+      const slugField = resolveSlugField(cfg);
       const nameField = cfg.nameField ?? "name";
+      const data: Record<string, unknown> = {};
 
-      // Resolve slug.
-      let slug = safeString(body[slugField] as string);
-      if (!slug && nameField) {
-        slug = slugify(safeString(body[nameField] as string));
-      }
-      if (!slug) {
-        return validationError("Could not derive a valid slug.", ["slug_invalid"]);
+      if (slugField) {
+        let slug = safeString(body[slugField] as string);
+        if (!slug && nameField) {
+          slug = slugify(safeString(body[nameField] as string));
+        }
+        if (!slug) {
+          return validationError("Could not derive a valid slug.", ["slug_invalid"]);
+        }
+        const clash = await cfg.delegate.findUnique({
+          where: { [slugField]: slug },
+          select: { id: true },
+        });
+        if (clash) {
+          return validationError("Slug already exists.", ["slug_duplicate"]);
+        }
+        data[slugField] = slug;
       }
 
-      // Slug uniqueness check.
-      const clash = await cfg.delegate.findUnique({
-        where: { [slugField]: slug },
-        select: { id: true },
-      });
-      if (clash) {
-        return validationError("Slug already exists.", ["slug_duplicate"]);
-      }
-
-      // Build the data payload.
-      const data: Record<string, unknown> = { [slugField]: slug };
       for (const key of cfg.allowedFields) {
-        if (key === slugField) continue;
+        if (IMMUTABLE_SYSTEM_FIELDS.has(key)) continue;
+        if (slugField && key === slugField) continue;
         if (!(key in body)) continue;
         const v = body[key];
         if (v === undefined) continue;
@@ -203,9 +231,17 @@ export function makeCreateHandler(cfg: EntityConfig) {
         }
       }
 
-      // Apply verification update on create (if entity supports it).
+      const permDenied = enforceWorkflowPermissions(cfg, guard.session.role, null, data);
+      if (permDenied) return permDenied;
+
+      if (cfg.trackCreatedByUser) {
+        data.createdByUserId = guard.session.userId;
+      }
+
       const finalData = cfg.hasVerificationStatus
-        ? applyVerificationUpdate(null, data, guard.session.userId)
+        ? applyVerificationUpdate(null, data, guard.session.userId, {
+            hasLastVerifiedBy: cfg.hasLastVerifiedBy,
+          })
         : data;
 
       const createArgs: Record<string, unknown> = { data: finalData };
@@ -213,14 +249,15 @@ export function makeCreateHandler(cfg: EntityConfig) {
 
       const created = await cfg.delegate.create(createArgs);
 
-      // Audit log.
       const actor = resolveActor(req, guard.session.userId);
       await writeAuditLog({
         actorUserId: actor.userId,
         action: "create",
         entityType: cfg.name,
         entityId: (created as { id: string }).id,
-        entitySlug: (created as Record<string, unknown>)[slugField] as string,
+        entitySlug: slugField
+          ? ((created as Record<string, unknown>)[slugField] as string | undefined)
+          : undefined,
         afterData: created,
         ipHash: actor.ipHash,
         userAgent: actor.userAgent,
@@ -234,8 +271,6 @@ export function makeCreateHandler(cfg: EntityConfig) {
   };
 }
 
-// ─── Read + Update + Delete handlers ─────────────────────────────────
-
 export function makeGetHandler(cfg: EntityConfig) {
   return async (
     req: NextRequest,
@@ -247,7 +282,8 @@ export function makeGetHandler(cfg: EntityConfig) {
     try {
       const { id } = await params;
       const findArgs: Record<string, unknown> = { where: { id } };
-      if (cfg.include) findArgs.include = cfg.include;
+      const inc = cfg.detailInclude ?? cfg.include;
+      if (inc) findArgs.include = inc;
       const item = await cfg.delegate.findUnique(findArgs);
       if (!item) return notFoundError();
       return jsonResponse(true, `${cfg.name} retrieved.`, item);
@@ -273,13 +309,14 @@ export function makeUpdateHandler(cfg: EntityConfig) {
       const { id } = await params;
       const before = (await cfg.delegate.findUnique({
         where: { id },
-      })) as { id: string; slug?: string; verificationStatus?: string } | null;
+      })) as Record<string, unknown> | null;
       if (!before) return notFoundError();
 
-      const slugField = cfg.slugField ?? "slug";
+      const slugField = resolveSlugField(cfg);
 
       const data: Record<string, unknown> = {};
       for (const key of cfg.allowedFields) {
+        if (IMMUTABLE_SYSTEM_FIELDS.has(key)) continue;
         if (!(key in body)) continue;
         const v = body[key];
         if (v === undefined) continue;
@@ -303,8 +340,11 @@ export function makeUpdateHandler(cfg: EntityConfig) {
         }
       }
 
-      // Slug uniqueness check (if slug is changing).
-      if (typeof data[slugField] === "string" && data[slugField] !== (before as Record<string, unknown>)[slugField]) {
+      if (
+        slugField &&
+        typeof data[slugField] === "string" &&
+        data[slugField] !== before[slugField]
+      ) {
         const clash = await cfg.delegate.findUnique({
           where: { [slugField]: data[slugField] },
           select: { id: true },
@@ -314,11 +354,15 @@ export function makeUpdateHandler(cfg: EntityConfig) {
         }
       }
 
+      const permDenied = enforceWorkflowPermissions(cfg, guard.session.role, before, data);
+      if (permDenied) return permDenied;
+
       const finalData = cfg.hasVerificationStatus
         ? applyVerificationUpdate(
-            { verificationStatus: before.verificationStatus },
+            { verificationStatus: before.verificationStatus as string | undefined },
             data,
             guard.session.userId,
+            { hasLastVerifiedBy: cfg.hasLastVerifiedBy },
           )
         : data;
 
@@ -336,7 +380,9 @@ export function makeUpdateHandler(cfg: EntityConfig) {
         action: "update",
         entityType: cfg.name,
         entityId: id,
-        entitySlug: (updated as Record<string, unknown>)[slugField] as string,
+        entitySlug: slugField
+          ? ((updated as Record<string, unknown>)[slugField] as string | undefined)
+          : undefined,
         beforeData: before,
         afterData: updated,
         ipHash: actor.ipHash,
@@ -361,10 +407,14 @@ export function makeDeleteHandler(cfg: EntityConfig) {
 
     try {
       const { id } = await params;
+      const slugField = resolveSlugField(cfg);
+      const selectFields: Record<string, boolean> = { id: true };
+      if (slugField) selectFields[slugField] = true;
+
       const before = (await cfg.delegate.findUnique({
         where: { id },
-        select: { id: true, slug: true },
-      })) as { id: string; slug?: string } | null;
+        select: selectFields,
+      })) as Record<string, unknown> | null;
       if (!before) return notFoundError();
 
       await cfg.delegate.delete({ where: { id } });
@@ -375,7 +425,7 @@ export function makeDeleteHandler(cfg: EntityConfig) {
         action: "delete",
         entityType: cfg.name,
         entityId: id,
-        entitySlug: before.slug,
+        entitySlug: slugField ? (before[slugField] as string | undefined) : undefined,
         beforeData: before,
         ipHash: actor.ipHash,
         userAgent: actor.userAgent,

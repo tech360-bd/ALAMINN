@@ -1,8 +1,5 @@
 /**
  * Email module barrel.
- * - sendConsentEmail / sendEmail / sendTransactional: send consent-based email via provider failover loop
- * - getEmailRouterTelemetry / clearEmailRouterMetrics: per-provider metrics
- * - resolveAllEmailProviderConfigs / FREE_EMAIL_PROVIDERS: provider catalog
  */
 export {
   sendConsentEmail,
@@ -28,4 +25,14 @@ export {
   type ResolvedEmailProviderConfig,
 } from "./providers";
 
-export { sendTransactional } from "./queue";
+export {
+  sendTransactional,
+  enqueueOutboundEmail,
+  processOutboundEmailJobs,
+  recoverExpiredEmailLeases,
+  retryOutboundEmailJob,
+  dropOutboundEmailJob,
+  computeEmailBackoffMs,
+  type OutboundEmailStatus,
+  type EnqueueOutboundEmailInput,
+} from "./queue";

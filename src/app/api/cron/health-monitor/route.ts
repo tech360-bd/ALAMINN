@@ -14,9 +14,9 @@ export const dynamic = "force-dynamic";
  *
  * Recommended cPanel cron schedule: `0/5 * * * *` (every 5 minutes).
  *
- * Auth: requires `x-cron-secret` header (or `?secret=` query) matching the
- * `CRON_SECRET` environment variable. Returns 401 on auth failure, 503 if
- * the server is misconfigured (no CRON_SECRET).
+ * Auth: requires `Authorization: Bearer <CRON_SECRET>` or `x-cron-secret`
+ * header matching the `CRON_SECRET` environment variable. Returns 401 on
+ * auth failure, 503 if the server is misconfigured (no CRON_SECRET).
  */
 
 type ServiceKey =
@@ -43,9 +43,15 @@ async function ping(url: string, label: string, key: ServiceKey): Promise<PingRe
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), PING_TIMEOUT_MS);
   try {
+    const headers: Record<string, string> = {};
+    const internalSecret = process.env.INTERNAL_SERVICE_SECRET?.trim();
+    if (key !== "main" && internalSecret) {
+      headers["x-internal-service-secret"] = internalSecret;
+    }
     const res = await fetch(url, {
       signal: controller.signal,
       cache: "no-store",
+      headers,
     });
     clearTimeout(timer);
     return {

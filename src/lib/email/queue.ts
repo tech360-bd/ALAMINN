@@ -1,51 +1,359 @@
 /**
- * Email queue — sends emails with retry + audit logging.
- * --------------------------------------------------------------
- * - sendTransactional() is the main entry point: accepts a template key
- *   + params, renders, sends, and logs the attempt to the audit log.
- * - Retries failed sends up to 3 times with exponential backoff
- *   (1s → 4s → 16s) — but only awaits the first attempt synchronously.
- *   Failed first-attempts are queued for background retry.
- * - NEVER throws — returns a result object. Callers must not let email
- *   failures crash the API request that triggered them.
+ * Canonical durable Email Queue (`OutboundEmailJob`) + transactional sender.
+ * --------------------------------------------------------------------------
+ * Consolidates transactional email retries, `/api/cron/email-queue`, and
+ * `mini-services/email-worker` onto a single DB-backed queue state machine:
+ *
+ *   States:
+ *     - "pending"     — eligible for atomic lease claim when `nextAttemptAt <= now`
+ *     - "sending"     — leased by a worker (`leaseOwner`, `leaseExpiresAt`)
+ *     - "sent"        — delivered (`provider`, `providerId`, `sentAt`)
+ *     - "dead_letter" — exhausted `maxAttempts` (`error` preserved; operator-recoverable)
+ *     - "dropped"     — explicitly cancelled by an authorized operator
  */
 
-import { sendEmail, type EmailMessage, type EmailResult } from "./transport";
+import { randomBytes } from "node:crypto";
+import { sendEmail, type EmailAddress, type EmailMessage, type EmailResult } from "./transport";
 import { EMAIL_TEMPLATES, type EmailTemplateKey, type TemplateResult } from "./templates";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
-import type { EmailAddress } from "./transport";
+
+export type OutboundEmailStatus = "pending" | "sending" | "sent" | "dead_letter" | "dropped";
 
 export type SendEmailOptions = {
   to: EmailAddress | EmailAddress[];
   cc?: EmailAddress | EmailAddress[];
   bcc?: EmailAddress | EmailAddress[];
-  /** IP hash for audit logging (optional) */
   ipHash?: string | null;
-  /** What triggered this email (for audit log) */
   triggeredBy?: string;
-  /** Skip audit log (for testing) */
   skipLog?: boolean;
+  idempotencyKey?: string;
 };
 
-const MAX_RETRIES = 3;
-const BACKOFF_MS = [1000, 4000, 16000];
+export interface EnqueueOutboundEmailInput {
+  idempotencyKey?: string;
+  recipient: string;
+  cc?: string | null;
+  bcc?: string | null;
+  subject: string;
+  html?: string | null;
+  text?: string | null;
+  templateKey?: string | null;
+  triggeredBy?: string | null;
+  reason?: string | null;
+  meta?: Record<string, unknown> | null;
+  maxAttempts?: number;
+  nextAttemptAt?: Date;
+}
+
+const DEFAULT_MAX_ATTEMPTS = 5;
+const BASE_BACKOFF_MS = 2_000;
+const MAX_BACKOFF_MS = 15 * 60_000; // 15m cap
+const LEASE_DURATION_MS = 2 * 60_000; // 2m lease before crash recovery
+
+export function computeEmailBackoffMs(attempts: number): number {
+  const safeAttempt = Math.max(1, attempts);
+  return Math.min(BASE_BACKOFF_MS * Math.pow(2, safeAttempt - 1), MAX_BACKOFF_MS);
+}
+
+function serializeAddresses(addr?: EmailAddress | EmailAddress[]): string | null {
+  if (!addr) return null;
+  const list = Array.isArray(addr) ? addr : [addr];
+  const formatted = list
+    .map((item) => (typeof item === "string" ? item.trim() : item.address.trim()))
+    .filter(Boolean);
+  return formatted.length > 0 ? formatted.join(", ") : null;
+}
+
+/**
+ * Enqueue (or idempotently reuse) a durable outbound email job.
+ */
+export async function enqueueOutboundEmail(input: EnqueueOutboundEmailInput) {
+  const idempotencyKey =
+    input.idempotencyKey?.trim() ||
+    `emj_${Date.now().toString(36)}_${randomBytes(8).toString("hex")}`;
+
+  const existing = await db.outboundEmailJob.findUnique({
+    where: { idempotencyKey },
+  });
+  if (existing) {
+    return { job: existing, reused: true };
+  }
+
+  const job = await db.outboundEmailJob.create({
+    data: {
+      idempotencyKey,
+      recipient: input.recipient.trim(),
+      cc: input.cc ?? null,
+      bcc: input.bcc ?? null,
+      subject: input.subject,
+      html: input.html ?? null,
+      text: input.text ?? null,
+      templateKey: input.templateKey ?? null,
+      triggeredBy: input.triggeredBy ?? null,
+      reason: input.reason ?? null,
+      meta: input.meta ? JSON.stringify(input.meta) : null,
+      status: "pending",
+      attempts: 0,
+      maxAttempts: Math.min(Math.max(input.maxAttempts ?? DEFAULT_MAX_ATTEMPTS, 1), 10),
+      nextAttemptAt: input.nextAttemptAt ?? new Date(),
+    },
+  });
+
+  return { job, reused: false };
+}
+
+/**
+ * Recover expired worker leases back to `pending` (or `dead_letter` if maxAttempts exhausted).
+ */
+export async function recoverExpiredEmailLeases(now = new Date()): Promise<{
+  requeued: number;
+  deadLettered: number;
+}> {
+  const expired = await db.outboundEmailJob.findMany({
+    where: {
+      status: "sending",
+      leaseExpiresAt: { lt: now },
+    },
+    select: { id: true, attempts: true, maxAttempts: true },
+    take: 100,
+  });
+
+  let requeued = 0;
+  let deadLettered = 0;
+
+  for (const row of expired) {
+    if (row.attempts >= row.maxAttempts) {
+      const updated = await db.outboundEmailJob.updateMany({
+        where: { id: row.id, status: "sending", leaseExpiresAt: { lt: now } },
+        data: {
+          status: "dead_letter",
+          leaseOwner: null,
+          leaseExpiresAt: null,
+          error: "Worker lease expired after maximum delivery attempts.",
+        },
+      });
+      deadLettered += updated.count;
+    } else {
+      const updated = await db.outboundEmailJob.updateMany({
+        where: { id: row.id, status: "sending", leaseExpiresAt: { lt: now } },
+        data: {
+          status: "pending",
+          leaseOwner: null,
+          leaseExpiresAt: null,
+          nextAttemptAt: new Date(now.getTime() + computeEmailBackoffMs(row.attempts)),
+          error: "Recovered from expired worker lease.",
+        },
+      });
+      requeued += updated.count;
+    }
+  }
+
+  return { requeued, deadLettered };
+}
+
+/**
+ * Atomically claim due pending jobs and execute delivery with idempotency,
+ * exponential backoff, and dead-letter handling.
+ */
+export async function processOutboundEmailJobs(options?: {
+  limit?: number;
+  workerId?: string;
+  transportFn?: (msg: EmailMessage) => Promise<EmailResult>;
+}): Promise<{
+  sent: number;
+  retried: number;
+  deadLettered: number;
+  requeuedLeases: number;
+  configured: boolean;
+}> {
+  const limit = Math.min(Math.max(options?.limit ?? 20, 1), 50);
+  const workerId = options?.workerId || `worker_${process.pid}_${randomBytes(4).toString("hex")}`;
+  const deliver = options?.transportFn ?? sendEmail;
+
+  if (!options?.transportFn && !env().emailConfigured) {
+    return { sent: 0, retried: 0, deadLettered: 0, requeuedLeases: 0, configured: false };
+  }
+
+  const now = new Date();
+  const leaseRecovery = await recoverExpiredEmailLeases(now);
+
+  const candidates = await db.outboundEmailJob.findMany({
+    where: {
+      status: "pending",
+      nextAttemptAt: { lte: now },
+    },
+    orderBy: [{ nextAttemptAt: "asc" }, { createdAt: "asc" }],
+    take: limit,
+  });
+
+  let sent = 0;
+  let retried = 0;
+  let deadLettered = 0;
+
+  for (const candidate of candidates) {
+    const claimNow = new Date();
+    const leaseExpiresAt = new Date(claimNow.getTime() + LEASE_DURATION_MS);
+    const claimed = await db.outboundEmailJob.updateMany({
+      where: {
+        id: candidate.id,
+        status: "pending",
+        nextAttemptAt: { lte: claimNow },
+      },
+      data: {
+        status: "sending",
+        leaseOwner: workerId,
+        leaseExpiresAt,
+        attempts: { increment: 1 },
+        lastAttemptAt: claimNow,
+      },
+    });
+    if (claimed.count === 0) continue;
+
+    const currentAttempt = candidate.attempts + 1;
+    let parsedMeta: Record<string, unknown> | null = null;
+    if (candidate.meta) {
+      try {
+        parsedMeta = JSON.parse(candidate.meta) as Record<string, unknown>;
+      } catch {
+        parsedMeta = null;
+      }
+    }
+
+    let result: EmailResult;
+    if (parsedMeta?.forceFail === true) {
+      result = {
+        success: false,
+        provider: "none",
+        error: "synthetic_failure_forced",
+        durationMs: 0,
+      };
+    } else {
+      const textBody = candidate.text ?? "";
+      const htmlBody = candidate.html ?? `<p>${textBody.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!)}</p>`;
+      result = await deliver({
+        to: candidate.recipient,
+        ...(candidate.cc ? { cc: candidate.cc } : {}),
+        ...(candidate.bcc ? { bcc: candidate.bcc } : {}),
+        subject: candidate.subject,
+        html: htmlBody,
+        text: textBody,
+        headers: {
+          "X-Idempotency-Key": candidate.idempotencyKey,
+        },
+      });
+    }
+
+    if (result.success && result.provider !== "console") {
+      await db.outboundEmailJob.updateMany({
+        where: { id: candidate.id, leaseOwner: workerId },
+        data: {
+          status: "sent",
+          provider: result.provider,
+          providerId: result.messageId ?? null,
+          sentAt: new Date(),
+          leaseOwner: null,
+          leaseExpiresAt: null,
+          error: null,
+        },
+      });
+      sent += 1;
+    } else {
+      const errMsg = (result.error || "No real email transport configured").slice(0, 500);
+      if (currentAttempt >= candidate.maxAttempts) {
+        await db.outboundEmailJob.updateMany({
+          where: { id: candidate.id, leaseOwner: workerId },
+          data: {
+            status: "dead_letter",
+            provider: result.provider,
+            leaseOwner: null,
+            leaseExpiresAt: null,
+            error: errMsg,
+          },
+        });
+        deadLettered += 1;
+      } else {
+        const nextAttemptAt = new Date(Date.now() + computeEmailBackoffMs(currentAttempt));
+        await db.outboundEmailJob.updateMany({
+          where: { id: candidate.id, leaseOwner: workerId },
+          data: {
+            status: "pending",
+            provider: result.provider,
+            leaseOwner: null,
+            leaseExpiresAt: null,
+            nextAttemptAt,
+            error: errMsg,
+          },
+        });
+        retried += 1;
+      }
+    }
+  }
+
+  return {
+    sent,
+    retried,
+    deadLettered,
+    requeuedLeases: leaseRecovery.requeued,
+    configured: true,
+  };
+}
+
+/** Operator recovery: move a `dead_letter` or `pending` job to immediate retry. */
+export async function retryOutboundEmailJob(idOrKey: string) {
+  const job = await db.outboundEmailJob.findFirst({
+    where: {
+      OR: [{ id: idOrKey }, { idempotencyKey: idOrKey }],
+    },
+  });
+  if (!job) return null;
+  if (job.status === "sent") return job;
+
+  return db.outboundEmailJob.update({
+    where: { id: job.id },
+    data: {
+      status: "pending",
+      attempts: job.status === "dead_letter" ? 0 : job.attempts,
+      nextAttemptAt: new Date(),
+      leaseOwner: null,
+      leaseExpiresAt: null,
+      error: null,
+    },
+  });
+}
+
+/** Operator cancellation: mark a queued or dead-letter job as `dropped`. */
+export async function dropOutboundEmailJob(idOrKey: string) {
+  const job = await db.outboundEmailJob.findFirst({
+    where: {
+      OR: [{ id: idOrKey }, { idempotencyKey: idOrKey }],
+    },
+  });
+  if (!job) return null;
+  return db.outboundEmailJob.update({
+    where: { id: job.id },
+    data: {
+      status: "dropped",
+      leaseOwner: null,
+      leaseExpiresAt: null,
+      error: "dropped_by_operator",
+    },
+  });
+}
 
 /**
  * Send a transactional email using a named template.
- * Returns the result of the FIRST attempt. Retries happen in the background.
+ * Attempts immediate delivery; on transient failure when email is configured,
+ * enqueues a durable `OutboundEmailJob` row instead of an in-memory timer.
  */
 export async function sendTransactional<K extends EmailTemplateKey>(
   templateKey: K,
-  params: Parameters<typeof EMAIL_TEMPLATES[K]>[0],
-  options: SendEmailOptions
+  params: Parameters<(typeof EMAIL_TEMPLATES)[K]>[0],
+  options: SendEmailOptions,
 ): Promise<EmailResult> {
-  // 1. Render template
   let rendered: TemplateResult;
   try {
-    const fn = EMAIL_TEMPLATES[templateKey] as (
-      p: typeof params
-    ) => TemplateResult;
+    const fn = EMAIL_TEMPLATES[templateKey] as (p: typeof params) => TemplateResult;
     rendered = fn(params);
   } catch (err) {
     const result: EmailResult = {
@@ -58,7 +366,6 @@ export async function sendTransactional<K extends EmailTemplateKey>(
     return result;
   }
 
-  // 2. Build message
   const message: EmailMessage = {
     to: options.to,
     cc: options.cc,
@@ -68,55 +375,40 @@ export async function sendTransactional<K extends EmailTemplateKey>(
     text: rendered.text,
   };
 
-  // 3. First attempt (synchronous)
   const result = await sendEmail(message);
-
-  // 4. Log attempt
   if (!options.skipLog) {
     await logEmail(templateKey, options, result, 1);
   }
 
-  // 5. Schedule background retries if failed
   if (!result.success && env().emailConfigured) {
-    void retryInBackground(templateKey, message, options, result);
+    const recipient = serializeAddresses(options.to);
+    if (recipient) {
+      await enqueueOutboundEmail({
+        idempotencyKey: options.idempotencyKey,
+        recipient,
+        cc: serializeAddresses(options.cc),
+        bcc: serializeAddresses(options.bcc),
+        subject: rendered.subject,
+        html: rendered.html,
+        text: rendered.text,
+        templateKey,
+        triggeredBy: options.triggeredBy ?? null,
+        reason: result.error ?? "initial_send_failed",
+        nextAttemptAt: new Date(Date.now() + computeEmailBackoffMs(1)),
+      }).catch((err) => {
+        console.error("[email] Failed to enqueue durable retry job:", err);
+      });
+    }
   }
 
   return result;
-}
-
-async function retryInBackground(
-  templateKey: string,
-  message: EmailMessage,
-  options: SendEmailOptions,
-  firstResult: EmailResult
-): Promise<void> {
-  let lastResult = firstResult;
-  for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
-    await sleep(BACKOFF_MS[attempt - 1] ?? 16000);
-    const result = await sendEmail(message);
-    if (!options.skipLog) {
-      await logEmail(templateKey, options, result, attempt + 1);
-    }
-    lastResult = result;
-    if (result.success) break;
-  }
-  if (!lastResult.success) {
-    console.error(
-      `[email] All ${MAX_RETRIES + 1} attempts failed for ${templateKey}`,
-      { error: lastResult.error }
-    );
-  }
-}
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((r) => setTimeout(r, ms));
 }
 
 async function logEmail(
   templateKey: string,
   options: SendEmailOptions,
   result: EmailResult,
-  attempt: number
+  attempt: number,
 ): Promise<void> {
   try {
     await db.auditLog.create({
@@ -136,7 +428,6 @@ async function logEmail(
       },
     });
   } catch {
-    // Audit log failure must never propagate to the caller.
-    // The email send itself already succeeded or failed independently.
+    // Best-effort audit logging
   }
 }

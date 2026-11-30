@@ -1,10 +1,5 @@
 /**
- * Admin route configs for the English Learning entities.
- * --------------------------------------------------------------------
- * Each export is an `EntityConfig` consumed by the generic admin CRUD
- * factory in `src/lib/english-learning/admin-factory.ts`. Defined here
- * so the collection + detail route files can both import the same
- * config without duplication.
+ * Centralized admin route configs for English Learning entities.
  */
 import { db } from "@/lib/db";
 import type { EntityConfig } from "@/lib/english-learning/admin-factory";
@@ -19,11 +14,13 @@ export const courseConfig: EntityConfig = {
     create: "english-learning.courses.create",
     update: "english-learning.courses.update",
     delete: "english-learning.courses.delete",
+    publish: "english-learning.courses.publish",
   },
   delegate: db.englishLearningCourse as unknown as EntityConfig["delegate"],
   searchFields: ["title", "summary", "description"],
   requiredFields: ["title"],
   allowedFields: [
+    "slug",
     "title",
     "summary",
     "description",
@@ -37,7 +34,6 @@ export const courseConfig: EntityConfig = {
     "verificationStatus",
     "publicationStatus",
     "officialSourceUrl",
-    "createdByUserId",
     "metaTitle",
     "metaDescription",
     "keywords",
@@ -52,10 +48,7 @@ export const courseConfig: EntityConfig = {
     "passScore",
     "enrollmentCount",
   ],
-  booleanFields: [
-    "isFeatured",
-    "isPublished",
-  ],
+  booleanFields: ["isFeatured", "isPublished"],
   numberFields: [
     "durationWeeks",
     "hoursPerWeek",
@@ -74,6 +67,9 @@ export const courseConfig: EntityConfig = {
   slugField: "slug",
   nameField: "title",
   hasVerificationStatus: true,
+  hasLastVerifiedBy: true,
+  hasPublicationStatus: true,
+  trackCreatedByUser: true,
   orderBy: { updatedAt: "desc" },
 };
 
@@ -92,6 +88,7 @@ export const lessonConfig: EntityConfig = {
   searchFields: ["title", "summary"],
   requiredFields: ["title", "courseId"],
   allowedFields: [
+    "slug",
     "title",
     "summary",
     "content",
@@ -108,6 +105,8 @@ export const lessonConfig: EntityConfig = {
   numberFields: ["orderIndex", "durationMinutes"],
   slugField: "slug",
   nameField: "title",
+  hasVerificationStatus: false,
+  hasPublicationStatus: false,
   orderBy: { orderIndex: "asc" },
   include: { course: { select: { id: true, slug: true, title: true } } },
 };
@@ -127,6 +126,7 @@ export const practiceTestConfig: EntityConfig = {
   searchFields: ["title", "description"],
   requiredFields: ["title"],
   allowedFields: [
+    "slug",
     "title",
     "description",
     "testType",
@@ -141,10 +141,12 @@ export const practiceTestConfig: EntityConfig = {
   numberFields: ["durationMinutes", "totalQuestions", "passingScore"],
   slugField: "slug",
   nameField: "title",
+  hasVerificationStatus: false,
+  hasPublicationStatus: false,
   orderBy: { updatedAt: "desc" },
 };
 
-// ─── Questions ───────────────────────────────────────────────────────
+// ─── Questions (no `slug`, `updatedAt`, `verificationStatus`, or `publicationStatus`) ───
 
 export const questionConfig: EntityConfig = {
   name: "question",
@@ -171,15 +173,17 @@ export const questionConfig: EntityConfig = {
   ],
   numberFields: ["points", "orderIndex"],
   jsonFields: ["options"],
-  slugField: "id",
+  slugField: null,
   nameField: "questionText",
+  hasVerificationStatus: false,
+  hasPublicationStatus: false,
   orderBy: { orderIndex: "asc" },
   include: {
     test: { select: { id: true, slug: true, title: true } },
   },
 };
 
-// ─── Tutors ──────────────────────────────────────────────────────────
+// ─── Tutors (has `verificationStatus` + `lastVerifiedAt`, NO `lastVerifiedBy` or `publicationStatus`) ───
 
 export const tutorConfig: EntityConfig = {
   name: "tutor",
@@ -194,6 +198,7 @@ export const tutorConfig: EntityConfig = {
   searchFields: ["name", "bio"],
   requiredFields: ["name"],
   allowedFields: [
+    "slug",
     "name",
     "bio",
     "avatarUrl",
@@ -210,11 +215,13 @@ export const tutorConfig: EntityConfig = {
     "officialProfileUrl",
   ],
   booleanFields: ["isAvailable", "isPublished"],
-  numberFields: ["yearsExperience", "hourlyRateUsd", "reviewCount"],
+  numberFields: ["yearsExperience", "hourlyRateUsd", "reviewCount", "rating"],
   jsonFields: ["specialties", "qualifications"],
   slugField: "slug",
   nameField: "name",
   hasVerificationStatus: true,
+  hasLastVerifiedBy: false,
+  hasPublicationStatus: false,
   orderBy: { updatedAt: "desc" },
 };
 
@@ -233,6 +240,7 @@ export const resourceConfig: EntityConfig = {
   searchFields: ["title", "summary"],
   requiredFields: ["title"],
   allowedFields: [
+    "slug",
     "title",
     "summary",
     "description",
@@ -250,5 +258,16 @@ export const resourceConfig: EntityConfig = {
   numberFields: ["durationMinutes", "readingTimeMinutes"],
   slugField: "slug",
   nameField: "title",
+  hasVerificationStatus: false,
+  hasPublicationStatus: false,
   orderBy: { updatedAt: "desc" },
 };
+
+export const ALL_ENGLISH_LEARNING_CONFIGS: readonly EntityConfig[] = [
+  courseConfig,
+  lessonConfig,
+  practiceTestConfig,
+  questionConfig,
+  tutorConfig,
+  resourceConfig,
+];

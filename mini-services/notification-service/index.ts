@@ -1,29 +1,26 @@
 /**
  * Alaminn.info — notification-service (port 3005)
  *
- * A lightweight, dependency-free notification ingestion service built on
- * Bun's built-in HTTP server. Receives notification requests from the main
- * Next.js app (and other mini-services) via POST /notify, stores them in an
- * in-memory FIFO log (max 1000 entries), and exposes the log for debugging.
+ * Internal notification ingestion service.
  *
- * Endpoints:
- *   POST /notify            — accepts { type, recipient, subject, message, meta }
- *   GET  /notifications     — returns the notification log (newest last)
- *   GET  /notifications/:type — filter by notification type
- *   GET  /health            — { status, uptime, count }
- *
- * Designed to be called from the main app via:
- *   fetch("/api/notify?XTransformPort=3005", { method: "POST", ... })
- *
- * Port 3005 is used (not 3001) because the Next.js dev server occupies 3001
- * (see package.json: `next dev -p 3001`). 3005 is the next free port after
- * health-monitor on 3004.
- *
- * No external dependencies. Auto-restarts on file change via `bun --hot`.
+ * Security:
+ *   - Binds to 127.0.0.1 by default (via `bun-shim`).
+ *   - Rejects browser-originated requests and emits no CORS headers.
+ *   - Requires `INTERNAL_SERVICE_SECRET` on `/notify` and `/notifications`.
  */
 
-const PORT = 3005;
+import {
+  Bun_,
+  internalJsonResponse,
+  isBrowserOriginatedRequest,
+  requireInternalServiceAuth,
+  verifyInternalServiceRequest,
+  type ServerLike,
+} from "../_shared/bun-shim";
+
 const SERVICE_NAME = "notification-service";
+const DEFAULT_PORT =
+  Number.parseInt(process.env.NOTIFICATION_SERVICE_PORT || "3005", 10) || 3005;
 const MAX_LOG_SIZE = 1000;
 
 interface NotificationRecord {
@@ -33,13 +30,12 @@ interface NotificationRecord {
   subject: string;
   message: string;
   meta: Record<string, unknown> | null;
-  receivedAt: string; // ISO
+  receivedAt: string;
 }
 
 const startedAt = Date.now();
 const log: NotificationRecord[] = [];
 
-// ─── Helpers ──────────────────────────────────────────────────────
 function uptimeSeconds(): number {
   return Math.round((Date.now() - startedAt) / 1000);
 }
@@ -49,17 +45,7 @@ function genId(): string {
 }
 
 function json(body: unknown, status = 200, extraHeaders: Record<string, string> = {}): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      "Content-Type": "application/json; charset=utf-8",
-      "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type, X-Request-Id",
-      "X-Service": SERVICE_NAME,
-      ...extraHeaders,
-    },
-  });
+  return internalJsonResponse(SERVICE_NAME, body, status, extraHeaders);
 }
 
 function structuredLog(level: "info" | "warn" | "error", event: string, fields: Record<string, unknown> = {}): void {
@@ -85,34 +71,29 @@ async function readJsonBody(req: Request): Promise<unknown | null> {
   }
 }
 
-// ─── Store ────────────────────────────────────────────────────────
 function pushNotification(n: NotificationRecord): void {
   log.push(n);
-  // FIFO eviction — keep the most recent MAX_LOG_SIZE entries
   while (log.length > MAX_LOG_SIZE) {
     log.shift();
   }
 }
 
-// ─── Handlers ─────────────────────────────────────────────────────
 async function handleNotify(req: Request): Promise<Response> {
   const body = (await readJsonBody(req)) as Partial<NotificationRecord> | null;
-  if (!body || typeof body !== "object") {
-    structuredLog("warn", "notify.rejected", { reason: "invalid_body" });
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
     return json({ success: false, error: "Invalid JSON body" }, 400);
   }
 
-  const type = typeof body.type === "string" ? body.type : "generic";
-  const recipient = typeof body.recipient === "string" ? body.recipient : "";
-  const subject = typeof body.subject === "string" ? body.subject : "";
-  const message = typeof body.message === "string" ? body.message : "";
+  const type = typeof body.type === "string" ? body.type.slice(0, 80) : "generic";
+  const recipient = typeof body.recipient === "string" ? body.recipient.slice(0, 320) : "";
+  const subject = typeof body.subject === "string" ? body.subject.slice(0, 300) : "";
+  const message = typeof body.message === "string" ? body.message.slice(0, 10_000) : "";
   const meta =
     body.meta && typeof body.meta === "object" && !Array.isArray(body.meta)
       ? (body.meta as Record<string, unknown>)
       : null;
 
   if (!recipient && !message) {
-    structuredLog("warn", "notify.rejected", { reason: "missing_recipient_and_message", type });
     return json({ success: false, error: "At least 'recipient' or 'message' is required" }, 422);
   }
 
@@ -130,15 +111,13 @@ async function handleNotify(req: Request): Promise<Response> {
   structuredLog("info", "notify.received", {
     id: record.id,
     type,
-    recipient: recipient.slice(0, 64),
-    subject: subject.slice(0, 80),
   });
 
   return json({ success: true, data: { id: record.id, receivedAt: record.receivedAt } }, 202);
 }
 
-function handleListNotifications(url: URL): Response {
-  const typeFilter = url.searchParams.get("type");
+function handleListNotifications(url: URL, typeOverride?: string): Response {
+  const typeFilter = typeOverride || url.searchParams.get("type");
   const limitParam = url.searchParams.get("limit");
   let items = log.slice();
   if (typeFilter) {
@@ -157,79 +136,84 @@ function handleListNotifications(url: URL): Response {
   });
 }
 
-function handleHealth(): Response {
+function handleHealth(req: Request): Response {
+  const isAuthed = verifyInternalServiceRequest(req).ok;
   return json({
     status: "ok",
     service: SERVICE_NAME,
     uptime: uptimeSeconds(),
-    count: log.length,
-    capacity: MAX_LOG_SIZE,
+    ...(isAuthed ? { count: log.length, capacity: MAX_LOG_SIZE } : {}),
     timestamp: new Date().toISOString(),
   });
 }
 
-// ─── Router ───────────────────────────────────────────────────────
-async function router(req: Request): Promise<Response> {
+export async function router(req: Request): Promise<Response> {
   const url = new URL(req.url);
   const { pathname } = url;
   const method = req.method.toUpperCase();
 
-  if (method === "OPTIONS") {
-    return new Response(null, {
-      status: 204,
-      headers: {
-        "Access-Control-Allow-Origin": "*",
-        "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-        "Access-Control-Allow-Headers": "Content-Type, X-Request-Id",
-      },
-    });
+  if (isBrowserOriginatedRequest(req) || method === "OPTIONS") {
+    return json(
+      { success: false, error: "Browser-originated requests to internal services are forbidden." },
+      403,
+    );
   }
 
-  // Health first (cheapest)
-  if (pathname === "/health" && method === "GET") return handleHealth();
+  if (pathname === "/health" && method === "GET") return handleHealth(req);
+
+  const authErr = requireInternalServiceAuth(req, SERVICE_NAME);
+  if (authErr) return authErr;
 
   if (pathname === "/notify" && method === "POST") return handleNotify(req);
-
   if (pathname === "/notifications" && method === "GET") return handleListNotifications(url);
+
+  const byType = pathname.match(/^\/notifications\/([^/]+)$/);
+  if (byType && method === "GET") {
+    return handleListNotifications(url, decodeURIComponent(byType[1]));
+  }
 
   return json({ success: false, error: "Not found", path: pathname, method }, 404);
 }
 
-// ─── Boot ─────────────────────────────────────────────────────────
-import { Bun_ } from "../_shared/bun-shim";
-
-const server = await Bun_.serve({
-  port: PORT,
-  fetch(req) {
-    return router(req).catch((err: unknown) => {
-      const errorId = `err_${Date.now().toString(36)}`;
-      structuredLog("error", "request.unhandled", {
-        errorId,
-        message: err instanceof Error ? err.message : String(err),
-        stack: err instanceof Error ? err.stack : undefined,
+export async function startNotificationService(
+  port = DEFAULT_PORT,
+  hostname?: string,
+): Promise<ServerLike> {
+  const server = await Bun_.serve({
+    port,
+    hostname,
+    fetch(req) {
+      return router(req).catch((err: unknown) => {
+        const errorId = `err_${Date.now().toString(36)}`;
+        structuredLog("error", "request.unhandled", {
+          errorId,
+          message: err instanceof Error ? err.message : String(err),
+        });
+        return json({ success: false, error: "Internal server error", errorId }, 500);
       });
-      return json(
-        { success: false, error: "Internal server error", errorId },
-        500,
-      );
-    });
-  },
-});
+    },
+  });
+  structuredLog("info", "service.started", {
+    hostname: server.hostname,
+    port: server.port,
+    pid: process.pid,
+    maxLogSize: MAX_LOG_SIZE,
+  });
+  return server;
+}
 
-structuredLog("info", "service.started", {
-  port: server.port,
-  pid: process.pid,
-  maxLogSize: MAX_LOG_SIZE,
-});
-console.log(`[${SERVICE_NAME}] listening on :${server.port}`);
+if (process.env.MINI_SERVICE_NO_LISTEN !== "1") {
+  const server = await startNotificationService();
+  console.log(`[${SERVICE_NAME}] listening on ${server.hostname}:${server.port}`);
 
-process.on("SIGTERM", () => {
-  structuredLog("info", "service.stopping", { signal: "SIGTERM" });
-  server.stop(true);
-  process.exit(0);
-});
-process.on("SIGINT", () => {
-  structuredLog("info", "service.stopping", { signal: "SIGINT" });
-  server.stop(true);
-  process.exit(0);
-});
+  process.on("SIGTERM", () => {
+    structuredLog("info", "service.stopping", { signal: "SIGTERM" });
+    server.stop(true);
+    process.exit(0);
+  });
+  process.on("SIGINT", () => {
+    structuredLog("info", "service.stopping", { signal: "SIGINT" });
+    server.stop(true);
+    process.exit(0);
+  });
+}

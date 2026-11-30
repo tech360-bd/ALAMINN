@@ -117,6 +117,10 @@ export function validationError(message: string, errors: unknown[]) {
   return jsonResponse(false, message, null, {}, errors, 400);
 }
 
+export function forbiddenError(message = "Insufficient permissions.", code = "forbidden") {
+  return jsonResponse(false, message, null, {}, [code], 403);
+}
+
 export function notFoundError(message = "Entity not found.") {
   return jsonResponse(false, message, null, {}, ["not_found"], 404);
 }
@@ -131,13 +135,14 @@ export function applyVerificationUpdate(
   before: { verificationStatus?: string | null } | null,
   after: Record<string, unknown>,
   actorUserId: string | null,
+  options: { hasLastVerifiedBy?: boolean } = {},
 ): Record<string, unknown> {
   const next = after.verificationStatus;
   if (next && typeof next === "string" && next !== before?.verificationStatus) {
     return {
       ...after,
       lastVerifiedAt: new Date(),
-      lastVerifiedBy: actorUserId ?? null,
+      ...(options.hasLastVerifiedBy !== false ? { lastVerifiedBy: actorUserId ?? null } : {}),
     };
   }
   return after;
