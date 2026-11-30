@@ -66,12 +66,12 @@ describe("Task 01, 08, 10, 14, 15, 16 — Provisioning, CI, Portability & Repo H
     const ci = readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8");
     const deploy = readFileSync(join(ROOT, ".github/workflows/deploy.yml"), "utf8");
     const supplyChain = readFileSync(join(ROOT, ".github/workflows/supply-chain.yml"), "utf8");
-    expect(ci).toContain("actions/checkout@v6");
-    expect(ci).toContain("actions/setup-node@v6");
-    expect(ci).toContain("actions/setup-python@v6");
-    expect(ci).toContain("actions/upload-artifact@v6");
-    expect(deploy).toContain("actions/upload-artifact@v6");
-    expect(deploy).toContain("actions/download-artifact@v7");
+    expect(ci).toContain("actions/checkout@v7");
+    expect(ci).toContain("actions/setup-node@v7");
+    expect(ci).toContain("actions/setup-python@v7");
+    expect(ci).toContain("actions/upload-artifact@v7");
+    expect(deploy).toContain("actions/upload-artifact@v7");
+    expect(deploy).toContain("actions/download-artifact@v8");
     expect(supplyChain).toContain("gitleaks/gitleaks-action@v3");
     expect(ci).toContain("SQLite Prisma migrate diff failed with exit code");
     expect(ci).toContain("MariaDB Prisma migrate diff failed with exit code");
