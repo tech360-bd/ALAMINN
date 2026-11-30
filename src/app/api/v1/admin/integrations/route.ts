@@ -10,6 +10,7 @@ import {
   ServiceReviewGateError,
   syncExistingServiceInventory,
 } from "@/lib/service-reviews/service";
+import { isGenuineBaselineIntegrationId } from "@/lib/service-reviews/baseline-manifest";
 
 export const dynamic = "force-dynamic";
 
@@ -66,7 +67,7 @@ export async function GET(req: NextRequest) {
                   reviewId: rev.id,
                   approvalStatus: rev.approvalStatus,
                   lifecycleState: rev.lifecycleState,
-                  isExistingLegacy: rev.isExistingService,
+                  isExistingLegacy: rev.isExistingService && isGenuineBaselineIntegrationId(i.id),
                 }
               : null,
           };
@@ -90,7 +91,8 @@ export async function PUT(req: NextRequest) {
     if (!def) return kitError("Unknown integration.", 404);
     if (!isConnectable(def.mode)) return kitError("This integration is reference-only and cannot be configured.", 400);
 
-    if (data.enabled === true) {
+    const currentConn = await readConnectionPublic(def);
+    if (data.enabled === true || (data.enabled === undefined && currentConn.enabled)) {
       try {
         await assertIntegrationAllowedToEnable(data.id);
       } catch (err) {

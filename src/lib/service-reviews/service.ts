@@ -15,7 +15,20 @@
 import type { ServiceReview, ServiceReviewEvent } from "@prisma/client";
 import { db } from "@/lib/db";
 import { hasPermission, type UserRole } from "@/lib/rbac";
-import { INTEGRATIONS, isConnectable, type IntegrationCategory } from "@/lib/integrations/registry";
+import {
+  INTEGRATIONS,
+  INTEGRATION_BY_ID,
+  isConnectable,
+  type IntegrationCategory,
+  type IntegrationDefinition,
+} from "@/lib/integrations/registry";
+import { settingKey } from "@/lib/integrations/store";
+import {
+  BASELINE_INVENTORY_MANIFEST_VERSION,
+  BASELINE_SOURCE_COMMIT,
+  isGenuineBaselineIntegrationId,
+  isGenuineBaselineServiceKey,
+} from "./baseline-manifest";
 import {
   PRODUCTION_ALLOWED_STATUSES,
   STAGING_ALLOWED_STATUSES,
@@ -44,11 +57,21 @@ export class ServiceReviewGateError extends Error {
 }
 
 function slugifyService(input: string): string {
-  return input
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 90);
+  const bounded = input.slice(0, 200).toLowerCase();
+  let out = "";
+  let prevDash = true;
+  for (let i = 0; i < bounded.length && out.length < 90; i++) {
+    const code = bounded.charCodeAt(i);
+    const isAlphaNum = (code >= 97 && code <= 122) || (code >= 48 && code <= 57);
+    if (isAlphaNum) {
+      out += bounded[i];
+      prevDash = false;
+    } else if (!prevDash) {
+      out += "-";
+      prevDash = true;
+    }
+  }
+  return out.endsWith("-") ? out.slice(0, -1) : out;
 }
 
 function mapRegistryCategory(cat: IntegrationCategory): ServiceReviewCategory {
@@ -74,34 +97,47 @@ function mapRegistryCategory(cat: IntegrationCategory): ServiceReviewCategory {
   }
 }
 
+export interface ServiceReviewMetadataEnvelope {
+  subcategory?: string | null;
+  integrationType?: string;
+  pricingModel?: string;
+  estimatedMonthlyCost?: string | null;
+  billingOwner?: string | null;
+  paidAccountRequired?: boolean;
+  accountSignupRequired?: boolean;
+  legalTermsAcceptanceRequired?: boolean;
+  environmentScope?: string;
+  conditions?: string | null;
+  requestedByName?: string | null;
+  requestedByEmail?: string | null;
+  reviewedByName?: string | null;
+  reviewedByEmail?: string | null;
+  approvedByName?: string | null;
+  approvedByEmail?: string | null;
+  renewalAt?: string | null;
+  trialExpiryAt?: string | null;
+  baselineManifestVersion?: string | null;
+  baselineCommit?: string | null;
+  origin?: string | null;
+}
+
+export function parseServiceReviewMeta(raw: string | null | undefined): ServiceReviewMetadataEnvelope {
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw) as ServiceReviewMetadataEnvelope;
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return parsed;
+    }
+  } catch {
+    // Non-JSON legacy string; ignore safely.
+  }
+  return {};
+}
+
 export function serializeServiceReview(
   row: ServiceReview & { events?: ServiceReviewEvent[]; _count?: { events: number } },
 ) {
-  let meta: {
-    subcategory?: string | null;
-    integrationType?: string;
-    pricingModel?: string;
-    estimatedMonthlyCost?: string | null;
-    billingOwner?: string | null;
-    paidAccountRequired?: boolean;
-    accountSignupRequired?: boolean;
-    legalTermsAcceptanceRequired?: boolean;
-    environmentScope?: string;
-    conditions?: string | null;
-    requestedByName?: string | null;
-    reviewedByName?: string | null;
-    approvedByName?: string | null;
-    renewalAt?: string | null;
-    trialExpiryAt?: string | null;
-  } = {};
-  if (row.evidenceUrls) {
-    try {
-      const parsed = JSON.parse(row.evidenceUrls) as typeof meta;
-      if (parsed && typeof parsed === "object") meta = parsed;
-    } catch {
-      // Non-JSON legacy string; ignore safely.
-    }
-  }
+  const meta = parseServiceReviewMeta(row.evidenceUrls);
 
   return {
     ...row,
@@ -127,30 +163,53 @@ export function serializeServiceReview(
     disableDisconnectProcedure: row.exitMigrationPlan,
     rollbackRemovalPlan: row.selfHostedAlternatives,
     ownerActionRequired: row.vendorApprovalRequirements,
-    isExistingLegacy: row.isExistingService,
+    isExistingLegacy: row.isExistingService && isGenuineBaselineServiceKey(row.serviceKey ?? row.slug),
+    baselineManifestVersion: meta.baselineManifestVersion ?? null,
+    origin:
+      meta.origin ??
+      (row.isExistingService && isGenuineBaselineServiceKey(row.serviceKey ?? row.slug)
+        ? "baseline_manifest"
+        : "new_proposal"),
     integrationRegistryId: row.serviceKey,
     conditions: meta.conditions ?? row.freeTierRestrictions ?? null,
     decisionNotes: row.ownerDecisionNotes,
     requestedByName: meta.requestedByName ?? row.requestedByUserId,
+    requestedByEmail: meta.requestedByEmail ?? null,
     reviewedByName: meta.reviewedByName ?? row.reviewerUserId,
+    reviewedByEmail: meta.reviewedByEmail ?? null,
     approvedByName: meta.approvedByName ?? row.approverUserId,
+    approvedByEmail: meta.approvedByEmail ?? null,
     reviewedAt: row.reviewDate ? row.reviewDate.toISOString() : null,
     approvedAt: row.ownerDecisionAt ? row.ownerDecisionAt.toISOString() : null,
     nextReviewDate: row.nextReviewDueAt ? row.nextReviewDueAt.toISOString() : null,
     renewalAt: meta.renewalAt ?? null,
     trialExpiryAt: meta.trialExpiryAt ?? null,
-    events: row.events?.map((ev) => ({
-      id: ev.id,
-      actorName: ev.actorUserId,
-      actorRole: ev.actorRole,
-      action: ev.action,
-      fromStatus: ev.fromApprovalStatus,
-      toStatus: ev.toApprovalStatus,
-      fromLifecycle: ev.fromLifecycle,
-      toLifecycle: ev.toLifecycle,
-      note: ev.notes,
-      createdAt: ev.createdAt.toISOString(),
-    })),
+    events: row.events?.map((ev) => {
+      let evMeta: { actorName?: string; actorEmail?: string } = {};
+      if (ev.evidenceSnapshot) {
+        try {
+          const parsed = JSON.parse(ev.evidenceSnapshot) as typeof evMeta;
+          if (parsed && typeof parsed === "object") evMeta = parsed;
+        } catch {
+          // Ignore non-JSON snapshot
+        }
+      }
+      return {
+        id: ev.id,
+        actorUserId: ev.actorUserId,
+        actorName: evMeta.actorName ?? ev.actorUserId,
+        actorEmail: evMeta.actorEmail ?? null,
+        actorRole: ev.actorRole,
+        actorType: ev.actorType,
+        action: ev.action,
+        fromStatus: ev.fromApprovalStatus,
+        toStatus: ev.toApprovalStatus,
+        fromLifecycle: ev.fromLifecycle,
+        toLifecycle: ev.toLifecycle,
+        note: ev.notes,
+        createdAt: ev.createdAt.toISOString(),
+      };
+    }),
   };
 }
 
@@ -260,8 +319,12 @@ const CORE_BUILTIN_SERVICES: Array<{
 
 let inventorySyncedInProcess = false;
 
-export async function syncExistingServiceInventory(force = false): Promise<{ created: number; total: number }> {
-  if (inventorySyncedInProcess && !force) {
+export async function syncExistingServiceInventory(
+  force = false,
+  registryEntries: readonly IntegrationDefinition[] = INTEGRATIONS,
+): Promise<{ created: number; total: number }> {
+  const usingCustomEntries = registryEntries !== INTEGRATIONS;
+  if (inventorySyncedInProcess && !force && !usingCustomEntries) {
     const total = await db.serviceReview.count();
     if (total > 0) return { created: 0, total };
   }
@@ -321,6 +384,9 @@ export async function syncExistingServiceInventory(force = false): Promise<{ cre
           accountSignupRequired: false,
           legalTermsAcceptanceRequired: false,
           environmentScope: "local, ci, staging, production",
+          baselineManifestVersion: BASELINE_INVENTORY_MANIFEST_VERSION,
+          baselineCommit: BASELINE_SOURCE_COMMIT,
+          origin: "baseline_manifest",
         }),
         riskLevel: "low",
         approvalStatus: "approved_production",
@@ -329,13 +395,21 @@ export async function syncExistingServiceInventory(force = false): Promise<{ cre
       },
     }).catch(() => null);
     existingSlugs.add(b.slug);
+    existingKeys.add(b.serviceKey);
     created += 1;
   }
 
-  for (const item of INTEGRATIONS) {
+  for (const item of registryEntries) {
     if (!isConnectable(item.mode)) continue;
     const slug = `integration-${item.id}`;
     if (existingSlugs.has(slug) || existingKeys.has(item.id)) continue;
+
+    // Trustworthy baseline check: ONLY IDs frozen in `baseline-manifest.ts`
+    // (from pre-governance commit c12d4bb) receive `isExistingService: true`.
+    // Any provider newly added to `INTEGRATIONS` after the baseline is discovered
+    // as `isExistingService: false` (`lifecycleState: "proposed"`) and MUST go
+    // through the full new-service approval workflow before enabling.
+    const isGenuinePreExisting = isGenuineBaselineIntegrationId(item.id);
 
     const envHint = item.id === "alo-education" ? "HIGHER_STUDY_REFERRAL_SECRET" : "";
     const isFree = /free|mit|apache|agpl/i.test(`${item.license} ${item.summary}`);
@@ -366,7 +440,7 @@ export async function syncExistingServiceInventory(force = false): Promise<{ cre
         docsUrl: item.docsUrl ?? item.url,
         providerIdentity: item.name,
         providerOwnership: item.category,
-        isExistingService: true,
+        isExistingService: isGenuinePreExisting,
         category: mappedCategory,
         intendedUse: item.summary,
         capabilities: `Integration Hub (${item.category})`,
@@ -391,7 +465,9 @@ export async function syncExistingServiceInventory(force = false): Promise<{ cre
         exitMigrationPlan: `Disable "${item.name}" in /admin/integrations or clear stored credentials.`,
         selfHostedAlternatives: "Self-hosted adapter / primary SMTP / local fallback",
         recommendedDecision: "pending_review",
-        evidenceSummary: `Inventoried from src/lib/integrations/registry.ts (${item.mode}).`,
+        evidenceSummary: isGenuinePreExisting
+          ? `Inventoried from audited baseline manifest ${BASELINE_INVENTORY_MANIFEST_VERSION} (${item.mode}).`
+          : `Discovered post-baseline Integration Registry entry (${item.mode}) — requires prior Service Review approval.`,
         evidenceUrls: JSON.stringify({
           subcategory: item.category,
           integrationType: item.mode === "service" ? "self_hosted" : "api",
@@ -400,62 +476,106 @@ export async function syncExistingServiceInventory(force = false): Promise<{ cre
           accountSignupRequired: signupRequired,
           legalTermsAcceptanceRequired: legalTermsRequired,
           environmentScope: "staging, production",
+          baselineManifestVersion: isGenuinePreExisting ? BASELINE_INVENTORY_MANIFEST_VERSION : null,
+          baselineCommit: isGenuinePreExisting ? BASELINE_SOURCE_COMMIT : null,
+          origin: isGenuinePreExisting ? "baseline_manifest" : "post_baseline_registry_addition",
         }),
         riskLevel: paidRequired || dataClass === "customer_student_pii" ? "medium" : "low",
         approvalStatus: "draft",
-        lifecycleState: "existing_legacy_unreviewed",
+        lifecycleState: isGenuinePreExisting ? "existing_legacy_unreviewed" : "proposed",
         requiresOwnerAuthorization: paidRequired || signupRequired || legalTermsRequired || dataClass === "customer_student_pii",
       },
     }).catch(() => null);
     existingSlugs.add(slug);
+    existingKeys.add(item.id);
     created += 1;
   }
 
-  inventorySyncedInProcess = true;
+  if (!usingCustomEntries) {
+    inventorySyncedInProcess = true;
+  }
   const total = await db.serviceReview.count();
   return { created, total };
 }
 
 export async function assertIntegrationAllowedToEnable(
   integrationId: string,
-  envMode = process.env.NODE_ENV || "development",
+  envMode: string = process.env.NODE_ENV || "development",
+  options?: { registryEntries?: readonly IntegrationDefinition[] },
 ): Promise<void> {
-  await syncExistingServiceInventory();
-  const review = await db.serviceReview.findFirst({
+  const normalizedId = String(integrationId ?? "").trim();
+  if (!normalizedId) {
+    throw new ServiceReviewGateError(
+      "Integration identifier is required and must match an approved Service Review.",
+      "invalid_integration_id",
+      403,
+    );
+  }
+
+  await syncExistingServiceInventory(false, options?.registryEntries ?? INTEGRATIONS);
+
+  const customDef = options?.registryEntries?.find((entry) => entry.id === normalizedId);
+  const def = customDef ?? INTEGRATION_BY_ID[normalizedId];
+  if (def && !isConnectable(def.mode)) {
+    throw new ServiceReviewGateError(
+      `Integration "${def.name}" (${def.mode}) is non-connectable and cannot be enabled.`,
+      "integration_not_connectable",
+      403,
+    );
+  }
+
+  const matchingReviews = await db.serviceReview.findMany({
     where: {
       OR: [
-        { serviceKey: integrationId },
-        { slug: integrationId },
-        { slug: `integration-${integrationId}` },
+        { serviceKey: normalizedId },
+        { slug: normalizedId },
+        { slug: `integration-${normalizedId}` },
       ],
     },
+    orderBy: [{ createdAt: "asc" }],
   });
 
-  if (!review) {
+  if (matchingReviews.length === 0) {
     throw new ServiceReviewGateError(
-      `Service "${integrationId}" has no Service Review record. Create and approve a Service Review in /admin/service-reviews before enabling a new external service.`,
+      `Service "${normalizedId}" has no Service Review record. Create and approve a Service Review in /admin/service-reviews before enabling a new external service.`,
       "service_review_required",
       403,
     );
   }
 
-  const explicitlyBlocked =
-    review.approvalStatus === "rejected" ||
-    review.approvalStatus === "suspended" ||
-    review.approvalStatus === "retired" ||
-    review.lifecycleState === "paused_disabled" ||
-    review.lifecycleState === "retired_disconnected";
+  // If ANY matching governance record is rejected, suspended, or retired, fail closed immediately.
+  const blockedReview = matchingReviews.find(
+    (r) =>
+      r.approvalStatus === "rejected" ||
+      r.approvalStatus === "suspended" ||
+      r.approvalStatus === "retired" ||
+      r.lifecycleState === "paused_disabled" ||
+      r.lifecycleState === "retired_disconnected",
+  );
 
-  if (explicitlyBlocked) {
+  if (blockedReview) {
     throw new ServiceReviewGateError(
-      `Service "${review.serviceName}" is currently ${review.approvalStatus} (${review.lifecycleState}) in the Service Review Center and cannot be enabled.`,
+      `Service "${blockedReview.serviceName}" is currently ${blockedReview.approvalStatus} (${blockedReview.lifecycleState}) in the Service Review Center and cannot be enabled.`,
       "service_review_blocked",
       403,
     );
   }
 
-  // Section 5.2: Never block existing baseline integrations unless explicitly suspended/rejected/retired above.
-  if (review.isExistingService) {
+  const review =
+    matchingReviews.find((r) => r.serviceKey === normalizedId) ??
+    matchingReviews.find((r) => r.slug === normalizedId) ??
+    matchingReviews[0];
+
+  // Defense-in-depth baseline exemption:
+  // ONLY genuine pre-existing services present in `FROZEN_BASELINE_MANIFEST`
+  // (`isGenuineBaselineServiceKey`) with `isExistingService: true` and no manual
+  // proposal requester bypass the new-service approval gate.
+  const isTrustedPreExistingService =
+    review.isExistingService === true &&
+    isGenuineBaselineServiceKey(review.serviceKey ?? normalizedId) &&
+    !review.requestedByUserId;
+
+  if (isTrustedPreExistingService) {
     return;
   }
 
@@ -491,6 +611,25 @@ export async function createServiceReviewProposal(
     typeof input.requiredEnvVars === "string" ? input.requiredEnvVars : null,
   );
 
+  const normalizedServiceKey =
+    typeof input.integrationRegistryId === "string" && input.integrationRegistryId.trim()
+      ? input.integrationRegistryId.trim()
+      : null;
+
+  if (normalizedServiceKey) {
+    const existingByKey = await db.serviceReview.findFirst({
+      where: { serviceKey: normalizedServiceKey },
+      select: { id: true, slug: true, serviceName: true },
+    });
+    if (existingByKey) {
+      throw new ServiceReviewGateError(
+        `Integration key "${normalizedServiceKey}" is already registered under Service Review "${existingByKey.serviceName}" (${existingByKey.slug}).`,
+        "duplicate_service_key",
+        409,
+      );
+    }
+  }
+
   const clash = await db.serviceReview.findUnique({ where: { slug: baseSlug }, select: { id: true } });
   const slug = clash ? `${baseSlug}-${Date.now().toString(36).slice(-4)}` : baseSlug;
 
@@ -503,9 +642,11 @@ export async function createServiceReviewProposal(
   const paidAccountRequired = Boolean(input.paidAccountRequired);
   const accountSignupRequired = Boolean(input.accountSignupRequired);
   const legalTermsAcceptanceRequired = Boolean(input.legalTermsAcceptanceRequired);
+  const pricingModel = String(input.pricingModel ?? "free");
   const dataSentToVendor = String(input.dataSentToVendor ?? "none");
   const needsOwner =
     paidAccountRequired ||
+    pricingModel === "paid" ||
     accountSignupRequired ||
     legalTermsAcceptanceRequired ||
     dataSentToVendor === "customer_student_pii" ||
@@ -515,7 +656,7 @@ export async function createServiceReviewProposal(
     const created = await tx.serviceReview.create({
       data: {
         slug,
-        serviceKey: input.integrationRegistryId ? String(input.integrationRegistryId) : null,
+        serviceKey: normalizedServiceKey,
         serviceName,
         officialWebsite: input.officialWebsiteUrl ? String(input.officialWebsiteUrl) : "https://example.invalid",
         docsUrl: input.docsUrl ? String(input.docsUrl) : null,
@@ -528,7 +669,7 @@ export async function createServiceReviewProposal(
         limitations: input.conditions ? String(input.conditions) : "Pending review",
         licenseTerms: legalTermsAcceptanceRequired ? "Vendor legal terms required" : "Standard API terms",
         commercialUseAllowed: !legalTermsAcceptanceRequired,
-        pricingSummary: String(input.pricingModel ?? "free"),
+        pricingSummary: pricingModel,
         usageLimits: input.estimatedMonthlyCost ? String(input.estimatedMonthlyCost) : "Free / bounded",
         freeTierRestrictions: input.conditions ? String(input.conditions) : "",
         isPricingEstimate: Boolean(input.estimatedMonthlyCost),
@@ -550,7 +691,7 @@ export async function createServiceReviewProposal(
         evidenceUrls: JSON.stringify({
           subcategory: input.subcategory ? String(input.subcategory) : null,
           integrationType: String(input.integrationType ?? "api"),
-          pricingModel: String(input.pricingModel ?? "free"),
+          pricingModel,
           estimatedMonthlyCost: input.estimatedMonthlyCost ? String(input.estimatedMonthlyCost) : null,
           billingOwner: input.billingOwner ? String(input.billingOwner) : null,
           paidAccountRequired,
@@ -559,9 +700,11 @@ export async function createServiceReviewProposal(
           environmentScope: String(input.environmentScope ?? "local"),
           conditions: input.conditions ? String(input.conditions) : null,
           requestedByName: actor.name || actor.email,
+          requestedByEmail: actor.email,
           renewalAt: input.renewalAt ? String(input.renewalAt) : null,
           trialExpiryAt: input.trialExpiryAt ? String(input.trialExpiryAt) : null,
-        }),
+          origin: "new_proposal",
+        } satisfies ServiceReviewMetadataEnvelope),
         riskLevel: needsOwner ? "high" : "low",
         approvalStatus: "draft",
         lifecycleState: (input.lifecycleState as LifecycleState | undefined) ?? "proposed",
@@ -584,6 +727,10 @@ export async function createServiceReviewProposal(
         fromLifecycle: null,
         toLifecycle: created.lifecycleState,
         notes: `Proposed external service "${created.serviceName}" (${created.category}).`,
+        evidenceSnapshot: JSON.stringify({
+          actorName: actor.name || actor.email,
+          actorEmail: actor.email,
+        }),
       },
     });
 
@@ -639,9 +786,19 @@ export async function decideServiceReview(
     if (!hasPermission(actorRole, "service_reviews.create") && !hasPermission(actorRole, "service_reviews.review")) {
       throw new ServiceReviewGateError("Insufficient permissions to submit a service review.", "forbidden", 403);
     }
-    const nextLifecycle: LifecycleState = existing.isExistingService
-      ? "existing_under_review"
-      : "awaiting_super_admin_approval";
+    const nextLifecycle: LifecycleState =
+      existing.isExistingService && isGenuineBaselineServiceKey(existing.serviceKey ?? existing.slug)
+        ? "existing_under_review"
+        : "awaiting_super_admin_approval";
+    const submitMeta: ServiceReviewMetadataEnvelope = {
+      ...parseServiceReviewMeta(existing.evidenceUrls),
+      ...(!existing.requestedByUserId
+        ? {
+            requestedByName: actor.name || actor.email,
+            requestedByEmail: actor.email,
+          }
+        : {}),
+    };
     return db.$transaction(async (tx) => {
       const updated = await tx.serviceReview.update({
         where: { id },
@@ -649,6 +806,7 @@ export async function decideServiceReview(
           approvalStatus: "pending_review",
           lifecycleState: decisionInput.lifecycleState ?? nextLifecycle,
           requestedByUserId: existing.requestedByUserId ?? actor.userId,
+          evidenceUrls: JSON.stringify(submitMeta),
         },
       });
       await tx.serviceReviewEvent.create({
@@ -663,6 +821,10 @@ export async function decideServiceReview(
           fromLifecycle: existing.lifecycleState,
           toLifecycle: updated.lifecycleState,
           notes: decisionInput.decisionNotes || "Submitted for Super Admin / Owner review.",
+          evidenceSnapshot: JSON.stringify({
+            actorName: actor.name || actor.email,
+            actorEmail: actor.email,
+          }),
         },
       });
       await tx.auditLog.create({
@@ -692,15 +854,22 @@ export async function decideServiceReview(
     decisionInput.action === "approve_production" ||
     decisionInput.action === "approve_with_conditions";
 
-  // Section 5.8: Block self-approval!
+  // Section 5.8: Block self-approval unless sole active OWNER provides explicit override + justification!
   if (isApprovalGrant && existing.requestedByUserId && existing.requestedByUserId === actor.userId) {
+    const activeOwnerCount =
+      actor.role === "OWNER"
+        ? await db.user.count({ where: { role: "OWNER", status: "active" } })
+        : 0;
     const canSoleOwnerOverride =
       actor.role === "OWNER" &&
+      activeOwnerCount <= 1 &&
       decisionInput.ownerSelfApprovalOverride === true &&
       Boolean(decisionInput.decisionNotes && decisionInput.decisionNotes.trim().length >= 10);
     if (!canSoleOwnerOverride) {
       throw new ServiceReviewGateError(
-        "Self-approval is prohibited: the requester who proposed a service cannot approve it (unless sole OWNER provides explicit ownerSelfApprovalOverride + audit justification).",
+        actor.role === "OWNER" && activeOwnerCount > 1
+          ? "Self-approval is prohibited when multiple active OWNER accounts exist; another active OWNER must approve this request."
+          : "Self-approval is prohibited: the requester who proposed a service cannot approve it (unless sole active OWNER provides explicit ownerSelfApprovalOverride + audit justification).",
         "self_approval_denied",
         403,
       );
@@ -711,6 +880,7 @@ export async function decideServiceReview(
   const ownerGateRequired =
     existing.requiresOwnerAuthorization ||
     serializedExisting.paidAccountRequired ||
+    serializedExisting.pricingModel === "paid" ||
     serializedExisting.accountSignupRequired ||
     serializedExisting.legalTermsAcceptanceRequired ||
     existing.dataProcessed === "customer_student_pii" ||
@@ -724,7 +894,10 @@ export async function decideServiceReview(
     );
   }
 
-  if (decisionInput.action === "approve_free_only" && serializedExisting.paidAccountRequired) {
+  if (
+    decisionInput.action === "approve_free_only" &&
+    (serializedExisting.paidAccountRequired || serializedExisting.pricingModel === "paid")
+  ) {
     throw new ServiceReviewGateError(
       "Cannot mark a service requiring a paid account as approved_free_only.",
       "paid_conflict",
@@ -754,6 +927,21 @@ export async function decideServiceReview(
       ? new Date(now.getTime() + 180 * 24 * 60 * 60_000)
       : existing.nextReviewDueAt;
 
+  const updatedMeta: ServiceReviewMetadataEnvelope = {
+    ...parseServiceReviewMeta(existing.evidenceUrls),
+    reviewedByName: actor.name || actor.email,
+    reviewedByEmail: actor.email,
+    ...(isApprovalGrant
+      ? {
+          approvedByName: actor.name || actor.email,
+          approvedByEmail: actor.email,
+        }
+      : {}),
+    ...(decisionInput.conditions !== undefined
+      ? { conditions: decisionInput.conditions || null }
+      : {}),
+  };
+
   return db.$transaction(async (tx) => {
     const updated = await tx.serviceReview.update({
       where: { id },
@@ -762,6 +950,7 @@ export async function decideServiceReview(
         lifecycleState: decisionInput.lifecycleState ?? mapped.lifecycle,
         reviewerUserId: actor.userId,
         reviewDate: now,
+        evidenceUrls: JSON.stringify(updatedMeta),
         ...(isApprovalGrant
           ? {
               approverUserId: actor.userId,
@@ -785,14 +974,24 @@ export async function decideServiceReview(
         decisionInput.action === "retire") &&
       existing.serviceKey
     ) {
-      const settingKey = `integrations:${existing.serviceKey}`;
-      const existingSetting = await tx.setting.findUnique({ where: { key: settingKey } });
+      // Disable canonical Integration Hub toggle (`integration:<id>:enabled` in src/lib/integrations/store.ts)
+      const enabledKey = settingKey(existing.serviceKey, "enabled");
+      const currentEnabled = await tx.setting.findUnique({ where: { key: enabledKey } });
+      if (currentEnabled) {
+        await tx.setting.update({
+          where: { key: enabledKey },
+          data: { value: "false" },
+        });
+      }
+      // Also disable legacy JSON setting key if present
+      const legacyJsonKey = `integrations:${existing.serviceKey}`;
+      const existingSetting = await tx.setting.findUnique({ where: { key: legacyJsonKey } });
       if (existingSetting) {
         try {
           const parsed = JSON.parse(existingSetting.value) as Record<string, unknown>;
           parsed.enabled = false;
           await tx.setting.update({
-            where: { key: settingKey },
+            where: { key: legacyJsonKey },
             data: { value: JSON.stringify(parsed) },
           });
         } catch {
@@ -813,9 +1012,11 @@ export async function decideServiceReview(
         fromLifecycle: existing.lifecycleState,
         toLifecycle: updated.lifecycleState,
         notes: decisionInput.decisionNotes || null,
-        evidenceSnapshot: decisionInput.ownerSelfApprovalOverride
-          ? JSON.stringify({ ownerSelfApprovalOverride: true })
-          : null,
+        evidenceSnapshot: JSON.stringify({
+          actorName: actor.name || actor.email,
+          actorEmail: actor.email,
+          ...(decisionInput.ownerSelfApprovalOverride ? { ownerSelfApprovalOverride: true } : {}),
+        }),
       },
     });
 
