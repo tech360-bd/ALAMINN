@@ -125,7 +125,7 @@ function profilePageSchema() {
     "@context": "https://schema.org",
     "@type": "ProfilePage",
     name: `${PROFILE.name} — ${PROFILE.platform}`,
-    url: `${BASE_URL}#about`,
+    url: BASE_URL,
     description: PROFILE.supporting,
     mainEntity: {
       "@type": "Person",
