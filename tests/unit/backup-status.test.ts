@@ -68,8 +68,11 @@ const request = (options: { query?: string; header?: boolean } = {}) =>
 
 describe("parseBackupStatus", () => {
   it("accepts a complete record", () => {
-    const parsed = parseBackupStatus(JSON.stringify(record()));
-    expect(parsed).toEqual(record());
+    // One record for both sides: `record()` stamps the current time, and two
+    // calls a millisecond apart are not equal.
+    const status = record();
+    const parsed = parseBackupStatus(JSON.stringify(status));
+    expect(parsed).toEqual(status);
   });
 
   it.each([

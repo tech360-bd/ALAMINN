@@ -6,56 +6,11 @@ import { getSessionUser } from "@/lib/auth/session";
 import { can } from "@/lib/auth/rbac";
 import { z } from "zod";
 import { approvedSourceUrl, fetchApprovedSource } from "@/lib/uci/source-fetch";
+import { robotsAllowsPath } from "@/lib/uci/robots-gate";
 
 export const dynamic = "force-dynamic";
 
 const UA = "ALOEduIntelBot/1.0 (+https://alaminn.info; university-info verification check)";
-
-function parseRobotsForPath(robotsTxt: string, path: string): boolean {
-  // Minimal but correct robots.txt evaluation for our token:
-  // Combine all groups for the matching bot; otherwise use wildcard rules.
-  const groups: { agents: string[]; allow: string[]; disallow: string[] }[] = [];
-  let current: { agents: string[]; allow: string[]; disallow: string[] } | null = null;
-  for (const rawLine of robotsTxt.split(/\r?\n/)) {
-    const line = rawLine.replace(/#.*$/, "").trim();
-    if (!line) continue;
-    const [k, ...rest] = line.split(":");
-    const key = k.trim().toLowerCase();
-    const val = rest.join(":").trim();
-    if (key === "user-agent") {
-      if (!current || current.allow.length || current.disallow.length) {
-        current = { agents: [], allow: [], disallow: [] };
-        groups.push(current);
-      }
-      current.agents.push(val.toLowerCase());
-    } else if (current && (key === "allow" || key === "disallow")) {
-      if (val) current[key].push(val);
-    }
-  }
-  const specific = groups.filter((g) => g.agents.includes("aloeduintelbot"));
-  const matches = specific.length ? specific : groups.filter((g) => g.agents.includes("*"));
-  const group = { allow: matches.flatMap((g) => g.allow), disallow: matches.flatMap((g) => g.disallow) };
-  const matchLen = (rule: string, p: string): number | null => {
-    // supports '*' wildcard and '$' terminator minimally
-    const hasEnd = rule.endsWith("$");
-    let pattern = hasEnd ? rule.slice(0, -1) : rule;
-    pattern = pattern.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*");
-    const re = new RegExp("^" + pattern + (hasEnd ? "$" : ""));
-    return re.test(p) ? Buffer.byteLength(rule) : null;
-  };
-  const pathRules: { len: number; allow: boolean }[] = [];
-  for (const a of group.allow) {
-    const len = matchLen(a, path);
-    if (len !== null) pathRules.push({ len, allow: true });
-  }
-  for (const d of group.disallow) {
-    const len = matchLen(d, path);
-    if (len !== null) pathRules.push({ len, allow: false });
-  }
-  if (!pathRules.length) return true;
-  pathRules.sort((x, y) => (y.len - x.len) || Number(y.allow) - Number(x.allow));
-  return pathRules[0].allow;
-}
 
 class RobotsBlockedError extends Error {}
 
@@ -85,7 +40,7 @@ async function runJob(jobId: string, parsed: URL, sourceUrl: URL, sourceKey: str
     const res = await fetchApprovedSource(parsed, sourceUrl, {
       userAgent: UA, timeout: 12_000, maxBytes: 2_000_000,
       allowPath: (url) => {
-        if (!parseRobotsForPath(rules, url.pathname + url.search)) throw new RobotsBlockedError();
+        if (!robotsAllowsPath(rules, url.pathname + url.search)) throw new RobotsBlockedError();
       },
     });
     if (res.status < 200 || res.status >= 300) {

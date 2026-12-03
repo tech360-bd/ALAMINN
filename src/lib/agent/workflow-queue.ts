@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
+import { logger } from "@/lib/logger";
 import { CANONICAL_AGENT_ID } from "@/lib/agent/capabilities";
 import { resolveChatProvider } from "@/lib/ai/chat-providers";
 import type { ModelSpeedTier } from "@/lib/ai/free-providers";
@@ -23,6 +24,22 @@ export class AgentWorkflowLeaseLostError extends Error {
   constructor() {
     super("Agent workflow lease is no longer held by this worker.");
     this.name = "AgentWorkflowLeaseLostError";
+  }
+}
+
+/**
+ * The AiTask left the state this worker expected (an operator changed or
+ * removed it). That is a state conflict, never a provider failure: the job is
+ * closed as `task_not_queued` / `task_state_changed` and the task is left
+ * exactly as the operator left it.
+ */
+export class AgentWorkflowTaskStateError extends Error {
+  readonly errorCode: "task_not_queued" | "task_state_changed";
+
+  constructor(message: string, errorCode: "task_not_queued" | "task_state_changed") {
+    super(message);
+    this.name = "AgentWorkflowTaskStateError";
+    this.errorCode = errorCode;
   }
 }
 
@@ -175,7 +192,9 @@ async function claimNextAgentWorkflowJob(
     const candidate = await db.agentWorkflowJob.findFirst({
       where: {
         status: "queued",
-        attempts: { lt: AGENT_WORKFLOW_JOB_MAX_ATTEMPTS },
+        // The job's own budget decides, so a row queued at `maxAttempts`
+        // (requeued before generation) is never left unclaimable forever.
+        attempts: { lt: db.agentWorkflowJob.fields.maxAttempts },
         ...(filter?.agentIdentityId !== undefined
           ? { task: { agentIdentityId: filter.agentIdentityId } }
           : {}),
@@ -249,7 +268,31 @@ async function markProviderStarted(jobId: string, taskId: string, leaseToken: st
       where: { id: taskId, status: "queued" },
       data: { status: "processing" },
     });
-    if (task.count !== 1) throw new Error("Agent workflow task is not queued.");
+    if (task.count !== 1) throw new AgentWorkflowTaskStateError("Agent workflow task is not queued.", "task_not_queued");
+  });
+}
+
+/** Close a job whose task left the expected state, without touching the task. Returns false when the lease is gone. */
+export async function cancelWorkflowJobForTaskState(
+  job: { id: string; taskId: string; leaseToken: string },
+  errorCode: "task_not_queued" | "task_state_changed",
+): Promise<boolean> {
+  const now = new Date();
+  return db.$transaction(async (tx) => {
+    const cancelled = await tx.agentWorkflowJob.updateMany({
+      where: { id: job.id, taskId: job.taskId, status: "running", leaseToken: job.leaseToken },
+      data: { status: "failed", leaseToken: null, leaseUntil: null, errorCode, finishedAt: now },
+    });
+    if (cancelled.count !== 1) return false;
+    await tx.auditLog.create({
+      data: {
+        action: "agent.workflow_cancelled",
+        resource: "AgentWorkflowJob",
+        resourceId: job.id,
+        meta: JSON.stringify({ taskId: job.taskId, errorCode }),
+      },
+    });
+    return true;
   });
 }
 
@@ -312,24 +355,7 @@ async function finishWorkflowJobSuccess(
         ...(nextStatus === "delivered" ? { completedAt: now } : {}),
       },
     });
-    if (task.count !== 1) throw new Error("Agent workflow changed before its result was persisted.");
-    if (job.requesterId) {
-      await tx.notification.create({
-        data: {
-          userId: job.requesterId,
-          type: "ai_task",
-          title:
-            nextStatus === "awaiting-approval"
-              ? `AI draft ready for approval: ${job.objective ?? job.taskId}`
-              : `AI task delivered: ${job.objective ?? job.taskId}`,
-          message:
-            nextStatus === "awaiting-approval"
-              ? `Workflow "${job.workflow ?? "task"}" generated a draft deliverable and is awaiting human review.`
-              : `Workflow "${job.workflow ?? "task"}" completed and is ready in AI Assistant.`,
-          link: nextStatus === "awaiting-approval" ? "/admin/approvals" : "/admin/ai-assistant",
-        },
-      }).catch(() => undefined);
-    }
+    if (task.count !== 1) throw new AgentWorkflowTaskStateError("Agent workflow changed before its result was persisted.", "task_state_changed");
     await tx.auditLog.create({
       data: {
         action: "agent.workflow_completed",
@@ -345,6 +371,35 @@ async function finishWorkflowJobSuccess(
       },
     });
   });
+
+  // The notification is a best-effort side effect: it runs after the fenced
+  // write has committed, so it can neither roll the result back nor be lost
+  // silently inside the transaction.
+  if (job.requesterId) {
+    try {
+      await db.notification.create({
+        data: {
+          userId: job.requesterId,
+          type: "ai_task",
+          title:
+            nextStatus === "awaiting-approval"
+              ? `AI draft ready for approval: ${job.objective ?? job.taskId}`
+              : `AI task delivered: ${job.objective ?? job.taskId}`,
+          message:
+            nextStatus === "awaiting-approval"
+              ? `Workflow "${job.workflow ?? "task"}" generated a draft deliverable and is awaiting human review.`
+              : `Workflow "${job.workflow ?? "task"}" completed and is ready in AI Assistant.`,
+          link: nextStatus === "awaiting-approval" ? "/admin/approvals" : "/admin/ai-assistant",
+        },
+      });
+    } catch (error) {
+      logger.warn("agent workflow notification could not be created", {
+        jobId: job.id,
+        taskId: job.taskId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
 }
 
 async function finishWorkflowJobFailure(job: { id: string; taskId: string; leaseToken: string }): Promise<void> {
@@ -385,6 +440,7 @@ export async function processAgentWorkflowQueue(
   let claimed = 0;
   let completed = 0;
   let failed = 0;
+  let cancelled = 0;
   let lostLease = 0;
 
   while (claimed < limit) {
@@ -419,6 +475,12 @@ export async function processAgentWorkflowQueue(
     } catch (error) {
       if (error instanceof AgentWorkflowLeaseLostError || controller.signal.reason instanceof AgentWorkflowLeaseLostError) {
         lostLease++;
+      } else if (error instanceof AgentWorkflowTaskStateError) {
+        // The task was changed or removed while this worker held the lease.
+        // Close the job as a state conflict; the task keeps the operator's state.
+        const closed = await cancelWorkflowJobForTaskState(job, error.errorCode);
+        if (closed) cancelled++;
+        else lostLease++;
       } else {
         try {
           await finishWorkflowJobFailure(job);
@@ -433,5 +495,5 @@ export async function processAgentWorkflowQueue(
     }
   }
 
-  return { claimed, completed, failed, lostLease, recovery };
+  return { claimed, completed, failed, cancelled, lostLease, recovery };
 }
