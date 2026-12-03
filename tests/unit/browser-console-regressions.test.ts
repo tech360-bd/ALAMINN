@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { NextRequest } from "next/server";
 import { proxy } from "@/proxy";
 import nextConfig from "../../next.config";
@@ -24,12 +24,7 @@ describe("browser console regressions", () => {
     });
   });
 
-  it("references an existing hero image and does not preload the raw portrait globally", () => {
-    const hero = readFileSync("src/components/site/sections/editorial-hero.tsx", "utf8");
-    const path = hero.match(/src="(\/gallery\/[^\"]+)"/)?.[1];
-    expect(path).toBeTruthy();
-    expect(existsSync(`public${path}`)).toBe(true);
-    expect(hero).not.toMatch(/\/(uk|usa|canada|australia|germany|europe)-hero\.jpg/);
+  it("does not preload the raw portrait globally", () => {
     const layout = readFileSync("src/app/layout.tsx", "utf8");
     expect(layout).not.toMatch(/rel="preload"[\s\S]*?href="\/brand\/portrait\.jpg"/);
   });

@@ -19,7 +19,7 @@ Times are the host's local time.
 | `email-queue` | every minute | Drains the newsletter campaign queue and the durable transactional email queue (at most 45 s of the route's 60 s). | 75 s |
 | `social-publish` | every minute | Publishes approved posts whose scheduled time has passed (atomic claims, no blind retries). | 120 s |
 | `automation-queue` | every 15 minutes | Advances due email-sequence enrollments (consent-checked sends). | 120 s |
-| `health-monitor` | every 5 minutes | Pings `/api/health` and the four sibling mini-services. Reports `degraded` (HTTP 200) while any of them is down. | 30 s |
+| `health-monitor` | every 5 minutes | Pings `/api/health` and any sibling mini-service whose `MINI_SERVICE_*_URL` is set. Unconfigured siblings are reported `not_configured` and not counted; reports `degraded` (HTTP 200) while a configured target is down. See `docs/MINI-SERVICES.md`. | 30 s |
 | `backup` | every 6 hours at :30 | Reports whether the last scheduled backup is recent and still present. Performs no backup. | 30 s |
 | `session-cleanup` | daily 03:15 | Deletes expired staff sessions, sessions of deactivated accounts, used or expired reset codes and expired reset tokens. | 120 s |
 | `temp-cleanup` | daily 04:00 | Deletes files older than 24 hours in `storage/temporary/`. | 300 s |

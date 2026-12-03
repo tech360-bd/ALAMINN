@@ -7,13 +7,18 @@ export const dynamic = "force-dynamic";
 /**
  * GET /api/cron/health-monitor
  *
- * Pings `/api/health` on the main Next.js app plus the four sibling
- * mini-services (notification-service, email-worker, audit-worker,
- * health-monitor itself) and aggregates the results into a single
- * pass/fail status. Each ping has a 2-second timeout to keep the whole
- * cron run under ~10 seconds even when a service is unreachable.
+ * Pings `/api/health` on the main Next.js app plus any sibling mini-service
+ * whose base URL is configured, and aggregates the results into a single
+ * pass/fail status. Each ping has a 2-second timeout to keep the whole cron
+ * run under ~10 seconds even when a service is unreachable.
  *
- * Recommended cPanel cron schedule: `0/5 * * * *` (every 5 minutes).
+ * No deploy artefact starts the sibling mini-services (see
+ * `docs/MINI-SERVICES.md`), so their probes are opt-in: a sibling without
+ * `MINI_SERVICE_*_URL` is reported as `not_configured` and is left out of the
+ * up/total count. Probing an unconfigured service on a hard-coded port would
+ * report `degraded` on every run and train operators to ignore the signal.
+ *
+ * Schedule: every 5 minutes (`deploy/cron/alaminn.crontab`).
  *
  * Auth: requires `Authorization: Bearer <CRON_SECRET>` or `x-cron-secret`
  * header matching the `CRON_SECRET` environment variable. Returns 401 on
@@ -30,14 +35,47 @@ type ServiceKey =
 interface PingResult {
   key: ServiceKey;
   label: string;
-  url: string;
-  status: "up" | "down";
+  url: string | null;
+  status: "up" | "down" | "not_configured";
   httpStatus: number | null;
   error: string | null;
   durationMs: number | null;
 }
 
 const PING_TIMEOUT_MS = 2000;
+
+/** Sibling mini-services, in the order they are reported. */
+const SIBLING_SERVICES: ReadonlyArray<{ key: Exclude<ServiceKey, "main">; label: string; envVar: string }> = [
+  { key: "notification", label: "notification-service", envVar: "MINI_SERVICE_NOTIFICATION_URL" },
+  { key: "emailWorker", label: "email-worker", envVar: "MINI_SERVICE_EMAIL_WORKER_URL" },
+  { key: "auditWorker", label: "audit-worker", envVar: "MINI_SERVICE_AUDIT_WORKER_URL" },
+  { key: "healthMonitor", label: "health-monitor", envVar: "MINI_SERVICE_HEALTH_MONITOR_URL" },
+];
+
+/**
+ * Resolve a sibling's `/health` URL from its environment variable. An empty
+ * variable means "not deployed"; a value that is not an http(s) URL is a
+ * misconfiguration and is reported as down rather than silently skipped.
+ */
+function resolveHealthUrl(envVar: string): { url: string } | { url: null; error: string | null } {
+  const raw = process.env[envVar]?.trim();
+  if (!raw) return { url: null, error: null };
+  let parsed: URL;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    return { url: null, error: "invalid_url" };
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    return { url: null, error: "invalid_url" };
+  }
+  const base = raw.replace(/\/+$/, "");
+  return { url: `${base}/health` };
+}
+
+function unprobed(key: ServiceKey, label: string, status: "not_configured" | "down", error: string | null = null): PingResult {
+  return { key, label, url: null, status, httpStatus: null, error, durationMs: null };
+}
 
 async function ping(url: string, label: string, key: ServiceKey): Promise<PingResult> {
   const start = Date.now();
@@ -105,45 +143,29 @@ export async function GET(request: NextRequest) {
     // in dev localhost and in production behind a proxy).
     const origin = request.nextUrl.origin;
 
-    const targets: Array<{ url: string; label: string; key: ServiceKey }> = [
-      {
-        url: `${origin}/api/health`,
-        label: "Next.js main app (/api/health)",
-        key: "main",
-      },
-      {
-        url: "http://localhost:3005/health",
-        label: "notification-service",
-        key: "notification",
-      },
-      {
-        url: "http://localhost:3002/health",
-        label: "email-worker",
-        key: "emailWorker",
-      },
-      {
-        url: "http://localhost:3003/health",
-        label: "audit-worker",
-        key: "auditWorker",
-      },
-      {
-        url: "http://localhost:3004/health",
-        label: "health-monitor",
-        key: "healthMonitor",
-      },
-    ];
+    const siblingTargets = SIBLING_SERVICES.map((service) => {
+      const resolved = resolveHealthUrl(service.envVar);
+      if (resolved.url !== null) {
+        return { kind: "ping" as const, target: { url: resolved.url, label: service.label, key: service.key } };
+      }
+      return resolved.error === null
+        ? { kind: "unprobed" as const, result: unprobed(service.key, service.label, "not_configured") }
+        : { kind: "unprobed" as const, result: unprobed(service.key, service.label, "down", resolved.error) };
+    });
 
-    const results = await Promise.all(
-      targets.map((t) => ping(t.url, t.label, t.key))
-    );
+    const results = await Promise.all([
+      ping(`${origin}/api/health`, "Next.js main app (/api/health)", "main"),
+      ...siblingTargets.map((entry) => (entry.kind === "ping" ? ping(entry.target.url, entry.target.label, entry.target.key) : entry.result)),
+    ]);
 
+    const down = results.filter((r) => r.status === "down");
     const up = results.filter((r) => r.status === "up").length;
-    const total = results.length;
-    const allUp = up === total;
+    const total = up + down.length;
+    const skipped = results.length - total;
 
     console.log(
-      `[cron:health-monitor] ${up}/${total} services up${
-        allUp ? "" : " — down: " + results.filter((r) => r.status === "down").map((r) => r.key).join(",")
+      `[cron:health-monitor] ${up}/${total} services up${skipped > 0 ? ` (${skipped} not configured)` : ""}${
+        down.length === 0 ? "" : " — down: " + down.map((r) => r.key).join(",")
       }`
     );
 
@@ -151,9 +173,10 @@ export async function GET(request: NextRequest) {
       success: true,
       message: "Health monitor scan complete.",
       data: {
-        overall: allUp ? "healthy" : "degraded",
+        overall: down.length === 0 ? "healthy" : "degraded",
         up,
         total,
+        skipped,
         services: results,
       },
       meta: {

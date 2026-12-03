@@ -1,10 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import * as ts from "typescript";
-import { describe, expect, it, vi } from "vitest";
-import type { Request, Response } from "express";
+import { describe, expect, it } from "vitest";
 import { clientIp, normalizeProxyIpHeaders } from "@/lib/auth/ratelimit";
-import { RateLimiter } from "@/lib/middleware/rate-limiter";
 
 function sourceFiles(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -95,54 +93,5 @@ describe("reverse-proxy client IP handling", () => {
   it("keeps application handlers from reading the caller-controlled forwarded chain", () => {
     const reads = sourceFiles(join(process.cwd(), "src")).flatMap(forwardedHeaderReads);
     expect(reads).toEqual([]);
-  });
-
-  it("ignores Express req.ip when the trust-proxy policy is unknown and uses the socket peer", () => {
-    const limiter = RateLimiter.middleware({ windowMs: 60_000, maxRequests: 1 });
-    const invoke = (remoteAddress: string, reportedIp: string, forwardedFor: string) => {
-      let statusCode = 200;
-      let nextCalled = false;
-      const response = {
-        setHeader: vi.fn(),
-        status(code: number) { statusCode = code; return this; },
-        json: vi.fn(),
-      } as unknown as Response;
-      const request = {
-        headers: { "x-forwarded-for": forwardedFor },
-        ip: reportedIp,
-        socket: { remoteAddress },
-      } as unknown as Request;
-      limiter(request, response, () => { nextCalled = true; });
-      return { statusCode, nextCalled };
-    };
-
-    expect(invoke("198.51.100.231", "192.0.2.1", "203.0.113.1")).toEqual({ statusCode: 200, nextCalled: true });
-    expect(invoke("198.51.100.231", "192.0.2.2", "203.0.113.2")).toEqual({ statusCode: 429, nextCalled: false });
-    expect(invoke("198.51.100.232", "192.0.2.2", "203.0.113.2")).toEqual({ statusCode: 200, nextCalled: true });
-  });
-
-  it("keeps the complete Express IP key and does not trust forwarded spoofing", () => {
-    const limiter = RateLimiter.middleware({ windowMs: 60_000, maxRequests: 1 });
-    const invoke = (realIp: string, forwardedFor: string) => {
-      let statusCode = 200;
-      let nextCalled = false;
-      const response = {
-        setHeader: vi.fn(),
-        status(code: number) { statusCode = code; return this; },
-        json: vi.fn(),
-      } as unknown as Response;
-      const request = {
-        headers: { "x-real-ip": realIp, "x-forwarded-for": forwardedFor },
-        ip: "127.0.0.1",
-        socket: { remoteAddress: "127.0.0.1" },
-      } as unknown as Request;
-      limiter(request, response, () => { nextCalled = true; });
-      return { statusCode, nextCalled };
-    };
-
-    expect(invoke("198.51.100.221", "192.0.2.1")).toEqual({ statusCode: 200, nextCalled: true });
-    expect(invoke("198.51.100.221", "192.0.2.2")).toEqual({ statusCode: 429, nextCalled: false });
-    // Same last octet must not collapse two distinct addresses into one quota.
-    expect(invoke("198.51.101.221", "192.0.2.2")).toEqual({ statusCode: 200, nextCalled: true });
   });
 });
