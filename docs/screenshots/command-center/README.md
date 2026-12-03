@@ -16,6 +16,17 @@ overview backed by the database").
 | `shell-collapsed-1440-light.png` | 1440 × 900 | light | Sidebar collapsed to the icon rail |
 | `shell-drawer-390-light.png` | 390 × 844 | light | Mobile navigation drawer |
 
+Workspace hubs (B–O), added with the workspace frame:
+
+| File | Viewport | Theme | Shows |
+|---|---|---|---|
+| `hub-social-light-1440.png` | 1440 × 900 | light | Social Command Center: workspace heading, status, page links, live counters |
+| `hub-social-dark-1440.png` | 1440 × 900 | dark | The same hub in the dark theme |
+| `hub-ai-digital-twin-light-1440.png` | 1440 × 900 | light | AI Digital Twin, with one counter waiting for a decision |
+| `hub-system-health-dark-1440.png` | 1440 × 900 | dark | System Health & Audit, with an unrecorded health probe |
+| `hub-automation-light-390.png` | 390 × 844 | light | Automation Studio on a phone |
+| `hub-social-dark-390.png` | 390 × 844 | dark | Social Command Center on a phone |
+
 ## How they were taken
 
 - Production build (`npm run build`), served by `.next/standalone/server.js`

@@ -14,6 +14,7 @@ type Where = Record<string, unknown>;
 const state = vi.hoisted(() => {
   const rows: Record<string, Row[]> = {};
   const failing = new Set<string>();
+  const reads: Record<string, number> = {};
 
   const matches = (row: Row, where: Where = {}): boolean =>
     Object.entries(where).every(([key, condition]) => {
@@ -40,6 +41,7 @@ const state = vi.hoisted(() => {
 
   const delegate = (model: string) => {
     const read = (where?: Where) => {
+      reads[model] = (reads[model] ?? 0) + 1;
       if (failing.has(model)) throw new Error(`${model} unavailable`);
       return (rows[model] ?? []).filter((row) => matches(row, where));
     };
@@ -127,6 +129,7 @@ const state = vi.hoisted(() => {
   return {
     rows,
     failing,
+    reads,
     delegate,
     models,
     connectionReads: 0,
@@ -191,7 +194,7 @@ vi.mock("@/lib/env", () => ({
   }),
 }));
 
-import { getExecutiveOverview } from "@/lib/command-center/overview";
+import { getExecutiveOverview, getWorkspaceOverview } from "@/lib/command-center/overview";
 import { INTEGRATIONS, isConnectable } from "@/lib/integrations/registry";
 
 const NOW = new Date("2026-12-03T10:00:00.000Z");
@@ -212,6 +215,7 @@ function metric(workspace: { metrics: { key: string; value: number | string | nu
 beforeEach(() => {
   // The delegates close over this object, so clear it in place.
   for (const key of Object.keys(state.rows)) delete state.rows[key];
+  for (const key of Object.keys(state.reads)) delete state.reads[key];
   state.failing.clear();
   state.connectionReads = 0;
   state.connections = [];
@@ -447,5 +451,48 @@ describe("executive overview", () => {
         expect(["neutral", "good", "action", "attention"]).toContain(m.tone);
       }
     }
+  });
+});
+
+describe("single-workspace overview", () => {
+  it("matches the overview for that workspace and reads nothing else", async () => {
+    state.rows.socialAccount = [
+      { id: "a1", platform: "facebook", status: "connected" },
+      { id: "a2", platform: "instagram", status: "expired" },
+    ];
+    state.rows.socialContent = [{ id: "c1", status: "scheduled", updatedAt: daysAgo(1) }];
+
+    const social = await getWorkspaceOverview("SUPER_ADMIN", "u1", "social", NOW);
+    // Only the social models were touched by the single-workspace call.
+    const touched = Object.keys(state.reads).sort();
+    const overview = await getExecutiveOverview("SUPER_ADMIN", "u1", NOW);
+
+    expect(social).toEqual(byId(overview, "social"));
+    expect(metric(social, "accountsConnected")).toBe(1);
+    expect(metric(social, "accountsAttention")).toBe(1);
+    expect(social.status).toBe("attention");
+    expect(touched).toEqual(
+      ["socialAccount", "socialApproval", "socialAutomationState", "socialContent", "socialContentTarget"].sort()
+    );
+  });
+
+  it("applies the same role gate", async () => {
+    const restricted = await getWorkspaceOverview("COMMUNITY_MEMBER", "u1", "social", NOW);
+    expect(restricted.status).toBe("restricted");
+    expect(restricted.metrics).toEqual([]);
+    expect(Object.keys(state.reads)).toEqual([]);
+  });
+
+  it("returns null for a counter that fails", async () => {
+    state.failing.add("socialContent");
+    const social = await getWorkspaceOverview("SUPER_ADMIN", "u1", "social", NOW);
+    expect(metric(social, "scheduled")).toBeNull();
+    expect(metric(social, "accountsConnected")).toBe(0);
+  });
+
+  it("rejects a workspace that does not report counters", async () => {
+    await expect(getWorkspaceOverview("SUPER_ADMIN", "u1", "overview", NOW)).rejects.toThrow(
+      /Unknown workspace/
+    );
   });
 });

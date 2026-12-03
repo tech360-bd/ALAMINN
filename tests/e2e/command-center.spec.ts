@@ -212,3 +212,69 @@ test("no horizontal overflow at this viewport", async ({ page }) => {
   }));
   expect(size.scrollWidth).toBeLessThanOrEqual(size.innerWidth);
 });
+
+/** The fourteen workspace hubs (B–O) and the label the frame must show. */
+const HUBS = [
+  { id: "twin", href: "/admin/ai-agents", label: "AI Digital Twin" },
+  { id: "inbox", href: "/admin/inbox", label: "Unified Inbox" },
+  { id: "social", href: "/admin/social", label: "Social Command Center" },
+  { id: "email", href: "/admin/email", label: "Email Center" },
+  { id: "messaging", href: "/admin/whatsapp-ai", label: "WhatsApp & SMS" },
+  { id: "crm", href: "/admin/crm", label: "CRM & Contacts" },
+  { id: "content", href: "/admin/cms", label: "Content Studio" },
+  { id: "campaigns", href: "/admin/marketing", label: "Campaigns & Marketing" },
+  { id: "automation", href: "/admin/automation", label: "Automation Studio" },
+  { id: "projects", href: "/admin/projects", label: "Projects & Tasks" },
+  { id: "analytics", href: "/admin/analytics", label: "Analytics & Reports" },
+  { id: "integrations", href: "/admin/integrations", label: "Integrations Hub" },
+  { id: "governance", href: "/admin/approvals", label: "Approvals & Governance" },
+  { id: "system", href: "/admin/audit-logs", label: "System Health & Audit" },
+];
+
+test.describe("workspace hubs", () => {
+  for (const hub of HUBS) {
+    test(`${hub.href} shows the workspace heading, its status and its live counters`, async ({ page }) => {
+      const errors = watchPageErrors(page);
+      await login(page);
+
+      // The frame requests its own counters when the page mounts.
+      const responsePromise = page.waitForResponse(
+        (r) => r.url().includes(`/api/v1/admin/executive-overview?workspace=${hub.id}`) && r.request().method() === "GET"
+      );
+      await page.goto(hub.href);
+      const response = await responsePromise;
+      expect(response.status()).toBe(200);
+      const workspace = (await response.json()).data.workspace as {
+        status: string;
+        note: string;
+        metrics: unknown[];
+      };
+
+      // One h1 on the page, and it is the workspace label from the registry.
+      const h1 = page.getByRole("heading", { level: 1 });
+      await expect(h1).toHaveCount(1);
+      await expect(h1).toHaveText(hub.label);
+
+      const header = page.locator("main > div > header");
+      const badgeText = (await header.locator("[data-slot='badge']").first().textContent())?.trim();
+      expect(STATUS_LABELS).toContain(badgeText);
+      await expect(header).toContainText(workspace.note);
+
+      // The frame shows exactly the counters the API returned for this workspace.
+      const counters = page.locator(`section[aria-labelledby='${hub.id}-counters']`);
+      await expect(counters.getByRole("heading", { name: "Live counters" })).toBeVisible();
+      if (workspace.status === "restricted") {
+        await expect(counters).toContainText("does not grant access");
+      } else {
+        await expect(counters.locator("dl")).toHaveCount(workspace.metrics.length);
+      }
+
+      const size = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth,
+      }));
+      expect(size.scrollWidth).toBeLessThanOrEqual(size.innerWidth);
+      expect(errors).toEqual([]);
+    });
+  }
+});

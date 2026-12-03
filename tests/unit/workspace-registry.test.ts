@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { existsSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import {
   ALL_NAV_LINKS,
@@ -82,6 +82,15 @@ describe("workspace registry", () => {
     expect(findActiveLink("/admin/uci")).toBeNull();
     // A route that is not in the registry must not borrow a parent's match.
     expect(findActiveLink("/admin/social-publishing")).toBeNull();
+  });
+
+  it("renders every workspace hub B–O through the workspace frame", () => {
+    // The overview (A) is the frame's source of counters, not a framed page.
+    const withoutFrame = WORKSPACES.filter((w) => w.id !== "overview").filter((w) => {
+      const file = path.join(ADMIN_DIR, w.href.replace(/^\/admin/, ""), "page.tsx");
+      return !readFileSync(file, "utf8").includes(`<WorkspaceFrame id="${w.id}"`);
+    }).map((w) => w.id);
+    expect(withoutFrame).toEqual([]);
   });
 
   it("keeps platform sections out of the fifteen workspaces", () => {
