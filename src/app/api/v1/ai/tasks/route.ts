@@ -1,10 +1,11 @@
-import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
+import { BoundedBodyReadError, readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { createHash } from "crypto";
 import { requirePermission } from "@/lib/auth";
 import { rateLimitKey } from "@/lib/auth/ratelimit";
 import { enqueueAgentWorkflowJob } from "@/lib/agent/workflow-queue";
+import { parseAiTaskCreateInput } from "@/lib/ai/task-input";
 import { createRateLimiter } from "@/lib/security/rate-limit";
 
 // ─── JSON envelope helpers ──────────────────────────────────────
@@ -23,65 +24,6 @@ const limiter = createRateLimiter({ limit: RATE_LIMIT, windowMs: RATE_WINDOW, ma
 function rateLimited(key: string) {
   return !limiter.consume(key).allowed;
 }
-
-// ─── Approved workflows (44 — superset of command center dropdown + spec §38) ────
-const APPROVED_WORKFLOWS = new Set([
-  // Quick-create workflows (command center dropdown)
-  "content-draft",
-  "research-brief",
-  "operations-audit",
-  "pipeline-summary",
-  "newsletter-draft",
-  "partnership-brief",
-  // Authority / social
-  "executive-linkedin-post",
-  "facebook-authority-post",
-  "professional-x-post",
-  "social-thread",
-  "social-content-calendar",
-  "content-repurposing",
-  "video-script",
-  "professional-follow-up",
-  // Editorial / content
-  "article-research-brief",
-  "seo-article-draft",
-  "case-study-draft",
-  "executive-biography",
-  "website-content-update",
-  "media-response",
-  "content-calendar",
-  // Business / strategy
-  "partnership-proposal",
-  "university-research-brief",
-  "bangladesh-market-brief",
-  "operations-audit",
-  "sales-process-review",
-  "crm-requirements-draft",
-  "presentation-outline",
-  "speaking-notes",
-  "meeting-preparation",
-  "meeting-summary",
-  "monthly-authority-report",
-  "competitor-research",
-  "market-analysis",
-  "proposal-section",
-  "project-brief",
-  "stakeholder-update",
-  "data-summary",
-  "feedback-synthesis",
-  "workflow-diagram",
-  "metric-dashboard-spec",
-  "onboarding-guide",
-  "email-draft",
-  // Resources / governance
-  "resource-checklist",
-  "resource-checklist-generator",
-  "risk-review",
-  "brand-consistency-audit",
-]);
-
-const VALID_SENSITIVITIES = new Set(["public", "internal", "confidential", "low", "medium", "high"]);
-const VALID_OUTPUT_FORMATS = new Set(["markdown", "html", "json", "plain-text"]);
 
 // ─── GET handler: list tasks (requires ai_tasks.view) ────────────
 export async function GET(req: NextRequest) {
@@ -128,7 +70,13 @@ export async function POST(req: NextRequest) {
   const requester = guard.session;
 
   try {
-    const body = await readBoundedJsonOrThrow(req).catch(() => null);
+    let body: unknown;
+    try {
+      body = await readBoundedJsonOrThrow(req);
+    } catch (error) {
+      if (error instanceof BoundedBodyReadError) return fail("Invalid request body.", [error.code], error.status);
+      return fail("Invalid request body.", ["invalid_json"]);
+    }
     if (!body || typeof body !== "object") return fail("Invalid request body.");
 
     // Rate limit
@@ -138,34 +86,15 @@ export async function POST(req: NextRequest) {
       return fail("Too many requests. Please try again shortly.", ["rate_limited"], 429);
     }
 
-    // Validate required fields
-    const workflow = String(body.workflow || "").trim();
-    const objective = String(body.objective || "").trim();
-    const prompt = String(body.prompt || body.objective || "").trim();
-
-    const errors: string[] = [];
-    if (!workflow) errors.push("workflow_required");
-    else if (!APPROVED_WORKFLOWS.has(workflow)) errors.push("workflow_invalid");
-    if (!objective) errors.push("objective_required");
-    if (errors.length) return fail("Validation failed.", errors, 422);
-
-    // Optional fields with defaults
-    const sensitivity = VALID_SENSITIVITIES.has(String(body.sensitivity || ""))
-      ? String(body.sensitivity)
-      : "internal";
-    const outputFormat = VALID_OUTPUT_FORMATS.has(String(body.outputFormat || ""))
-      ? String(body.outputFormat)
-      : "markdown";
-    const approvalRequired = body.approvalRequired !== undefined
-      ? !!body.approvalRequired
-      : true;
-    const project = body.project ? String(body.project) : null;
-    const deadline = body.deadline ? new Date(String(body.deadline)) : null;
-    const executeNow = body.executeNow !== false && body.draftOnly !== true;
+    // Validate required fields and column widths.
+    const parsed = parseAiTaskCreateInput(body, { promptFallsBackToObjective: true });
+    if (!parsed.ok) return fail("Validation failed.", parsed.errors, 422);
+    const input = parsed.value;
+    const { workflow, objective, prompt, project, deadline } = input;
 
     // Never jump directly to `awaiting-approval` before a draft is generated.
     // Enqueue into the single canonical `AgentWorkflowJob` lease queue when `executeNow` is true.
-    const initialStatus = executeNow ? "queued" : "draft";
+    const initialStatus = input.executeNow ? "queued" : "draft";
 
     const { task, job } = await db.$transaction(async (tx) => {
       const createdTask = await tx.aiTask.create({
@@ -174,21 +103,21 @@ export async function POST(req: NextRequest) {
           workflow,
           objective,
           prompt,
-          sensitivity,
-          outputFormat,
-          approvalRequired,
+          sensitivity: input.sensitivity,
+          outputFormat: input.outputFormat,
+          approvalRequired: input.approvalRequired,
           project,
           deadline,
           status: initialStatus,
         },
         include: { requester: { select: { name: true, email: true } } },
       });
-      const queuedJob = executeNow
+      const queuedJob = input.executeNow
         ? await enqueueAgentWorkflowJob(tx, {
             taskId: createdTask.id,
-            requestedProvider: body.preferredProvider ? String(body.preferredProvider) : "auto",
-            requestedModel: body.preferredModel ? String(body.preferredModel) : undefined,
-            requestedTier: body.tier ? String(body.tier) : "flagship",
+            requestedProvider: input.preferredProvider,
+            requestedModel: input.preferredModel,
+            requestedTier: input.tier,
           })
         : null;
       return { task: createdTask, job: queuedJob };
@@ -203,7 +132,7 @@ export async function POST(req: NextRequest) {
         resourceId: task.id,
         meta: JSON.stringify({
           workflow,
-          sensitivity,
+          sensitivity: input.sensitivity,
           status: task.status,
           jobId: job?.id ?? null,
           requesterEmail: requester.email,
@@ -226,7 +155,7 @@ export async function POST(req: NextRequest) {
         createdAt: task.createdAt.toISOString(),
         requestedBy: requester.email,
       },
-      executeNow ? "AI task queued for durable background generation." : "AI task draft created.",
+      input.executeNow ? "AI task queued for durable background generation." : "AI task draft created.",
       { requestId: task.id, jobId: job?.id ?? null }
     );
   } catch (e) {

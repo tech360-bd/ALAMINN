@@ -5,6 +5,7 @@ import { hasPermission } from "@/lib/rbac";
 import { ok, fail, readJson, writeAudit } from "@/lib/admin-api-server";
 import { CANONICAL_AGENT_ID } from "@/lib/agent/capabilities";
 import { enqueueAgentWorkflowJob } from "@/lib/agent/workflow-queue";
+import { parseAiTaskPatchInput } from "@/lib/ai/task-input";
 import { serverErrorId } from "@/lib/http/safe-error";
 
 export const dynamic = "force-dynamic";
@@ -87,6 +88,8 @@ export async function PUT(req: NextRequest, ctx: RouteCtx) {
   const body = await readJson(req);
   if (!body) return fail("Invalid JSON body.");
   const b = body as Record<string, unknown>;
+  const patch = parseAiTaskPatchInput(b);
+  if (!patch.ok) return fail("AI task validation failed.", patch.errors, 422);
 
   // Enforce `ai_approvals.decide` before allowing direct approval/rejection/delivery status transitions (SEC-09)
   if (b.status !== undefined && APPROVAL_PROTECTED_STATUSES.has(String(b.status))) {
@@ -127,8 +130,8 @@ export async function PUT(req: NextRequest, ctx: RouteCtx) {
     const data = {
       ...(b.status !== undefined ? { status: String(b.status) } : {}),
       ...(b.result !== undefined ? { result: b.result ? String(b.result) : null } : {}),
-      ...(b.objective !== undefined ? { objective: String(b.objective) } : {}),
-      ...(b.prompt !== undefined ? { prompt: String(b.prompt) } : {}),
+      ...(patch.objective !== undefined ? { objective: patch.objective } : {}),
+      ...(patch.prompt !== undefined ? { prompt: patch.prompt } : {}),
       ...(b.reviewerId !== undefined ? { reviewerId: b.reviewerId ? String(b.reviewerId) : null } : {}),
       ...(b.completedAt !== undefined ? { completedAt: b.completedAt ? new Date(String(b.completedAt)) : null } : {}),
     };

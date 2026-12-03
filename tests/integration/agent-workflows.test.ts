@@ -37,6 +37,7 @@ import { cancelWorkflowJobForTaskState, processAgentWorkflowQueue } from "@/lib/
 import { GET as runWorkflowCron } from "@/app/api/cron/agent-workflows/route";
 import { POST as createWorkflow } from "@/app/api/v1/admin/ai-chat/workflows/route";
 import { POST as createAdminAiTask } from "@/app/api/v1/admin/ai-tasks/route";
+import { POST as createQuickAiTask } from "@/app/api/v1/ai/tasks/route";
 import { POST as createHigherStudyProposal } from "@/app/api/v1/higher-study/proposal/route";
 import { POST as createSopDraft } from "@/app/api/v1/higher-study/sop/route";
 import { DELETE as deleteConversation } from "@/app/api/v1/admin/ai-chat/conversations/[id]/route";
@@ -444,6 +445,97 @@ describe("canonical Agent workflows and exact approval decisions", () => {
     expect(await db.agentWorkflowJob.findUnique({ where: { id: ambiguousJobId } })).toMatchObject({ status: "failed", errorCode: "provider_outcome_unknown" });
     expect(await db.aiTask.findUnique({ where: { id: ambiguousTask.id } })).toMatchObject({ status: "failed" });
     expect((await db.aiTask.findUnique({ where: { id: ambiguousTask.id } }))?.result).toMatch(/provider outcome is unknown/i);
+  });
+
+  it("rejects AI task fields that cannot fit their columns before anything is written", async () => {
+    const suffix = randomUUID().replaceAll("-", "");
+    const ownerId = `task-input-owner-${suffix}`;
+    const sessionId = `session-${ownerId}`;
+    userIds.push(ownerId);
+    await db.user.create({ data: { id: ownerId, email: `${ownerId}@example.invalid`, name: ownerId, role: "OWNER" } });
+    await db.adminSession.create({ data: { id: sessionId, userId: ownerId, expiresAt: new Date(Date.now() + 60 * 60_000) } });
+    const cookie = `${AUTH_COOKIE}=${await createToken(ownerId, "OWNER", { sessionId, email: `${ownerId}@example.invalid`, name: ownerId })}`;
+    const jsonRequest = (url: string, body: unknown, method = "POST") => new NextRequest(url, {
+      method,
+      headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const taskCountBefore = await db.aiTask.count();
+    const longObjective = "o".repeat(501);
+    const valid = { workflow: "executive-summary", objective: "Queue the operations summary", prompt: "Use the supplied test brief only." };
+
+    const rejected: Array<[string, unknown, string[]]> = [
+      ["admin objective over 500 characters", { ...valid, objective: longObjective }, ["objective_too_long"]],
+      ["admin prompt over 16,000 characters", { ...valid, prompt: "p".repeat(16_001) }, ["prompt_too_long"]],
+      ["admin workflow outside the catalog", { ...valid, workflow: "not-a-workflow" }, ["workflow_invalid"]],
+      ["admin missing prompt", { workflow: valid.workflow, objective: valid.objective }, ["prompt_required"]],
+      ["admin unparsable deadline", { ...valid, deadline: "not-a-date" }, ["deadline_invalid"]],
+      ["admin mistyped objective", { ...valid, objective: 42 }, ["objective_invalid"]],
+    ];
+    for (const [label, body, errors] of rejected) {
+      const response = await createAdminAiTask(jsonRequest("http://localhost/api/v1/admin/ai-tasks", body));
+      expect(response.status, label).toBe(422);
+      expect((await response.json()).errors, label).toEqual(errors);
+    }
+
+    const quickRejected: Array<[string, unknown, string[]]> = [
+      ["quick objective over 500 characters", { workflow: "content-draft", objective: longObjective }, ["objective_too_long"]],
+      ["quick workflow outside the catalog", { workflow: "not-a-workflow", objective: valid.objective }, ["workflow_invalid"]],
+      ["quick empty objective", { workflow: "content-draft", objective: "   " }, ["objective_required"]],
+    ];
+    for (const [label, body, errors] of quickRejected) {
+      const response = await createQuickAiTask(jsonRequest("http://localhost/api/v1/ai/tasks", body));
+      expect(response.status, label).toBe(422);
+      expect((await response.json()).errors, label).toEqual(errors);
+    }
+    expect(await db.aiTask.count()).toBe(taskCountBefore);
+    expect(await db.agentWorkflowJob.count({ where: { task: { requesterId: ownerId } } })).toBe(0);
+
+    // The Admin AI Assistant slugs stay accepted and store only normalised values.
+    const accepted = await createAdminAiTask(jsonRequest("http://localhost/api/v1/admin/ai-tasks", {
+      ...valid,
+      objective: "  Queue the operations summary  ",
+      sensitivity: "top-secret",
+      outputFormat: "pdf",
+      executeNow: false,
+    }));
+    expect(accepted.status).toBe(201);
+    const created = (await accepted.json()).data as { id: string; status: string };
+    taskIds.push(created.id);
+    expect(await db.aiTask.findUnique({ where: { id: created.id } })).toMatchObject({
+      workflow: "executive-summary",
+      objective: "Queue the operations summary",
+      prompt: "Use the supplied test brief only.",
+      sensitivity: "internal",
+      outputFormat: "markdown",
+      approvalRequired: true,
+      status: "draft",
+    });
+
+    const taskUrl = `http://localhost/api/v1/admin/ai-tasks/${created.id}`;
+    const patchRejected: Array<[string, unknown, string[]]> = [
+      ["update objective over 500 characters", { objective: longObjective }, ["objective_too_long"]],
+      ["update blank prompt", { prompt: "   " }, ["prompt_required"]],
+      ["update mistyped objective", { objective: 42 }, ["objective_invalid"]],
+      ["update prompt over 16,000 characters", { prompt: "p".repeat(16_001) }, ["prompt_too_long"]],
+    ];
+    for (const [label, body, errors] of patchRejected) {
+      const response = await updateAiTask(jsonRequest(taskUrl, body, "PUT"), { params: Promise.resolve({ id: created.id }) });
+      expect(response.status, label).toBe(422);
+      expect((await response.json()).errors, label).toEqual(errors);
+    }
+    expect(await db.aiTask.findUnique({ where: { id: created.id } })).toMatchObject({
+      objective: "Queue the operations summary",
+      prompt: "Use the supplied test brief only.",
+      status: "draft",
+    });
+
+    const patched = await updateAiTask(jsonRequest(taskUrl, { objective: "  Queue the revised summary  " }, "PUT"), {
+      params: Promise.resolve({ id: created.id }),
+    });
+    expect(patched.status).toBe(200);
+    expect(await db.aiTask.findUnique({ where: { id: created.id } })).toMatchObject({ objective: "Queue the revised summary" });
+    expect(await db.aiTask.count()).toBe(taskCountBefore + 1);
   });
 
   it("connects admin, proposal, and SOP submission APIs to the same durable review queue", async () => {

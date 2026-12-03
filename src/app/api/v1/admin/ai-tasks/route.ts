@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
 import { ok, fail, pagination, readJson, writeAudit } from "@/lib/admin-api-server";
 import { enqueueAgentWorkflowJob } from "@/lib/agent/workflow-queue";
+import { parseAiTaskCreateInput } from "@/lib/ai/task-input";
 
 export const dynamic = "force-dynamic";
 
@@ -39,38 +40,36 @@ export async function POST(req: NextRequest) {
   if (guard.denied) return guard.response;
   const body = await readJson(req);
   if (!body) return fail("Invalid JSON body.");
-  const b = body as Record<string, unknown>;
-  if (!b.workflow || !b.objective || !b.prompt) {
-    return fail("workflow, objective, prompt are required.", ["missing_fields"]);
-  }
-  const executeNow = b.executeNow !== false;
+  const parsed = parseAiTaskCreateInput(body);
+  if (!parsed.ok) return fail("AI task validation failed.", parsed.errors, 422);
+  const input = parsed.value;
   try {
     const created = await db.$transaction(async (tx) => {
       const task = await tx.aiTask.create({
         data: {
           requesterId: guard.session.userId,
-          workflow: String(b.workflow),
-          project: b.project ? String(b.project) : null,
-          objective: String(b.objective),
-          prompt: String(b.prompt),
-          sensitivity: b.sensitivity ? String(b.sensitivity) : "internal",
-          outputFormat: b.outputFormat ? String(b.outputFormat) : "markdown",
-          approvalRequired: b.approvalRequired !== false,
-          deadline: b.deadline ? new Date(String(b.deadline)) : null,
-          status: executeNow ? "queued" : "draft",
+          workflow: input.workflow,
+          project: input.project,
+          objective: input.objective,
+          prompt: input.prompt,
+          sensitivity: input.sensitivity,
+          outputFormat: input.outputFormat,
+          approvalRequired: input.approvalRequired,
+          deadline: input.deadline,
+          status: input.executeNow ? "queued" : "draft",
         },
       });
-      const job = executeNow ? await enqueueAgentWorkflowJob(tx, {
+      const job = input.executeNow ? await enqueueAgentWorkflowJob(tx, {
         taskId: task.id,
-        requestedProvider: b.preferredProvider ? String(b.preferredProvider) : "auto",
-        requestedModel: b.preferredModel ? String(b.preferredModel) : undefined,
-        requestedTier: b.tier ? String(b.tier) : "flagship",
+        requestedProvider: input.preferredProvider,
+        requestedModel: input.preferredModel,
+        requestedTier: input.tier,
       }) : null;
       return { task, job };
     });
     await writeAudit(guard.session, "ai_task.create", "AiTask", created.task.id, {
       workflow: created.task.workflow,
-      executeNow,
+      executeNow: input.executeNow,
       jobId: created.job?.id,
     });
 

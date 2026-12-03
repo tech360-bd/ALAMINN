@@ -33,7 +33,8 @@ import {
   runFreeAiRouter,
   clearFreeRouterCache,
 } from "@/lib/ai/free-router";
-import { buildPollinationsImageUrl, executeAgentTool } from "@/lib/ai/free-tools";
+import { buildPollinationsImageUrl, executeAgentTool, getOpenAiToolsForAgent } from "@/lib/ai/free-tools";
+import { APPROVED_AI_TASK_WORKFLOWS } from "@/lib/ai/task-input";
 import { WORKFLOW_PROMPTS } from "@/lib/ai/workflow-executor";
 import { hasPermission } from "@/lib/rbac";
 
@@ -480,6 +481,41 @@ describe("Security, RBAC & Cache Isolation Hardening", () => {
       }
     );
     expect(deniedWrite.trace.ok).toBe(false);
+
+    // An OWNER may queue a governed task, but only with fields that fit their columns.
+    const ownerSession = { ...viewerSession, userId: "owner-id", role: "OWNER" as const };
+    const overlongObjective = await executeAgentTool(
+      "queue_governed_ai_task",
+      { workflow: "executive-linkedin-post", objective: "o".repeat(501), prompt: "Draft from this brief." },
+      { session: ownerSession, agent: overviewAgent }
+    );
+    expect(overlongObjective.trace.ok).toBe(false);
+    expect(overlongObjective.output).toMatchObject({ error: expect.stringContaining("objective_too_long") });
+
+    const unknownWorkflow = await executeAgentTool(
+      "queue_governed_ai_task",
+      { workflow: "not-a-workflow", objective: "Draft the update", prompt: "Draft from this brief." },
+      { session: ownerSession, agent: overviewAgent }
+    );
+    expect(unknownWorkflow.trace.ok).toBe(false);
+    expect(unknownWorkflow.output).toMatchObject({ error: expect.stringContaining("workflow_invalid") });
+
+    // A VIEWER is still denied before the arguments are inspected.
+    const deniedQueue = await executeAgentTool(
+      "queue_governed_ai_task",
+      { workflow: "executive-linkedin-post", objective: "Draft the update", prompt: "Draft from this brief." },
+      { session: viewerSession, agent: overviewAgent }
+    );
+    expect(deniedQueue.trace.ok).toBe(false);
+    expect(deniedQueue.output).toMatchObject({ error: expect.stringContaining("ai_tasks.create") });
+  });
+
+  it("advertises only approved workflow slugs in the governed task tool schema", () => {
+    const overviewAgent = DASHBOARD_AGENT_BY_ID["executive-overview"];
+    const schema = getOpenAiToolsForAgent(overviewAgent).find((tool) => tool.function.name === "queue_governed_ai_task");
+    expect(schema?.function.parameters.properties.workflow.enum).toEqual([...APPROVED_AI_TASK_WORKFLOWS]);
+    expect(schema?.function.parameters.properties.objective.description).toContain("500");
+    expect(schema?.function.parameters.properties.prompt.description).toContain("16,000");
   });
 });
 

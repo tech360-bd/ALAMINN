@@ -27,6 +27,7 @@ import {
   type DashboardAgentDefinition,
 } from "./dashboard-agents";
 import { resolveAllProviderConfigs } from "./free-providers";
+import { APPROVED_AI_TASK_WORKFLOWS, parseAiTaskCreateInput } from "./task-input";
 
 export interface OpenAiToolSchema {
   type: "function";
@@ -98,10 +99,11 @@ const TOOL_SCHEMAS: Record<AgentToolName, OpenAiToolSchema> = {
         properties: {
           workflow: {
             type: "string",
-            description: "Workflow slug (e.g. executive-linkedin-post, seo-article-draft, newsletter-draft, case-study-draft, partnership-proposal, operations-audit).",
+            description: "Workflow slug from the approved catalog.",
+            enum: [...APPROVED_AI_TASK_WORKFLOWS],
           },
-          objective: { type: "string", description: "Concise objective title." },
-          prompt: { type: "string", description: "Detailed executive instructions." },
+          objective: { type: "string", description: "Concise objective title (at most 500 characters)." },
+          prompt: { type: "string", description: "Detailed executive instructions (at most 16,000 characters)." },
         },
         required: ["workflow", "objective", "prompt"],
       },
@@ -1210,9 +1212,27 @@ export async function executeAgentTool(
             },
           };
         }
-        const workflow = String(rawArgs.workflow || "operations-audit");
-        const objective = String(rawArgs.objective || "Dashboard AI Task");
-        const prompt = String(rawArgs.prompt || objective);
+        const parsed = parseAiTaskCreateInput({
+          workflow: rawArgs.workflow ?? "operations-audit",
+          objective: rawArgs.objective ?? "Dashboard AI Task",
+          prompt: rawArgs.prompt,
+          sensitivity: "internal",
+          approvalRequired: true,
+          executeNow: true,
+        }, { promptFallsBackToObjective: true });
+        if (!parsed.ok) {
+          return {
+            output: { error: `Invalid governed AI task request: ${parsed.errors.join(", ")}.` },
+            trace: {
+              tool: toolName,
+              args: rawArgs,
+              ok: false,
+              summary: `Denied: ${parsed.errors.join(", ")}`,
+              durationMs: Date.now() - started,
+            },
+          };
+        }
+        const { workflow, objective, prompt } = parsed.value;
         const { enqueueAgentWorkflowJob } = await import("@/lib/agent/workflow-queue");
         const { task, job } = await db.$transaction(async (tx) => {
           const createdTask = await tx.aiTask.create({
