@@ -44,6 +44,8 @@ export const PATH_ROLE_GATE: { prefix: string; roles: StaffRole[] }[] = [
   { prefix: "/api/uci/audit", roles: ["ADMIN", "EDITOR"] },
   { prefix: "/api/uci/import", roles: ["ADMIN", "EDITOR"] },
   { prefix: "/api/uci/export", roles: ["ADMIN", "EDITOR"] },
+  // Collection jobs expose internal target URLs and error details.
+  { prefix: "/api/uci/jobs", roles: ["ADMIN", "EDITOR"] },
   { prefix: "/api/staff", roles: ["ADMIN"] },
   { prefix: "/api/settings", roles: ["ADMIN", "EDITOR", "AGENT", "VIEWER"] },
   { prefix: "/console", roles: ["ADMIN", "AGENT"] },

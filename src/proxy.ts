@@ -30,6 +30,13 @@
  *   JSON 401. Every other path is public at the proxy layer (the route
  *   handler still enforces any additional auth it needs).
  *
+ * CSRF gate:
+ *   Any state-changing request (not GET/HEAD/OPTIONS) that carries a session
+ *   cookie must prove it is same-origin via Sec-Fetch-Site, Origin or Referer
+ *   (see @/lib/security/csrf). This covers every cookie-authenticated mutation
+ *   in one place instead of per route. Requests without a session cookie
+ *   (API keys, bearer tokens, webhooks) are unaffected.
+ *
  * Everything else is PASS-THROUGH: header injection + counter increment.
  *
  * Matched paths: all routes EXCEPT static assets and Next.js internals
@@ -50,6 +57,7 @@ import { authenticateStaffToken } from "@/lib/auth/staff-token-session";
 import { db } from "@/lib/db";
 import { rolesForPath } from "@/lib/auth/rbac";
 import { normalizeProxyIpHeaders } from "@/lib/auth/ratelimit";
+import { checkCsrf } from "@/lib/security/csrf";
 
 /**
  * ALO Education staff dashboards + UCI/UMC APIs — coarse edge role gate.
@@ -250,6 +258,25 @@ function applySecurityHeaders(response: NextResponse): NextResponse {
 }
 
 export async function proxy(req: NextRequest) {
+  // ── CSRF gate (cookie-authenticated mutations) ─────────────────────
+  // Runs before any database work so a forged request is cheap to reject.
+  const csrf = checkCsrf(req);
+  if (!csrf.ok) {
+    return applySecurityHeaders(
+      NextResponse.json(
+        {
+          success: false,
+          error: "csrf_rejected",
+          message: "Cross-origin request rejected.",
+          data: null,
+          meta: {},
+          errors: ["csrf_rejected", csrf.reason],
+        },
+        { status: 403, headers: { "cache-control": "no-store" } },
+      ),
+    );
+  }
+
   // ── Command Center JWT gate (/admin, /api/v1/*/admin/*) ─────────────
   const adminDenied = await adminGate(req);
   if (adminDenied) {

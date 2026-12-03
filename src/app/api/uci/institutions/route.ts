@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { fieldsOf } from "@/lib/uci/verification";
+import { UCI_COUNTRIES_TTL_MS, uciCountriesCache } from "@/lib/uci/cache";
 import type { Prisma } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
@@ -33,6 +34,17 @@ export async function GET(req: NextRequest) {
   if (type) instWhere.institutionType = type;
   if (priority) instWhere.priorityCohort = true;
   if (hasOfficialUrl) instWhere.officialWebsite = { not: null };
+
+  // The english-test and scholarship filters are applied exactly in JS below
+  // (they depend on the parsed field map). A cheap, deliberately broad SQL
+  // pre-filter narrows the rows that have to be hydrated and summarised:
+  // every institution the exact filter keeps stores the lower-cased search
+  // text (an english-test key) or the word "scholarship" (a field key) in at
+  // least one record's fieldsJson, so the pre-filter never removes a match.
+  const recordPredicates: Prisma.UciRequirementRecordWhereInput[] = [];
+  if (englishTest) recordPredicates.push({ fieldsJson: { contains: englishTest.toLowerCase() } });
+  if (scholarship) recordPredicates.push({ fieldsJson: { contains: "scholarship" } });
+  if (recordPredicates.length) instWhere.records = { some: { AND: recordPredicates } };
 
   const include = {
     _count: { select: { records: true, programmes: true } },
@@ -79,10 +91,11 @@ export async function GET(req: NextRequest) {
     total = count;
     items = institutions.map(summarize);
   } else {
-    // Requirement records store captured values as JSON text. Scan in bounded
-    // batches, filter the entire ordered result, then select the requested
-    // page. This works on both SQLite and MariaDB without brittle JSON LIKE
-    // patterns. A normalized searchable projection would scale better.
+    // Requirement records store captured values as JSON text. Walk the
+    // pre-filtered result in bounded batches, apply the exact filter to the
+    // whole ordered result, then select the requested page. This works on
+    // both SQLite and MariaDB without relying on JSON functions. A normalized
+    // searchable projection would scale better still (follow-up).
     total = 0;
     items = [];
     const batchSize = 100;
@@ -100,10 +113,13 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  const countries = await db.uciInstitution.findMany({
-    select: { country: true },
-    distinct: ["country"],
-    orderBy: { country: "asc" },
+  const countries = await uciCountriesCache.get("countries", UCI_COUNTRIES_TTL_MS, async () => {
+    const rows = await db.uciInstitution.findMany({
+      select: { country: true },
+      distinct: ["country"],
+      orderBy: { country: "asc" },
+    });
+    return rows.map((c) => c.country);
   });
 
   return NextResponse.json({
@@ -112,6 +128,6 @@ export async function GET(req: NextRequest) {
     page,
     pageSize,
     items,
-    countries: countries.map((c) => c.country),
+    countries,
   });
 }

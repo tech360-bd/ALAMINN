@@ -32,8 +32,10 @@ const server = createServer((socket) => {
 });
 
 function req(path: string, body?: object, cookie?: string, timeout = 12_000) {
+  // A browser always sends Origin on a same-origin mutation, and the proxy's
+  // CSRF gate requires it whenever a session cookie is attached.
   return fetch(`${base}${path}`, { method: body ? 'POST' : 'GET', redirect: 'manual',
-    headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) },
+    headers: { 'content-type': 'application/json', origin: new URL(base).origin, ...(cookie ? { cookie } : {}) },
     body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(timeout) });
 }
 function session(res: Response) {

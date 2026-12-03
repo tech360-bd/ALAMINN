@@ -130,10 +130,17 @@ async function runJob(jobId: string, parsed: URL, sourceUrl: URL, sourceKey: str
   }
 }
 
-/** GET /api/uci/jobs — list collection jobs with their real outcomes. */
+/**
+ * GET /api/uci/jobs — list collection jobs with their real outcomes.
+ * RBAC: uci.edit (ADMIN, EDITOR). Jobs carry internal target URLs, fetch
+ * errors and raw findings, so this is an operator view, not a public one.
+ */
 export async function GET() {
+  const session = await getSessionUser();
+  if (!session) return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+  if (!can(session.role, "uci.edit")) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const jobs = await db.uciCollectionJob.findMany({ orderBy: { scheduledAt: "desc" }, take: 100 });
-  return NextResponse.json({ jobs });
+  return NextResponse.json({ jobs }, { headers: { "Cache-Control": "no-store" } });
 }
 
 /**

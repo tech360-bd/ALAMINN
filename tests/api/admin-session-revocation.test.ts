@@ -22,7 +22,7 @@ describe("executive session revocation against the disposable application", () =
     const address = "198.51.100.87";
     const call = (path: string, body?: object, cookie?: string) => fetch(`${apiBase}${path}`, {
       method: body ? "POST" : "GET", redirect: "manual",
-      headers: { "content-type": "application/json", "x-forwarded-for": address, ...(cookie ? { cookie } : {}) },
+      headers: { "content-type": "application/json", "x-forwarded-for": address, origin: new URL(apiBase).origin, ...(cookie ? { cookie } : {}) },
       ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(30_000),
     });
     const login = async (email: string, password: string) => {

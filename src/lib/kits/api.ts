@@ -17,7 +17,9 @@ export function kitError(message: string, status = 400) {
 export async function kitAction<T>(req: NextRequest, permission: Permission, schema: z.ZodType<T>, action: (data: T, session: Session) => Promise<Response>) {
   const guard = await requirePermission(req, permission);
   if (guard.denied) { const response = guard.response; response.headers.set("Cache-Control", "no-store"); return response; }
-  if (!sameOrigin(req)) return kitError("Cross-origin request rejected.", 403);
+  // Cookie-authenticated mutation: a request without any same-origin evidence
+  // (Origin / Referer / Sec-Fetch-Site) is rejected, not assumed same-origin.
+  if (!sameOrigin(req, true)) return kitError("Cross-origin request rejected.", 403);
   if (!checkAdminRateLimit(`kit:${guard.session.userId}`, 120).allowed) return kitError("Too many requests. Please wait a minute.", 429);
   const boundedBody = await readBoundedJson(req, 150_000);
   if (!boundedBody.ok) {

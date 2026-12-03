@@ -1,25 +1,29 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { detectConflicts, type FieldRecord } from "@/lib/uci/verification";
+import { UCI_STATS_TTL_MS, uciStatsCache } from "@/lib/uci/cache";
 
 export const dynamic = "force-dynamic";
 
 /**
  * GET /api/uci/stats — command-centre counters, all calculated from actual records.
  * Public, aggregated values only (no reviewer identities, no raw records).
+ *
+ * The conflict count needs every requirement record, so the whole payload is
+ * computed once per minute and shared by concurrent callers (single flight).
+ * Previously each request re-read every record and re-ran conflict detection.
  */
-export async function GET() {
-  const [institutions, records, programmes, sources, jobs] = await Promise.all([
+async function computeStats() {
+  const [institutions, records, programmes, sources, jobs, namedInstitutions] = await Promise.all([
     db.uciInstitution.findMany({ select: { country: true, priorityCohort: true, institutionType: true } }),
     db.uciRequirementRecord.findMany(),
     db.uciProgramme.findMany({ select: { country: true, level: true, verificationStatus: true } }),
     db.uciSource.findMany({ select: { level: true, identityStatus: true } }),
     db.uciCollectionJob.findMany({ select: { status: true } }),
+    db.uciInstitution.findMany({ select: { id: true, canonicalName: true } }),
   ]);
 
-  const instName = new Map(
-    (await db.uciInstitution.findMany({ select: { id: true, canonicalName: true } })).map((i) => [i.id, i.canonicalName]),
-  );
+  const instName = new Map(namedInstitutions.map((i) => [i.id, i.canonicalName]));
   const recordsWithNames: (FieldRecord & { institutionName: string })[] = records.map((r) => ({
     ...r,
     institutionName: instName.get(r.institutionId) ?? "(unknown institution)",
@@ -45,7 +49,7 @@ export async function GET() {
   const jobStatus: Record<string, number> = {};
   for (const j of jobs) jobStatus[j.status] = (jobStatus[j.status] ?? 0) + 1;
 
-  return NextResponse.json({
+  return {
     institutions: institutions.length,
     priorityCohort: institutions.filter((i) => i.priorityCohort).length,
     universities: institutions.filter((i) => i.institutionType === "UNIVERSITY").length,
@@ -65,5 +69,12 @@ export async function GET() {
       pendingIdentity: sources.filter((s) => s.identityStatus === "PENDING_IDENTITY").length,
     },
     jobs: { total: jobs.length, ...jobStatus },
+  };
+}
+
+export async function GET() {
+  const stats = await uciStatsCache.get("stats", UCI_STATS_TTL_MS, computeStats);
+  return NextResponse.json(stats, {
+    headers: { "Cache-Control": "public, max-age=0, s-maxage=60, stale-while-revalidate=300" },
   });
 }
