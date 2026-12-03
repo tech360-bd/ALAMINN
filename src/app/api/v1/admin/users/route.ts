@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { requirePermission, hashPassword } from "@/lib/auth";
-import { validateAdminPassword } from "@/lib/auth/password-policy";
+import { validatePassword } from "@/lib/auth/password-policy";
 import { ok, fail, pagination, searchWhere, readJson, writeAudit } from "@/lib/admin-api-server";
 import { ALL_ROLES, hasPermission, normalizeRole, ROLE_LABELS, ROLE_RANK } from "@/lib/rbac";
 
@@ -110,7 +110,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const passwordError = validateAdminPassword(password);
+  const passwordError = validatePassword(password);
   if (passwordError) return fail(passwordError.message, [passwordError.code], 422);
 
   const existing = await db.user.findUnique({ where: { email } });
@@ -123,7 +123,7 @@ export async function POST(req: NextRequest) {
         name,
         role: normalizedRole,
         status,
-        passwordHash: hashPassword(password),
+        passwordHash: await hashPassword(password),
         passwordChangedAt: new Date(),
       },
       select: { id: true, email: true, name: true, role: true, status: true, createdAt: true },

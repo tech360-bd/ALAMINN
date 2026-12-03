@@ -37,6 +37,19 @@ export type AppEnv = {
   emailReplyTo: string;
   /** Resend API key (alternative to SMTP) — leave empty to use SMTP */
   resendApiKey: string | null;
+  // ─── Password hashing (shared by User and StaffAccount) ───────────
+  /** scrypt cost N (power of two). Default 2^17 (OWASP minimum). */
+  passwordScryptN: number;
+  /** scrypt block size r. Default 8. */
+  passwordScryptR: number;
+  /** scrypt parallelisation p. Default 1. */
+  passwordScryptP: number;
+  /** Upper bound accepted when verifying stored hashes (protects memory). */
+  passwordScryptMaxN: number;
+  /** Maximum password operations running at once (scrypt buffers). */
+  passwordMaxConcurrency: number;
+  /** How long a request may wait for a password slot before failing. */
+  passwordQueueTimeoutMs: number;
   /** True when email sending is configured (SMTP or Resend) */
   emailConfigured: boolean;
   // ─── WhatsApp AI Agent ─────────────────────────────────────────────
@@ -270,6 +283,28 @@ function buildEnv(): AppEnv {
   const emailElasticemailApiKey = process.env.EMAIL_ELASTICEMAIL_API_KEY || null;
   const emailElasticemailFrom = process.env.EMAIL_ELASTICEMAIL_FROM || null;
 
+  // ─── Password hashing ──────────────────────────────────────────────
+  // Bounds are enforced here so a typo can neither weaken the cost below a
+  // safe floor nor raise it to a value that exhausts memory.
+  const PASSWORD_MIN_N = 2 ** 15;
+  const PASSWORD_MAX_N = 2 ** 18;
+  const readInt = (name: string, raw: string | undefined, fallback: number, min: number, max: number): number => {
+    if (raw === undefined || raw.trim() === "") return fallback;
+    const value = Number(raw);
+    if (!Number.isInteger(value) || value < min || value > max) {
+      throw new Error(`[env] ${name} must be an integer between ${min} and ${max} (received "${raw}").`);
+    }
+    return value;
+  };
+  const passwordScryptN = readInt("PASSWORD_SCRYPT_N", process.env.PASSWORD_SCRYPT_N, 2 ** 17, PASSWORD_MIN_N, PASSWORD_MAX_N);
+  if ((passwordScryptN & (passwordScryptN - 1)) !== 0) {
+    throw new Error("[env] PASSWORD_SCRYPT_N must be a power of two.");
+  }
+  const passwordScryptR = readInt("PASSWORD_SCRYPT_R", process.env.PASSWORD_SCRYPT_R, 8, 1, 16);
+  const passwordScryptP = readInt("PASSWORD_SCRYPT_P", process.env.PASSWORD_SCRYPT_P, 1, 1, 4);
+  const passwordMaxConcurrency = readInt("PASSWORD_MAX_CONCURRENCY", process.env.PASSWORD_MAX_CONCURRENCY, 4, 1, 16);
+  const passwordQueueTimeoutMs = readInt("PASSWORD_QUEUE_TIMEOUT_MS", process.env.PASSWORD_QUEUE_TIMEOUT_MS, 10_000, 1_000, 30_000);
+
   return {
     nodeEnv,
     isProd,
@@ -285,6 +320,12 @@ function buildEnv(): AppEnv {
     emailReplyTo,
     resendApiKey,
     emailConfigured,
+    passwordScryptN,
+    passwordScryptR,
+    passwordScryptP,
+    passwordScryptMaxN: PASSWORD_MAX_N,
+    passwordMaxConcurrency,
+    passwordQueueTimeoutMs,
     whatsappNumber,
     whatsappInternationalNumber,
     whatsappDisplayNumber,

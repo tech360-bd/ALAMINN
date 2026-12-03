@@ -2,11 +2,11 @@ import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import {
-  verifyPassword,
+  verifyPasswordWithDummy,
   setSessionCookie,
   hashPassword,
   needsPasswordRehash,
-  TIMING_DUMMY_HASH,
+  PasswordBusyError,
   TOKEN_TTL_SECONDS,
   createToken,
 } from "@/lib/auth";
@@ -74,9 +74,17 @@ export async function POST(req: NextRequest) {
 
     // Find the user
     const user = await db.user.findUnique({ where: { email } });
-    // Always run a verify against a dummy bcrypt hash to keep timing consistent
-    const storedHash = user?.passwordHash || TIMING_DUMMY_HASH;
-    const valid = verifyPassword(password, storedHash);
+    // Always run a verification at the current cost, even for unknown accounts,
+    // so response timing does not reveal whether the email exists.
+    let valid: boolean;
+    try {
+      valid = await verifyPasswordWithDummy(password, user?.passwordHash);
+    } catch (error) {
+      if (error instanceof PasswordBusyError) {
+        return fail("Login is temporarily busy. Please try again in a few seconds.", ["password_busy"], 503);
+      }
+      throw error;
+    }
 
     if (!user || !user.passwordHash || !valid || user.status !== "active") {
       // Increment failure count
@@ -143,8 +151,11 @@ export async function POST(req: NextRequest) {
     // sessions in its transaction; an old password cannot race a reset.
     const sessionId = randomUUID();
     const expiresAt = new Date(Date.now() + TOKEN_TTL_SECONDS * 1000);
-    const rehash = needsPasswordRehash(user.passwordHash) && Buffer.byteLength(password, "utf8") <= 72
-      ? hashPassword(password) : undefined;
+    // Upgrade legacy bcrypt/scrypt hashes to the current policy now that the
+    // plaintext is available. A failed upgrade must not block the login.
+    const rehash = needsPasswordRehash(user.passwordHash)
+      ? await hashPassword(password).catch(() => undefined)
+      : undefined;
     const issued = await db.$transaction(async (tx) => {
       const changed = await tx.user.updateMany({
         where: { id: user.id, passwordHash: user.passwordHash, role: user.role, status: "active" },

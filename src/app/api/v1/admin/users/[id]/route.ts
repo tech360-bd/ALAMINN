@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { requireAuth, hashPassword } from "@/lib/auth";
 import { ok, fail, readJson, writeAudit } from "@/lib/admin-api-server";
 import { hasPermission, normalizeRole, ROLE_RANK, type UserRole } from "@/lib/rbac";
-import { validateAdminPassword } from "@/lib/auth/password-policy";
+import { validatePassword } from "@/lib/auth/password-policy";
 
 export const dynamic = "force-dynamic";
 
@@ -190,7 +190,7 @@ export async function PUT(req: NextRequest, ctx: RouteCtx) {
     if (typeof b.password !== "string") {
       return fail("password must be a string.", ["invalid_field_type"], 400);
     }
-    const passwordError = validateAdminPassword(b.password);
+    const passwordError = validatePassword(b.password);
     if (passwordError) return fail(passwordError.message, [passwordError.code], 422);
   }
   if (typeof b.email === "string" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email.trim())) {
@@ -209,7 +209,7 @@ export async function PUT(req: NextRequest, ctx: RouteCtx) {
   }
 
   try {
-    const passwordHash = typeof b.password === "string" ? hashPassword(b.password) : undefined;
+    const passwordHash = typeof b.password === "string" ? await hashPassword(b.password) : undefined;
     const nextStatus = typeof b.status === "string" ? b.status : undefined;
     const shouldRevokeSessions =
       passwordHash !== undefined || (nextStatus !== undefined && nextStatus !== "active");

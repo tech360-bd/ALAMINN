@@ -2,13 +2,12 @@ import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { verifyPassword } from "@/lib/auth/password";
+import { verifyPasswordWithDummy, PasswordBusyError } from "@/lib/auth/password";
 import { createSession, setSessionCookie } from "@/lib/auth/session";
 import { clientIp, rateLimit } from "@/lib/auth/ratelimit";
 
 export const dynamic = "force-dynamic";
 
-const DUMMY_HASH = `scrypt$${"00".repeat(16)}$${"00".repeat(64)}`;
 const bodySchema = z.object({ email: z.string().email().max(200), password: z.string().min(1).max(200) });
 
 /** POST /api/auth/login — real credential check, revocable DB session, httpOnly cookie. */
@@ -29,7 +28,15 @@ export async function POST(req: NextRequest) {
   }
 
   const account = await db.staffAccount.findUnique({ where: { email } });
-  const ok = await verifyPassword(parsed.data.password, account?.passwordHash ?? DUMMY_HASH);
+  let ok: boolean;
+  try {
+    ok = await verifyPasswordWithDummy(parsed.data.password, account?.passwordHash);
+  } catch (error) {
+    if (error instanceof PasswordBusyError) {
+      return NextResponse.json({ error: "Login is temporarily busy. Please try again in a few seconds." }, { status: 503 });
+    }
+    throw error;
+  }
   if (!account || !ok) {
     // Constant-shape response: never reveal whether the account exists.
     await db.uciAuditLog.create({

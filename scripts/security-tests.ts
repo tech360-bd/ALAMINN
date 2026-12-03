@@ -103,7 +103,7 @@ function cookieHeader(res: Response): string {
 // ─── Test user setup ──────────────────────────────────────
 async function setupTestUser(): Promise<void> {
   const existing = await db.user.findUnique({ where: { email: TEST_EMAIL } });
-  const passwordHash = hashPassword(TEST_PASSWORD);
+  const passwordHash = await hashPassword(TEST_PASSWORD);
   if (existing) {
     await db.user.update({
       where: { email: TEST_EMAIL },

@@ -140,8 +140,11 @@ describe("Task 12 — Critical Route Families Integration Coverage Matrix", () =
     expect(sessionJson.success).toBe(true);
     expect(sessionJson.data.user.email).toBe(email);
 
-    // 4. Forgot password never logs raw reset token to console.log
+    // 4. Forgot password never logs a reset token to console, and stores only
+    //    the digest of the token that was emailed.
     const logSpy = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    const logErrorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     try {
       const forgotRes = await ccForgotPasswordPost(
         new NextRequest("http://localhost/api/v1/auth/forgot-password", {
@@ -154,14 +157,26 @@ describe("Task 12 — Critical Route Families Integration Coverage Matrix", () =
         }),
       );
       expect(forgotRes.status).toBe(200);
-      const updatedUser = await db.user.findUnique({ where: { id: user.id } });
-      expect(updatedUser?.passwordResetToken).toBeTruthy();
 
-      const loggedText = logSpy.mock.calls.flat().join(" ");
-      expect(loggedText).not.toContain(updatedUser!.passwordResetToken!);
+      // The integration environment has no email transport, so the route must
+      // NOT persist a reset token nobody can receive (this used to lock the
+      // account owner out of the reset flow).
+      const updatedUser = await db.user.findUnique({ where: { id: user.id } });
+      expect(updatedUser?.passwordResetToken).toBeNull();
+
+      const loggedText = [
+        ...logSpy.mock.calls,
+        ...logErrorSpy.mock.calls,
+        ...warnSpy.mock.calls,
+      ]
+        .flat()
+        .join(" ");
+      expect(loggedText).not.toMatch(/[0-9a-f]{64}/);
       expect(loggedText).not.toContain("PASSWORD RESET TOKEN");
     } finally {
       logSpy.mockRestore();
+      logErrorSpy.mockRestore();
+      warnSpy.mockRestore();
     }
   });
 

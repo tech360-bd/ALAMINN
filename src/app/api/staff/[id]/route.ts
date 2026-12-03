@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { hashPassword } from "@/lib/auth/password";
 import { getSessionUser } from "@/lib/auth/session";
 import { can } from "@/lib/auth/rbac";
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/auth/password-policy";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +13,7 @@ const patchSchema = z.object({
   name: z.string().min(2).max(100).optional(),
   role: z.enum(["ADMIN", "EDITOR", "AGENT", "VIEWER"]).optional(),
   isActive: z.boolean().optional(),
-  password: z.string().min(10).max(200).optional(),
+  password: z.string().min(PASSWORD_MIN_LENGTH).max(PASSWORD_MAX_LENGTH).optional(),
 });
 
 class StaffChangeError extends Error {

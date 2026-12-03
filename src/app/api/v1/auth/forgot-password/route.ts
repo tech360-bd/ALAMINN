@@ -1,7 +1,7 @@
 import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { generateToken } from "@/lib/auth";
+import { hashResetToken, newResetToken } from "@/lib/auth/reset-token";
 import { env } from "@/lib/env";
 import { createHash } from "crypto";
 import { BoundedRateLimitMap } from "@/lib/auth/rate-limit";
@@ -46,12 +46,17 @@ function forgotRateLimited(key: string): boolean {
  * POST /api/v1/auth/forgot-password
  * Body: { email }
  *
- * Looks up the user by email. If found, generates a single-use reset
- * token (32 random bytes hex), stores passwordResetToken + an expiry
- * (now + 1 hour) on the User row, and logs the token to console (so
- * it can be retrieved in dev — no SMTP configured). If the user is
- * not found, returns 200 with the same message — never leaks account
- * existence. Always writes an AuditLog entry.
+ * Looks up the user by email. If found, generates a single-use reset token
+ * (32 random bytes, hex) and emails a link containing it. Only the token's
+ * SHA-256 digest is stored (User.passwordResetToken) together with a 1-hour
+ * expiry, so the database never holds a usable credential.
+ *
+ * If no email transport is configured, or the send fails, NO token is stored:
+ * a reset link that can never be delivered is an unusable credential that
+ * silently blocks the real account owner from resetting their password.
+ *
+ * The response is identical whether or not the email exists — never leaks
+ * account existence. Always writes an AuditLog entry.
  */
 export async function POST(req: NextRequest) {
   try {
@@ -77,40 +82,7 @@ export async function POST(req: NextRequest) {
     const user = await db.user.findUnique({ where: { email } }).catch(() => null);
 
     if (user) {
-      const token = generateToken(32);
-      const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // +1 hour
-      await db.user.update({
-        where: { id: user.id },
-        data: { passwordResetToken: token, passwordResetExpiresAt: expiresAt },
-      });
-
-      // Reset link (the admin reset-password page reads ?token=…)
-      const resetUrl = `${env().siteUrl}/admin/reset-password?token=${token}`;
-
-      // Best-effort: if an email transport IS configured, send the
-      // real password-reset email. Never log raw reset tokens or URLs to stdout.
-      if (env().emailConfigured) {
-        try {
-          const { sendTransactional } = await import("@/lib/email");
-          await sendTransactional(
-            "passwordReset",
-            {
-              name: user.name || user.email,
-              resetUrl,
-              expiresIn: "1 hour",
-            },
-            {
-              to: user.email,
-              ipHash: ip,
-              triggeredBy: "auth.password_reset_requested",
-            }
-          ).catch(() => null);
-        } catch {
-          // no-op — email transport optional
-        }
-      }
-
-      // Audit log
+      // Audit log first: the request is recorded whether or not delivery works.
       try {
         await db.auditLog.create({
           data: {
@@ -125,6 +97,78 @@ export async function POST(req: NextRequest) {
       } catch {
         // no-op — audit log failure must not block the flow
       }
+
+      // Without a transport there is nowhere to deliver a link, so issuing a
+      // token would only lock the owner out of the reset flow.
+      if (!env().emailConfigured) {
+        try {
+          await db.auditLog.create({
+            data: {
+              actorId: user.id,
+              action: "auth.password_reset_not_issued",
+              resource: "user",
+              resourceId: user.id,
+              meta: JSON.stringify({ reason: "email_transport_not_configured" }),
+              ipHash: ip,
+            },
+          });
+        } catch {
+          // no-op
+        }
+        return ok("If the email exists, a reset link has been sent.");
+      }
+
+      const token = newResetToken();
+      // Reset link (the admin reset-password page reads ?token=…)
+      const resetUrl = `${env().siteUrl}/admin/reset-password?token=${token}`;
+
+      // Deliver first, persist second. Never log raw reset tokens or URLs.
+      let delivered = false;
+      try {
+        const { sendTransactional } = await import("@/lib/email");
+        const result: unknown = await sendTransactional(
+          "passwordReset",
+          {
+            name: user.name || user.email,
+            resetUrl,
+            expiresIn: "1 hour",
+          },
+          {
+            to: user.email,
+            ipHash: ip,
+            triggeredBy: "auth.password_reset_requested",
+          }
+        );
+        // sendTransactional() reports `success`; older senders reported `ok`.
+        const outcome = result as { success?: boolean; ok?: boolean } | null;
+        delivered = outcome?.success === true || outcome?.ok === true;
+      } catch {
+        delivered = false;
+      }
+
+      if (!delivered) {
+        try {
+          await db.auditLog.create({
+            data: {
+              actorId: user.id,
+              action: "auth.password_reset_not_issued",
+              resource: "user",
+              resourceId: user.id,
+              meta: JSON.stringify({ reason: "email_delivery_failed" }),
+              ipHash: ip,
+            },
+          });
+        } catch {
+          // no-op
+        }
+        return ok("If the email exists, a reset link has been sent.");
+      }
+
+      const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // +1 hour
+      await db.user.update({
+        where: { id: user.id },
+        data: { passwordResetToken: hashResetToken(token), passwordResetExpiresAt: expiresAt },
+      });
     } else {
       // Audit log (no user matched) — still log the attempt so
       // security auditors can spot password-reset enumeration.

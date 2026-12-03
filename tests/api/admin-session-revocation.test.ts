@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { hashSync } from "bcryptjs";
 import { describe, expect, it } from "vitest";
@@ -16,7 +16,9 @@ describe("executive session revocation against the disposable application", () =
     const secondEmail = `${secondId}@example.invalid`;
     const initial = "Initial-password-123!";
     const replacement = "Replacement-password-123!";
-    const resetToken = randomUUID();
+    // Reset tokens are stored as SHA-256 digests (see @/lib/auth/reset-token).
+    const resetToken = randomBytes(32).toString("hex");
+    const resetTokenDigest = createHash("sha256").update(resetToken).digest("hex");
     const address = "198.51.100.87";
     const call = (path: string, body?: object, cookie?: string) => fetch(`${apiBase}${path}`, {
       method: body ? "POST" : "GET", redirect: "manual",
@@ -45,7 +47,7 @@ describe("executive session revocation against the disposable application", () =
       expect((await call("/admin", undefined, first)).status).toBe(307);
       expect((await call("/api/v1/admin/dashboard", undefined, otherDevice)).status).toBe(200);
       sql.prepare('UPDATE "User" SET passwordResetToken=?, passwordResetExpiresAt=? WHERE id=?')
-        .run(resetToken, new Date(Date.now() + 600_000).toISOString(), firstId);
+        .run(resetTokenDigest, new Date(Date.now() + 600_000).toISOString(), firstId);
       expect((await call("/api/v1/auth/reset-password", { token: resetToken, password: replacement })).status).toBe(200);
       expect((await call("/api/v1/admin/dashboard", undefined, otherDevice)).status).toBe(401);
       expect((await call("/api/v1/admin/dashboard", undefined, otherUser)).status).toBe(200);
