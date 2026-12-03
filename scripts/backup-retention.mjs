@@ -1,9 +1,15 @@
 /**
- * scripts/backup-retention.mjs — Configurable SQLite backup retention policy
+ * scripts/backup-retention.mjs — backup retention policy
  *
- * Manages backup retention by keeping a configurable number of recent backups
- * and backups within a configurable age window. Never deletes the only valid
- * backup. All operations use disposable/test backup files — never production.
+ * Keeps a configurable number of recent scheduled backups and every backup
+ * inside a configurable age window; deletes only artifacts that are outside
+ * both. Never deletes the newest backup. Only files named
+ * `alaminn-info-backup-*` with a `.sqlite`, `.sqlite.gz` or `.sql.gz`
+ * extension are considered, so pre-deploy backups (`pre-deploy-*`) and
+ * anything else in the directory are never touched.
+ *
+ * deploy/cron/backup.sh runs this only when BACKUP_RETENTION_COUNT is a
+ * positive integer; the operator chooses the directory and the policy.
  *
  * Usage:
  *   node scripts/backup-retention.mjs [--directory <path>] [--keep <count>] [--max-age-days <days>] [--dry-run]
@@ -23,15 +29,29 @@ let keep = 10;
 let maxAgeDays = 30;
 let dryRun = false;
 
+// A malformed --keep would become NaN and silently disable the keep-count
+// protection, so every argument is validated before anything is deleted.
+function readCount(name, raw) {
+  if (!/^[0-9]+$/.test(raw) || Number(raw) > 100000) {
+    console.error(`${name} must be an integer between 0 and 100000 (received "${raw}").`);
+    process.exit(2);
+  }
+  return Number(raw);
+}
+
 const args = process.argv.slice(2);
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--directory' && args[i + 1]) { dest = args[++i]; }
-  else if (args[i] === '--keep' && args[i + 1]) { keep = parseInt(args[++i], 10); }
-  else if (args[i] === '--max-age-days' && args[i + 1]) { maxAgeDays = parseInt(args[++i], 10); }
+  else if (args[i] === '--keep' && args[i + 1]) { keep = readCount('--keep', args[++i]); }
+  else if (args[i] === '--max-age-days' && args[i + 1]) { maxAgeDays = readCount('--max-age-days', args[++i]); }
   else if (args[i] === '--dry-run') { dryRun = true; }
   else if (args[i] === '--help' || args[i] === '-h') {
     console.log('Usage: node scripts/backup-retention.mjs [--directory <path>] [--keep <count>] [--max-age-days <days>] [--dry-run]');
     process.exit(0);
+  }
+  else {
+    console.error(`Unknown argument: ${args[i]}`);
+    process.exit(2);
   }
 }
 
@@ -44,7 +64,7 @@ if (!fs.existsSync(absDest)) {
 
 const files = fs
   .readdirSync(absDest)
-  .filter((f) => f.startsWith('alaminn-info-backup-') && (f.endsWith('.sqlite') || f.endsWith('.sqlite.gz')))
+  .filter((f) => f.startsWith('alaminn-info-backup-') && (f.endsWith('.sqlite') || f.endsWith('.sqlite.gz') || f.endsWith('.sql.gz')))
   .map((f) => {
     const fullPath = path.join(absDest, f);
     const stat = fs.statSync(fullPath);

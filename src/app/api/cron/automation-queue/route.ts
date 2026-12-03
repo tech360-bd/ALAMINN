@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
  *
  * Recommended schedule: every 15 minutes (cron: 0,15,30,45 * * * *).
  *
- * Auth: requires `x-cron-secret` header (or `?secret=`) matching
+ * Auth: requires `x-cron-secret` header matching
  * CRON_SECRET. Returns 401 on auth failure, 503 if unconfigured.
  */
 export async function GET(request: NextRequest) {

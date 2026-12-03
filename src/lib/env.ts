@@ -52,6 +52,11 @@ export type AppEnv = {
   passwordQueueTimeoutMs: number;
   /** True when email sending is configured (SMTP or Resend) */
   emailConfigured: boolean;
+  // ─── Scheduled backups (monitored by GET /api/cron/backup) ───────
+  /** Status file written by deploy/cron/backup.sh; null = not monitored. */
+  backupStatusFile: string | null;
+  /** Age after which the last verified backup is reported as stale. */
+  backupMaxAgeHours: number;
   // ─── WhatsApp AI Agent ─────────────────────────────────────────────
   /** Official WhatsApp number in local format (e.g. "01716609554") */
   whatsappNumber: string;
@@ -305,6 +310,12 @@ function buildEnv(): AppEnv {
   const passwordMaxConcurrency = readInt("PASSWORD_MAX_CONCURRENCY", process.env.PASSWORD_MAX_CONCURRENCY, 4, 1, 16);
   const passwordQueueTimeoutMs = readInt("PASSWORD_QUEUE_TIMEOUT_MS", process.env.PASSWORD_QUEUE_TIMEOUT_MS, 10_000, 1_000, 30_000);
 
+  // ─── Scheduled backups ────────────────────────────────────────────
+  // The path is operator-supplied and only ever read, never written, by the
+  // app. An empty value disables the monitor instead of guessing a location.
+  const backupStatusFile = process.env.BACKUP_STATUS_FILE?.trim() || null;
+  const backupMaxAgeHours = readInt("BACKUP_MAX_AGE_HOURS", process.env.BACKUP_MAX_AGE_HOURS, 30, 1, 24 * 30);
+
   return {
     nodeEnv,
     isProd,
@@ -320,6 +331,8 @@ function buildEnv(): AppEnv {
     emailReplyTo,
     resendApiKey,
     emailConfigured,
+    backupStatusFile,
+    backupMaxAgeHours,
     passwordScryptN,
     passwordScryptR,
     passwordScryptP,

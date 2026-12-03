@@ -44,6 +44,7 @@ try {
     try { await backup(live, pending); } finally { live.close(); }
     const check = auditSqlite(pending);
     if (!check.integrityOk || check.invalidFKs || !check.tables.includes('User')) throw new Error('SQLite backup integrity or schema check failed');
+    stage = 'SQLite artifact publication';
     await publish('sqlite');
   } else {
     const live = mariadbOptions(source);
@@ -79,8 +80,14 @@ try {
     await publish('sql.gz');
   }
   console.log('Database backup created and independently reopened or restored.');
-} catch {
-  console.error(`${process.env.GITHUB_ACTIONS === 'true' ? '::error::' : ''}Database backup failed during ${stage}; release must not continue.`);
+} catch (error) {
+  // A scheduled backup has to be diagnosable from the cron log alone, so the
+  // reason is reported. Only the first line is used and any userinfo in a
+  // URL is masked, so a connection string can never reach the log.
+  const detail = error instanceof Error
+    ? `${error.name}${error.code ? ` ${error.code}` : ''}: ${error.message.split('\n')[0].replace(/\/\/[^/\s:@]*:[^/\s@]*@/g, '//***@')}`
+    : 'unknown error';
+  console.error(`${process.env.GITHUB_ACTIONS === 'true' ? '::error::' : ''}Database backup failed during ${stage} (${detail}); release must not continue.`);
   process.exitCode = 1;
 } finally {
   await rm(temp, { recursive: true, force: true });

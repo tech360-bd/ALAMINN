@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { readBackupFreshness, type BackupFreshness } from "@/lib/backup-status";
 import { verifyCronAuth } from "@/lib/cron-auth";
+import { env } from "@/lib/env";
 import { serverErrorId } from "@/lib/http/safe-error";
 
 export const dynamic = "force-dynamic";
@@ -7,19 +9,47 @@ export const dynamic = "force-dynamic";
 /**
  * GET /api/cron/backup
  *
- * Database backups are managed at the infrastructure layer (cPanel cron
- * invoking `npm run db:backup` directly) — not from within the Next.js
- * process. This endpoint exists as a health/reporting hook so an operator
- * can confirm the cron surface is alive and that the documented backup
- * command is the source of truth.
+ * Scheduled-backup monitor. It performs no backup: `deploy/cron/backup.sh`
+ * runs `scripts/release-backup.mjs` (online SQLite backup or MariaDB dump
+ * with a scratch restore) and writes a status file afterwards. This endpoint
+ * reports whether that file describes a recent artifact that still exists.
  *
- * Recommended cPanel cron schedule: `0 2 * * *` (daily at 02:00) running
- *   `npm run db:backup -- /private/path/unique-prefix --approved` under an approved operator workflow.
+ * - 200 `fresh`            the last verified backup is within the age limit
+ * - 200 `unconfigured`     no status file configured; backups are manual only
+ * - 503 `missing`          scheduled backups are configured but never succeeded
+ * - 503 `stale`            the last verified backup is older than the limit
+ * - 503 `artifact_missing` the recorded artifact was deleted or is unreachable
+ * - 503 `artifact_changed` the artifact no longer matches the recorded size
+ * - 503 `invalid`          the status file cannot be trusted
  *
- * Auth: requires `x-cron-secret` header (or `?secret=` query) matching the
- * `CRON_SECRET` environment variable. Returns 401 on auth failure, 503 if
- * the server is misconfigured (no CRON_SECRET).
+ * A non-200 makes the cron runner exit non-zero, which is the alert.
+ *
+ * Auth: `x-cron-secret` header or `Authorization: Bearer <CRON_SECRET>`
+ * matching `CRON_SECRET`. A `?secret=` query parameter is rejected (401).
  */
+function describe(freshness: BackupFreshness, maxAgeHours: number): Record<string, unknown> {
+  if (freshness.state === "unconfigured") {
+    return { monitored: false, state: freshness.state, maxAgeHours };
+  }
+  if (freshness.state === "missing") {
+    return { monitored: true, state: freshness.state, maxAgeHours };
+  }
+  if (freshness.state === "invalid") {
+    return { monitored: true, state: freshness.state, reason: freshness.reason, maxAgeHours };
+  }
+  return {
+    monitored: true,
+    state: freshness.state,
+    completedAt: freshness.record.completedAt,
+    ageHours: Math.round((freshness.ageMs / 3_600_000) * 10) / 10,
+    maxAgeHours,
+    provider: freshness.record.provider,
+    artifact: freshness.record.artifact,
+    bytes: freshness.record.bytes,
+    sha256: freshness.record.sha256,
+  };
+}
+
 export async function GET(request: NextRequest) {
   const auth = verifyCronAuth(request);
   if (!auth.ok) {
@@ -31,28 +61,39 @@ export async function GET(request: NextRequest) {
         meta: {},
         errors: [auth.error],
       },
-      { status: auth.status }
+      { status: auth.status, headers: { "cache-control": "no-store" } },
     );
   }
 
   try {
-    const now = new Date();
-    console.log(
-      `[cron:backup] triggered=true — no database backup was performed`
-    );
-
-    return NextResponse.json({
-      success: true,
-      message: "Backup hook acknowledged.",
-      data: {
-        triggered: true,
-        note: "See docs/PHASE-5-DATABASE.md for the approved backup procedure. This endpoint is a reporting/health hook only and does not perform the backup itself.",
-      },
-      meta: {
-        scannedAt: now.toISOString(),
-      },
-      errors: [],
+    const config = env();
+    const maxAgeHours = config.backupMaxAgeHours;
+    const freshness = readBackupFreshness({
+      statusFile: config.backupStatusFile,
+      maxAgeMs: maxAgeHours * 3_600_000,
+      now: new Date(),
     });
+    const data = describe(freshness, maxAgeHours);
+    const healthy = freshness.state === "fresh" || freshness.state === "unconfigured";
+
+    const line = `[cron:backup] state=${freshness.state} performed=false`;
+    if (healthy) console.log(line);
+    else console.warn(line);
+
+    return NextResponse.json(
+      {
+        success: healthy,
+        message: healthy
+          ? freshness.state === "fresh"
+            ? "Scheduled backup is recent."
+            : "Scheduled backups are not configured; backups are operator-driven."
+          : "Scheduled backup is not acceptable.",
+        data,
+        meta: { checkedAt: new Date().toISOString() },
+        errors: healthy ? [] : [freshness.state],
+      },
+      { status: healthy ? 200 : 503, headers: { "cache-control": "no-store" } },
+    );
   } catch (error) {
     return NextResponse.json(
       {
@@ -62,7 +103,7 @@ export async function GET(request: NextRequest) {
         meta: {},
         errors: [serverErrorId(error, "cron/backup")],
       },
-      { status: 500 }
+      { status: 500, headers: { "cache-control": "no-store" } },
     );
   }
 }

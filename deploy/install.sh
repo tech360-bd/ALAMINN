@@ -17,8 +17,9 @@
 #   6. Copy nginx config + systemd service
 #   7. Generate AUTH_SECRET
 #   8. Write /var/www/alaminn-info/.env from template
-#   9. Request Let's Encrypt SSL via certbot (interactive)
-#  10. Print next steps
+#   9. Install the cron schedule for the app user
+#  10. Request Let's Encrypt SSL via certbot (interactive)
+#  11. Print next steps
 # ─────────────────────────────────────────────────────────────────
 set -euo pipefail
 
@@ -48,7 +49,7 @@ if [[ $EUID -ne 0 ]]; then
 fi
 
 # ── Ensure aloedu user exists ─────────────────────────────────────
-step "1/10  Ensure system user '$APP_USER'"
+step "1/11  Ensure system user '$APP_USER'"
 if ! id "$APP_USER" &>/dev/null; then
   useradd -m -s /bin/bash "$APP_USER"
   green "  ✓ Created user $APP_USER"
@@ -57,7 +58,7 @@ else
 fi
 
 # ── Install Bun for aloedu ────────────────────────────────────────
-step "2/10  Install Bun (runtime) for $APP_USER"
+step "2/11  Install Bun (runtime) for $APP_USER"
 BUN_BIN="/home/$APP_USER/.bun/bin/bun"
 if [[ -x "$BUN_BIN" ]]; then
   yellow "  • Bun already installed at $BUN_BIN"
@@ -69,7 +70,7 @@ BUN_VERSION="$(sudo -u "$APP_USER" "$BUN_BIN" --version 2>/dev/null || echo 'unk
 blue "    Bun version: $BUN_VERSION"
 
 # ── Install Nginx ─────────────────────────────────────────────────
-step "3/10  Install Nginx"
+step "3/11  Install Nginx"
 if command -v nginx &>/dev/null; then
   yellow "  • Nginx already installed"
 else
@@ -81,7 +82,7 @@ systemctl enable --now nginx
 systemctl is-active --quiet nginx && green "  ✓ Nginx running" || red "  ✗ Nginx failed to start"
 
 # ── Install MariaDB ───────────────────────────────────────────────
-step "4/10  Install MariaDB"
+step "4/11  Install MariaDB"
 if command -v mariadb &>/dev/null || command -v mysql &>/dev/null; then
   yellow "  • MariaDB already installed"
 else
@@ -92,7 +93,7 @@ systemctl enable --now mariadb
 systemctl is-active --quiet mariadb && green "  ✓ MariaDB running" || red "  ✗ MariaDB failed to start"
 
 # ── Create DB + user (interactive password) ───────────────────────
-step "5/10  Create MariaDB database '$DB_NAME' + user '$DB_USER'"
+step "5/11  Create MariaDB database '$DB_NAME' + user '$DB_USER'"
 read -s -p "  Enter MariaDB password for app user '$DB_USER' (32+ chars): " DB_PASS
 echo ""
 read -s -p "  Confirm password: " DB_PASS_CONFIRM
@@ -116,14 +117,15 @@ SQL
 green "  ✓ Database + user created (password saved only to .env)"
 
 # ── App directory ─────────────────────────────────────────────────
-step "6/10  Create app directory $APP_DIR"
+step "6/11  Create app directory $APP_DIR"
 mkdir -p "$APP_DIR"
 chown -R "$APP_USER:$APP_GROUP" "$APP_DIR"
 green "  ✓ Directory ready (owned by $APP_USER)"
 
 # ── Generate AUTH_SECRET + write .env ─────────────────────────────
-step "7/10  Generate AUTH_SECRET + write $APP_DIR/.env"
+step "7/11  Generate AUTH_SECRET + write $APP_DIR/.env"
 AUTH_SECRET="$(openssl rand -hex 32)"
+CRON_SECRET="$(openssl rand -hex 32)"
 ADMIN_PASS="$(openssl rand -base64 24 | tr -dc 'A-Za-z0-9' | head -c 20)"
 ENV_FILE="$APP_DIR/.env"
 cat > "$ENV_FILE" <<ENV
@@ -164,6 +166,11 @@ EMAIL_REPLY_TO="hello@$DOMAIN"
 
 # Redis (optional, for queue/job caching — leave blank for in-memory)
 REDIS_URL=
+
+# Cron / scheduled tasks (deploy/cron/alaminn.crontab reads this file)
+CRON_SECRET=$CRON_SECRET
+# Written by deploy/cron/backup.sh; read by GET /api/cron/backup
+BACKUP_STATUS_FILE=$APP_DIR/backups/.last-success.json
 ENV
 chmod 600 "$ENV_FILE"
 chown "$APP_USER:$APP_GROUP" "$ENV_FILE"
@@ -173,7 +180,7 @@ blue "    ADMIN_PASSWORD=$ADMIN_PASS  (save this — needed for first login)"
 blue "    ADMIN_NAME=\"Al Aminn\""
 
 # ── Nginx config ──────────────────────────────────────────────────
-step "8/10  Install Nginx config"
+step "8/11  Install Nginx config"
 NGINX_SRC="$SCRIPT_DIR/nginx-alaminn-info.conf"
 NGINX_DST="/etc/nginx/sites-available/alaminn-info"
 NGINX_LINK="/etc/nginx/sites-enabled/alaminn-info"
@@ -189,7 +196,7 @@ else
 fi
 
 # ── systemd service ───────────────────────────────────────────────
-step "9/10  Install systemd service"
+step "9/11  Install systemd service"
 SERVICE_SRC="$SCRIPT_DIR/alaminn-info.service"
 SERVICE_DST="/etc/systemd/system/alaminn-info.service"
 cp "$SERVICE_SRC" "$SERVICE_DST"
@@ -197,8 +204,28 @@ systemctl daemon-reload
 systemctl enable alaminn-info
 green "  ✓ Service installed + enabled (will start after first deploy)"
 
+# ── Cron schedule ─────────────────────────────────────────────────
+step "10/11  Install cron schedule"
+CRON_DIR="$APP_DIR/cron"
+mkdir -p "$CRON_DIR" "$APP_DIR/backups"
+chmod 700 "$APP_DIR/backups"
+install -m 0755 "$SCRIPT_DIR/cron/run-cron.sh" "$SCRIPT_DIR/cron/backup.sh" "$CRON_DIR/"
+chown -R "$APP_USER:$APP_GROUP" "$CRON_DIR" "$APP_DIR/backups"
+if ! command -v crontab &>/dev/null; then
+  DEBIAN_FRONTEND=noninteractive apt-get install -y cron || true
+fi
+if command -v crontab &>/dev/null; then
+  sed -e "s#^ALAMINN_APP_DIR=.*#ALAMINN_APP_DIR=$APP_DIR#" \
+      -e "s#^ALAMINN_ENV_FILE=.*#ALAMINN_ENV_FILE=$ENV_FILE#" \
+      -e "s#^ALAMINN_CRON_BASE_URL=.*#ALAMINN_CRON_BASE_URL=http://127.0.0.1:$APP_PORT#" \
+      "$SCRIPT_DIR/cron/alaminn.crontab" | crontab -u "$APP_USER" -
+  green "  ✓ Schedule installed for $APP_USER (crontab -u $APP_USER -l)"
+else
+  yellow "  ⚠ crontab not available — install cron, then: crontab -u $APP_USER $SCRIPT_DIR/cron/alaminn.crontab"
+fi
+
 # ── SSL via Let's Encrypt (interactive) ───────────────────────────
-step "10/10 Let's Encrypt SSL (certbot)"
+step "11/11  Let's Encrypt SSL (certbot)"
 if command -v certbot &>/dev/null; then
   yellow "  • certbot already installed"
 else
@@ -240,6 +267,10 @@ $(green "═══════════════════════�
        ADMIN_PASSWORD=$ADMIN_PASS
        ADMIN_NAME="Al Aminn"
        (also in $APP_DIR/.env)
+
+  7. Scheduled jobs are installed for $APP_USER (crontab -u $APP_USER -l).
+     The database backup job stays commented out until a target is approved:
+     see docs/CRON-AND-BACKUP-SCHEDULE.md.
 
   Logs:     journalctl -u alaminn-info -f
   Reload:   sudo systemctl restart alaminn-info

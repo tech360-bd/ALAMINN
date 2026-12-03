@@ -16,7 +16,7 @@ export const dynamic = "force-dynamic";
  *
  * Recommended cPanel cron schedule: `0 4 * * *` (daily at 04:00).
  *
- * Auth: requires `x-cron-secret` header (or `?secret=` query) matching the
+ * Auth: requires `x-cron-secret` header matching the
  * `CRON_SECRET` environment variable. Returns 401 on auth failure, 503 if
  * the server is misconfigured (no CRON_SECRET).
  */
