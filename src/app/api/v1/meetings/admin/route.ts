@@ -6,7 +6,8 @@ import { requirePermission } from "@/lib/auth";
 import { withObservability } from "@/lib/observability";
 import { getRequestId } from "@/lib/request-context";
 import { logger } from "@/lib/logger";
-import { clientIp } from "@/lib/auth/ratelimit";
+import { rateLimitKey } from "@/lib/auth/ratelimit";
+import { createRateLimiter } from "@/lib/security/rate-limit";
 
 // ─── Helpers ─────────────────────────────────────────────────────────
 
@@ -20,25 +21,18 @@ function fail(message: string, errors: unknown[] = [], status = 400) {
 
 function ipHash(req: NextRequest) {
   const ip =
-    clientIp(req);
+    rateLimitKey(req);
   return createHash("sha256").update(ip).digest("hex").slice(0, 16);
 }
 
 // ─── Rate limiting ───────────────────────────────────────────────────
 
-const rateMap = new Map<string, { count: number; reset: number }>();
 const RATE_LIMIT = 30; // per window
 const RATE_WINDOW = 60_000; // 1 min
+const limiter = createRateLimiter({ limit: RATE_LIMIT, windowMs: RATE_WINDOW, maxKeys: 5000 });
 
 function rateLimited(key: string) {
-  const now = Date.now();
-  const entry = rateMap.get(key);
-  if (!entry || now > entry.reset) {
-    rateMap.set(key, { count: 1, reset: now + RATE_WINDOW });
-    return false;
-  }
-  entry.count += 1;
-  return entry.count > RATE_LIMIT;
+  return !limiter.consume(key).allowed;
 }
 
 // ─── Status validation ──────────────────────────────────────────────

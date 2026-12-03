@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
 import { writeAudit } from "@/lib/admin-api-server";
 import { streamCursorCsvResponse, yyyymmdd, type CsvColumn } from "@/lib/csv";
+import { serverErrorId } from "@/lib/http/safe-error";
 
 export const dynamic = "force-dynamic";
 
@@ -66,7 +67,7 @@ export async function GET(req: NextRequest) {
   } catch (e) {
     console.error("[newsletter/export] error", e);
     return NextResponse.json(
-      { success: false, message: "Export failed.", data: null, meta: {}, errors: [(e as Error).message] },
+      { success: false, message: "Export failed.", data: null, meta: {}, errors: [serverErrorId(e, "v1/admin/newsletter/export")] },
       { status: 500 },
     );
   }

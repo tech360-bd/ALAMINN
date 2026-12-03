@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
 import { ok, fail, readJson, writeAudit } from "@/lib/admin-api-server";
+import { serverErrorId } from "@/lib/http/safe-error";
 
 export const dynamic = "force-dynamic";
 
@@ -36,6 +37,6 @@ export async function PUT(req: NextRequest) {
     await writeAudit(guard.session, "settings.update", "Setting", undefined, { keys });
     return ok({ updated: keys.length }, "Settings saved.");
   } catch (e) {
-    return fail("Failed to save settings.", [(e as Error).message], 500);
+    return fail("Failed to save settings.", [serverErrorId(e, "v1/admin/seo")], 500);
   }
 }

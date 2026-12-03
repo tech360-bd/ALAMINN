@@ -6,6 +6,7 @@ import {
   decideServiceReview,
   ServiceReviewGateError,
 } from "@/lib/service-reviews/service";
+import { serverErrorId } from "@/lib/http/safe-error";
 
 export const dynamic = "force-dynamic";
 
@@ -42,6 +43,6 @@ export async function POST(req: NextRequest, ctx: RouteCtx) {
     if (err instanceof ServiceReviewGateError) {
       return fail(err.message, [err.code], err.status);
     }
-    return fail(err instanceof Error ? err.message : "Decision failed.", ["decision_error"], 500);
+    return fail("Decision failed.", [serverErrorId(err, "v1/admin/service-reviews/[id]/decision")], 500);
   }
 }

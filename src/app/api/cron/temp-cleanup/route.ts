@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { verifyCronAuth } from "@/lib/cron-auth";
 import { promises as fs } from "fs";
 import path from "path";
+import { serverErrorId } from "@/lib/http/safe-error";
 
 export const dynamic = "force-dynamic";
 
@@ -109,7 +110,7 @@ export async function GET(request: NextRequest) {
         message: "Cron job failed",
         data: null,
         meta: {},
-        errors: [String(error)],
+        errors: [serverErrorId(error, "cron/temp-cleanup")],
       },
       { status: 500 }
     );

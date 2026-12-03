@@ -1,3 +1,5 @@
+import { hitSharedWindow, resetSharedWindow } from "@/lib/security/rate-limit";
+
 /**
  * English Learning — simple in-memory rate limiter.
  * --------------------------------------------------------------------
@@ -12,40 +14,17 @@
 
 const WINDOW_MS = 60_000;
 
-type Bucket = { count: number; reset: number };
-
-const buckets = new Map<string, Bucket>();
-
 /**
  * Returns `true` if the caller has exceeded `maxPerMinute` requests in
- * the current 1-minute window.
+ * the current 1-minute window. The first request after the window
+ * resets opens a fresh window with count=1.
  */
 export function rateLimit(key: string, maxPerMinute: number): boolean {
-  if (!key) key = "anonymous";
-  const now = Date.now();
-  const entry = buckets.get(key);
-  if (!entry || now > entry.reset) {
-    buckets.set(key, { count: 1, reset: now + WINDOW_MS });
-    return false;
-  }
-  entry.count += 1;
-  return entry.count > maxPerMinute;
+  // One shared, bounded key space serves every caller; the limit is applied here.
+  return !hitSharedWindow(key || "anonymous", maxPerMinute, WINDOW_MS).allowed;
 }
 
-/** Test-only helper. */
+/** Test-only helper to reset the limiter state. */
 export function __resetRateLimiterForTests(): void {
-  buckets.clear();
-}
-
-// Periodic janitor — purge expired buckets every 5 minutes.
-if (typeof setInterval !== "undefined") {
-  const handle = setInterval(() => {
-    const now = Date.now();
-    for (const [k, v] of buckets) {
-      if (now > v.reset) buckets.delete(k);
-    }
-  }, 5 * 60_000);
-  if (typeof handle === "object" && handle && "unref" in handle) {
-    (handle as { unref: () => void }).unref();
-  }
+  resetSharedWindow();
 }

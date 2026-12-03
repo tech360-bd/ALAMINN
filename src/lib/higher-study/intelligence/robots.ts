@@ -30,6 +30,12 @@ interface RobotsRule {
 const MAX_ROBOTS_BYTES = 256 * 1024;
 const ROBOTS_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6h
 
+/**
+ * Bounded cache: entries expire after the TTL and the oldest origins are
+ * evicted once the cap is reached, so a long-running collector that visits
+ * many hosts cannot grow this map without limit.
+ */
+const MAX_CACHE_ENTRIES = 500;
 const cache = new Map<string, { at: number; rules: RobotsRule[] | null; delayMs: number }>();
 
 const AGENT_TOKEN = "alo-education-intelligence";
@@ -172,6 +178,17 @@ export async function fetchRobots(
     // other statuses (5xx, 403): unknown → keep rules null (conservative)
   } catch {
     rules = null; // unreachable → unknown
+  }
+  if (cache.size >= MAX_CACHE_ENTRIES) {
+    const now = Date.now();
+    for (const [key, entry] of cache) {
+      if (now - entry.at >= ROBOTS_CACHE_TTL_MS) cache.delete(key);
+    }
+    while (cache.size >= MAX_CACHE_ENTRIES) {
+      const oldest = cache.keys().next();
+      if (oldest.done) break;
+      cache.delete(oldest.value);
+    }
   }
   cache.set(origin, { at: Date.now(), rules, delayMs });
   return { rules, delayMs };

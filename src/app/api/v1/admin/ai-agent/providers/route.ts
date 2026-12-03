@@ -17,6 +17,7 @@ import {
   getFreeRouterTelemetry,
   testFreeProviderConnection,
 } from "@/lib/ai/free-router";
+import { serverErrorId } from "@/lib/http/safe-error";
 
 export const dynamic = "force-dynamic";
 
@@ -201,7 +202,7 @@ export async function PUT(req: NextRequest) {
   } catch (e) {
     return fail(
       "Failed to save AI Provider settings.",
-      [e instanceof Error ? e.message : String(e)],
+      [serverErrorId(e, "v1/admin/ai-agent/providers")],
       500
     );
   }

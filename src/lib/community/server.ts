@@ -244,8 +244,11 @@ export function sameOrigin(req: Request) {
   return verifySameOrigin(req.headers, { requestUrl, strict: false }).ok;
 }
 
-export function apiError(message: string, status: number, code = "request_failed") {
-  return NextResponse.json({ success: false, error: message, message, data: null, meta: {}, errors: [code] }, { status });
+export function apiError(message: string, status: number, code = "request_failed", errorId?: string) {
+  return NextResponse.json(
+    { success: false, error: message, message, data: null, meta: errorId ? { errorId } : {}, errors: [code] },
+    { status },
+  );
 }
 
 export function apiOk(data: unknown, message = "OK", status = 200, meta: Record<string, unknown> = {}) {

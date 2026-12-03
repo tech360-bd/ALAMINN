@@ -4,6 +4,7 @@ import { requirePermission, hashPassword } from "@/lib/auth";
 import { validatePassword } from "@/lib/auth/password-policy";
 import { ok, fail, pagination, searchWhere, readJson, writeAudit } from "@/lib/admin-api-server";
 import { ALL_ROLES, hasPermission, normalizeRole, ROLE_LABELS, ROLE_RANK } from "@/lib/rbac";
+import { serverErrorId } from "@/lib/http/safe-error";
 
 export const dynamic = "force-dynamic";
 
@@ -131,6 +132,6 @@ export async function POST(req: NextRequest) {
     await writeAudit(guard.session, "user.create", "User", user.id, { email, role: normalizedRole });
     return ok(user, "User created.", {}, 201);
   } catch (e) {
-    return fail("Failed to create user.", [(e as Error).message], 500);
+    return fail("Failed to create user.", [serverErrorId(e, "v1/admin/users")], 500);
   }
 }

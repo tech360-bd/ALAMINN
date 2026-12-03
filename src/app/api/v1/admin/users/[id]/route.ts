@@ -4,6 +4,7 @@ import { requireAuth, hashPassword } from "@/lib/auth";
 import { ok, fail, readJson, writeAudit } from "@/lib/admin-api-server";
 import { hasPermission, normalizeRole, ROLE_RANK, type UserRole } from "@/lib/rbac";
 import { validatePassword } from "@/lib/auth/password-policy";
+import { serverErrorId } from "@/lib/http/safe-error";
 
 export const dynamic = "force-dynamic";
 
@@ -168,7 +169,7 @@ export async function PUT(req: NextRequest, ctx: RouteCtx) {
       });
       return ok(outcome.updated, "User role updated.");
     } catch (e) {
-      return fail("Failed to update user role.", [(e as Error).message], 500);
+      return fail("Failed to update user role.", [serverErrorId(e, "v1/admin/users/[id]")], 500);
     }
   }
 
@@ -252,7 +253,7 @@ export async function PUT(req: NextRequest, ctx: RouteCtx) {
     await writeAudit(session, "user.update", "User", id, { fields: Object.keys(b) });
     return ok(outcome.user, "User updated.");
   } catch (e) {
-    return fail("Failed to update user.", [(e as Error).message], 500);
+    return fail("Failed to update user.", [serverErrorId(e, "v1/admin/users/[id]")], 500);
   }
 }
 
@@ -301,6 +302,6 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx) {
       errors: [],
     });
   } catch (e) {
-    return fail("Failed to delete user.", [(e as Error).message], 500);
+    return fail("Failed to delete user.", [serverErrorId(e, "v1/admin/users/[id]")], 500);
   }
 }

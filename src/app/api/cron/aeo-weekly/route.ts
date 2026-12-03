@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { verifyCronAuth } from "@/lib/cron-auth";
 import { runCitationCheck, DEFAULT_SEED_QUERIES } from "@/lib/aeo/tracker";
+import { serverErrorId } from "@/lib/http/safe-error";
 
 export const dynamic = "force-dynamic";
 
@@ -45,10 +46,10 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(
       {
         success: false,
-        message: `AEO weekly run failed: ${(e as Error).message}`,
+        message: "AEO weekly run failed.",
+        errors: ["aeo_weekly_failed", serverErrorId(e, "cron/aeo-weekly")],
         data: null,
         meta: {},
-        errors: ["aeo_weekly_failed"],
       },
       { status: 500, headers: { "cache-control": "no-store" } }
     );

@@ -5,6 +5,7 @@ import { readConnectionSecrets } from "@/lib/integrations/store";
 import { runFreeAiRouter } from "@/lib/ai/free-router";
 import { readBoundedBytes } from "@/lib/http/bounded-body";
 import type { ApiKeyScope } from "@/lib/api-platform/keys";
+import { serverErrorId } from "@/lib/http/safe-error";
 
 export const dynamic = "force-dynamic";
 
@@ -134,6 +135,8 @@ export async function POST(req: NextRequest) {
     }
     return await fail("No AI provider is currently available. Configure LiteLLM in /admin/integrations or check the AI provider status.", 503);
   } catch (e) {
-    return await fail(`Copilot failed: ${(e as Error).message}`.slice(0, 200), 502);
+    // The caller correlates through the x-request-id response header.
+    serverErrorId(e, "v1/ecosystem/copilot");
+    return await fail("Copilot failed.", 502);
   }
 }

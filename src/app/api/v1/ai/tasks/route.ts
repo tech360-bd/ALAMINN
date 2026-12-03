@@ -3,8 +3,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { createHash } from "crypto";
 import { requirePermission } from "@/lib/auth";
-import { clientIp } from "@/lib/auth/ratelimit";
+import { rateLimitKey } from "@/lib/auth/ratelimit";
 import { enqueueAgentWorkflowJob } from "@/lib/agent/workflow-queue";
+import { createRateLimiter } from "@/lib/security/rate-limit";
 
 // ─── JSON envelope helpers ──────────────────────────────────────
 function ok(data: unknown, message = "OK", meta: Record<string, unknown> = {}) {
@@ -15,19 +16,12 @@ function fail(message: string, errors: unknown[] = [], status = 400) {
 }
 
 // ─── Rate limiting (10 req/min per IP) ──────────────────────────
-const rateMap = new Map<string, { count: number; reset: number }>();
 const RATE_LIMIT = 10;
 const RATE_WINDOW = 60_000;
+const limiter = createRateLimiter({ limit: RATE_LIMIT, windowMs: RATE_WINDOW, maxKeys: 5000 });
 
 function rateLimited(key: string) {
-  const now = Date.now();
-  const entry = rateMap.get(key);
-  if (!entry || now > entry.reset) {
-    rateMap.set(key, { count: 1, reset: now + RATE_WINDOW });
-    return false;
-  }
-  entry.count += 1;
-  return entry.count > RATE_LIMIT;
+  return !limiter.consume(key).allowed;
 }
 
 // ─── Approved workflows (44 — superset of command center dropdown + spec §38) ────
@@ -138,7 +132,7 @@ export async function POST(req: NextRequest) {
     if (!body || typeof body !== "object") return fail("Invalid request body.");
 
     // Rate limit
-    const ip = clientIp(req);
+    const ip = rateLimitKey(req);
     const hash = createHash("sha256").update(ip).digest("hex").slice(0, 16);
     if (rateLimited(hash)) {
       return fail("Too many requests. Please try again shortly.", ["rate_limited"], 429);

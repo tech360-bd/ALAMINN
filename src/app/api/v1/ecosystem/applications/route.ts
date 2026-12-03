@@ -5,6 +5,7 @@ import { verifyEcosystemRequest, logEcosystemUsage } from "@/lib/ecosystem/gatew
 import { emitWebhookEvent } from "@/lib/api-platform/webhooks";
 import { readBoundedBytes } from "@/lib/http/bounded-body";
 import type { ApiKeyScope } from "@/lib/api-platform/keys";
+import { serverErrorId } from "@/lib/http/safe-error";
 
 export const dynamic = "force-dynamic";
 
@@ -32,8 +33,11 @@ const applicationSchema = z.object({
 const listSchema = z.object({
   status: z.enum(["created", "transferred", "completed", "failed", "expired"]).optional(),
   referralType: z.enum(REFERRAL_TYPES).optional(),
-  page: z.number().int().min(1).max(1000).default(1),
-  pageSize: z.number().int().min(1).max(50).default(20),
+  // Query parameters arrive as strings (or are absent), so they are coerced
+  // before the numeric rules run. Previously z.number() rejected every
+  // ?page= / ?pageSize= value with 400.
+  page: z.coerce.number().int().min(1).max(1000).default(1),
+  pageSize: z.coerce.number().int().min(1).max(50).default(20),
 });
 
 /** GET /api/v1/ecosystem/applications — read Higher Study applications (scope: applications:read) */
@@ -152,6 +156,8 @@ export async function POST(req: NextRequest) {
       { status: 201, headers: { "cache-control": "no-store" } }
     );
   } catch (e) {
-    return await fail(`Application write failed: ${(e as Error).message}`.slice(0, 200), 500);
+    // The caller correlates through the x-request-id response header.
+    serverErrorId(e, "v1/ecosystem/applications");
+    return await fail("Application write failed.", 500);
   }
 }

@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
 import { ok, fail, pagination, searchWhere, readJson, writeAudit } from "@/lib/admin-api-server";
 import { findDuplicateContacts, recomputeContactScore } from "@/lib/crm/lead-hygiene";
+import { serverErrorId } from "@/lib/http/safe-error";
 
 export const dynamic = "force-dynamic";
 
@@ -73,6 +74,6 @@ export async function POST(req: NextRequest) {
     });
     return ok(scored, "Contact created.", {}, 201);
   } catch (e) {
-    return fail("Failed to create contact.", [(e as Error).message], 500);
+    return fail("Failed to create contact.", [serverErrorId(e, "v1/admin/contacts")], 500);
   }
 }

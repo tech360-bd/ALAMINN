@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { verifyCronAuth } from "@/lib/cron-auth";
+import { serverErrorId } from "@/lib/http/safe-error";
 
 export const dynamic = "force-dynamic";
 
@@ -70,7 +71,7 @@ async function ping(url: string, label: string, key: ServiceKey): Promise<PingRe
         ? err.name === "AbortError"
           ? "timeout"
           : err.message
-        : String(err);
+        : serverErrorId(err, "cron/health-monitor");
     return {
       key,
       label,
@@ -168,7 +169,7 @@ export async function GET(request: NextRequest) {
         message: "Cron job failed",
         data: null,
         meta: {},
-        errors: [String(error)],
+        errors: [serverErrorId(error, "cron/health-monitor")],
       },
       { status: 500 }
     );

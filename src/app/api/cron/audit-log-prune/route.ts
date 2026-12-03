@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { verifyCronAuth } from "@/lib/cron-auth";
 import { db } from "@/lib/db";
+import { serverErrorId } from "@/lib/http/safe-error";
 
 export const dynamic = "force-dynamic";
 
@@ -74,7 +75,7 @@ export async function GET(request: NextRequest) {
         message: "Audit-log pruning failed.",
         data: null,
         meta: {},
-        errors: [(e as Error).message.slice(0, 200)],
+        errors: [serverErrorId(e, "cron/audit-log-prune")],
       },
       { status: 500 }
     );

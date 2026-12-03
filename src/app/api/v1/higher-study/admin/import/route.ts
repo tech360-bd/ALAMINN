@@ -23,6 +23,7 @@ import {
   validationError,
   internalError,
 } from "@/lib/higher-study/admin-helpers";
+import { serverErrorId } from "@/lib/http/safe-error";
 
 export const dynamic = "force-dynamic";
 
@@ -177,11 +178,14 @@ export async function POST(req: NextRequest) {
         await insertRow(entityType, row);
         insertedCount += 1;
       } catch (err) {
-        const msg = err instanceof Error ? err.message : "insert_failed";
+        // Unique-constraint and similar database errors are useful to the
+        // operator; anything else is logged and reported as a correlation id.
+        const code = typeof (err as { code?: unknown })?.code === "string" ? String((err as { code: string }).code) : "";
+        const known = code === "P2002" ? "A record with this slug already exists." : "";
         insertionErrors.push({
           row: i + 1,
           slug,
-          error: msg.slice(0, 200),
+          error: known || `insert_failed (${serverErrorId(err, "v1/higher-study/admin/import")})`,
         });
       }
     }

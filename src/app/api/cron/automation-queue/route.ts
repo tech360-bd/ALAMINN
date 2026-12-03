@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { verifyCronAuth } from "@/lib/cron-auth";
 import { db } from "@/lib/db";
 import { processDueEnrollments } from "@/lib/automation/sequences";
+import { serverErrorId } from "@/lib/http/safe-error";
 
 export const dynamic = "force-dynamic";
 
@@ -40,10 +41,10 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(
       {
         success: false,
-        message: `Automation queue failed: ${(e as Error).message}`,
+        message: "Automation queue failed.",
+        errors: ["automation_queue_failed", serverErrorId(e, "cron/automation-queue")],
         data: null,
         meta: {},
-        errors: ["automation_queue_failed"],
       },
       { status: 500, headers: { "cache-control": "no-store" } }
     );

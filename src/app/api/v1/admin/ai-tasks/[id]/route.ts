@@ -5,6 +5,7 @@ import { hasPermission } from "@/lib/rbac";
 import { ok, fail, readJson, writeAudit } from "@/lib/admin-api-server";
 import { CANONICAL_AGENT_ID } from "@/lib/agent/capabilities";
 import { enqueueAgentWorkflowJob } from "@/lib/agent/workflow-queue";
+import { serverErrorId } from "@/lib/http/safe-error";
 
 export const dynamic = "force-dynamic";
 
@@ -147,7 +148,7 @@ export async function PUT(req: NextRequest, ctx: RouteCtx) {
     });
     return ok(updated, "AI task updated.");
   } catch (e) {
-    return fail("Failed to update AI task.", [(e as Error).message], 500);
+    return fail("Failed to update AI task.", [serverErrorId(e, "v1/admin/ai-tasks/[id]")], 500);
   }
 }
 
@@ -165,6 +166,6 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx) {
     await writeAudit(guard.session, "ai_task.delete", "AiTask", id);
     return NextResponse.json({ success: true, message: "AI task deleted.", data: null, meta: {}, errors: [] });
   } catch (e) {
-    return fail("Failed to delete AI task.", [(e as Error).message], 500);
+    return fail("Failed to delete AI task.", [serverErrorId(e, "v1/admin/ai-tasks/[id]")], 500);
   }
 }
