@@ -17,7 +17,6 @@ import { NextRequest } from "next/server";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
 const { isolatedDbPath } = vi.hoisted(() => {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { execFileSync } = require("node:child_process") as typeof import("node:child_process");
   const file = execFileSync(process.execPath, ["tests/fixtures/init-sqlite.mjs"], {
     encoding: "utf8",
@@ -40,7 +39,6 @@ import { GET as conflictsGet, POST as conflictsPost } from "@/app/api/v1/higher-
 import { GET as jobsGet } from "@/app/api/v1/higher-study/admin/intelligence/jobs/route";
 import { GET as tasksGet } from "@/app/api/v1/higher-study/admin/intelligence/tasks/route";
 import { POST as approvePost } from "@/app/api/v1/higher-study/admin/intelligence/approve/route";
-import { POST as importPost } from "@/app/api/v1/higher-study/admin/intelligence/import/route";
 
 afterAll(async () => {
   await db.$disconnect();

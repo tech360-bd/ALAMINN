@@ -3,7 +3,8 @@ import { db } from "@/lib/db";
 import { requireAuth, hashPassword } from "@/lib/auth";
 import { ok, fail, readJson, writeAudit } from "@/lib/admin-api-server";
 import { hasPermission, normalizeRole, ROLE_RANK, type UserRole } from "@/lib/rbac";
-import { validateAdminPassword } from "@/lib/auth/password-policy";
+import { validatePassword } from "@/lib/auth/password-policy";
+import { serverErrorId } from "@/lib/http/safe-error";
 
 export const dynamic = "force-dynamic";
 
@@ -168,7 +169,7 @@ export async function PUT(req: NextRequest, ctx: RouteCtx) {
       });
       return ok(outcome.updated, "User role updated.");
     } catch (e) {
-      return fail("Failed to update user role.", [(e as Error).message], 500);
+      return fail("Failed to update user role.", [serverErrorId(e, "v1/admin/users/[id]")], 500);
     }
   }
 
@@ -190,7 +191,7 @@ export async function PUT(req: NextRequest, ctx: RouteCtx) {
     if (typeof b.password !== "string") {
       return fail("password must be a string.", ["invalid_field_type"], 400);
     }
-    const passwordError = validateAdminPassword(b.password);
+    const passwordError = validatePassword(b.password);
     if (passwordError) return fail(passwordError.message, [passwordError.code], 422);
   }
   if (typeof b.email === "string" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email.trim())) {
@@ -209,7 +210,7 @@ export async function PUT(req: NextRequest, ctx: RouteCtx) {
   }
 
   try {
-    const passwordHash = typeof b.password === "string" ? hashPassword(b.password) : undefined;
+    const passwordHash = typeof b.password === "string" ? await hashPassword(b.password) : undefined;
     const nextStatus = typeof b.status === "string" ? b.status : undefined;
     const shouldRevokeSessions =
       passwordHash !== undefined || (nextStatus !== undefined && nextStatus !== "active");
@@ -252,7 +253,7 @@ export async function PUT(req: NextRequest, ctx: RouteCtx) {
     await writeAudit(session, "user.update", "User", id, { fields: Object.keys(b) });
     return ok(outcome.user, "User updated.");
   } catch (e) {
-    return fail("Failed to update user.", [(e as Error).message], 500);
+    return fail("Failed to update user.", [serverErrorId(e, "v1/admin/users/[id]")], 500);
   }
 }
 
@@ -301,6 +302,6 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx) {
       errors: [],
     });
   } catch (e) {
-    return fail("Failed to delete user.", [(e as Error).message], 500);
+    return fail("Failed to delete user.", [serverErrorId(e, "v1/admin/users/[id]")], 500);
   }
 }

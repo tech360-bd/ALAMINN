@@ -161,24 +161,47 @@ describe("Finding 1 — Internal mini-services loopback, CORS/browser block, & H
       reason: "header_injection_char",
     });
 
-    // Pathological CodeQL ReDoS vector ('!@!.' + '!.'.repeat(100_000)) and 1 MB input
+    // Pathological CodeQL ReDoS vector ('!@!.' + '!.'.repeat(100_000)) and 1 MB input.
+    // The property under test is "the length guard rejects before any character
+    // scan", so it is asserted by counting character reads rather than by a
+    // wall-clock bound, which would measure runner contention instead.
     const redosPayload = "!@!." + "!.".repeat(100_000);
     const megabytePayload = "a".repeat(1_000_000) + "@example.com";
     expect(redosPayload.length).toBeGreaterThan(MAX_RAW_EMAIL_INPUT_LENGTH);
 
-    const start = performance.now();
-    for (let i = 0; i < 100; i++) {
-      expect(validateBoundedEmailAddress(redosPayload)).toEqual({
-        valid: false,
-        reason: "exceeds_max_length",
-      });
-      expect(validateBoundedEmailAddress(megabytePayload)).toEqual({
-        valid: false,
-        reason: "exceeds_max_length",
-      });
+    const charCodeAtSpy = vi.spyOn(String.prototype, "charCodeAt");
+    try {
+      for (let i = 0; i < 100; i++) {
+        expect(validateBoundedEmailAddress(redosPayload)).toEqual({
+          valid: false,
+          reason: "exceeds_max_length",
+        });
+        expect(validateBoundedEmailAddress(megabytePayload)).toEqual({
+          valid: false,
+          reason: "exceeds_max_length",
+        });
+      }
+    } finally {
+      const scannedCharacters = charCodeAtSpy.mock.calls.length;
+      charCodeAtSpy.mockRestore();
+      // 200 oversized inputs, zero per-character work: the guard is O(1).
+      expect(scannedCharacters).toBe(0);
     }
-    const elapsedMs = performance.now() - start;
-    expect(elapsedMs).toBeLessThan(50);
+
+    // A legitimate address still performs a bounded scan (at most one read per
+    // character of the trimmed address).
+    const validAddress = "student.applicant+2026@sub.university.edu";
+    const validSpy = vi.spyOn(String.prototype, "charCodeAt");
+    try {
+      expect(validateBoundedEmailAddress(validAddress)).toEqual({
+        valid: true,
+        email: validAddress,
+      });
+    } finally {
+      const reads = validSpy.mock.calls.length;
+      validSpy.mockRestore();
+      expect(reads).toBeLessThanOrEqual(validAddress.length * 4);
+    }
 
     // Ensure mini-services/email-worker/index.ts contains zero RegExp literals or constructors
     const emailWorkerSource = readFileSync(

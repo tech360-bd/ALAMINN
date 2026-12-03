@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import type { Session } from "@/lib/auth";
 import { hasPermission } from "@/lib/rbac";
+import { verifySameOrigin } from "@/lib/security/csrf";
 
 export const COMMUNITY_POLICY_KEY = "community.policy.v1";
 export const WEBSITE_COMMENTS_POLICY_KEY = "website-comments.policy.v1";
@@ -232,14 +233,22 @@ export function hasBlockedWords(text: string, words: string[]) {
   return words.some((word) => word.trim() && normalized.includes(word.trim().toLocaleLowerCase()));
 }
 
+/**
+ * Same-origin check for public community endpoints. Guests post without a
+ * session, and the proxy applies the strict (cookie-aware) policy to requests
+ * that carry a session cookie, so a missing Origin is tolerated here.
+ */
 export function sameOrigin(req: Request) {
-  const origin = req.headers.get("origin");
-  if (!origin) return true;
-  try { return new URL(origin).origin === new URL(req.url).origin; } catch { return false; }
+  let requestUrl: URL | undefined;
+  try { requestUrl = new URL(req.url); } catch { requestUrl = undefined; }
+  return verifySameOrigin(req.headers, { requestUrl, strict: false }).ok;
 }
 
-export function apiError(message: string, status: number, code = "request_failed") {
-  return NextResponse.json({ success: false, error: message, message, data: null, meta: {}, errors: [code] }, { status });
+export function apiError(message: string, status: number, code = "request_failed", errorId?: string) {
+  return NextResponse.json(
+    { success: false, error: message, message, data: null, meta: errorId ? { errorId } : {}, errors: [code] },
+    { status },
+  );
 }
 
 export function apiOk(data: unknown, message = "OK", status = 200, meta: Record<string, unknown> = {}) {

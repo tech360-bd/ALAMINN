@@ -681,21 +681,21 @@ export const CLAIM_REGISTRY: ClaimEntry[] = [
   {
     id: "expertise-modules",
     claim: "8 expertise modules",
-    source: { label: "Credibility Signal Bar", anchor: "#home" },
+    source: { label: "Expertise Command Grid", anchor: "#expertise" },
     evidence:
-      "EXPERTISE_MODULES in src/lib/site-data.ts contains exactly 8 modules (operations, sales, education, partnerships, ai, crm, marketing, team). The Credibility Signal Bar renders 8 capability labels and the Expertise Command Grid renders 8 module cards.",
+      "EXPERTISE_MODULES in src/lib/site-data.ts contains exactly 8 modules (operations, sales, education, partnerships, ai, crm, marketing, team). The Expertise Command Grid in expertise.tsx renders one card per module.",
     dateVerified: "2026-07-12",
     reviewer: "Al Aminn (Owner)",
     status: "verified",
   },
   {
-    id: "operating-system-stages",
-    claim: "7-stage operating system",
-    source: { label: "Executive Introduction", anchor: "#about" },
+    id: "work-system-stages",
+    claim: "8-stage work system",
+    source: { label: "The Work System", anchor: "#work-system" },
     evidence:
-      "GROWTH_FLOW in src/lib/site-data.ts contains exactly 7 stages: Vision → Strategy → People+Process+Technology → Execution → Measurement → Improvement → Growth. Rendered as the 7-step flow visual in executive-intro.tsx.",
-    dateVerified: "2026-07-12",
-    reviewer: "Al Aminn (Owner)",
+      "WORK_STAGES in src/lib/site-data.ts contains exactly 8 stages: Understand → Diagnose → Structure → Build → Execute → Measure → Improve → Scale. Rendered as the 8-step flow in work-system.tsx.",
+    dateVerified: "2026-12-03",
+    reviewer: "Engineering review (owner re-confirmation pending)",
     status: "verified",
   },
   {

@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
 import { ok, fail, writeAudit } from "@/lib/admin-api-server";
+import { serverErrorId } from "@/lib/http/safe-error";
 
 export const dynamic = "force-dynamic";
 
@@ -47,7 +48,7 @@ export async function PUT(req: NextRequest, ctx: RouteCtx) {
     await writeAudit(guard.session, "newsletter.update", "NewsletterSubscriber", id, { fields: Object.keys(body as object) });
     return ok(updated, "Subscriber updated.");
   } catch (e) {
-    return fail("Failed to update subscriber.", [(e as Error).message], 500);
+    return fail("Failed to update subscriber.", [serverErrorId(e, "v1/admin/newsletter/[id]")], 500);
   }
 }
 
@@ -64,6 +65,6 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx) {
     await writeAudit(guard.session, "newsletter.delete", "NewsletterSubscriber", id);
     return NextResponse.json({ success: true, message: "Subscriber deleted.", data: null, meta: {}, errors: [] });
   } catch (e) {
-    return fail("Failed to delete subscriber.", [(e as Error).message], 500);
+    return fail("Failed to delete subscriber.", [serverErrorId(e, "v1/admin/newsletter/[id]")], 500);
   }
 }

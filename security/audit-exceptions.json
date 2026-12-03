@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "policy": "Only Critical and High advisories in the production dependency tree (npm audit --omit=dev) may be excepted. Every exception must name an owner, state the risk, carry an expiry date and list removal criteria. An exception without `approvedBy` is treated as NOT approved and fails the audit.",
+  "exceptions": [
+    {
+      "id": "GHSA-ghv9-86vm-4v8m",
+      "package": "cross-spawn",
+      "severity": "critical",
+      "title": "cross-spawn: Command injection on Windows when spawning batch files",
+      "advisory": "https://github.com/advisories/GHSA-ghv9-86vm-4v8m",
+      "dependencyPath": "prisma@7.10.1 (peerDependency of @prisma/client@7.10.1) -> @prisma/dev@0.24.17 -> foreground-child@3.3.1 -> cross-spawn@7.0.6",
+      "reason": "No patched 7.x release exists. cross-spawn 8.0.0 is ESM-only and requires Node >= 22.13; forcing it through `overrides` would be an incompatible version for foreground-child (CommonJS `require`) and eslint, so it is not applied. The affected code path is the Prisma CLI's local `prisma dev` server, which spawns child processes only on the operator's machine.",
+      "risk": "Exploitable only when a Windows operator runs a Prisma CLI command that spawns a .bat/.cmd file with attacker-influenced arguments. The production runtime (Next.js standalone server and mini-services) contains no child_process usage; the deployed topology is Linux. Risk to the running application is therefore negligible, but the advisory remains in the production dependency tree because Prisma 7 declares the CLI as a peer dependency of @prisma/client.",
+      "compensatingControls": [
+        "Production hosts run Linux; no Windows hosts are part of the deployment topology.",
+        "Prisma CLI commands are run only by operators during migrations, never by request handlers.",
+        "CI and deploy workflows run migrations on ubuntu-latest / Linux hosts."
+      ],
+      "owner": "tech360-bd repository owner",
+      "approvedBy": null,
+      "expiresOn": "2027-01-15",
+      "removalCriteria": [
+        "A patched cross-spawn 7.x is published, or foreground-child/@prisma/dev widen their range to a patched cross-spawn, or",
+        "Prisma stops declaring the CLI as a peer dependency of @prisma/client, or",
+        "The project standardises on a CommonJS-compatible patched fork."
+      ]
+    }
+  ]
+}

@@ -5,8 +5,8 @@
  *
  * Runs only against disposable databases in tmpdir — never production.
  */
-import { describe, it, expect, afterEach, beforeEach } from 'vitest';
-import { mkdtempSync, rmSync, rm } from 'node:fs';
+import { describe, it, expect, afterEach } from 'vitest';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -22,7 +22,7 @@ describe('reconnection and recovery (disposable SQLite)', () => {
 
   afterEach(async () => {
     for (const d of dirs) {
-      try { rmSync(d, { recursive: true, force: true }); } catch {};
+      try { rmSync(d, { recursive: true, force: true }); } catch { /* best-effort cleanup */ }
     }
     dirs = [];
   });

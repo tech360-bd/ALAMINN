@@ -212,6 +212,7 @@ function AiAssistantInner() {
                   value={objective}
                   onChange={(e) => setObjective(e.target.value)}
                   placeholder="One-line outcome expected"
+                  maxLength={500}
                   required
                 />
               </div>
@@ -223,6 +224,7 @@ function AiAssistantInner() {
                   value={prompt}
                   onChange={(e) => setPrompt(e.target.value)}
                   placeholder="Context, audience, constraints, facts to include…"
+                  maxLength={16000}
                   required
                 />
               </div>

@@ -13,13 +13,13 @@
  * Token creation/verification itself lives in `@/lib/auth/jwt` so the same
  * code runs in `src/proxy.ts` and in Node route handlers.
  *
- * Password hashing: bcrypt (Rule 1b). Legacy scrypt hashes created by
- * earlier builds are still accepted by `verifyPassword()` and are upgraded
+ * Password hashing: one asynchronous policy for users and staff, implemented
+ * in `@/lib/auth/password` (node:crypto scrypt on the lib pool). Legacy bcrypt
+ * and scrypt hashes are still accepted by `verifyPassword()` and are upgraded
  * transparently on the next successful login.
  */
 import { cookies } from "next/headers";
-import { timingSafeEqual, randomBytes, scryptSync } from "crypto";
-import { hashSync, compareSync } from "bcryptjs";
+import { randomBytes } from "crypto";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
@@ -28,15 +28,21 @@ import { AUTH_COOKIE, TOKEN_TTL_SECONDS, createToken, verifyToken, authCookieOpt
 
 /** Legacy cookie used by pre-JWT builds. Cleared on login/logout. */
 const LEGACY_COOKIE = "alaminn_session";
-const BCRYPT_ROUNDS = 12;
-const SCRYPT_PARAMS = { N: 16384, r: 8, p: 1, maxmem: 32 * 1024 * 1024 };
-
-/** A constant bcrypt hash used to equalise timing for unknown emails. */
-export const TIMING_DUMMY_HASH =
-  "$2b$12$ossjYoXLJMBA13FG9mSeTuomOBumIKYCH1GiMHJW4NLn7VtYlVYwW";
 
 // Re-export the JWT primitives required by Rule 1b.
 export { AUTH_COOKIE, TOKEN_TTL_SECONDS, createToken, verifyToken };
+
+// One password policy for every identity domain. These are async: hashing and
+// verification run off the event loop (see ./auth/password).
+export {
+  hashPassword,
+  verifyPassword,
+  verifyPasswordWithDummy,
+  needsPasswordRehash,
+  timingDummyHash,
+  passwordHashParams,
+  PasswordBusyError,
+} from "@/lib/auth/password";
 
 export type Session = {
   userId: string;
@@ -49,48 +55,6 @@ export type Session = {
 export type Auth = {
   authSecret: string;
 };
-
-/**
- * Hash a password with bcrypt (12 rounds).
- * Synchronous by design: it is only used in seed scripts and the handful of
- * routes that create/reset passwords, never on a hot path.
- */
-export function hashPassword(password: string): string {
-  if (Buffer.byteLength(password, "utf8") > 72) throw new Error("Password exceeds bcrypt's 72-byte limit");
-  return hashSync(password, BCRYPT_ROUNDS);
-}
-
-/**
- * Verify a password against a stored hash.
- * Supports:
- *   - bcrypt (`$2a$`, `$2b$`, `$2y$`) — current format
- *   - scrypt (`scrypt$salt$hash`) — legacy format from earlier builds
- */
-export function verifyPassword(password: string, stored: string): boolean {
-  if (!password || !stored) return false;
-  try {
-    if (stored.startsWith("$2a$") || stored.startsWith("$2b$") || stored.startsWith("$2y$")) {
-      return compareSync(password, stored);
-    }
-    if (stored.startsWith("scrypt$")) {
-      const [, salt, hash] = stored.split("$");
-      if (!salt || !hash) return false;
-      const candidate = scryptSync(password, salt, 64, SCRYPT_PARAMS).toString("hex");
-      const a = Buffer.from(hash, "hex");
-      const b = Buffer.from(candidate, "hex");
-      if (a.length !== b.length) return false;
-      return timingSafeEqual(a, b);
-    }
-    return false;
-  } catch {
-    return false;
-  }
-}
-
-/** True when the stored hash still uses the legacy scrypt format. */
-export function needsPasswordRehash(stored: string): boolean {
-  return stored.startsWith("scrypt$");
-}
 
 /**
  * Build, sign, and set the JWT session cookie. Called after successful login.

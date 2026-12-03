@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { verifyCronAuth } from "@/lib/cron-auth";
 import { db } from "@/lib/db";
+import { serverErrorId } from "@/lib/http/safe-error";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,7 @@ export const dynamic = "force-dynamic";
  *
  * Recommended cPanel cron schedule: `30 4 * * 0` (weekly, Sunday 04:30).
  *
- * Auth: requires `x-cron-secret` header (or `?secret=` query) matching
+ * Auth: requires `x-cron-secret` header matching
  * `CRON_SECRET`. Returns 401 on auth failure, 503 if unconfigured.
  */
 export async function GET(request: NextRequest) {
@@ -74,7 +75,7 @@ export async function GET(request: NextRequest) {
         message: "Audit-log pruning failed.",
         data: null,
         meta: {},
-        errors: [(e as Error).message.slice(0, 200)],
+        errors: [serverErrorId(e, "cron/audit-log-prune")],
       },
       { status: 500 }
     );

@@ -7,7 +7,8 @@ import { env } from "@/lib/env";
 import { withObservability } from "@/lib/observability";
 import { getRequestId } from "@/lib/request-context";
 import { logger } from "@/lib/logger";
-import { clientIp } from "@/lib/auth/ratelimit";
+import { rateLimitKey } from "@/lib/auth/ratelimit";
+import { createRateLimiter } from "@/lib/security/rate-limit";
 
 function ok(data: unknown, message = "OK") {
   return NextResponse.json({ success: true, message, data, meta: {}, errors: [] });
@@ -16,21 +17,10 @@ function fail(message: string, errors: unknown[] = [], status = 400) {
   return NextResponse.json({ success: false, message, data: null, meta: {}, errors }, { status });
 }
 
-const MAX_RATE_BUCKETS = 4096;
-const rateMap = new Map<string, { count: number; reset: number }>();
+const limiter = createRateLimiter({ limit: 5, windowMs: 60_000, maxKeys: 4096 });
+
 function rateLimited(key: string) {
-  const now = Date.now();
-  const e = rateMap.get(key);
-  if (!e || now > e.reset) {
-    if (rateMap.size >= MAX_RATE_BUCKETS) {
-      const oldestKey = rateMap.keys().next().value;
-      if (oldestKey !== undefined) rateMap.delete(oldestKey);
-    }
-    rateMap.set(key, { count: 1, reset: now + 60_000 });
-    return false;
-  }
-  e.count += 1;
-  return e.count > 5;
+  return !limiter.consume(key).allowed;
 }
 
 function mergeInterests(existing: string | null | undefined, incoming: string | null): string | null {
@@ -76,7 +66,7 @@ export const POST = withObservability(async (req: NextRequest) => {
     }
     if (!consent) return fail("Consent required.", ["consent_required"], 422);
 
-    const ip = clientIp(req);
+    const ip = rateLimitKey(req);
     const hash = createHash("sha256").update(ip).digest("hex").slice(0, 16);
     if (rateLimited(hash)) return fail("Too many requests.", ["rate_limited"], 429);
 

@@ -5,7 +5,7 @@
  *
  * Runs only against disposable databases in tmpdir — never production.
  */
-import { describe, it, expect, afterEach, beforeEach } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -22,7 +22,7 @@ describe('database unavailability (disposable SQLite)', () => {
 
   afterEach(() => {
     for (const d of dirs) {
-      try { rmSync(d, { recursive: true, force: true }); } catch {}
+      try { rmSync(d, { recursive: true, force: true }); } catch { /* best-effort cleanup */ }
     }
     dirs = [];
   });
@@ -54,15 +54,8 @@ describe('database unavailability (disposable SQLite)', () => {
     // Simulate unavailability by deleting the file
     rmSync(file, { force: true });
 
-    // Verify error on access to deleted file
-    let error: Error | null = null;
-    try {
-      new DatabaseSync(file);
-    } catch (e) {
-      error = e as Error;
-    }
-    // DatabaseSync may create the file if parent dir exists, so check if file was recreated empty
-    // Instead verify by trying to query a table that doesn't exist
+    // DatabaseSync may recreate the file when the parent directory exists, so unavailability is
+    // verified by querying a table that no longer exists rather than by the constructor throwing.
     try {
       const db2 = new DatabaseSync(file);
       const result = db2.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='t'").get();

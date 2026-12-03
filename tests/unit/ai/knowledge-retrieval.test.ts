@@ -18,7 +18,6 @@ import {
   KnowledgeAuthError,
   type AuthContext,
 } from "@/lib/ai/knowledge-retrieval";
-import { LocalInferenceEngine } from "@/lib/ai/inference-engine";
 
 // Stub inference engine — we only need generateEmbedding to resolve
 // so chunkAndIndexDocument doesn't throw during ingestion.

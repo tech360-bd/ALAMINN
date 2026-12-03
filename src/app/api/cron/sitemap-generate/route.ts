@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { verifyCronAuth } from "@/lib/cron-auth";
+import { serverErrorId } from "@/lib/http/safe-error";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +16,7 @@ export const dynamic = "force-dynamic";
  * Recommended cPanel cron schedule: not required. If you want to force a
  * sitemap refresh, rebuild & redeploy the app instead of hitting this URL.
  *
- * Auth: requires `x-cron-secret` header (or `?secret=` query) matching the
+ * Auth: requires `x-cron-secret` header matching the
  * `CRON_SECRET` environment variable. Returns 401 on auth failure, 503 if
  * the server is misconfigured (no CRON_SECRET).
  */
@@ -60,7 +61,7 @@ export async function GET(request: NextRequest) {
         message: "Cron job failed",
         data: null,
         meta: {},
-        errors: [String(error)],
+        errors: [serverErrorId(error, "cron/sitemap-generate")],
       },
       { status: 500 }
     );

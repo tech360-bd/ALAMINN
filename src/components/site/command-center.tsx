@@ -1821,12 +1821,13 @@ function AiTab({
               {/* Objective input */}
               <div>
                 <label className="text-[10px] font-semibold uppercase tracking-wider text-blue-300">
-                  Objective <span className="text-blue-400/60">(min 20 chars)</span>
+                  Objective <span className="text-blue-400/60">(20–500 chars)</span>
                 </label>
                 <textarea
                   value={form.objective}
                   onChange={(e) => setForm((f) => ({ ...f, objective: e.target.value }))}
                   placeholder="What should the AI accomplish?"
+                  maxLength={500}
                   rows={2}
                   className="mt-1 w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-xs text-white placeholder:text-blue-300/40 focus:border-orange-400/50 focus:outline-none resize-none"
                 />
@@ -1840,6 +1841,7 @@ function AiTab({
                   value={form.prompt}
                   onChange={(e) => setForm((f) => ({ ...f, prompt: e.target.value }))}
                   placeholder="Provide specific instructions, context, or requirements for the AI..."
+                  maxLength={16000}
                   rows={3}
                   className="mt-1 w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-xs text-white placeholder:text-blue-300/40 focus:border-orange-400/50 focus:outline-none resize-none"
                 />

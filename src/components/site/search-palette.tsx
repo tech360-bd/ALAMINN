@@ -67,7 +67,7 @@ type LiveContentResult =
 const PALETTE_ITEMS: PaletteItem[] = [
   // Sections
   { id: "nav-home", label: "Home", hint: "Hero · Operating Constellation", group: "Navigate", icon: Home, href: "#home" },
-  { id: "nav-about", label: "Executive Introduction", hint: "Growth requires an operating system", group: "Navigate", icon: User, href: "#about" },
+  { id: "nav-about", label: "About & Expertise", hint: "Profile · operating model · leadership principles", group: "Navigate", icon: User, href: "/about" },
   { id: "nav-expertise", label: "Expertise Command Grid", hint: "8 systems · 8 challenges", group: "Navigate", icon: Briefcase, href: "#expertise" },
   { id: "nav-work-system", label: "The Work System", hint: "8-stage Understand → Scale process", group: "Navigate", icon: Workflow, href: "#work-system" },
   { id: "nav-impact", label: "Selected Impact", hint: "Evidence-controlled outcomes", group: "Navigate", icon: Target, href: "#impact" },

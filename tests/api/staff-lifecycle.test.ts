@@ -5,9 +5,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createServer } from 'node:net';
 import { createInterface } from 'node:readline';
 import { randomUUID } from 'node:crypto';
-import { DatabaseSync } from 'node:sqlite';
 
 import { apiBase as base, requireDisposableApi } from '../fixtures/api-target';
+import { openDisposableSqlite } from '../fixtures/disposable-sqlite';
 
 requireDisposableApi();
 const smtpPort = Number(process.env.TEST_SMTP_PORT ?? 25253);
@@ -32,8 +32,10 @@ const server = createServer((socket) => {
 });
 
 function req(path: string, body?: object, cookie?: string, timeout = 12_000) {
+  // A browser always sends Origin on a same-origin mutation, and the proxy's
+  // CSRF gate requires it whenever a session cookie is attached.
   return fetch(`${base}${path}`, { method: body ? 'POST' : 'GET', redirect: 'manual',
-    headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) },
+    headers: { 'content-type': 'application/json', origin: new URL(base).origin, ...(cookie ? { cookie } : {}) },
     body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(timeout) });
 }
 function session(res: Response) {
@@ -93,7 +95,7 @@ describe('staff recovery and authorization', () => {
     const confirm = (input: string) => req('/api/auth/password-reset', { action: 'confirm', email: expiryStaff.email, code: input, newPassword: 'Should-not-be-applied!' });
     for (let i = 0; i < 5; i++) expect((await confirm(wrongCode)).status).toBe(400);
     expect((await confirm(code!)).status).toBe(400);
-    const sql = new DatabaseSync(process.env.DATABASE_URL!.slice(5));
+    const sql = openDisposableSqlite();
     try {
       sql.prepare(`UPDATE PasswordResetCode SET attempts=0, expiresAt=? WHERE accountId=(SELECT id FROM StaffAccount WHERE email=?) AND usedAt IS NULL`).run(new Date(0).toISOString(), expiryStaff.email);
     } finally { sql.close(); }
@@ -102,7 +104,7 @@ describe('staff recovery and authorization', () => {
   }, 20_000);
 
   it('carries the staff session through the HTTP and Socket.IO app gateway', async () => {
-    const sql = new DatabaseSync(process.env.DATABASE_URL!.slice(5));
+    const sql = openDisposableSqlite();
     const tenant = `gateway-${randomUUID()}`;
     const actor = `actor-${randomUUID()}`;
     try {
@@ -147,7 +149,7 @@ describe('staff recovery and authorization', () => {
   }, 20_000);
 
   it('rejects changed content and stale review versions', async () => {
-    const db = new DatabaseSync(process.env.DATABASE_URL!.slice(5));
+    const db = openDisposableSqlite();
     const id = randomUUID();
     db.prepare(`INSERT INTO UciInstitution(id,canonicalName,country,updatedAt) VALUES(?,?,?,CURRENT_TIMESTAMP)`).run(id, id, 'Test');
     db.prepare(`INSERT INTO UciRequirementRecord(id,institutionId,fieldsJson,sourceFile,sheet,rowNumber) VALUES(?,?,?,?,?,?)`).run(id, id, '{"tuition":"original"}', 'test', 'test', 1);

@@ -1,0 +1,67 @@
+# ─────────────────────────────────────────────────────────────────────
+#  Alaminn.info — scheduled jobs
+#
+#  Install once per host, as the application user:
+#    mkdir -p "$APP_DIR/cron"
+#    cp deploy/cron/run-cron.sh deploy/cron/backup.sh "$APP_DIR/cron/"
+#    crontab deploy/cron/alaminn.crontab
+#  then edit the three ALAMINN_* lines below to match the host.
+#
+#  Each job is one HTTP GET to /api/cron/<job> on the loopback application
+#  port, authenticated with CRON_SECRET from the environment file.
+#  run-cron.sh reads the secret as data and passes it to curl on stdin, so
+#  it is never in the URL, the process list or a proxy access log.
+#
+#  This file is the single source of truth for the schedule:
+#  tests/unit/cron-schedule.test.ts fails if a cron route is not listed
+#  here. What each job does, and how to verify it, is in
+#  docs/CRON-AND-BACKUP-SCHEDULE.md.
+# ─────────────────────────────────────────────────────────────────────
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+# Successful runs print nothing, so an address here receives failure mail only.
+MAILTO=""
+ALAMINN_APP_DIR=/home/alamin/alaminn
+ALAMINN_ENV_FILE=/home/alamin/alaminn/shared/.env
+ALAMINN_CRON_BASE_URL=http://127.0.0.1:3056
+
+# ── Queues: every minute ────────────────────────────────────────────
+* * * * *   $ALAMINN_APP_DIR/cron/run-cron.sh agent-workflows 120
+* * * * *   $ALAMINN_APP_DIR/cron/run-cron.sh email-queue 75
+* * * * *   $ALAMINN_APP_DIR/cron/run-cron.sh social-publish 120
+
+# ── Queue: every 15 minutes ─────────────────────────────────────────
+*/15 * * * *  $ALAMINN_APP_DIR/cron/run-cron.sh automation-queue 120
+
+# ── Monitoring ──────────────────────────────────────────────────────
+*/5 * * * *   $ALAMINN_APP_DIR/cron/run-cron.sh health-monitor 30
+30 */6 * * *  $ALAMINN_APP_DIR/cron/run-cron.sh backup 30
+
+# ── Daily ───────────────────────────────────────────────────────────
+15 3 * * *  $ALAMINN_APP_DIR/cron/run-cron.sh session-cleanup 120
+0 4 * * *   $ALAMINN_APP_DIR/cron/run-cron.sh temp-cleanup 300
+0 6 * * *   $ALAMINN_APP_DIR/cron/run-cron.sh phd-deadlines 300
+0 6 * * *   $ALAMINN_APP_DIR/cron/run-cron.sh scholarship-deadlines 300
+
+# ── Weekly ──────────────────────────────────────────────────────────
+0 3 * * 1   $ALAMINN_APP_DIR/cron/run-cron.sh data-verification 300
+0 4 * * 1   $ALAMINN_APP_DIR/cron/run-cron.sh aeo-weekly 300
+0 4 * * 1   $ALAMINN_APP_DIR/cron/run-cron.sh higher-study-monitor 1800
+30 4 * * 0  $ALAMINN_APP_DIR/cron/run-cron.sh audit-log-prune 300
+# The intelligence cycle shares a run lock with higher-study-monitor, which
+# skips a run started less than two hours earlier. It starts 90 minutes
+# later so the second cycle is not skipped.
+30 5 * * 1  $ALAMINN_APP_DIR/cron/run-cron.sh university-intelligence 1800
+
+# ── Scheduled database backup (opt-in) ──────────────────────────────
+# Uncomment only after approving the target directory, the off-host copy and
+# the retention policy with the owner (docs/PHASE-5-DATABASE.md). Requires
+# Node.js >= 22.13 on the host. The crontab line is the record of approval.
+# 17 2 * * *  ALAMINN_BACKUP_APPROVED=1 $ALAMINN_APP_DIR/cron/backup.sh
+
+# ── Not scheduled (reporting hooks that do no work) ─────────────────
+# notification-queue — returns a fixed zero-state summary; there is no
+# durable notification queue to drain.
+# referral-retry    — counts the referral backlog and retries nothing.
+# sitemap-generate  — the sitemap is generated at build time; a rebuild and
+# redeploy is the way to refresh it.

@@ -21,8 +21,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { createHash } from "crypto";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { clientIp } from "@/lib/auth/ratelimit";
+import { rateLimitKey } from "@/lib/auth/ratelimit";
 import { enqueueAgentWorkflowJob } from "@/lib/agent/workflow-queue";
+import { createRateLimiter } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -37,22 +38,15 @@ function fail(message: string, errors: unknown[] = [], status = 400) {
 // ─── Inline rate limiter (5 / min / IP) ───────────────────────────
 const RATE_LIMIT = 5;
 const RATE_WINDOW_MS = 60_000;
-const rateMap = new Map<string, { count: number; reset: number }>();
+const limiter = createRateLimiter({ limit: RATE_LIMIT, windowMs: RATE_WINDOW_MS, maxKeys: 5000 });
 
 function rateLimited(key: string): boolean {
-  const now = Date.now();
-  const entry = rateMap.get(key);
-  if (!entry || now > entry.reset) {
-    rateMap.set(key, { count: 1, reset: now + RATE_WINDOW_MS });
-    return false;
-  }
-  entry.count += 1;
-  return entry.count > RATE_LIMIT;
+  return !limiter.consume(key).allowed;
 }
 
 function ipHash(req: NextRequest): string {
   const ip =
-    clientIp(req);
+    rateLimitKey(req);
   return createHash("sha256").update(ip).digest("hex").slice(0, 16);
 }
 

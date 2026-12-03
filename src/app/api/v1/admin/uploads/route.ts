@@ -11,6 +11,7 @@ import {
   verifyImage,
   CANONICAL_EXT,
 } from "@/lib/upload-validation";
+import { serverErrorId } from "@/lib/http/safe-error";
 
 export const dynamic = "force-dynamic";
 
@@ -177,6 +178,6 @@ export async function POST(req: NextRequest) {
     );
   } catch (e) {
     console.error("[uploads] mediaAsset.create failed", e);
-    return fail("Failed to record media asset.", [(e as Error).message], 500);
+    return fail("Failed to record media asset.", [serverErrorId(e, "v1/admin/uploads")], 500);
   }
 }

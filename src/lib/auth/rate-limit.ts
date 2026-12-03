@@ -16,30 +16,33 @@ export type RateLimitEntry = {
   lockUntil?: number;
 };
 
+import { BoundedMap } from "@/lib/security/rate-limit";
+
+/**
+ * Bounded map of login / reset attempt state.
+ *
+ * The store and its eviction policy come from @/lib/security/rate-limit; this
+ * class only adds the entry shape (window `reset` plus optional lockout).
+ */
 export class BoundedRateLimitMap {
-  private readonly map = new Map<string, RateLimitEntry>();
+  private readonly map: BoundedMap<RateLimitEntry>;
+
   constructor(
     private readonly maxEntries = 5000,
-    private readonly pruneEvery = 100
-  ) {}
-  private ops = 0;
+    pruneEvery = 100,
+  ) {
+    this.map = new BoundedMap<RateLimitEntry>(
+      maxEntries,
+      (entry, now) => entry.reset <= now && (!entry.lockUntil || entry.lockUntil <= now),
+      pruneEvery,
+    );
+  }
 
   get(key: string): RateLimitEntry | undefined {
-    this.maybePrune();
-    const entry = this.map.get(key);
-    if (!entry) return undefined;
-    if (entry.reset <= Date.now() && (!entry.lockUntil || entry.lockUntil <= Date.now())) {
-      this.map.delete(key);
-      return undefined;
-    }
-    return entry;
+    return this.map.get(key);
   }
 
   set(key: string, value: RateLimitEntry): void {
-    this.maybePrune();
-    if (!this.map.has(key) && this.map.size >= this.maxEntries) {
-      this.evictOldest();
-    }
     this.map.set(key, value);
   }
 
@@ -48,35 +51,10 @@ export class BoundedRateLimitMap {
   }
 
   size(): number {
-    return this.map.size;
+    return this.map.size();
   }
 
   pruneExpired(now = Date.now()): number {
-    let removed = 0;
-    for (const [key, entry] of this.map) {
-      const resetExpired = entry.reset <= now;
-      const lockExpired = !entry.lockUntil || entry.lockUntil <= now;
-      if (resetExpired && lockExpired) {
-        this.map.delete(key);
-        removed++;
-      }
-    }
-    return removed;
-  }
-
-  private maybePrune(): void {
-    this.ops++;
-    if (this.ops % this.pruneEvery === 0) this.pruneExpired();
-  }
-
-  private evictOldest(): void {
-    // Map preserves insertion order; delete oldest entries first.
-    const target = Math.max(1, Math.floor(this.maxEntries * 0.1));
-    let removed = 0;
-    for (const key of this.map.keys()) {
-      this.map.delete(key);
-      removed++;
-      if (removed >= target) break;
-    }
+    return this.map.pruneExpired(now);
   }
 }

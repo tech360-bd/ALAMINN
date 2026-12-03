@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
 import { ok, fail, readJson, writeAudit } from "@/lib/admin-api-server";
 import { findDuplicateContacts, recomputeContactScore } from "@/lib/crm/lead-hygiene";
+import { serverErrorId } from "@/lib/http/safe-error";
 
 export const dynamic = "force-dynamic";
 
@@ -65,7 +66,7 @@ export async function PUT(req: NextRequest, ctx: RouteCtx) {
     }
     return ok(scored, "Contact updated.");
   } catch (e) {
-    return fail("Failed to update contact.", [(e as Error).message], 500);
+    return fail("Failed to update contact.", [serverErrorId(e, "v1/admin/contacts/[id]")], 500);
   }
 }
 
@@ -79,6 +80,6 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx) {
     await writeAudit(guard.session, "contact.delete", "Contact", id);
     return NextResponse.json({ success: true, message: "Contact deleted.", data: null, meta: {}, errors: [] });
   } catch (e) {
-    return fail("Failed to delete contact.", [(e as Error).message], 500);
+    return fail("Failed to delete contact.", [serverErrorId(e, "v1/admin/contacts/[id]")], 500);
   }
 }

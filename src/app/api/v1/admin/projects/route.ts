@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
 import { ok, fail, pagination, searchWhere, readJson, writeAudit } from "@/lib/admin-api-server";
+import { serverErrorId } from "@/lib/http/safe-error";
 
 export const dynamic = "force-dynamic";
 
@@ -54,6 +55,6 @@ export async function POST(req: NextRequest) {
     await writeAudit(guard.session, "project.create", "Project", project.id, { slug: project.slug });
     return ok(project, "Project created.", {}, 201);
   } catch (e) {
-    return fail("Failed to create project.", [(e as Error).message], 500);
+    return fail("Failed to create project.", [serverErrorId(e, "v1/admin/projects")], 500);
   }
 }

@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
 import { ok, fail, pagination, readJson, writeAudit } from "@/lib/admin-api-server";
 import { CANONICAL_AGENT_ID } from "@/lib/agent/capabilities";
+import { serverErrorId } from "@/lib/http/safe-error";
 
 export const dynamic = "force-dynamic";
 
@@ -138,6 +139,6 @@ export async function POST(req: NextRequest) {
     await writeAudit(guard.session, "ai_approval.decide", "AiApproval", approval.id, { taskId, decision });
     return ok(approval, `Approval ${decision}.`, {}, 201);
   } catch (e) {
-    return fail("Failed to record approval.", [(e as Error).message], 500);
+    return fail("Failed to record approval.", [serverErrorId(e, "v1/admin/approvals")], 500);
   }
 }

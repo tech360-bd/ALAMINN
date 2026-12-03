@@ -18,6 +18,14 @@ direction per review cycle: `unverified → awaiting_owner_approval → approved
 → evidence_verified`. Any claim that loses its supporting evidence is
 demoted to `unverified` immediately and slated for removal within 30 days.
 
+**Rows that cite components that are no longer rendered (owner review needed).**
+Rows 8–10 cite `executive-intro.tsx`, which was removed as unreachable in
+`99ad7f7`; rows 5–6 cite the hero "Capability Signals" bar, which was removed
+in an earlier homepage restructure. Those claims are no longer published and
+must be withdrawn or re-approved against the current homepage. The in-app
+registry (`CLAIM_REGISTRY` in `src/lib/site-data.ts`) is checked by
+`tests/unit/claim-registry.test.ts`; this table is not.
+
 ---
 
 | Field | Value |

@@ -3,7 +3,8 @@ import { NextRequest } from "next/server";
 import { requireAuth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { removeCommunityFile, storeCommunityFile } from "@/lib/community/attachments";
-import { MAX_INBOX_ATTACHMENT_BYTES } from "@/lib/inbox/attachment-storage";
+import { AttachmentValidationError, MAX_INBOX_ATTACHMENT_BYTES } from "@/lib/inbox/attachment-storage";
+import { serverErrorId } from "@/lib/http/safe-error";
 import {
   apiError, apiOk, blockedUserIds, checkContentRateLimit, getCommunityPolicy,
   hasBlockedWords, loadGroupAccess, notifyUsers, recordCommunityAction,
@@ -143,8 +144,10 @@ export async function POST(req: NextRequest, ctx: Context) {
     for (const file of files) stored.push(await storeCommunityFile(file));
   } catch (error) {
     await Promise.all(stored.map((file) => removeCommunityFile(file.storageKey)));
-    const message = error instanceof Error ? error.message : "Attachment validation failed.";
-    return apiError(message, 415, "attachment_invalid");
+    // Only the attachment validator's own rejections are safe to echo; any
+    // other failure (storage, runtime) is reported as a correlation id.
+    if (error instanceof AttachmentValidationError) return apiError(error.message, error.status, error.code);
+    return apiError("Attachment could not be stored.", 500, "attachment_failed", serverErrorId(error, "v1/community/groups/posts"));
   }
 
   try {

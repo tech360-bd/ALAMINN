@@ -2,6 +2,7 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { clientIp } from "@/lib/auth/ratelimit";
+import { verifySameOrigin } from "@/lib/security/csrf";
 export const hashSupportToken = (token: string) => createHash("sha256").update(token).digest("hex");
 export const newSupportToken = () => randomBytes(32).toString("hex");
 export async function visitorConversation(req: NextRequest, id: string) {
@@ -13,13 +14,15 @@ export async function visitorConversation(req: NextRequest, id: string) {
   return a.length === b.length && timingSafeEqual(a, b) ? row : null;
 }
 export function supportRateKey(req: NextRequest) { return `support:${hashSupportToken(clientIp(req))}`; }
-export function sameOrigin(req: NextRequest) {
-  const origin = req.headers.get("origin");
-  if (!origin) return true; // Non-browser clients still need the session/token.
-  try {
-    const source = new URL(origin);
-    const hosts = new Set([req.headers.get("host"), req.headers.get("x-forwarded-host"), req.nextUrl.host]);
-    if (process.env.NEXT_PUBLIC_SITE_URL) hosts.add(new URL(process.env.NEXT_PUBLIC_SITE_URL).host);
-    return ["https:", "http:"].includes(source.protocol) && hosts.has(source.host);
-  } catch { return false; }
+/**
+ * Same-origin check shared by every kit route.
+ *
+ * `strict` must be true wherever the caller is authorized by a session
+ * cookie: a request that carries no Origin, Referer or Sec-Fetch-Site at all
+ * is then rejected instead of being assumed same-origin. Public endpoints that
+ * authenticate with a bearer token (visitor support conversations) keep the
+ * default, because non-browser clients legitimately omit those headers.
+ */
+export function sameOrigin(req: NextRequest, strict = false) {
+  return verifySameOrigin(req.headers, { requestUrl: req.nextUrl, strict }).ok;
 }

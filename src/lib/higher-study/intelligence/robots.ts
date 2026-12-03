@@ -10,6 +10,7 @@
  */
 
 import { fetchApprovedSource } from "@/lib/uci/source-fetch";
+import { matchesRobotsPattern } from "@/lib/robots-match";
 
 const USER_AGENT = "ALO-Education-Intelligence/1.0 (+https://alaminn.info; contact: hello@alaminn.info)";
 export const INTELLIGENCE_USER_AGENT = USER_AGENT;
@@ -30,6 +31,12 @@ interface RobotsRule {
 const MAX_ROBOTS_BYTES = 256 * 1024;
 const ROBOTS_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6h
 
+/**
+ * Bounded cache: entries expire after the TTL and the oldest origins are
+ * evicted once the cap is reached, so a long-running collector that visits
+ * many hosts cannot grow this map without limit.
+ */
+const MAX_CACHE_ENTRIES = 500;
 const cache = new Map<string, { at: number; rules: RobotsRule[] | null; delayMs: number }>();
 
 const AGENT_TOKEN = "alo-education-intelligence";
@@ -91,22 +98,11 @@ export function parseRobots(text: string): { rules: RobotsRule[]; delayMs: numbe
   };
 }
 
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
 function robotsRuleMatchLength(pattern: string): number {
   const pathPattern = pattern.endsWith("$") ? pattern.slice(0, -1) : pattern;
   // RFC 9309 measures specificity in octets; `*` and terminal `$` are
   // operators and do not add specificity.
   return new TextEncoder().encode(pathPattern.replaceAll("*", "")).length;
-}
-
-function matchesRobotsRule(path: string, pattern: string): boolean {
-  const endAnchored = pattern.endsWith("$");
-  const body = endAnchored ? pattern.slice(0, -1) : pattern;
-  const regex = new RegExp(`^${body.split("*").map(escapeRegExp).join(".*")}${endAnchored ? "$" : ""}`);
-  return regex.test(path);
 }
 
 /** Longest-specific-match decision, per the robots exclusion protocol. */
@@ -117,7 +113,7 @@ export function decideByRules(
   let best: RobotsRule | null = null;
   let bestLength = -1;
   for (const rule of rules) {
-    if (!matchesRobotsRule(path, rule.path)) continue;
+    if (!matchesRobotsPattern(path, rule.path)) continue;
     const matchLength = robotsRuleMatchLength(rule.path);
     if (matchLength > bestLength || (matchLength === bestLength && rule.allow && !best?.allow)) {
       best = rule;
@@ -172,6 +168,17 @@ export async function fetchRobots(
     // other statuses (5xx, 403): unknown → keep rules null (conservative)
   } catch {
     rules = null; // unreachable → unknown
+  }
+  if (cache.size >= MAX_CACHE_ENTRIES) {
+    const now = Date.now();
+    for (const [key, entry] of cache) {
+      if (now - entry.at >= ROBOTS_CACHE_TTL_MS) cache.delete(key);
+    }
+    while (cache.size >= MAX_CACHE_ENTRIES) {
+      const oldest = cache.keys().next();
+      if (oldest.done) break;
+      cache.delete(oldest.value);
+    }
   }
   cache.set(origin, { at: Date.now(), rules, delayMs });
   return { rules, delayMs };

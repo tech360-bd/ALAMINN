@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { verifyCronAuth } from "@/lib/cron-auth";
 import { db } from "@/lib/db";
+import { serverErrorId } from "@/lib/http/safe-error";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,7 @@ export const dynamic = "force-dynamic";
  *
  * Active, non-expired sessions and active password-reset challenges remain untouched.
  *
- * Auth: requires `x-cron-secret` header (or `?secret=` query) matching
+ * Auth: requires `x-cron-secret` header matching
  * `CRON_SECRET`. Returns 401 on auth failure, 503 if unconfigured.
  */
 export async function GET(request: NextRequest) {
@@ -119,7 +120,7 @@ export async function GET(request: NextRequest) {
         message: "Cron job failed",
         data: null,
         meta: {},
-        errors: [error instanceof Error ? error.message : "cleanup_failed"],
+        errors: [serverErrorId(error, "cron/session-cleanup")],
       },
       { status: 500 }
     );

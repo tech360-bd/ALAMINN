@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { verifyCronAuth } from "@/lib/cron-auth";
 import { runIntelligenceCycle } from "@/lib/higher-study/intelligence/pipeline";
+import { serverErrorId } from "@/lib/http/safe-error";
 export const dynamic = "force-dynamic"; export const runtime = "nodejs";
 /**
  * 7-day university & course intelligence cycle. Schedule weekly:
@@ -27,7 +28,7 @@ export async function GET(req: NextRequest) {
     });
   } catch (e) {
     return NextResponse.json(
-      { success: false, message: e instanceof Error ? e.message : "intelligence cycle failed" },
+      { success: false, message: "intelligence cycle failed", errors: [serverErrorId(e, "cron/university-intelligence")] },
       { status: 500 }
     );
   }

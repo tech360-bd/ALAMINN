@@ -1,11 +1,14 @@
 import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
+import { logger } from "@/lib/logger";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { hashPassword } from "@/lib/auth";
 import { createHash } from "crypto";
 import { BoundedRateLimitMap } from "@/lib/auth/rate-limit";
 import { clientIp } from "@/lib/auth/ratelimit";
-import { validateAdminPassword } from "@/lib/auth/password-policy";
+import { validatePassword } from "@/lib/auth/password-policy";
+import { hashResetToken } from "@/lib/auth/reset-token";
+import { isTransientDbError, withDbRetry } from "@/lib/db-retry";
 
 export const dynamic = "force-dynamic";
 
@@ -44,10 +47,11 @@ function resetRateLimited(key: string): boolean {
  * POST /api/v1/auth/reset-password
  * Body: { token, password }
  *
- * Validates the token (must exist on a User row and not be expired),
- * then hashes the new password, persists it, and clears the token +
- * expiry fields. The token is consumed only if the conditional password
- * update succeeds; a failed update leaves the token unchanged.
+ * The presented token is hashed and looked up by digest (User.passwordResetToken
+ * holds only the SHA-256 digest; see @/lib/auth/reset-token). The lookup and
+ * the consuming update both use the digest, so the raw token never touches the
+ * database and no equality comparison of secrets is needed. The token is
+ * consumed only if the conditional password update succeeds.
  */
 export async function POST(req: NextRequest) {
   try {
@@ -71,16 +75,31 @@ export async function POST(req: NextRequest) {
     const password = body.password;
 
     if (!token) return fail("Reset token is required.", ["token_required"], 422);
-    const passwordError = validateAdminPassword(password);
+    // Reject anything that is not one of our 64-character hex tokens before
+    // hashing it; keeps the lookup index-friendly and avoids needless work.
+    if (!/^[0-9a-f]{64}$/.test(token)) {
+      return fail("Invalid or expired token.", ["token_invalid"], 400);
+    }
+    const tokenDigest = hashResetToken(token);
+    const passwordError = validatePassword(password);
     if (passwordError) return fail(passwordError.message, [passwordError.code], 422);
     if (typeof password !== "string") return fail("Password is required.", ["password_required"], 422);
 
-    const user = await db.user.findFirst({
-      where: {
-        passwordResetToken: token,
-        passwordResetExpiresAt: { gt: new Date() },
-      },
-    });
+    // A second writer can hold the SQLite lock for a moment (another request,
+    // a backup, a second process). That is not a server error: retry for up
+    // to ~2 s — a reset is rare and user-initiated, so waiting beats failing —
+    // and answer 503 rather than 500 if the database stays busy.
+    const retry = { attempts: 5, baseDelayMs: 100, maxDelayMs: 800 };
+    const user = await withDbRetry(
+      () =>
+        db.user.findFirst({
+          where: {
+            passwordResetToken: tokenDigest,
+            passwordResetExpiresAt: { gt: new Date() },
+          },
+        }),
+      retry,
+    );
 
     if (!user) {
       // Audit log (invalid/expired token)
@@ -100,27 +119,33 @@ export async function POST(req: NextRequest) {
       return fail("Invalid or expired token.", ["token_invalid"], 400);
     }
 
-    const newHash = hashPassword(password);
+    const newHash = await hashPassword(password);
 
     // Consume the still-valid token and update the password in one atomic
     // database statement. A competing request or newly issued token must not
     // be overwritten after the earlier lookup.
-    const claimed = await db.$transaction(async (tx) => {
-      const now = new Date();
-      const result = await tx.user.updateMany({
-        where: { id: user.id, passwordResetToken: token, passwordResetExpiresAt: { gt: now } },
-        data: {
-          passwordHash: newHash,
-          passwordChangedAt: now,
-          sessionVersion: { increment: 1 },
-          passwordResetToken: null,
-          passwordResetExpiresAt: null,
-        },
-      });
-      if (result.count !== 1) return false;
-      await tx.adminSession.deleteMany({ where: { userId: user.id } });
-      return true;
-    });
+    // The claim is a conditional update, so repeating it is safe: the second
+    // attempt simply finds the token already consumed.
+    const claimed = await withDbRetry(
+      () =>
+        db.$transaction(async (tx) => {
+          const now = new Date();
+          const result = await tx.user.updateMany({
+            where: { id: user.id, passwordResetToken: tokenDigest, passwordResetExpiresAt: { gt: now } },
+            data: {
+              passwordHash: newHash,
+              passwordChangedAt: now,
+              sessionVersion: { increment: 1 },
+              passwordResetToken: null,
+              passwordResetExpiresAt: null,
+            },
+          });
+          if (result.count !== 1) return false;
+          await tx.adminSession.deleteMany({ where: { userId: user.id } });
+          return true;
+        }),
+      retry,
+    );
     if (!claimed) return fail("Invalid or expired token.", ["token_invalid"], 400);
 
     // Audit log (success)
@@ -141,6 +166,19 @@ export async function POST(req: NextRequest) {
 
     return ok("Password reset. Please sign in.");
   } catch (e) {
+    if (isTransientDbError(e)) {
+      logger.warn("auth.reset_password_db_busy", { error: e instanceof Error ? e.message : String(e) });
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Password reset is temporarily unavailable. Please try again.",
+          data: null,
+          meta: {},
+          errors: ["db_busy"],
+        },
+        { status: 503, headers: { "Retry-After": "1" } },
+      );
+    }
     console.error("[auth/reset-password] error", e);
     return fail("Internal error.", ["server_error"], 500);
   }

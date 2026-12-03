@@ -42,7 +42,7 @@ function fieldNames(modelBody: string): string[] {
   for (const raw of modelBody.split("\n")) {
     const line = raw.trim();
     if (!line || line.startsWith("//") || line.startsWith("@@")) continue;
-    const m = /^(\w+)\s+\w+[\w\[\]]*(\s|$)/.exec(line);
+    const m = /^(\w+)\s+\w+[\w[\]]*(\s|$)/.exec(line);
     if (m) names.push(m[1]);
   }
   return names;
