@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { AdminShell } from "@/components/admin/admin-shell";
 import { PageHeader } from "@/components/admin/page-primitives";
 import { adminFetch } from "@/components/admin/lib";
 import { triggerOpenDashboardAgent } from "@/components/admin/dashboard-ai-agent";
@@ -456,7 +455,7 @@ export default function FreeAiAgentsHubPage() {
   }
 
   return (
-    <AdminShell>
+    <>
       <PageHeader
         title="Free AI Agents & $0 Provider Hub"
         subtitle="Every admin dashboard has its own specialized AI agent powered by 100% free AI services — Groq, OpenRouter :free, Google AI Studio, Cerebras, GitHub Models, Cloudflare Workers AI, Pollinations, Ollama, and Grounded Local Synthesis."
@@ -1321,6 +1320,6 @@ export default function FreeAiAgentsHubPage() {
           </div>
         </TabsContent>
       </Tabs>
-    </AdminShell>
+    </>
   );
 }
