@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Trash2, Pencil } from "lucide-react";
 import { CrudList, type Column } from "@/components/admin/crud-list";
+import { WorkspaceFrame } from "@/components/admin/workspace-frame";
 import { ResourceDialog } from "@/components/admin/resource-dialog";
 import { adminFetch, fmtDate } from "@/components/admin/lib";
 import { toast } from "sonner";
@@ -45,7 +46,7 @@ const FIELDS = [
   { name: "featured", label: "Featured", type: "checkbox" as const },
 ];
 
-export default function AdminProjectsPage() {
+function AdminProjectsBody() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<Project | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -77,6 +78,7 @@ export default function AdminProjectsPage() {
       <CrudList<Project>
         key={refreshKey}
         title="Projects"
+        headingAs="h2"
         subtitle="Project portfolio and ecosystem initiatives"
         endpoint="/api/v1/admin/projects"
         columns={columns}
@@ -92,8 +94,8 @@ export default function AdminProjectsPage() {
         createLabel="Add Project"
         rowActions={(p) => (
           <div className="flex justify-end gap-1">
-            <Button size="icon" variant="ghost" onClick={() => { setEditing(p); setDialogOpen(true); }}><Pencil className="h-4 w-4" /></Button>
-            <Button size="icon" variant="ghost" onClick={() => destroy(p)}><Trash2 className="h-4 w-4" /></Button>
+            <Button size="icon" variant="ghost" aria-label={`Edit ${p.name}`} onClick={() => { setEditing(p); setDialogOpen(true); }}><Pencil className="h-4 w-4" aria-hidden="true" /></Button>
+            <Button size="icon" variant="ghost" aria-label={`Delete ${p.name}`} onClick={() => destroy(p)}><Trash2 className="h-4 w-4" aria-hidden="true" /></Button>
           </div>
         )}
       />
@@ -108,5 +110,13 @@ export default function AdminProjectsPage() {
         id={editing?.id}
       />
     </>
+  );
+}
+
+export default function AdminProjectsPage() {
+  return (
+    <WorkspaceFrame id="projects">
+      <AdminProjectsBody />
+    </WorkspaceFrame>
   );
 }

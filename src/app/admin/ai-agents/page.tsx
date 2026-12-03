@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { PageHeader } from "@/components/admin/page-primitives";
+import { WorkspaceFrame } from "@/components/admin/workspace-frame";
 import { adminFetch } from "@/components/admin/lib";
 import { triggerOpenDashboardAgent } from "@/components/admin/dashboard-ai-agent";
 import { Button } from "@/components/ui/button";
@@ -114,7 +115,7 @@ type EditableProviderDraft = {
   selectedModel: string;
 };
 
-export default function FreeAiAgentsHubPage() {
+function FreeAiAgentsHubBody() {
   const [data, setData] = useState<HubData | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -457,6 +458,7 @@ export default function FreeAiAgentsHubPage() {
   return (
     <>
       <PageHeader
+        as="h2"
         title="Free AI Agents & $0 Provider Hub"
         subtitle="Every admin dashboard has its own specialized AI agent powered by 100% free AI services — Groq, OpenRouter :free, Google AI Studio, Cerebras, GitHub Models, Cloudflare Workers AI, Pollinations, Ollama, and Grounded Local Synthesis."
         actions={
@@ -1321,5 +1323,13 @@ export default function FreeAiAgentsHubPage() {
         </TabsContent>
       </Tabs>
     </>
+  );
+}
+
+export default function FreeAiAgentsHubPage() {
+  return (
+    <WorkspaceFrame id="twin">
+      <FreeAiAgentsHubBody />
+    </WorkspaceFrame>
   );
 }

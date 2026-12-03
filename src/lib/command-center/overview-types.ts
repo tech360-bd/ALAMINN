@@ -67,3 +67,45 @@ export interface ExecutiveOverview {
   workspaces: OverviewWorkspace[];
   attention: OverviewAttentionItem[];
 }
+
+/** Answer of GET /api/v1/admin/executive-overview?workspace=<id>. */
+export interface WorkspaceOverviewPayload {
+  generatedAt: string;
+  workspace: OverviewWorkspace;
+}
+
+function isNonZero(value: number | string | null): boolean {
+  if (typeof value === "number") return value > 0;
+  if (typeof value === "string") return value !== "" && value !== "0" && value !== "off";
+  return false;
+}
+
+/** Text values that describe a fault even though they are not numbers. */
+const FAULT_TEXT = new Set([
+  "down",
+  "degraded",
+  "stale",
+  "missing",
+  "invalid",
+  "artifact_missing",
+  "artifact_changed",
+]);
+/** Text values that mean "not verified" rather than "failed". */
+const UNVERIFIED_TEXT = new Set(["unknown"]);
+
+/**
+ * Whether a metric is something a person has to look at, and how urgent it is.
+ * A fault reported as text on a neutral metric (recorded health "down", a
+ * stale backup) counts as a fault, not as a pending decision.
+ */
+export function attentionTone(metric: OverviewMetric): "attention" | "action" | null {
+  if (metric.value === null) return null;
+  if (metric.format === "text" && typeof metric.value === "string") {
+    if (FAULT_TEXT.has(metric.value)) return "attention";
+    if (UNVERIFIED_TEXT.has(metric.value)) return "action";
+  }
+  if (metric.tone === "attention" || metric.tone === "action") {
+    return isNonZero(metric.value) ? metric.tone : null;
+  }
+  return null;
+}

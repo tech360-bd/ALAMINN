@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader, ErrorState } from "@/components/admin/page-primitives";
+import { WorkspaceFrame } from "@/components/admin/workspace-frame";
 import { adminFetch, fmtDate } from "@/components/admin/lib";
 import { cn } from "@/lib/utils";
 
@@ -21,7 +22,7 @@ type Message = {
   attachments: { name: string; url: string; mimeType?: string; size?: number }[];
 };
 
-export default function InboxPage() {
+function InboxBody() {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -99,7 +100,7 @@ export default function InboxPage() {
 
   return (
     <div>
-      <PageHeader title="Cross-Channel Inbox" subtitle="One operator workspace for email, WhatsApp, Messenger, Instagram and website chat" />
+      <PageHeader as="h2" title="Cross-Channel Inbox" subtitle="One operator workspace for email, WhatsApp, Messenger, Instagram and website chat" />
       {error && <p role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
       <div className="grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)_240px]">
         <Card className="h-[75vh] overflow-y-auto">
@@ -209,5 +210,13 @@ export default function InboxPage() {
         </Card>
       </div>
     </div>
+  );
+}
+
+export default function InboxPage() {
+  return (
+    <WorkspaceFrame id="inbox">
+      <InboxBody />
+    </WorkspaceFrame>
   );
 }

@@ -2,17 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  Activity,
-  AlertTriangle,
-  ArrowUpRight,
-  CheckCircle2,
-  CircleDashed,
-  Clock,
-  Lock,
-  RefreshCw,
-  Unplug,
-} from "lucide-react";
+import { AlertTriangle, ArrowUpRight, CheckCircle2, Clock, RefreshCw } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -20,12 +10,8 @@ import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/admin/page-primitives";
 import { adminFetch, fmtDate } from "@/components/admin/lib";
 import { WORKSPACE_BY_ID } from "@/components/admin/workspaces";
-import type {
-  ExecutiveOverview,
-  OverviewMetric,
-  OverviewStatus,
-  OverviewWorkspace,
-} from "@/lib/command-center/overview-types";
+import { StatusBadge, formatMetric, metricToneClass } from "@/components/admin/overview-primitives";
+import type { ExecutiveOverview, OverviewWorkspace } from "@/lib/command-center/overview-types";
 
 type DashboardData = {
   auditLogs: {
@@ -41,44 +27,6 @@ type DashboardData = {
     topEventTypes: { eventName: string; count: number }[];
   };
 };
-
-const STATUS_META: Record<
-  OverviewStatus,
-  { label: string; badge: "default" | "secondary" | "destructive" | "outline"; icon: typeof Activity }
-> = {
-  ok: { label: "Clear", badge: "secondary", icon: CheckCircle2 },
-  attention: { label: "Needs attention", badge: "destructive", icon: AlertTriangle },
-  empty: { label: "No records", badge: "outline", icon: CircleDashed },
-  not_configured: { label: "Not configured", badge: "outline", icon: Unplug },
-  unverified: { label: "Not verified", badge: "outline", icon: CircleDashed },
-  restricted: { label: "Restricted", badge: "outline", icon: Lock },
-  unavailable: { label: "Unavailable", badge: "destructive", icon: AlertTriangle },
-};
-
-function formatMetric(metric: OverviewMetric): string {
-  if (metric.value === null) return "—";
-  if (metric.format === "text") return String(metric.value);
-  if (typeof metric.value !== "number") return String(metric.value);
-  if (metric.format === "currency") {
-    try {
-      return new Intl.NumberFormat(undefined, {
-        style: "currency",
-        currency: metric.currency ?? "USD",
-        maximumFractionDigits: 0,
-      }).format(metric.value);
-    } catch {
-      return `${metric.value.toLocaleString()} ${metric.currency ?? ""}`.trim();
-    }
-  }
-  return metric.value.toLocaleString();
-}
-
-function metricToneClass(metric: OverviewMetric): string {
-  if (metric.value === null) return "text-muted-foreground";
-  if (metric.tone === "attention") return "text-destructive";
-  if (metric.tone === "action") return "text-orange-600 dark:text-orange-400";
-  return "text-foreground";
-}
 
 export default function AdminDashboardPage() {
   const [overview, setOverview] = useState<ExecutiveOverview | null>(null);
@@ -184,7 +132,7 @@ export default function AdminDashboardPage() {
 
       {/* Attention */}
       <section aria-labelledby="attention-title" className="mb-8">
-        <h2 id="attention-title" className="mb-3 text-lg font-semibold">
+        <h2 id="attention-title" className="type-subsection mb-3">
           Needs a decision or a fix
         </h2>
         {overviewLoading && !overview ? (
@@ -252,7 +200,7 @@ export default function AdminDashboardPage() {
 
       {/* Workspaces */}
       <section aria-labelledby="workspaces-title" className="mb-8">
-        <h2 id="workspaces-title" className="mb-3 text-lg font-semibold">
+        <h2 id="workspaces-title" className="type-subsection mb-3">
           Workspaces
         </h2>
         {overviewLoading && !overview ? (
@@ -280,7 +228,7 @@ export default function AdminDashboardPage() {
       <section aria-labelledby="activity-title" className="grid gap-6 lg:grid-cols-3">
         <Card className="min-w-0 lg:col-span-2">
           <CardHeader>
-            <CardTitle id="activity-title" className="text-lg">
+            <CardTitle id="activity-title" className="type-card-title">
               Recent activity
             </CardTitle>
           </CardHeader>
@@ -323,7 +271,7 @@ export default function AdminDashboardPage() {
 
         <Card className="min-w-0">
           <CardHeader>
-            <CardTitle className="text-lg">Top events (7 days)</CardTitle>
+            <CardTitle className="type-card-title">Top events (7 days)</CardTitle>
           </CardHeader>
           <CardContent>
             {activityLoading && !activity ? (
@@ -366,16 +314,14 @@ export default function AdminDashboardPage() {
 
 function WorkspaceCard({ workspace }: { workspace: OverviewWorkspace }) {
   const meta = WORKSPACE_BY_ID[workspace.id];
-  const status = STATUS_META[workspace.status];
   const Icon = meta.icon;
-  const StatusIcon = status.icon;
   const headingId = `workspace-${workspace.id}`;
 
   return (
     <Card className="flex h-full min-w-0 flex-col">
       <CardHeader className="min-w-0 pb-3">
         {/* minmax(0,1fr) lets the title truncate instead of widening the card. */}
-        <CardTitle className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 text-base">
+        <CardTitle className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 type-card-title">
           <Link
             href={meta.href}
             id={headingId}
@@ -392,10 +338,7 @@ function WorkspaceCard({ workspace }: { workspace: OverviewWorkspace }) {
               {meta.label}
             </span>
           </Link>
-          <Badge variant={status.badge} className="shrink-0 gap-1 text-[11px]">
-            <StatusIcon className="h-3 w-3" aria-hidden="true" />
-            {status.label}
-          </Badge>
+          <StatusBadge status={workspace.status} />
         </CardTitle>
         <p className="text-xs text-muted-foreground">{workspace.note}</p>
       </CardHeader>

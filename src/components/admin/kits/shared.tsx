@@ -13,8 +13,32 @@ export function useKitResource<T>(url: string, interval?: number) {
   useEffect(() => { let active = true; void refresh(); const timer = interval ? window.setInterval(() => { if (active && document.visibilityState === "visible") void refresh(true); }, interval) : undefined; return () => { active = false; if (timer) clearInterval(timer); }; }, [refresh, interval]);
   return { data, setData, error, loading, refresh };
 }
-export function KitHeading({ title, description, badge, children }: { title: string; description: string; badge?: string; children?: React.ReactNode }) {
-  return <div className="mb-7"><Link href="/admin" className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground mb-5"><ArrowLeft className="size-3.5" /> Command Center</Link><div className="flex flex-wrap items-start justify-between gap-4"><div><div className="flex items-center gap-3"><h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">{title}</h1>{badge && <span className="rounded-full bg-blue-50 text-blue-700 border border-blue-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider dark:bg-blue-950 dark:text-blue-200 dark:border-blue-900">{badge}</span>}</div><p className="text-sm text-muted-foreground mt-2 max-w-2xl leading-relaxed">{description}</p></div><div className="flex flex-wrap gap-2">{children}</div></div></div>;
+export function KitHeading({ title, description, badge, children, level = "h1" }: { title: string; description: string; badge?: string; children?: React.ReactNode; level?: "h1" | "h2" }) {
+  // level="h2": the section sits under a workspace heading, which owns the h1.
+  const Heading = level;
+  return (
+    <div className="mb-7">
+      {level === "h1" && (
+        <Link href="/admin" className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground mb-5">
+          <ArrowLeft className="size-3.5" /> Command Center
+        </Link>
+      )}
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-3">
+            <Heading className={level === "h1" ? "type-page-title" : "type-section"}>{title}</Heading>
+            {badge && (
+              <span className="rounded-full bg-blue-50 text-blue-700 border border-blue-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider dark:bg-blue-950 dark:text-blue-200 dark:border-blue-900">
+                {badge}
+              </span>
+            )}
+          </div>
+          <p className="type-secondary text-muted-foreground mt-2 max-w-2xl">{description}</p>
+        </div>
+        <div className="flex flex-wrap gap-2">{children}</div>
+      </div>
+    </div>
+  );
 }
 export function Panel({ title, description, actions, children, className }: { title?: string; description?: string; actions?: React.ReactNode; children: React.ReactNode; className?: string }) { return <section className={cn("rounded-xl border bg-card shadow-sm overflow-hidden", className)}>{title && <div className="px-5 py-4 border-b flex flex-wrap justify-between items-center gap-3"><div><h2 className="font-semibold text-sm">{title}</h2>{description && <p className="text-xs text-muted-foreground mt-1">{description}</p>}</div>{actions}</div>}{children}</section>; }
 export function Notice({ children, tone = "info" }: { children: React.ReactNode; tone?: "info" | "error" | "success" | "warning" }) { const Icon = tone === "error" ? AlertCircle : tone === "success" ? CheckCircle2 : Info; return <div role={tone === "error" ? "alert" : "status"} className={cn("flex items-start gap-2.5 rounded-lg border px-3.5 py-3 text-xs leading-relaxed", tone === "error" ? "bg-red-50 text-red-800 border-red-200 dark:bg-red-950/30 dark:text-red-200" : tone === "success" ? "bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/30 dark:text-emerald-200" : tone === "warning" ? "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/30 dark:text-amber-200" : "bg-blue-50 text-blue-800 border-blue-100 dark:bg-blue-950/30 dark:text-blue-200")}><Icon className="size-4 shrink-0 mt-0.5" /><div>{children}</div></div>; }

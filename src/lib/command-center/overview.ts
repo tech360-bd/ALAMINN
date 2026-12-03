@@ -19,13 +19,14 @@ import { readBackupFreshness } from "@/lib/backup-status";
 import { env } from "@/lib/env";
 import { summarizeHealth } from "@/lib/command-center/metrics";
 import type { WorkspaceId } from "@/components/admin/workspaces";
-import type {
-  ExecutiveOverview,
-  OverviewAttentionItem,
-  OverviewMetric,
-  OverviewStatus,
-  OverviewTone,
-  OverviewWorkspace,
+import {
+  attentionTone,
+  type ExecutiveOverview,
+  type OverviewAttentionItem,
+  type OverviewMetric,
+  type OverviewStatus,
+  type OverviewTone,
+  type OverviewWorkspace,
 } from "@/lib/command-center/overview-types";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -930,36 +931,6 @@ function isNonZero(value: number | string | null): boolean {
   return false;
 }
 
-/** Text values that describe a fault even though they are not numbers. */
-const FAULT_TEXT = new Set([
-  "down",
-  "degraded",
-  "stale",
-  "missing",
-  "invalid",
-  "artifact_missing",
-  "artifact_changed",
-]);
-/** Text values that mean "not verified" rather than "failed". */
-const UNVERIFIED_TEXT = new Set(["unknown"]);
-
-/**
- * Whether a metric is something a person has to look at, and how urgent it is.
- * A fault reported as text on a neutral metric (recorded health "down", a
- * stale backup) counts as a fault, not as a pending decision.
- */
-function attentionTone(metric: OverviewMetric): "attention" | "action" | null {
-  if (metric.value === null) return null;
-  if (metric.format === "text" && typeof metric.value === "string") {
-    if (FAULT_TEXT.has(metric.value)) return "attention";
-    if (UNVERIFIED_TEXT.has(metric.value)) return "action";
-  }
-  if (metric.tone === "attention" || metric.tone === "action") {
-    return isNonZero(metric.value) ? metric.tone : null;
-  }
-  return null;
-}
-
 function describe(status: OverviewStatus, spec: WorkspaceSpec): string {
   switch (status) {
     case "restricted":
@@ -980,6 +951,56 @@ function describe(status: OverviewStatus, spec: WorkspaceSpec): string {
 }
 
 /**
+ * Run one workspace's counters for one role. Counters the role may not see
+ * are omitted; a workspace with no permitted counter is reported as
+ * restricted. Status precedence:
+ * unavailable → not_configured → attention → unverified → empty → ok.
+ */
+async function evaluateWorkspace(spec: WorkspaceSpec, role: UserRole): Promise<OverviewWorkspace> {
+  const allowed = spec.metrics.filter((m) => hasPermission(role, m.perm));
+  if (allowed.length === 0) {
+    return { id: spec.id, status: "restricted", note: describe("restricted", spec), metrics: [] };
+  }
+
+  const settled = await Promise.allSettled(allowed.map((m) => m.run()));
+  const all: OverviewMetric[] = allowed.map((m, i) => {
+    const result = settled[i];
+    return {
+      key: m.key,
+      label: m.label,
+      value: result.status === "fulfilled" ? result.value : null,
+      format: m.format ?? "count",
+      ...(m.currency ? { currency: m.currency } : {}),
+      tone: m.tone,
+      ...(m.hint ? { hint: m.hint } : {}),
+      ...(m.href ? { href: m.href } : {}),
+    };
+  });
+  // Hidden metrics decide the status; the client only receives the rest.
+  const metrics = all.filter((m) => !allowed.find((s) => s.key === m.key)?.hidden);
+
+  const failed = all.filter((m) => m.value === null).length;
+  const attention = all.some((m) => attentionTone(m) !== null);
+  const has = (key: string) => {
+    const metric = all.find((m) => m.key === key);
+    return metric ? isNonZero(metric.value) : false;
+  };
+  const configured = !spec.configuredBy || spec.configuredBy.some(has);
+  const verified = !spec.verifiedBy || spec.verifiedBy.some(has);
+  const anyNonZero = all.some((m) => isNonZero(m.value));
+
+  let status: OverviewStatus;
+  if (failed === all.length) status = "unavailable";
+  else if (!configured) status = "not_configured";
+  else if (attention) status = "attention";
+  else if (!verified) status = "unverified";
+  else if (!anyNonZero) status = "empty";
+  else status = "ok";
+
+  return { id: spec.id, status, note: describe(status, spec), metrics };
+}
+
+/**
  * Build the overview for one role. Counters the role may not see are omitted;
  * a workspace with no permitted counter is reported as restricted.
  */
@@ -989,52 +1010,7 @@ export async function getExecutiveOverview(
   now: Date = new Date()
 ): Promise<ExecutiveOverview> {
   const specs = buildSpecs(now, userId);
-
-  const workspaces = await Promise.all(
-    specs.map(async (spec): Promise<OverviewWorkspace> => {
-      const allowed = spec.metrics.filter((m) => hasPermission(role, m.perm));
-      if (allowed.length === 0) {
-        return { id: spec.id, status: "restricted", note: describe("restricted", spec), metrics: [] };
-      }
-
-      const settled = await Promise.allSettled(allowed.map((m) => m.run()));
-      const all: OverviewMetric[] = allowed.map((m, i) => {
-        const result = settled[i];
-        return {
-          key: m.key,
-          label: m.label,
-          value: result.status === "fulfilled" ? result.value : null,
-          format: m.format ?? "count",
-          ...(m.currency ? { currency: m.currency } : {}),
-          tone: m.tone,
-          ...(m.hint ? { hint: m.hint } : {}),
-          ...(m.href ? { href: m.href } : {}),
-        };
-      });
-      // Hidden metrics decide the status; the client only receives the rest.
-      const metrics = all.filter((m) => !allowed.find((s) => s.key === m.key)?.hidden);
-
-      const failed = all.filter((m) => m.value === null).length;
-      const attention = all.some((m) => attentionTone(m) !== null);
-      const has = (key: string) => {
-        const metric = all.find((m) => m.key === key);
-        return metric ? isNonZero(metric.value) : false;
-      };
-      const configured = !spec.configuredBy || spec.configuredBy.some(has);
-      const verified = !spec.verifiedBy || spec.verifiedBy.some(has);
-      const anyNonZero = all.some((m) => isNonZero(m.value));
-
-      let status: OverviewStatus;
-      if (failed === all.length) status = "unavailable";
-      else if (!configured) status = "not_configured";
-      else if (attention) status = "attention";
-      else if (!verified) status = "unverified";
-      else if (!anyNonZero) status = "empty";
-      else status = "ok";
-
-      return { id: spec.id, status, note: describe(status, spec), metrics };
-    })
-  );
+  const workspaces = await Promise.all(specs.map((spec) => evaluateWorkspace(spec, role)));
 
   const attention: OverviewAttentionItem[] = [];
   for (const workspace of workspaces) {
@@ -1053,4 +1029,19 @@ export async function getExecutiveOverview(
   attention.sort((a, b) => (a.tone === b.tone ? b.count - a.count : a.tone === "attention" ? -1 : 1));
 
   return { generatedAt: now.toISOString(), workspaces, attention };
+}
+
+/**
+ * The same counters for one workspace only, as a workspace page shows them.
+ * Rejects when the id is not one of the fourteen reporting workspaces.
+ */
+export async function getWorkspaceOverview(
+  role: UserRole,
+  userId: string,
+  workspaceId: WorkspaceId,
+  now: Date = new Date()
+): Promise<OverviewWorkspace> {
+  const spec = buildSpecs(now, userId).find((s) => s.id === workspaceId);
+  if (!spec) throw new Error(`Unknown workspace: ${workspaceId}`);
+  return evaluateWorkspace(spec, role);
 }

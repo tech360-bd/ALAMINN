@@ -44,6 +44,8 @@ type CrudListProps<T> = {
    * "limit" — set this to "limit" when `responseShape === "nested"`.
    */
   pageSizeParam?: string;
+  /** h2 when the list sits under a workspace heading that owns the h1. */
+  headingAs?: "h1" | "h2";
 };
 
 /**
@@ -56,7 +58,7 @@ type CrudListProps<T> = {
 export function CrudList<T extends { id: string }>({
   title, subtitle, endpoint, columns, filters = [], pageSize = 25,
   onCreate, createLabel = "Create", extraActions, rowActions, emptyMessage = "No records found.",
-  responseShape = "flat", pageSizeParam = "pageSize",
+  responseShape = "flat", pageSizeParam = "pageSize", headingAs = "h1",
 }: CrudListProps<T>) {
   const [items, setItems] = useState<T[]>([]);
   const [total, setTotal] = useState(0);
@@ -114,6 +116,7 @@ export function CrudList<T extends { id: string }>({
   return (
     <div>
       <PageHeader
+        as={headingAs}
         title={title}
         subtitle={subtitle}
         actions={

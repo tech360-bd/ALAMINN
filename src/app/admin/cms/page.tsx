@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader, ErrorState } from "@/components/admin/page-primitives";
+import { WorkspaceFrame } from "@/components/admin/workspace-frame";
 import { adminFetch } from "@/components/admin/lib";
 import { cn } from "@/lib/utils";
 
@@ -21,7 +22,7 @@ type Revision = {
 
 type CmsStatus = "draft" | "review" | "approved" | "published" | "archived";
 
-export default function CmsPage() {
+function CmsBody() {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [revisions, setRevisions] = useState<Revision[]>([]);
@@ -136,7 +137,7 @@ export default function CmsPage() {
 
   return (
     <div>
-      <PageHeader title="Website CMS" subtitle="Draft, review, approve and publish database-backed content" />
+      <PageHeader as="h2" title="Website CMS" subtitle="Draft, review, approve and publish database-backed content" />
       {error && <p role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
       <div className="grid gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
         <Card className="h-[75vh] overflow-y-auto">
@@ -217,5 +218,13 @@ export default function CmsPage() {
         </Card>
       </div>
     </div>
+  );
+}
+
+export default function CmsPage() {
+  return (
+    <WorkspaceFrame id="content">
+      <CmsBody />
+    </WorkspaceFrame>
   );
 }

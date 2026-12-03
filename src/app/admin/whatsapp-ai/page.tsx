@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import { WorkspaceFrame } from "@/components/admin/workspace-frame";
 import {
   MessageCircle,
   Bot,
@@ -75,7 +76,7 @@ const ACTION_LABELS: Record<string, string> = {
   whatsapp_manual_send: "Manual Send",
 };
 
-export default function WhatsappAiPage() {
+function WhatsappAiBody() {
   const [data, setData] = useState<StatusData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -146,10 +147,10 @@ export default function WhatsappAiPage() {
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold">
-            <MessageCircle className="h-7 w-7 text-[#25D366]" />
+          <h2 className="type-section flex items-center gap-2">
+            <MessageCircle className="h-6 w-6 text-[#25D366]" aria-hidden="true" />
             WhatsApp AI Agent
-          </h1>
+          </h2>
           <p className="mt-1 text-sm text-muted-foreground">
             Account-scoped WhatsApp Business messaging. Choose the exact connected sender for every manual message.
           </p>
@@ -491,5 +492,13 @@ function MetricCard({
         )}
       </div>
     </Card>
+  );
+}
+
+export default function WhatsappAiPage() {
+  return (
+    <WorkspaceFrame id="messaging">
+      <WhatsappAiBody />
+    </WorkspaceFrame>
   );
 }

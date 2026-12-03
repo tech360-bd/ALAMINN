@@ -4,6 +4,7 @@
  */
 import type { Metadata } from "next";
 import EmailKit from "@/components/admin/kits/email";
+import { WorkspaceFrame } from "@/components/admin/workspace-frame";
 
 export const metadata: Metadata = {
   title: "Email Failover Gateway",
@@ -11,5 +12,9 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return <EmailKit />;
+  return (
+    <WorkspaceFrame id="email">
+      <EmailKit headingLevel="h2" />
+    </WorkspaceFrame>
+  );
 }

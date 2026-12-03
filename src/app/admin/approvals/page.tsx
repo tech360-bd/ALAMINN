@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader, ErrorState, EmptyState } from "@/components/admin/page-primitives";
+import { WorkspaceFrame } from "@/components/admin/workspace-frame";
 import { adminFetch, fmtDate } from "@/components/admin/lib";
 import { toast } from "sonner";
 import { Check, X, RotateCcw, Loader2 } from "lucide-react";
@@ -22,7 +23,7 @@ type ApprovalsData = {
   pendingTasks: AiTask[];
 };
 
-export default function AdminApprovalsPage() {
+function AdminApprovalsBody() {
   const [data, setData] = useState<ApprovalsData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -63,7 +64,7 @@ export default function AdminApprovalsPage() {
 
   return (
     <div>
-      <PageHeader
+      <PageHeader as="h2"
         title="AI Approvals"
         subtitle="Review and decide on AI task outputs before delivery"
       />
@@ -129,5 +130,13 @@ export default function AdminApprovalsPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function AdminApprovalsPage() {
+  return (
+    <WorkspaceFrame id="governance">
+      <AdminApprovalsBody />
+    </WorkspaceFrame>
   );
 }
