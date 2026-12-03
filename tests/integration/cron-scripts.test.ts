@@ -235,6 +235,24 @@ describeScripts("deploy/cron/backup.sh", () => {
   const archives = (backups: string) =>
     readdirSync(backups).filter((name) => name.startsWith("alaminn-info-backup-")).sort();
 
+  const tableNames = (path: string) => {
+    const db = new DatabaseSync(path, { readOnly: true });
+    try {
+      return (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all() as Array<{ name: string }>)
+        .map((row) => row.name);
+    } finally {
+      db.close();
+    }
+  };
+
+  const makeDecoy = (root: string) => {
+    const path = join(root, "db", "decoy.db");
+    const db = new DatabaseSync(path);
+    db.exec('CREATE TABLE "Decoy" (id TEXT PRIMARY KEY)');
+    db.close();
+    return path;
+  };
+
   const seedOldArchives = (backups: string) => {
     mkdirSync(backups, { recursive: true });
     chmodSync(backups, 0o700);
@@ -273,6 +291,8 @@ describeScripts("deploy/cron/backup.sh", () => {
     expect(published).toHaveLength(1);
     expect(published[0]).toMatch(/^alaminn-info-backup-\d{8}T\d{6}Z\.sqlite$/);
     const artifact = join(backups, published[0]);
+    // The artifact is the configured database, not whatever the caller exported.
+    expect(tableNames(artifact)).toContain("User");
 
     const freshness = readBackupFreshness({
       statusFile: join(backups, ".last-success.json"),
@@ -324,8 +344,10 @@ describeScripts("deploy/cron/backup.sh", () => {
   it("fails without writing a status file when the source database is missing", async () => {
     const { root, app, envFile } = makeApp();
     writeFileSync(envFile, `NODE_ENV=production\nDATABASE_URL="file:${join(root, "missing.db")}"\n`);
+    // An exported DATABASE_URL must not become the backup target instead.
+    const decoy = makeDecoy(root);
 
-    const result = await runBackup(app, { ALAMINN_BACKUP_APPROVED: "1" });
+    const result = await runBackup(app, { ALAMINN_BACKUP_APPROVED: "1", DATABASE_URL: `file:${decoy}` });
 
     expect(result.status).toBe(1);
     expect(result.stderr).toContain("release-backup.mjs failed");
@@ -338,6 +360,36 @@ describeScripts("deploy/cron/backup.sh", () => {
         now: new Date(),
       }),
     ).toEqual({ state: "missing" });
+  }, 30_000);
+
+  it("backs up the database named by the environment file, not an inherited DATABASE_URL", async () => {
+    const { root, app, backups } = makeApp();
+    const decoy = makeDecoy(root);
+
+    const result = await runBackup(app, {
+      ALAMINN_BACKUP_APPROVED: "1",
+      DATABASE_URL: `file:${decoy}`,
+      NODE_ENV: "development",
+    });
+
+    expect(result.status).toBe(0);
+    expect(result.stderr).toContain("ignoring the inherited DATABASE_URL");
+    const published = archives(backups);
+    expect(published).toHaveLength(1);
+    const tables = tableNames(join(backups, published[0]));
+    expect(tables).toContain("User");
+    expect(tables).not.toContain("Decoy");
+  }, 30_000);
+
+  it("refuses to run when the environment file does not define DATABASE_URL", async () => {
+    const { app, envFile, dbPath, backups } = makeApp();
+    writeFileSync(envFile, "NODE_ENV=production\n");
+
+    const result = await runBackup(app, { ALAMINN_BACKUP_APPROVED: "1", DATABASE_URL: `file:${dbPath}` });
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("does not define DATABASE_URL");
+    expect(existsSync(backups) ? archives(backups) : []).toEqual([]);
   }, 30_000);
 
   it("never replaces an existing artifact when two runs share a second", async () => {

@@ -115,6 +115,41 @@ is_within() {
 [[ "$BACKUP_DIR" == /* ]] || die "backup directory must be an absolute path: $BACKUP_DIR"
 [[ "$STATUS_FILE" == /* ]] || die "status file must be an absolute path: $STATUS_FILE"
 
+# `node --env-file` never overrides an inherited variable, so an exported
+# DATABASE_URL (CI, pm2, a sourced shell) would silently redirect the backup to
+# another database. The environment file is the declared target: read the keys
+# the backup tool uses with Node's own parser, with those keys removed from the
+# inherited environment, and re-apply the file's values for the run.
+FILE_ENV=()
+ENV_FILE_READ=0
+while IFS= read -r -d '' pair; do
+  if [[ "$pair" == "ALAMINN_ENV_FILE_READ=1" ]]; then
+    ENV_FILE_READ=1
+  else
+    FILE_ENV+=("$pair")
+  fi
+done < <(
+  env -u DATABASE_URL -u NODE_ENV -u BACKUP_VERIFY_DATABASE_URL \
+    "$NODE_BIN" --env-file="$ENV_FILE" -e '
+      for (const key of ["DATABASE_URL", "NODE_ENV", "BACKUP_VERIFY_DATABASE_URL"]) {
+        if (Object.hasOwn(process.env, key)) process.stdout.write(`${key}=${process.env[key]}\0`);
+      }
+      process.stdout.write("ALAMINN_ENV_FILE_READ=1\0");
+    '
+)
+[[ "$ENV_FILE_READ" == "1" ]] || die "cannot read the environment file: $ENV_FILE"
+
+FILE_DATABASE_URL=""
+for pair in "${FILE_ENV[@]}"; do
+  if [[ "$pair" == DATABASE_URL=* ]]; then
+    FILE_DATABASE_URL="${pair#DATABASE_URL=}"
+  fi
+done
+[[ -n "$FILE_DATABASE_URL" ]] || die "the environment file does not define DATABASE_URL: $ENV_FILE"
+if [[ -n "${DATABASE_URL:-}" && "$DATABASE_URL" != "$FILE_DATABASE_URL" ]]; then
+  log info "ignoring the inherited DATABASE_URL; the environment file is the backup target"
+fi
+
 BACKUP_SCRIPT="$(resolve_script release-backup.mjs)" ||
   die "release-backup.mjs not found under $RELEASE_DIR"
 RETENTION_SCRIPT="$(resolve_script backup-retention.mjs)" ||
@@ -158,7 +193,7 @@ START="$SECONDS"
 
 # --approved: installing this crontab line is the operator's decision; the
 # tool still refuses a production or network source without it.
-if ! "$NODE_BIN" --env-file="$ENV_FILE" "$BACKUP_SCRIPT" "$PREFIX" --approved; then
+if ! env "${FILE_ENV[@]}" "$NODE_BIN" --env-file="$ENV_FILE" "$BACKUP_SCRIPT" "$PREFIX" --approved; then
   die "release-backup.mjs failed — the status file was not updated"
 fi
 

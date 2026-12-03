@@ -125,6 +125,13 @@ What `deploy/cron/backup.sh` does:
    backup API and is integrity-checked; MariaDB is dumped and restored into
    the separate `alaminn_backup_verify_*` scratch database and compared
    before the artifact is published.
+   The environment file is the only source of the backup target: Node lets an
+   inherited variable win over `--env-file`, so the script reads
+   `DATABASE_URL`, `NODE_ENV` and `BACKUP_VERIFY_DATABASE_URL` from the file
+   with those names removed from the inherited environment, refuses to run
+   when the file has no `DATABASE_URL`, and re-applies the file's values for
+   the run. An exported `DATABASE_URL` can therefore no longer redirect the
+   backup to another database.
 3. Writes `$ALAMINN_BACKUP_DIR/.last-success.json` (mode 600): completion
    time, artifact path, size, SHA-256 and provider. The artifact is published
    as `alaminn-info-backup-<UTC timestamp>.sqlite` or `.sql.gz`.
