@@ -8,7 +8,7 @@
  *
  * The module never touches the database and never performs a backup.
  */
-import { readFileSync, statSync } from "node:fs";
+import { closeSync, constants, fstatSync, openSync, readSync, statSync } from "node:fs";
 
 export type BackupProvider = "sqlite" | "mariadb";
 
@@ -91,6 +91,49 @@ export function evaluateBackupFreshness(input: {
   return { state: ageMs > maxAgeMs ? "stale" : "fresh", record, ageMs, maxAgeMs };
 }
 
+export type SmallFileRead =
+  | { ok: true; text: string }
+  | { ok: false; reason: "not_a_regular_file" | "too_large" | "unreadable"; code?: string };
+
+/**
+ * Read a small regular file without a check-then-read race.
+ *
+ * The file is opened once and both the size check and the read use that
+ * descriptor, so a writer cannot swap or grow the file between them. The read
+ * itself stops one byte past `maxBytes`, so a file that grows after the size
+ * check is still refused. `O_NONBLOCK` keeps a FIFO at this path from blocking
+ * the caller; it has no effect on regular files.
+ */
+export function readSmallFile(path: string, maxBytes: number): SmallFileRead {
+  let fd: number | null = null;
+  try {
+    fd = openSync(path, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0));
+    const info = fstatSync(fd);
+    if (!info.isFile()) return { ok: false, reason: "not_a_regular_file" };
+    if (info.size > maxBytes) return { ok: false, reason: "too_large" };
+
+    const buffer = Buffer.alloc(maxBytes + 1);
+    let offset = 0;
+    while (offset < buffer.length) {
+      const read = readSync(fd, buffer, offset, buffer.length - offset, offset);
+      if (read === 0) break;
+      offset += read;
+    }
+    if (offset > maxBytes) return { ok: false, reason: "too_large" };
+    return { ok: true, text: buffer.subarray(0, offset).toString("utf8") };
+  } catch (error) {
+    return { ok: false, reason: "unreadable", code: (error as NodeJS.ErrnoException).code };
+  } finally {
+    if (fd !== null) {
+      try {
+        closeSync(fd);
+      } catch {
+        // The descriptor is already closed; nothing else to release.
+      }
+    }
+  }
+}
+
 /** Read the status file and evaluate it. Never throws. */
 export function readBackupFreshness(input: {
   statusFile: string | null;
@@ -100,18 +143,15 @@ export function readBackupFreshness(input: {
   const { statusFile, maxAgeMs, now } = input;
   if (!statusFile) return { state: "unconfigured" };
 
-  let raw: string;
-  try {
-    const info = statSync(statusFile);
-    if (!info.isFile() || info.size > BACKUP_STATUS_MAX_BYTES) {
-      return { state: "invalid", reason: "status file is not a small regular file" };
+  const file = readSmallFile(statusFile, BACKUP_STATUS_MAX_BYTES);
+  if (!file.ok) {
+    if (file.reason === "unreadable" && file.code === "ENOENT") return { state: "missing" };
+    if (file.reason === "unreadable") {
+      return { state: "invalid", reason: `status file is not readable (${file.code ?? "unknown error"})` };
     }
-    raw = readFileSync(statusFile, "utf8");
-  } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code;
-    if (code === "ENOENT") return { state: "missing" };
-    return { state: "invalid", reason: `status file is not readable (${code ?? "unknown error"})` };
+    return { state: "invalid", reason: "status file is not a small regular file" };
   }
+  const raw = file.text;
 
   const record = parseBackupStatus(raw);
   if (!record) return { state: "invalid", reason: "status file is not a backup status record" };

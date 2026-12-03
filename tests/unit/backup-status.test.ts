@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -20,9 +21,11 @@ vi.mock("@/lib/env", () => ({
 
 import { GET } from "@/app/api/cron/backup/route";
 import {
+  BACKUP_STATUS_MAX_BYTES,
   evaluateBackupFreshness,
   parseBackupStatus,
   readBackupFreshness,
+  readSmallFile,
   type BackupStatusRecord,
 } from "@/lib/backup-status";
 
@@ -126,6 +129,37 @@ describe("evaluateBackupFreshness", () => {
   });
 });
 
+describe("readSmallFile", () => {
+  it("reads a small regular file in full", () => {
+    writeFileSync(statusFile, "{\"ok\":true}");
+    expect(readSmallFile(statusFile, 64)).toEqual({ ok: true, text: "{\"ok\":true}" });
+    expect(readSmallFile(statusFile, 11)).toEqual({ ok: true, text: "{\"ok\":true}" });
+  });
+
+  it("refuses a file larger than the limit without reading past it", () => {
+    writeFileSync(statusFile, "x".repeat(100));
+    expect(readSmallFile(statusFile, 99)).toEqual({ ok: false, reason: "too_large" });
+    expect(readSmallFile(statusFile, 10)).toEqual({ ok: false, reason: "too_large" });
+  });
+
+  it("refuses a directory and reports a missing path as unreadable", () => {
+    mkdirSync(statusFile);
+    expect(readSmallFile(statusFile, 64)).toEqual({ ok: false, reason: "not_a_regular_file" });
+    expect(readSmallFile(join(root, "absent.json"), 64)).toEqual({ ok: false, reason: "unreadable", code: "ENOENT" });
+  });
+
+  // A FIFO would block a plain open(2) until a writer appears; the reader must not hang.
+  it.skipIf(process.platform === "win32")("refuses a FIFO without blocking", () => {
+    execFileSync("mkfifo", [statusFile]);
+    expect(readSmallFile(statusFile, 64)).toEqual({ ok: false, reason: "not_a_regular_file" });
+  });
+
+  it("is the reader the status file uses, with the documented cap", () => {
+    writeFileSync(statusFile, "x".repeat(BACKUP_STATUS_MAX_BYTES + 1));
+    expect(readSmallFile(statusFile, BACKUP_STATUS_MAX_BYTES)).toEqual({ ok: false, reason: "too_large" });
+  });
+});
+
 describe("readBackupFreshness", () => {
   const read = () => readBackupFreshness({ statusFile, maxAgeMs: 30 * HOUR, now: new Date() });
 
@@ -173,6 +207,11 @@ describe("readBackupFreshness", () => {
 
   it("is invalid when the path is a directory", () => {
     mkdirSync(statusFile);
+    expect(read()).toMatchObject({ state: "invalid" });
+  });
+
+  it.skipIf(process.platform === "win32")("is invalid, and never blocks, when the path is a FIFO", () => {
+    execFileSync("mkfifo", [statusFile]);
     expect(read()).toMatchObject({ state: "invalid" });
   });
 });
