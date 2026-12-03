@@ -35,7 +35,7 @@
     "test": "vitest run",
     "test:unit": "vitest run tests/unit tests/lib tests/components tests/integration",
     "test:disposable": "node tests/fixtures/run-api.mjs --security",
-    "test:integration": "vitest run tests/api",
+    "test:integration": "vitest run tests/api --no-file-parallelism",
     "test:security": "npx tsx scripts/security-tests.ts",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",

@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import { apiBase, requireDisposableApi } from "../fixtures/api-target";
+import { openDisposableSqlite } from "../fixtures/disposable-sqlite";
 
 requireDisposableApi();
 
@@ -13,7 +13,7 @@ describe("admin password-reset concurrency on a disposable database", () => {
     // fixture inserts the digest while the client presents the raw token.
     const token = randomBytes(32).toString("hex");
     const tokenDigest = createHash("sha256").update(token).digest("hex");
-    const db = new DatabaseSync(process.env.DATABASE_URL!.slice(5));
+    const db = openDisposableSqlite();
     try {
       db.prepare('INSERT INTO "User" (id,email,name,role,status,passwordResetToken,passwordResetExpiresAt,updatedAt) VALUES (?,?,?,?,?,?,?,?)')
         .run(id, email, "Reset test", "VIEWER", "active", tokenDigest, new Date(Date.now() + 600_000).toISOString(), new Date().toISOString());

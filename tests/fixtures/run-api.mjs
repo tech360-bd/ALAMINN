@@ -65,11 +65,22 @@ async function checked(args) {
 }
 
 let app;
+const STOP_TIMEOUT_MS = 20_000;
 async function stopApp() {
   if (app && app.exitCode === null && app.pid) {
     const stopped = once(app, 'exit');
     process.kill(-app.pid, 'SIGTERM');
-    await stopped;
+    // The application drains in-flight requests on SIGTERM. If it is still
+    // alive after the grace period, do not hang the run: kill the group.
+    const outcome = await Promise.race([
+      stopped.then(() => 'exited'),
+      new Promise((resolve) => setTimeout(() => resolve('timeout'), STOP_TIMEOUT_MS)),
+    ]);
+    if (outcome === 'timeout') {
+      console.error(`[run-api] application did not exit within ${STOP_TIMEOUT_MS} ms; sending SIGKILL`);
+      try { process.kill(-app.pid, 'SIGKILL'); } catch { /* already gone */ }
+      await stopped;
+    }
   }
   app = undefined;
 }
@@ -80,7 +91,7 @@ async function startApp() {
     ['node_modules/next/dist/bin/next', 'dev', '-p', String(appPort), '--hostname', '127.0.0.1'],
     { env, stdio: 'inherit', detached: true },
   );
-  const end = Date.now() + 90_000;
+  const end = Date.now() + 180_000;
   for (;;) {
     if (app.exitCode !== null || Date.now() > end) {
       throw new Error(`Disposable app did not become ready on ${baseUrl}`);

@@ -1,14 +1,14 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { DatabaseSync } from "node:sqlite";
 import { hashSync } from "bcryptjs";
 import { describe, expect, it } from "vitest";
 import { apiBase, requireDisposableApi } from "../fixtures/api-target";
+import { openDisposableSqlite } from "../fixtures/disposable-sqlite";
 
 requireDisposableApi();
 
 describe("executive session revocation against the disposable application", () => {
   it("revokes only the logged-out session and all sessions after reset", async () => {
-    const sql = new DatabaseSync(process.env.DATABASE_URL!.slice(5));
+    const sql = openDisposableSqlite();
     const suffix = randomUUID();
     const firstId = `a-${suffix}`;
     const secondId = `b-${suffix}`;

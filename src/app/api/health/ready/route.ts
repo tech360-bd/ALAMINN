@@ -3,11 +3,17 @@ import { randomUUID, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { db } from "@/lib/db";
+import { isShuttingDown } from "@/lib/shutdown";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
   const headers: Record<string, string> = { "Cache-Control": "no-store" };
+  // SIGTERM/SIGINT received: stop advertising this instance as ready so the
+  // load balancer drains it, while in-flight requests finish.
+  if (isShuttingDown()) {
+    return NextResponse.json({ ready: false, reason: "shutting_down" }, { status: 503, headers });
+  }
   try {
     const release = await readFile(join(process.cwd(), "RELEASE-INFO"), "utf8");
     const id = /^release_id=([a-zA-Z0-9-]{1,100})$/m.exec(release)?.[1];
