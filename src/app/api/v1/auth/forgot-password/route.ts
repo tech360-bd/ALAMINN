@@ -137,6 +137,9 @@ export async function POST(req: NextRequest) {
             to: user.email,
             ipHash: ip,
             triggeredBy: "auth.password_reset_requested",
+            // The token is persisted only when this send succeeds, so a
+            // queued retry would deliver a reset link that cannot work.
+            durable: false,
           }
         );
         // sendTransactional() reports `success`; older senders reported `ok`.

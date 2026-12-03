@@ -80,6 +80,13 @@ async function getSmtpTransport(): Promise<Transporter | null> {
     port: e.smtpPort,
     secure: e.smtpPort === 465,
     auth: { user: e.smtpUser, pass: e.smtpPass },
+    // Nodemailer's defaults are 2 min to connect, 30 s for the greeting and
+    // 10 min of socket inactivity. A provider that accepts the connection and
+    // then stalls would hold the request, the queue lease (2 min) and the cron
+    // route's 60 s budget for all of that. Bound every phase instead.
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 30_000,
   });
   return _smtpTransport;
 }
@@ -98,6 +105,9 @@ async function getResendClient() {
             "Content-Type": "application/json",
           },
           body: JSON.stringify(opts),
+          // Same reasoning as the SMTP timeouts: a stalled API call must not
+          // outlive the queue lease.
+          signal: AbortSignal.timeout(15_000),
         });
         if (!res.ok) {
           const text = await res.text().catch(() => "");
