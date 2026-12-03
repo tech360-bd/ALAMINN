@@ -337,7 +337,7 @@ async function testDashboards({ admin, editor }) {
 }
 
 // ─────────────────────────── E. IMPORT / EXPORT / FILES ───────────────────────────
-async function testDataFlows({ editor, admin }) {
+async function testDataFlows({ editor }) {
   console.log("\n── E. Import / export / file upload ──");
   const viewer = jar();
   await req("/api/auth/login", { method: "POST", body: { email: "viewer@alaminn.info", password: "Viewer-2026-Pass!" } }).then((r) => viewer.absorb(r.res));
@@ -378,7 +378,7 @@ async function testDataFlows({ editor, admin }) {
 }
 
 // ─────────────────────────── F. UMC REAL MESSAGE FLOW ───────────────────────────
-async function testUmcFlow({ admin }) {
+async function testUmcFlow() {
   console.log("\n── F. Universal Messaging Channel (real flow via proxy) ──");
   const agent = jar();
   await req("/api/auth/login", { method: "POST", body: { email: "agent@alaminn.info", password: "Agent-2026-Pass!" } }).then((r) => agent.absorb(r.res));

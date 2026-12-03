@@ -30,7 +30,7 @@ describe('backup retention policy (disposable files)', () => {
   });
 
   afterEach(() => {
-    try { rmSync(dir, { recursive: true, force: true }); } catch {}
+    try { rmSync(dir, { recursive: true, force: true }); } catch { /* best-effort cleanup */ }
   });
 
   it('keeps at most keep most recent backups', () => {

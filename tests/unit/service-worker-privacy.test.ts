@@ -2,8 +2,14 @@ import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 
+interface WorkerEvent {
+  request?: { url: string; method: string; mode: string };
+  respondWith?: (value: Promise<Response>) => void;
+  waitUntil?: (value: Promise<unknown>) => void;
+}
+
 function worker(online = true) {
-  const handlers: Record<string, (event: any) => void> = {};
+  const handlers: Record<string, (event: WorkerEvent) => void> = {};
   const entries = new Map<string, Response>();
   const names = ["alaminn-v2-pages", "alaminn-v2-shell", "other-app", "alaminn-v3-assets"];
   const cache = {
@@ -17,7 +23,7 @@ function worker(online = true) {
     delete: vi.fn(async () => true),
     match: vi.fn(async (request: Request | string) => entries.get(typeof request === "string" ? request : request.url)),
   };
-  const self = { location: { origin: "https://example.test" }, addEventListener: (name: string, fn: (event: any) => void) => { handlers[name] = fn; }, skipWaiting: vi.fn(), clients: { claim: vi.fn() } };
+  const self = { location: { origin: "https://example.test" }, addEventListener: (name: string, fn: (event: WorkerEvent) => void) => { handlers[name] = fn; }, skipWaiting: vi.fn(), clients: { claim: vi.fn() } };
   const fetch = vi.fn(async () => { if (!online) throw new Error("offline"); return new Response("network"); });
   runInNewContext(readFileSync("public/sw.js", "utf8"), { self, caches, fetch, Response, URL, Promise, Set });
   async function navigate(path: string) {
