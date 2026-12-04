@@ -1,0 +1,161 @@
+# HOMEPAGE REDESIGN — 22-section inventory and 15-block map
+
+Working specification for the public homepage of `alaminn.info`.
+
+| Field | Value |
+| --- | --- |
+| Approved structure | 15 blocks (owner approval, 2026-12-03) |
+| Baseline | `3811dbc` — homepage with 22 sections |
+| Branch | `arena/17805a57-alaminn` (feature branch; nothing is pushed, merged or deployed without the owner's approval) |
+| Delivery | One block per commit |
+| 3D approach | CSS-only 3D (perspective, layered depth, parallax). No new runtime dependency. |
+
+The original brief's list of 15 blocks could not be found in Drive, Docs, Gmail,
+the repository or GitHub. The owner approved the mapping below, which groups the
+22 existing sections into 15 blocks and adds one new block that shows the
+Command Center.
+
+## 1. Original inventory (22 sections, in render order)
+
+Source: `src/app/page.tsx` at `3811dbc`.
+
+| # | Section | File (`src/components/site/sections/`) | `id` | Heading | Data | Interactions |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | Hero | `hero.tsx` | `home` | H1 "Transforming Strategy Into Scalable Operations, Growth and Intelligent Systems" | `PROFILE.supporting`, `PROFILE.trustLine`, local `DIFFERENTIATORS`, `OperatingConstellation` (centre "Al Aminn" + 8 domains) | Links `#contact`, `#projects`; hover tooltips |
+| 2 | ContactProfileSocial | `contact-profile-social.tsx` | `connect-profile` | "A senior operator building structured systems for growth." | `PROFILE`, `SOCIAL_LINKS`, `FACEBOOK_URL`, WhatsApp number, `/brand/portrait.jpg` | mailto, WhatsApp, Facebook, `/contact` |
+| 3 | Expertise | `expertise.tsx` | `expertise` | "Eight systems that turn complexity into controlled growth." | `EXPERTISE_MODULES` (8) | Detail modal per module; `#contact` |
+| 4 | MyWork | `my-work.tsx` | `my-work` | card titles | `MY_WORK_HIGHLIGHTS` | `#work-with-me` |
+| 5 | WorkSystem | `work-system.tsx` | `work-system` | "How I turn complex goals into working systems." | `WORK_STAGES` (8) | none |
+| 6 | Impact | `impact.tsx` | `impact` | "Evidence-controlled outcomes — no fabricated numbers." | DB `ImpactRecord` (6) | Detail modal; `#contact` |
+| 7 | Ecosystem | `ecosystem.tsx` | `projects` | "One connected ecosystem — multiple specialised platforms." | `ECOSYSTEM` (7) + DB `Project` (public) | Node map; detail modal; `#contact` |
+| 8 | CaseStudies | `case-studies.tsx` | `case-studies` | "Three verified stories of structure replacing chaos." | DB `CaseStudy` (featured, 3) | Detail modal; `#contact` |
+| 9 | PhotoGallery | `photo-gallery.tsx` | `gallery` | captions | `GALLERY_ITEMS` | Lightbox |
+| 10 | LinkedInRecommendations | `linkedin-recommendations.tsx` | `recommendations` | "Recommendations on LinkedIn" | DB endorsements (consent required) + profile URL | External profile link |
+| 11 | AloLabs | `alo-labs.tsx` | `alo-labs` | "One central AI workforce. Multiple business ecosystems. Controlled by people." | `AI_WORKFLOW_STEPS` (8), `AI_AGENT_STATUSES` (6) | none |
+| 12 | AudiencePathways | `audience-pathways.tsx` | `audiences` | "Four pathways into the ecosystem — each with a clear next step." | `AUDIENCE_PATHWAYS` (4) | `#contact` |
+| 13 | Insights | `insights.tsx` | `insights` | "Approved insights on operations, growth and AI." | DB `Article` (published, 6) | Detail modal (markdown); `#contact` |
+| 14 | LatestUpdates | `latest-updates.tsx` | `updates` | post titles | DB `Article` mapped to `LatestUpdate` | `#insights` |
+| 15 | Resources | `resources.tsx` | `resources` | "Practical resources — checklists, templates and briefs." | DB `Resource` (published, 8) | Detail modal; `#contact` |
+| 16 | Faq | `faq.tsx` | `faq` | "Answers before you ask the question." | local FAQ list | Search field; `#contact` |
+| 17 | Verification | `verification.tsx` | `verification` | "Every claim on this site is verifiable." | `CLAIM_REGISTRY` (10) | Search field; `#contact` |
+| 18 | Profile | `profile.tsx` | `profile` | "A senior operator building structured systems for growth." | `PROFILE`, `LEADERSHIP_PRINCIPLES`, timeline, 2 portraits | Social icons (no link), Profile button (placeholder) |
+| 19 | WorkWithMe | `work-with-me.tsx` | `work-with-me` | "Eight engagement types — each with clear audience, output and prep." | local `ENGAGEMENTS` (8) | Detail modal; `#contact` |
+| 20 | SocialHub | `social-hub.tsx` | `social` | link labels | `SOCIAL_LINKS` (8) | External links |
+| 21 | Newsletter | `newsletter.tsx` | `newsletter` | "Stay Ahead With Executive Insights" | DB `NewsletterSubscriber` count | Form → `POST /api/v1/newsletter` |
+| 22 | ContactFinale | `contact-finale.tsx` | `contact` | "Build the structure your next stage of growth requires." | `INQUIRY_TYPES` (14) | Inquiry form → `POST /api/v1/inquiries`; `alaminn:open-schedule-meeting`; `#home`, `#resources` |
+
+Page-level pieces that are not sections and are not touched by the redesign:
+`Navbar`, `Footer`, `JsonLd`, `CommandCenterBridge`, `ScrollUtilities`,
+`AnalyticsInit`, and the metadata in `src/app/layout.tsx`.
+
+## 2. Approved map (22 sections → 15 blocks)
+
+| Block | Title | Sections merged | New content |
+| --- | --- | --- | --- |
+| 1 | Hero — one promise, 3D operating diagram, two actions | 1 | — |
+| 2 | Identity strip — name, role, contact, social | 2 | — |
+| 3 | Expertise — 8 modules | 3 | — |
+| 4 | Method — 8 work stages | 5 | — |
+| 5 | Selected work and case studies | 4, 8 | — |
+| 6 | Impact — verified records | 6 | — |
+| 7 | Ecosystem — platforms | 7 | — |
+| 8 | Command Center preview — the product as proof | — | Built only from capabilities that exist in `/admin` |
+| 9 | Proof — gallery and recommendations | 9, 10 | — |
+| 10 | AloLabs | 11 | — |
+| 11 | Audience pathways | 12 | — |
+| 12 | Insights and latest updates | 13, 14 | — |
+| 13 | Resources and FAQ | 15, 16 | — |
+| 14 | Verification and profile | 17, 18 | — |
+| 15 | Work with me — social, newsletter, contact | 19, 20, 21, 22 | — |
+
+Every section appears in exactly one block. The render order of the blocks is
+the order above; within a block the merged sections keep their current order.
+
+## 3. Rules that apply to every block
+
+1. **Content is preserved.** Text, images, links, anchors (`id`), data sources,
+   forms, modals and events move into the new block unchanged unless the owner
+   approves a change. Nothing is deleted silently; every removal is listed in
+   the block's ledger below.
+2. **Claims.** Only wording that is `approved`, `evidence_verified` or
+   `not_required` in `docs/CLAIM_REGISTER.md` is published. The owner has
+   forbidden four claims: "Trusted Executive Platform", "8 nodes",
+   "Signals Active" and "AI Governed". They must not appear in any block.
+3. **One promise per screen.** One H1 on the page (the hero), one subhead, at
+   most two actions in the hero.
+4. **3D.** CSS-only: perspective, layered depth and parallax. No new runtime
+   dependency. Every animated scene renders a complete static diagram without
+   JavaScript, stops for `prefers-reduced-motion`, pauses when off-screen and
+   has a pause control.
+5. **Theme.** Light and dark are both first-class. No light-only background,
+   no contrast below WCAG AA in either theme.
+6. **Identity.** The same tokens as `/admin`: brand ramps, semantic tokens,
+   the `.type-*` scale, `rounded-2xl` cards and the shared shadows.
+7. **Accessibility.** Semantic landmarks, a text alternative for every diagram,
+   keyboard-operable controls with visible focus, and a skip link.
+8. **Responsive.** No horizontal overflow at 360, 390, 768, 1024 and 1440 px.
+9. **Backend.** No change to API routes, database access, authentication or
+   security controls.
+
+## 4. Verification gates
+
+Run after each block, before its commit:
+
+| Gate | Command |
+| --- | --- |
+| Types | `npx tsc -p tsconfig.typecheck.json --noEmit` |
+| Lint | `npm run lint` |
+| Unit tests | `npm run test:unit` |
+| Production build | `npm run build` (all servers stopped first) |
+| End-to-end | `npx playwright test` against the production build |
+| Screenshots | Hero viewport at 1440, 768 and 390 px, light and dark, stored in `docs/screenshots/homepage/` |
+
+## 5. Block ledger
+
+### Block 1 — Hero
+
+Kept:
+
+- `id="home"`.
+- Eyebrow "Executive Operations · Growth · AI Systems".
+- H1 text "Transforming Strategy Into Scalable Operations, Growth and
+  Intelligent Systems" (one H1 on the page).
+- Supporting paragraph `PROFILE.supporting`.
+- Differentiators "Bangladesh-based", "Global reach", "8 expertise modules".
+- Primary action "Schedule a Strategic Conversation" → `#contact`; secondary
+  action "Explore the Ecosystem" → `#projects`.
+- Trust row: `PROFILE.trustLine` ("Verified operating context") and
+  "Evidence-controlled publishing" ("No fabricated metrics").
+- Caption "Operating model — Complexity → Clarity".
+- The diagram's centre ("Al Aminn") and its eight domains: Operations, Sales,
+  Education, Partnerships, AI, CRM, Marketing, Teams.
+- Scroll indicator.
+
+Removed by owner instruction (2026-12-03):
+
+- Badge "Trusted Executive Platform".
+- Indicator rows "Nodes 8", "Signals Active", "AI Governed".
+- Differentiator "AI-governed".
+
+Changed, flagged for the owner:
+
+- The diagram legend used the status words "active", "linked", "approved" and
+  "ready". The new diagram uses structural labels, because the status words
+  imply a live operational state that the public site cannot evidence.
+
+Still awaiting owner approval (unchanged from the claim register):
+
+- Row 2 — the H1 wording itself.
+- Row 41 — the composite positioning title (not rendered in the hero).
+
+### Blocks 2–15
+
+Not started.
+
+## 6. Progress
+
+| Block | Commit | Status |
+| --- | --- | --- |
+| Inventory and map | this document | done |
+| 1 Hero | — | in progress |
+| 2–15 | — | not started |
