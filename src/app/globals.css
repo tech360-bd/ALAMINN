@@ -1540,6 +1540,16 @@
   }
 }
 
+/* Card titles in a multi-column grid scale with the card: the card-title
+   size when the card is wide, one step down when four columns leave the
+   longest titles no room on one line. */
+.x-card {
+  container-type: inline-size;
+}
+.depth-grid .x-card__title {
+  font-size: clamp(1rem, 0.55rem + 1.6cqi, 1.0625rem);
+}
+
 /* ─── Identity card: a base card with a raised portrait plane ───────── */
 .id-card {
   perspective: 1400px;
@@ -1561,6 +1571,151 @@
     transform: translateZ(1.75rem);
     box-shadow: 0 1.5rem 2.5rem -1rem rgba(6, 22, 47, 0.35);
   }
+}
+
+/* ─── Work System: eight stages on a path ─────────────────────────────── */
+.ws {
+  --ws-line: var(--color-ink-200);
+  --ws-line-done: #0B63CE;
+  --ws-line-current: #F26113;
+}
+.dark .ws {
+  --ws-line: rgba(59, 145, 245, 0.28);
+}
+.ws-node,
+.ws-panel {
+  order: var(--ws-order, 0);
+}
+.ws-panel[hidden] {
+  display: none;
+}
+
+/* The path is drawn in legs: one from each stage number to the next. On the
+   stacked layout the leg runs down; from 768px it runs across the row. The
+   number sits above the leg it starts. The row ends after four stages until
+   the track has room for eight. */
+.ws-node__badge {
+  position: relative;
+  z-index: 1;
+}
+.ws-node::before,
+.ws-panel::before {
+  content: "";
+  position: absolute;
+  background-color: var(--ws-line);
+}
+.ws-node::before {
+  left: 29px;
+  top: 50%;
+  width: 2px;
+  height: 100%;
+}
+.ws-node:last-of-type::before {
+  display: none;
+}
+.ws-panel::before {
+  left: -27px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+}
+.ws-node.leg-done::before {
+  background-color: var(--ws-line-done);
+}
+.ws-node.leg-current::before {
+  background-color: var(--ws-line-current);
+}
+@media (min-width: 768px) {
+  .ws-node::before {
+    left: 50%;
+    top: 21px;
+    width: calc(100% + 0.75rem);
+    height: 2px;
+  }
+  .ws-node:nth-of-type(4n)::before {
+    display: none;
+  }
+  .ws-panel::before {
+    display: none;
+  }
+}
+@media (min-width: 1280px) {
+  .ws-node:nth-of-type(4n)::before {
+    display: block;
+  }
+  .ws-node:nth-of-type(8n)::before {
+    display: none;
+  }
+}
+
+/* Depth: the open stage's tile and number rise toward the viewer. */
+@media (min-width: 768px) and (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .ws-node {
+    perspective: 900px;
+  }
+  .ws-node__card,
+  .ws-node__badge {
+    transition:
+      transform 420ms var(--ease-standard),
+      box-shadow 420ms var(--ease-standard),
+      border-color 300ms ease,
+      background-color 300ms ease;
+  }
+  .ws-node:hover .ws-node__card {
+    transform: translate3d(0, -0.25rem, 0.75rem);
+  }
+  .ws-node.is-active .ws-node__card {
+    transform: translate3d(0, -0.5rem, 1.5rem);
+    box-shadow: 0 1.25rem 2.5rem -1rem rgba(6, 22, 47, 0.3);
+  }
+  .ws-node.is-active .ws-node__badge {
+    transform: translate3d(0, -0.25rem, 1rem);
+  }
+}
+
+/* The open panel settles in; its cards follow one after another. */
+.ws-panel.is-active .ws-panel__grid {
+  animation: hero-rise 380ms var(--ease-enter) backwards;
+}
+.ws-panel.is-active .ws-field {
+  animation: hero-rise 420ms var(--ease-enter) backwards;
+  animation-delay: calc(90ms + var(--ws-i, 0) * 60ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ws-panel.is-active .ws-panel__grid,
+  .ws-panel.is-active .ws-field {
+    animation: none;
+  }
+}
+
+/* The shared intelligence gradient starts at the ink navy, which vanishes
+   on the dark background. This section's accent uses the light blue ramp. */
+.dark .ws-accent {
+  background-image: linear-gradient(135deg, #75B5FF 0%, #3B91F5 55%, #1677E8 100%);
+}
+
+/* Without JavaScript every panel is open, so the section is a plain list. */
+html:not(.js) .ws {
+  display: flex;
+  flex-direction: column;
+  max-width: 48rem;
+}
+html:not(.js) .ws-track,
+html:not(.js) .ws-panels {
+  display: contents;
+}
+html:not(.js) .ws-node::before,
+html:not(.js) .ws-panel::before {
+  display: none;
+}
+html:not(.js) .ws-panel {
+  margin-left: 0;
+}
+html:not(.js) .ws-panel__grid {
+  display: block;
+}
+html:not(.js) .ws-fields {
+  margin: 0.75rem 0 0;
 }
 
 /* ─── Without JavaScript ───────────────────────────────────────────────

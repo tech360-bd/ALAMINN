@@ -263,7 +263,76 @@ Side effect on Blocks 4–15: the 13 sections that still use the shared heading
 and wrapper get the section heading size, Inter for body text, and are visible
 without JavaScript from this commit. Each is rebuilt in its own block.
 
-### Blocks 4–15
+### Block 4 — Work System (done)
+
+Files: `src/components/site/sections/work-system.tsx` (rebuilt),
+`src/components/site/sections/expertise.tsx` (card title size),
+`src/app/globals.css`, `tests/unit/work-system.test.ts`,
+`tests/e2e/homepage-work-system.spec.ts`, `docs/screenshots/homepage/`.
+
+Kept: `id="work-system"`, the eyebrow, title and description, all eight
+stages of `WORK_STAGES` with their objective, output, decision, responsible
+role and checkpoint, the "Stage NN / 08" label, the four detail labels
+(Objective, Output, Decision, Responsible role) and the checkpoint label. No
+claim was added, removed or reworded.
+
+Changed:
+
+- The path is one component at every width: a row of eight stage cards from
+  1280 px, two rows of four from 768 px, and a vertical path below that,
+  where the open panel sits directly under its stage. It was a horizontal
+  path at 1024 px and wider and a wrap of pills below that.
+- Every stage card shows its output under its title, so the path can be read
+  without opening a stage.
+- The open stage's card and number rise toward the viewer, and the legs of
+  the path show progress: blue behind the open stage, orange from it to the
+  next. Plain CSS, flat for touch and for reduced motion.
+- The detail panel is a gradient summary slab with four cards layered over
+  it. The panel and its cards settle in with a CSS reveal.
+- Arrow keys, Home and End walk the path. The stage buttons report
+  `aria-expanded` and `aria-controls` after hydration.
+- The section no longer uses framer-motion. All eight panels are in the
+  server HTML; without JavaScript the section is a list of the eight stages,
+  each with its panel.
+- In the dark theme the title's "working systems" uses the light blue ramp.
+  The shared `.text-grad-intelligence` starts at the ink navy, which is
+  almost invisible on the dark background. The other sections that use it
+  are rebuilt in their own blocks.
+
+Fixed while verifying the block:
+
+- The leg of the path was painted through the stage number; the number is
+  now above its leg.
+- The track line was too faint in the light theme.
+- At 1024 px an eight-column track squeezed the cards to 112–115 px and
+  wrapped "System blueprint" and "Improvement log"; the single row starts at
+  1280 px.
+- Expertise: the two card titles that wrapped at 1440 px after Block 3
+  ("International Education Operations" and "AI Automation & Agentic
+  Workflows") are on one line. `.x-card` is a size container and
+  `.depth-grid .x-card__title` scales between 16 px and the 17 px card-title
+  size with the card's width, which is 16 px in the four-column grid.
+  "University & Institutional Partnerships" is still on two lines at 1440 px.
+
+Regression check: every other homepage section was captured before and after
+the block at 1440 px light, 1440 px dark and 390 px dark and compared pixel
+for pixel, with the offset of the sections after `#work-system` compensated.
+Only `#work-system` and `#expertise` changed. The other differences were
+1.16 % or less and come from the reveal timing of untouched sections: the
+`profile` section, which still uses framer-motion, differs by up to 10.78 %
+between two captures of the same build. The sections after `#work-system`
+move down by 22.6 px at 1440 px and 334.25 px at 390 px because the section
+is taller.
+
+Verification at this commit: `npm run typecheck` clean; `npm run lint` 0
+errors (40 pre-existing warnings); `npm run test:unit` 129 files / 1,281
+tests; `npm run build` 376/376 pages; `npx playwright test` 68 passed / 4
+skipped (the 4 skips are Command Center tests that run in only one of the
+two projects, desktop or mobile); with JavaScript disabled all eight stages
+and all eight panels are visible; screenshots in
+`docs/screenshots/homepage/`.
+
+### Blocks 5–15
 
 Not started.
 
@@ -275,4 +344,5 @@ Not started.
 | 1 Hero | done |
 | 2 Identity strip | done |
 | 3 Expertise | done |
-| 4–15 | not started |
+| 4 Work System | done |
+| 5–15 | not started |

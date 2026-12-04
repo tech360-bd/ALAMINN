@@ -110,3 +110,70 @@ hidden.
   the pointer on a card it rises 8 px and 28 px toward the viewer, its border
   turns blue, its icon turns to the orange gradient and the left signal line
   lights up.
+
+## Block 4 — Work System
+
+`before/` is the section at `1dfc80d`; `after/` is the Block 4 commit. Each
+image is a whole section, captured with the fixed page chrome hidden.
+
+| File | Section | Viewport | Theme |
+| --- | --- | --- | --- |
+| `block4-work-system-light-1440.png` | `#work-system` | 1440 px wide | light |
+| `block4-work-system-dark-1440.png` | `#work-system` | 1440 px wide | dark |
+| `block4-work-system-light-820.png` | `#work-system` | 820 px wide | light |
+| `block4-work-system-dark-820.png` | `#work-system` | 820 px wide | dark |
+| `block4-work-system-light-390.png` | `#work-system` | 390 px wide | light |
+| `block4-work-system-dark-390.png` | `#work-system` | 390 px wide | dark |
+| `block4-expertise-light-1440.png` | `#expertise` | 1440 px wide | light |
+| `block4-expertise-dark-390.png` | `#expertise` | 390 px wide | dark |
+
+`after/block4-work-system-light-1440-no-javascript.png` is the same section
+loaded with JavaScript disabled: all eight stages and all eight panels are in
+the server-rendered page.
+
+### What the "before" set shows
+
+- **1440:** a thin track with eight numbered tiles and the stage titles as
+  small labels; the open tile is orange. One panel below it: a gradient
+  summary on the left and four detail cells divided by hairlines on the
+  right.
+- **820 and 390:** the eight stages are pills that wrap (seven and one at
+  820 px, three, three and two at 390 px) and the panel is a single column.
+- **Dark theme:** the words "working systems" in the title start with the ink
+  navy of the shared gradient and nearly vanish on the dark background.
+- **Without JavaScript:** only the first stage's panel is in the page, and
+  framer-motion renders it with `opacity: 0`, so the path has no detail.
+
+### What the "after" set shows
+
+- One path at every width: a row of eight stage cards from 1280 px, two rows
+  of four from 768 px, and a vertical path below that. Every stage card shows
+  its title and its output.
+- The panel is a gradient summary slab with four cards layered over it:
+  Objective, Output, Decision, Responsible role. The checkpoint stays in the
+  slab.
+- On a phone the open panel sits directly under its stage.
+- In the dark theme the title's "working systems" uses the light blue ramp
+  and is readable.
+- Expertise: the two card titles that wrapped at 1440 px in Block 3
+  ("International Education Operations" and "AI Automation & Agentic
+  Workflows") are on one line. "University & Institutional Partnerships" is
+  still on two lines.
+- The depth is a state, so a static capture with reduced motion does not show
+  it. With motion allowed, the open stage's card rises 8 px and 24 px toward
+  the viewer and its number 4 px and 16 px; pointing at another card raises
+  it 4 px and 12 px. The legs behind the open stage are blue and the leg from
+  it to the next stage is orange.
+
+### How they were taken
+
+- Production build (`npm run build`), served by `server.js` on
+  `http://127.0.0.1:3101`.
+- Headless Chromium, `prefers-reduced-motion: reduce`, device scale factor 1.
+- 1440 px: a 1440 × 1400 viewport with the whole section inside it. Chromium's
+  beyond-viewport capture leaves the translucent section background unpainted
+  below the viewport edge, which showed as a darker band at the bottom of the
+  dark image.
+- 820 and 390 px: an element screenshot of the section.
+- Scripts: `tall-shots.mjs`, `section-shots.mjs` and `b4-nojs-shot.mjs` in
+  the capture harness (not part of the repository).

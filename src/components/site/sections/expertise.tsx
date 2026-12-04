@@ -109,7 +109,7 @@ export function Expertise() {
                 />
               </div>
 
-              <h3 className="type-card-title mt-4 font-display text-ink-900">
+              <h3 className="type-card-title x-card__title mt-4 font-display text-ink-900">
                 {m.title}
               </h3>
 
@@ -188,9 +188,9 @@ export function Expertise() {
                 })()}
               </span>
               <p className="text-sm leading-relaxed text-ink-600">
-                A structured capability within the operating system — addressing a specific
-                operational challenge with a defined solution pattern and connected ecosystem
-                project.
+                A structured capability within the operating system — addressing
+                a specific operational challenge with a defined solution pattern
+                and connected ecosystem project.
               </p>
             </div>
 
@@ -246,10 +246,13 @@ export function Expertise() {
             />
 
             <div className="rounded-xl border border-blue-100 bg-blue-50/40 p-4 text-xs leading-relaxed text-ink-600 dark:border-blue-800/30 dark:bg-blue-900/20 dark:text-ink-300">
-              <strong className="font-semibold text-ink-800 dark:text-ink-200">How engagement works.</strong> Every
-              engagement begins with a discovery conversation, moves through diagnosis, structure,
-              build, execution and measurement — and ends with a reviewed, evidence-led outcome.
-              No work begins without a signed context brief.
+              <strong className="font-semibold text-ink-800 dark:text-ink-200">
+                How engagement works.
+              </strong>{" "}
+              Every engagement begins with a discovery conversation, moves
+              through diagnosis, structure, build, execution and measurement —
+              and ends with a reviewed, evidence-led outcome. No work begins
+              without a signed context brief.
             </div>
           </div>
         )}
