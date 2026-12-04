@@ -233,7 +233,37 @@ None of this was in the claim register, and the owner withdrew the hero's
 "Verified" badge on 2026-12-04. Approving the register rows restores the
 wording.
 
-### Blocks 3–15
+### Block 3 — Expertise (done)
+
+Files: `src/components/site/sections/expertise.tsx` (rebuilt),
+`src/components/site/sections/section-primitives.tsx` (rebuilt, shared),
+`src/app/globals.css`, `tests/unit/section-primitives.test.ts`,
+`docs/screenshots/homepage/`.
+
+Kept: `id="expertise"`, the eyebrow, title and description, the four system
+legend pills, all eight module cards (icon, title, challenge, solution, tags,
+related project, Explore), the detail modal and its "Discuss this expertise"
+action.
+
+Changed:
+
+- The eight cards sit on a plane: pointing at a card lifts it toward the
+  viewer, turns its icon to the momentum gradient and lights the signal line.
+  Plain CSS, flat for touch and for reduced motion.
+- The cards are staggered on entry with a CSS reveal. They used framer-motion
+  and were invisible until hydration.
+- The card hover no longer depends on React state.
+- The section heading and wrapper are plain markup with a CSS reveal, so every
+  section that uses them is complete without JavaScript.
+- The section heading uses `.type-section` and the card titles
+  `.type-card-title`.
+- `SectionWrap` no longer forces the display font on body text.
+
+Side effect on Blocks 4–15: the 13 sections that still use the shared heading
+and wrapper get the section heading size, Inter for body text, and are visible
+without JavaScript from this commit. Each is rebuilt in its own block.
+
+### Blocks 4–15
 
 Not started.
 
@@ -244,4 +274,5 @@ Not started.
 | Inventory and map | done — `197ef4c` |
 | 1 Hero | done |
 | 2 Identity strip | done |
-| 3–15 | not started |
+| 3 Expertise | done |
+| 4–15 | not started |

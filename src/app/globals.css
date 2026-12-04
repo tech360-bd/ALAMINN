@@ -1506,8 +1506,38 @@
 /* ─── Content reveal ──────────────────────────────────────────────────
    Runs on load without JavaScript, so content is never waiting for a
    script; reduced motion shows it at once. */
+/* `backwards`, not `both`: a forwards fill would keep the keyframe's
+   transform on the element and block any hover transform. */
 .rise-in {
-  animation: hero-rise 700ms var(--ease-enter) both;
+  animation: hero-rise 700ms var(--ease-enter) backwards;
+}
+
+/* ─── Depth grid: the cards sit on a plane and rise when pointed at ─── */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .depth-grid {
+    perspective: 1600px;
+  }
+  .depth-grid .x-card {
+    transition:
+      transform 420ms var(--ease-standard),
+      box-shadow 420ms var(--ease-standard),
+      border-color 300ms ease,
+      background-color 300ms ease;
+  }
+  .depth-grid .x-card:hover {
+    transform: translate3d(0, -0.5rem, 1.75rem);
+    box-shadow: 0 1.5rem 2.75rem -1rem rgba(6, 22, 47, 0.22);
+    border-color: var(--color-blue-300);
+  }
+  .dark .depth-grid .x-card:hover {
+    border-color: var(--color-blue-600);
+  }
+  .depth-grid .x-card:hover .x-card__icon {
+    background-image: var(--grad-momentum);
+    background-color: transparent;
+    color: #fff;
+    box-shadow: var(--shadow-orange);
+  }
 }
 
 /* ─── Identity card: a base card with a raised portrait plane ───────── */

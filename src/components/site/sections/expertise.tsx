@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { motion } from "framer-motion";
 import {
   Workflow,
   TrendingUp,
@@ -41,7 +40,6 @@ const SYSTEMS = [
 
 export function Expertise() {
   const [active, setActive] = useState<ExpertiseModule | null>(null);
-  const [hovered, setHovered] = useState<string | null>(null);
 
   return (
     <SectionWrap id="expertise" className="bg-blue-50/40 dark:bg-blue-950/20">
@@ -57,91 +55,74 @@ export function Expertise() {
       />
 
       {/* system legend */}
-      <div className="mt-6 flex flex-wrap gap-2">
+      <ul className="mt-6 flex flex-wrap gap-2">
         {SYSTEMS.map((s) => (
-          <span
+          <li
             key={s.key}
-            className="inline-flex items-center gap-1.5 rounded-full border border-ink-200 dark:border-blue-800/30 bg-white dark:bg-ink-900 px-3 py-1.5 text-xs font-medium text-ink-700 dark:text-ink-300"
+            className="inline-flex items-center gap-1.5 rounded-full border border-ink-200 bg-white px-3 py-1.5 text-xs font-medium text-ink-700 dark:border-blue-800/30 dark:bg-ink-900 dark:text-ink-300"
           >
-            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: s.color }} />
+            <span
+              className="h-2 w-2 rounded-full"
+              style={{ backgroundColor: s.color }}
+              aria-hidden="true"
+            />
             {s.label}
-          </span>
+          </li>
         ))}
-      </div>
+      </ul>
 
-      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {/* The grid has depth: pointing at a card lifts it toward the viewer. */}
+      <div className="depth-grid mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {EXPERTISE_MODULES.map((m, i) => {
           const Icon = ICONS[m.icon] ?? Workflow;
-          const isActive = hovered === m.id;
           return (
-            <motion.button
+            <button
               key={m.id}
               type="button"
               onClick={() => setActive(m)}
-              initial={{ opacity: 0, y: 18 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: "-60px" }}
-              transition={{ duration: 0.4, delay: i * 0.05 }}
-              onMouseEnter={() => setHovered(m.id)}
-              onMouseLeave={() => setHovered(null)}
-              className={`group relative overflow-hidden rounded-2xl border bg-white dark:bg-ink-900 p-5 text-left transition-all duration-300 card-hover-sweep hover-glow-blue ${
-                isActive
-                  ? "border-orange-300 dark:border-orange-500/40 shadow-orange dark:shadow-none -translate-y-1"
-                  : "border-ink-200 dark:border-blue-800/30 shadow-soft dark:shadow-none hover:border-blue-300 dark:hover:border-blue-600/50 hover:-translate-y-1"
-              }`}
+              className="x-card rise-in group relative overflow-hidden rounded-2xl border border-ink-200 bg-white p-5 text-left shadow-soft card-hover-sweep dark:border-blue-800/30 dark:bg-ink-900 dark:shadow-none"
+              style={{ animationDelay: `${i * 60}ms` }}
             >
-              {/* shimmer glow on active */}
-              {isActive && (
-                <div
-                  className="pointer-events-none absolute inset-0 rounded-2xl shimmer opacity-30"
-                  aria-hidden="true"
-                />
-              )}
-
-              {/* signal line on hover — thicker when active */}
+              {/* shimmer glow on hover */}
               <div
-                className={`absolute left-0 top-0 h-full transition-all duration-300 ${
-                  isActive ? "w-0.5 opacity-100" : "w-px opacity-0"
-                }`}
+                className="pointer-events-none absolute inset-0 rounded-2xl shimmer opacity-0 transition-opacity duration-300 group-hover:opacity-30"
+                aria-hidden="true"
+              />
+
+              {/* signal line on hover */}
+              <div
+                className="absolute left-0 top-0 h-full w-0.5 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
                 style={{
                   background: "linear-gradient(180deg, #0B63CE, #F26113)",
                 }}
+                aria-hidden="true"
               />
 
               {/* node indicator */}
               <div className="flex items-start justify-between">
-                <span
-                  className={`inline-flex h-11 w-11 items-center justify-center rounded-xl transition-all duration-200 icon-hover-scale ${
-                    isActive
-                      ? "grad-momentum text-white shadow-orange"
-                      : "bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300"
-                  }`}
-                >
+                <span className="x-card__icon inline-flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-blue-700 transition-all duration-200 icon-hover-scale dark:bg-blue-900/30 dark:text-blue-300">
                   <Icon className="h-5 w-5" />
                 </span>
                 <span
-                  className={`h-2.5 w-2.5 rounded-full transition-all ${
-                    isActive
-                      ? "bg-orange-500 node-active"
-                      : "bg-blue-200 group-hover:animate-dot-pulse group-hover:bg-orange-400"
-                  }`}
+                  className="h-2.5 w-2.5 rounded-full bg-blue-200 transition-colors group-hover:bg-orange-500"
+                  aria-hidden="true"
                 />
               </div>
 
-              <h3 className="mt-4 font-display text-base font-bold leading-snug text-ink-900">
+              <h3 className="type-card-title mt-4 font-display text-ink-900">
                 {m.title}
               </h3>
 
               <div className="mt-3 space-y-2">
-                <div className="rounded-lg bg-ink-50 dark:bg-ink-800/40 p-2.5">
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-ink-400 dark:text-ink-400">
+                <div className="rounded-lg bg-ink-50 p-2.5 dark:bg-ink-800/40">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-ink-400">
                     Challenge
                   </div>
                   <div className="mt-0.5 text-xs leading-relaxed text-ink-600 dark:text-ink-300">
                     {m.challenge}
                   </div>
                 </div>
-                <div className="rounded-lg bg-blue-50/60 dark:bg-blue-900/25 p-2.5">
+                <div className="rounded-lg bg-blue-50/60 p-2.5 dark:bg-blue-900/25">
                   <div className="text-[10px] font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">
                     Solution
                   </div>
@@ -155,28 +136,26 @@ export function Expertise() {
                 {m.tags.map((t) => (
                   <span
                     key={t}
-                    className="rounded-md border border-ink-200 dark:border-blue-800/30 bg-white dark:bg-ink-800/40 px-2 py-0.5 text-[10px] font-medium text-ink-500 dark:text-ink-400"
+                    className="rounded-md border border-ink-200 bg-white px-2 py-0.5 text-[10px] font-medium text-ink-500 dark:border-blue-800/30 dark:bg-ink-800/40 dark:text-ink-400"
                   >
                     {t}
                   </span>
                 ))}
               </div>
 
-              <div className="mt-4 flex items-center justify-between border-t border-ink-100 dark:border-blue-800/20 pt-3">
+              <div className="mt-4 flex items-center justify-between border-t border-ink-100 pt-3 dark:border-blue-800/20">
                 <span className="text-[11px] text-ink-500 dark:text-ink-400">
                   Related:{" "}
-                  <span className="font-semibold text-ink-800 dark:text-ink-300">{m.relatedProject}</span>
+                  <span className="font-semibold text-ink-800 dark:text-ink-300">
+                    {m.relatedProject}
+                  </span>
                 </span>
-                <span
-                  className={`inline-flex items-center gap-1 text-xs font-semibold transition-colors ${
-                    isActive ? "text-orange-600" : "text-blue-700 dark:text-blue-400"
-                  }`}
-                >
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 transition-colors group-hover:text-orange-600 dark:text-blue-400">
                   Explore
                   <ArrowUpRight className="h-3.5 w-3.5 arrow-hover-animate" />
                 </span>
               </div>
-            </motion.button>
+            </button>
           );
         })}
       </div>
@@ -266,7 +245,7 @@ export function Expertise() {
               }
             />
 
-            <div className="rounded-xl border border-blue-100 dark:border-blue-800/30 bg-blue-50/40 dark:bg-blue-900/20 p-4 text-xs leading-relaxed text-ink-600 dark:text-ink-300">
+            <div className="rounded-xl border border-blue-100 bg-blue-50/40 p-4 text-xs leading-relaxed text-ink-600 dark:border-blue-800/30 dark:bg-blue-900/20 dark:text-ink-300">
               <strong className="font-semibold text-ink-800 dark:text-ink-200">How engagement works.</strong> Every
               engagement begins with a discovery conversation, moves through diagnosis, structure,
               build, execution and measurement — and ends with a reviewed, evidence-led outcome.

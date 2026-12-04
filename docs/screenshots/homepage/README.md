@@ -86,3 +86,27 @@ chrome hidden.
 - The outline action has a visible border in the dark theme.
 - The identity card is a base card with a raised portrait plane; the
   portrait lifts when the card is pointed at.
+
+## Block 3 — Expertise
+
+`before/` is the section at `27ac64c`; `after/` is the Block 3 commit. Each
+image is the whole `#expertise` section, captured with the fixed page chrome
+hidden.
+
+| File | Viewport | Theme |
+| --- | --- | --- |
+| `block3-expertise-light-1440.png` | 1440 px wide | light |
+| `block3-expertise-dark-390.png` | 390 px wide | dark |
+
+### What the sets show
+
+- The eight module cards, the four system pills, the title and the
+  description are unchanged in content.
+- In the "after" set the title is the section size and weight. Two card
+  titles that fitted on one line at 16 px now wrap at the 17 px card-title
+  size: "International Education Operations" and "AI Automation & Agentic
+  Workflows".
+- The card lift is a hover state and is not visible in a static capture. With
+  the pointer on a card it rises 8 px and 28 px toward the viewer, its border
+  turns blue, its icon turns to the orange gradient and the left signal line
+  lights up.
