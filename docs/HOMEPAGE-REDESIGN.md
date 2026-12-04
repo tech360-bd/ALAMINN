@@ -4,7 +4,7 @@ Working specification for the public homepage of `alaminn.info`.
 
 | Field | Value |
 | --- | --- |
-| Approved structure | 15 blocks (owner approval, 2026-12-03) |
+| Approved structure | 15 blocks (owner approval, 2026-12-04) |
 | Baseline | `3811dbc` — homepage with 22 sections |
 | Branch | `arena/17805a57-alaminn` (feature branch; nothing is pushed, merged or deployed without the owner's approval) |
 | Delivery | One block per commit |
@@ -103,7 +103,7 @@ Run after each block, before its commit:
 
 | Gate | Command |
 | --- | --- |
-| Types | `npx tsc -p tsconfig.typecheck.json --noEmit` |
+| Types | `npm run typecheck` |
 | Lint | `npm run lint` |
 | Unit tests | `npm run test:unit` |
 | Production build | `npm run build` (all servers stopped first) |
@@ -112,36 +112,85 @@ Run after each block, before its commit:
 
 ## 5. Block ledger
 
-### Block 1 — Hero
+### Block 1 — Hero (done)
+
+Files:
+
+- `src/components/site/sections/hero.tsx` — rebuilt.
+- `src/components/site/operating-model.tsx` — new; replaces
+  `src/components/site/constellation.tsx`, which is deleted.
+- `src/components/site/site-chrome.tsx`,
+  `src/components/site/live-support-widget.tsx` — floating controls.
+- `src/components/site/footer.tsx` — one withdrawn highlight removed.
+- `src/app/globals.css` — hero, diagram and no-JavaScript rules.
+- `src/app/layout.tsx`, `src/app/loading.tsx` — no-JavaScript support.
+- `tests/unit/hero.test.ts`, `tests/e2e/homepage-hero.spec.ts` — new tests.
+- `docs/CLAIM_REGISTER.md`, `docs/BRAND-DESIGN-SYSTEM.md`,
+  `docs/screenshots/homepage/` — governance and evidence.
 
 Kept:
 
 - `id="home"`.
 - Eyebrow "Executive Operations · Growth · AI Systems".
 - H1 text "Transforming Strategy Into Scalable Operations, Growth and
-  Intelligent Systems" (one H1 on the page).
+  Intelligent Systems" (one H1 on the page; checked against `PROFILE.headline`
+  by `tests/unit/hero.test.ts`).
 - Supporting paragraph `PROFILE.supporting`.
 - Differentiators "Bangladesh-based", "Global reach", "8 expertise modules".
 - Primary action "Schedule a Strategic Conversation" → `#contact`; secondary
   action "Explore the Ecosystem" → `#projects`.
 - Trust row: `PROFILE.trustLine` ("Verified operating context") and
   "Evidence-controlled publishing" ("No fabricated metrics").
-- Caption "Operating model — Complexity → Clarity".
-- The diagram's centre ("Al Aminn") and its eight domains: Operations, Sales,
-  Education, Partnerships, AI, CRM, Marketing, Teams.
-- Scroll indicator.
+- Caption "Operating model — Complexity → Clarity". The arrow is now an icon
+  because the display font has no glyph for "→".
+- The diagram's centre ("Al Aminn", "CENTER") and its eight domains:
+  Operations, Sales, Education, Partnerships, AI, CRM, Marketing, Teams.
+- Scroll indicator "Scroll to explore".
 
-Removed by owner instruction (2026-12-03):
+Removed by owner instruction (2026-12-04):
 
 - Badge "Trusted Executive Platform".
 - Indicator rows "Nodes 8", "Signals Active", "AI Governed".
 - Differentiator "AI-governed".
+- Footer highlight "6 AI-governed workflows" — the same forbidden wording, on
+  the same page. It was never in the claim register; it is now row 58, rejected.
 
 Changed, flagged for the owner:
 
+- The 2D constellation is replaced by a CSS-3D operating model: a platform, a
+  floating core, eight pillars with labels that face the viewer, and links.
 - The diagram legend used the status words "active", "linked", "approved" and
-  "ready". The new diagram uses structural labels, because the status words
-  imply a live operational state that the public site cannot evidence.
+  "ready". The new legend is structural — Core, Domain, Link — because the
+  status words imply a live operational state the public site cannot evidence.
+- The frosted panel behind the copy is gone; the copy sits on the hero
+  background. In the dark theme the panel rendered muddy grey.
+- The blinking cursor after "Intelligent" is gone; it read as a stray artefact.
+- The hero now fits a 1440 × 900 viewport: the actions were below the fold.
+- The floating search, theme and support controls hide while the hero's
+  actions or diagram are in the bottom strip of the viewport, so they no longer
+  cover the primary action on a phone.
+- The floating search pill has dark-theme colours; it had none, so it stayed
+  white against the dark hero.
+
+Fixed while verifying the block:
+
+- The headline's two lines were adjacent elements with no space between
+  them, so assistive technology read "IntoScalable". They are separated by
+  an explicit space now, and the unit test renders the headline the way a
+  browser does so the mistake cannot come back.
+- The primary action wrapped onto two lines at 360 px. On phones both
+  actions are full width and never wrap.
+- Without JavaScript the page stayed on the loading spinner for ever: the
+  framework streams the page into a hidden container and swaps it in with a
+  script. The server-rendered page is now shown when scripting is off, and
+  the floating controls, which need JavaScript, are not shown.
+
+Verification at this commit: `npm run typecheck` clean; `npm run lint` 0
+errors (40 pre-existing warnings); `npm run test:unit` 126 files / 1,263
+tests; `npm run build` 376/376 pages; `npx playwright test` 56 passed / 4
+skipped (the 4 skips are Command Center tests that run in only one of the
+two projects, desktop or mobile); screenshots in
+`docs/screenshots/homepage/`.
 
 Still awaiting owner approval (unchanged from the claim register):
 
@@ -154,8 +203,8 @@ Not started.
 
 ## 6. Progress
 
-| Block | Commit | Status |
-| --- | --- | --- |
-| Inventory and map | this document | done |
-| 1 Hero | — | in progress |
-| 2–15 | — | not started |
+| Block | Status |
+| --- | --- |
+| Inventory and map | done — `197ef4c` |
+| 1 Hero | done |
+| 2–15 | not started |

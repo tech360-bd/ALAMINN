@@ -7,6 +7,7 @@ import { ScheduleMeetingModal } from "./schedule-meeting-modal";
 import { ThemeToggle } from "./theme-toggle";
 import { useOpenCommandCenter } from "./command-center-bridge";
 import { LiveSupportWidget } from "./live-support-widget";
+import { cn } from "@/lib/utils";
 
 /**
  * Top-level client chrome that wires together global keyboard shortcuts,
@@ -17,6 +18,7 @@ import { LiveSupportWidget } from "./live-support-widget";
 export function SiteChrome({ isAuthed }: { isAuthed: boolean }) {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [chromeHidden, setChromeHidden] = useState(false);
   const openCommandCenter = useOpenCommandCenter();
 
   // Global keyboard shortcuts:
@@ -53,6 +55,35 @@ export function SiteChrome({ isAuthed }: { isAuthed: boolean }) {
     return () => window.removeEventListener("alaminn:open-schedule-meeting", handler);
   }, []);
 
+  // The floating controls sit in a strip at the bottom of the viewport. While
+  // the hero's own actions or its diagram are in that same strip they would
+  // cover the primary CTA, so they step aside until the hero has been
+  // scrolled past. On pages without a hero the controls are always shown.
+  useEffect(() => {
+    const targets = Array.from(
+      document.querySelectorAll<HTMLElement>("[data-hero-chrome]"),
+    );
+    if (targets.length === 0) return;
+    const STRIP = 96; // px reserved for the floating controls
+    const update = () => {
+      const stripTop = window.innerHeight - STRIP;
+      setChromeHidden(
+        targets.some((element) => {
+          const rect = element.getBoundingClientRect();
+          return rect.bottom > stripTop && rect.top < window.innerHeight;
+        }),
+      );
+    };
+    const frame = requestAnimationFrame(update);
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, []);
+
   return (
     <>
       {/* Skip-to-content link — visible only on keyboard focus */}
@@ -78,7 +109,11 @@ export function SiteChrome({ isAuthed }: { isAuthed: boolean }) {
       <button
         onClick={() => setPaletteOpen(true)}
         aria-label="Open search (Cmd+K)"
-        className="fixed bottom-5 left-5 z-40 inline-flex h-12 items-center gap-2 rounded-2xl border border-ink-200 bg-white/80 px-3.5 text-xs font-semibold text-ink-700 shadow-soft backdrop-blur transition-all hover:border-blue-300 hover:text-blue-700"
+        data-site-chrome
+        className={cn(
+          "fixed bottom-5 left-5 z-40 inline-flex h-12 items-center gap-2 rounded-2xl border border-ink-200 bg-white/80 px-3.5 text-xs font-semibold text-ink-700 shadow-soft backdrop-blur transition-all hover:border-blue-300 hover:text-blue-700 dark:border-white/10 dark:bg-ink-900/80 dark:text-ink-200 dark:hover:border-blue-400",
+          chromeHidden && "pointer-events-none invisible opacity-0",
+        )}
       >
         <Search className="h-4 w-4 text-blue-600" />
         <span className="hidden sm:inline">Search</span>
@@ -88,12 +123,18 @@ export function SiteChrome({ isAuthed }: { isAuthed: boolean }) {
       </button>
 
       {/* Theme toggle — bottom-center, between search + command center */}
-      <div className="fixed bottom-5 left-1/2 z-40 hidden -translate-x-1/2 sm:block">
+      <div
+        data-site-chrome
+        className={cn(
+          "fixed bottom-5 left-1/2 z-40 hidden -translate-x-1/2 transition-all sm:block",
+          chromeHidden && "pointer-events-none invisible opacity-0",
+        )}
+      >
         <ThemeToggle />
       </div>
 
       {/* WhatsApp AI chat widget — bottom-right */}
-      <LiveSupportWidget />
+      <LiveSupportWidget obscured={chromeHidden} />
     </>
   );
 }

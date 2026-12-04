@@ -77,8 +77,15 @@ Fonts at runtime.
 
 ## Known defects to fix in the redesign
 
-- The hero background (`grad-ambient`, `hero-depth`) has no dark variant, so the hero stays light when the dark theme is selected.
-- The "What I build, end to end" section keeps a light background in the dark theme.
 - `text-blue-200` / `text-blue-300` used to switch to Tailwind's default blues
   when the operating system preferred dark and the dark theme was selected.
   That block was removed; both themes now use the brand ramp.
+
+## Fixed in the redesign
+
+- 2026-12-04, homepage Block 1: `--grad-ambient` has a dark value, so the
+  hero, "What I build, end to end" and the photo gallery no longer stay light
+  when the dark theme is selected.
+- 2026-12-04, homepage Block 1: `--type-display` is
+  `clamp(2rem, 3.9vw, 3.375rem)`. The old floor of `2.25rem` left the
+  headline seven lines tall on a 390 px screen.

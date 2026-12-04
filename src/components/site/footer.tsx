@@ -65,11 +65,9 @@ const SOCIAL_PROOF_STATS = [
   { value: "8-stage", label: "Growth process" },
 ];
 
-const YEAR_HIGHLIGHTS = [
-  "6 AI-governed workflows",
-  "8-stage operating system",
-  "7 ecosystem platforms",
-];
+// "6 AI-governed workflows" was withdrawn by the owner on 2026-12-04
+// (docs/CLAIM_REGISTER.md: no unapproved "AI Governed" claim).
+const YEAR_HIGHLIGHTS = ["8-stage operating system", "7 ecosystem platforms"];
 
 // Framer Motion variants for staggered CTA strip reveal
 const containerStagger = {

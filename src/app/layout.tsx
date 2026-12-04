@@ -207,6 +207,13 @@ export default function RootLayout({
       <body
         className={`${inter.variable} ${manrope.variable} ${dmSerif.variable} relative font-body antialiased bg-background text-foreground`}
       >
+        {/* Marks the document as scripted before anything is painted, so the
+            no-JavaScript rules in globals.css can reveal the streamed page. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: "document.documentElement.classList.add('js')",
+          }}
+        />
         <ThemeProvider
           attribute="class"
           defaultTheme="light"
