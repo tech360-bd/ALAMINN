@@ -197,7 +197,43 @@ Still awaiting owner approval (unchanged from the claim register):
 - Row 2 — the H1 wording itself.
 - Row 41 — the composite positioning title (not rendered in the hero).
 
-### Blocks 2–15
+### Block 2 — Identity strip (done)
+
+Files: `src/components/site/sections/contact-profile-social.tsx` (rebuilt),
+`src/components/site/footer.tsx`, `src/app/globals.css`,
+`tests/unit/claims-published.test.ts`, `docs/CLAIM_REGISTER.md`,
+`docs/screenshots/homepage/`.
+
+Kept: `id="connect-profile"`, the portrait, the name and positioning, the meta
+strip (Based in / Reach), the seven social links, the statement,
+`PROFILE.promise`, `PROFILE.supporting`, the six focus areas, the email and
+WhatsApp tiles, both actions (Facebook, `/contact`) and the trust line.
+
+Changed:
+
+- The statement is the block's heading (`<h2 id="cps-heading">`, `.type-section`);
+  the name in the portrait card is no longer a heading.
+- The identity card is a base card with a raised portrait plane: pointing at
+  it tilts the card and lifts the portrait. Plain CSS; flat for touch and for
+  reduced motion.
+- The block is server-rendered and complete without JavaScript. Its reveal
+  animations were framer-motion and left the content invisible until
+  hydration.
+- The social icons were hidden behind their own hover colour; the icon now
+  sits above it.
+
+Removed, pending owner approval (claim register rows 59 and 60):
+
+- "Verified Profile" badge and "WhatsApp · Verified" label in this strip.
+- "Verified hub" pill, "Facebook is the primary verified account" and the
+  green check badges in the footer; the neutral wording "Primary hub" replaces
+  them.
+
+None of this was in the claim register, and the owner withdrew the hero's
+"Verified" badge on 2026-12-04. Approving the register rows restores the
+wording.
+
+### Blocks 3–15
 
 Not started.
 
@@ -207,4 +243,5 @@ Not started.
 | --- | --- |
 | Inventory and map | done — `197ef4c` |
 | 1 Hero | done |
-| 2–15 | not started |
+| 2 Identity strip | done |
+| 3–15 | not started |

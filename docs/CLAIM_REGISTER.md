@@ -36,7 +36,7 @@ registry (`CLAIM_REGISTRY` in `src/lib/site-data.ts`) is checked by
 | **Last updated** | 2026-12-04 |
 | **Reviewer** | Al Aminn (pending sign-off) |
 | **Next mandatory review** | Overdue — was 2026-10-09; the owner sets the next date |
-| **Total claims logged** | 58 |
+| **Total claims logged** | 60 |
 | **Source repo** | `src/components/site/sections/*`, `src/lib/site-data.ts` |
 
 ## Legend — Status values
@@ -124,6 +124,8 @@ registry (`CLAIM_REGISTRY` in `src/lib/site-data.ts`) is checked by
 | 56 | "Remote-first · Based in Dhaka, Bangladesh (UTC+6)" working model | Contact | `contact-finale.tsx` | Status pill with MapPin icon | Owner-stated working model | approved | approved | "Remote-first · Based in Dhaka, Bangladesh (UTC+6)" | 2026-07-11 | 2027-07-11 | Al Aminn |
 | 57 | "What colleagues and partners say on LinkedIn" / "Recommendations live on LinkedIn" | LinkedIn recommendations | `linkedin-recommendations.tsx` + `/admin/endorsements` | SectionHeading title + empty-state panel | Only recommendations stored in Setting `endorsements.linkedin` with `consented: true` and a valid linkedin.com URL are rendered; the admin editor requires consent before publishing, quotes link back to LinkedIn, and no demo/generated content exists in the codebase. | approved | approved | "What colleagues and partners say on LinkedIn" / "Recommendations live on LinkedIn" | 2026-11-16 | 2027-11-16 | Al Aminn |
 | 58 | "6 AI-governed workflows" | Footer | `footer.tsx` | `YEAR_HIGHLIGHTS` array | No evidence package; the owner withdrew the "AI Governed" wording on 2026-12-04 and the item was removed from the array | rejected | rejected | — (removed) | 2026-12-04 | — | Al Aminn |
+| 59 | "Verified Profile" badge on the identity card; "WhatsApp · Verified" label | Identity strip | `contact-profile-social.tsx` | Badge over the portrait; label on the WhatsApp contact tile | No register entry existed. The owner withdrew the hero's "Verified" badge (row 5) on 2026-12-04 | pending | awaiting_owner_approval | — (removed from the site 2026-12-04) | — | — | Al Aminn |
+| 60 | "Verified hub" pill, "Facebook is the primary verified account" and check badges on the social icons | Footer | `footer.tsx` | Social hub banner and social icon row | No register entry existed; no evidence package for account verification | pending | awaiting_owner_approval | — (removed from the site 2026-12-04) | — | — | Al Aminn |
 
 ---
 
@@ -140,7 +142,7 @@ from the public HTML, before the next production deploy.
 | 44 | Social icons (LinkedIn, Twitter, Facebook) in the profile card | `profile.tsx` → `[Linkedin, Twitter, Facebook].map(...)` | Either (a) wire each icon to Al Aminn's actual public profile URL, or (b) remove the icon row entirely. Decorative icons with no `href` currently imply a public social presence that may not exist. |
 | 45 | "Profile" download button in the profile card | `profile.tsx` → `<button>…Profile</button>` | Either (a) attach an approved PDF and convert to `<a href="…" download>`, or (b) remove the button. The title attribute already states "Download appears only when an approved file exists" but the button is still rendered, which is misleading. |
 
-### `awaiting_owner_approval` (5 claims)
+### `awaiting_owner_approval` (7 claims)
 
 | # | Claim | Location | Action required |
 | --- | --- | --- | --- |
@@ -149,11 +151,13 @@ from the public HTML, before the next production deploy.
 | 41 | Professional positioning composite job title | `profile.tsx` + `hero.tsx` + JSON-LD Person schema | Owner sign-off on the 4-part composite job title. Recommend owner review whether "Sales Strategist" and "AI-Powered Systems Builder" are the strongest wording. |
 | 51 | Article `verificationStatus: "verified"` per published article | `insights.tsx` → `Article.verificationStatus` | Owner sign-off on the editorial verification process for each published article. Until then, the "verified" label asserts an editorial review that has not been formally documented per-article. |
 | 55 | "We respond within 1 business day" response-time commitment | `contact-finale.tsx`, `work-with-me.tsx` | Owner sign-off on the 1-business-day SLA. Recommend capturing the SLA in the Privacy/Terms modals (Task 10-B legal content) so the commitment is contractually backed. |
+| 59 | "Verified Profile" badge; "WhatsApp · Verified" label | `contact-profile-social.tsx` | Owner decision. The wording is not published until approved; the owner withdrew the hero's "Verified" badge on 2026-12-04. Approve the row to restore it, or leave it removed. |
+| 60 | "Verified hub" pill; "Facebook is the primary verified account"; check badges on social icons | `footer.tsx` | Owner decision. The wording is not published until approved. Approve the row (with evidence that the Facebook page is verified) to restore it, or leave the neutral "Primary hub" wording. |
 
 ### Summary
 
 - **2 claims must be removed or replaced before production launch** (the `unverified` claims that assert something that may not be true: social profile links and the profile download). The endorsement claims were removed on 2026-11-16.
-- **5 claims must be either approved or softened before production launch** (the 5 `awaiting_owner_approval` claims).
+- **7 claims must be either approved or softened before production launch** (the 7 `awaiting_owner_approval` claims).
 - **All remaining claims** are either `approved`, `evidence_verified`, `rejected` (removed) or `not_required` and may remain on the public site through the next review cycle.
 
 ---

@@ -1503,6 +1503,36 @@
   50% { transform: translateZ(5.8em); }
 }
 
+/* ─── Content reveal ──────────────────────────────────────────────────
+   Runs on load without JavaScript, so content is never waiting for a
+   script; reduced motion shows it at once. */
+.rise-in {
+  animation: hero-rise 700ms var(--ease-enter) both;
+}
+
+/* ─── Identity card: a base card with a raised portrait plane ───────── */
+.id-card {
+  perspective: 1400px;
+}
+.id-card__body {
+  transform-style: preserve-3d;
+  transition: transform 600ms var(--ease-standard);
+}
+.id-card__media {
+  transition:
+    transform 600ms var(--ease-standard),
+    box-shadow 600ms var(--ease-standard);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .id-card:hover .id-card__body {
+    transform: rotateY(-5deg) rotateX(3deg);
+  }
+  .id-card:hover .id-card__media {
+    transform: translateZ(1.75rem);
+    box-shadow: 0 1.5rem 2.5rem -1rem rgba(6, 22, 47, 0.35);
+  }
+}
+
 /* ─── Without JavaScript ───────────────────────────────────────────────
    Next.js streams a route's content into a hidden container and swaps it
    in with an inline script. Without JavaScript that swap never happens and
