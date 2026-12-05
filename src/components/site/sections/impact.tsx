@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { SectionHeading, SectionWrap } from "./section-primitives";
 import { DetailModal, ModalField } from "../detail-modal";
+import { SECTION_IMAGES } from "@/lib/section-images";
 
 const CATEGORY_ICON: Record<string, LucideIcon> = {
   "operational-transformation": Workflow,
@@ -47,6 +48,7 @@ export function Impact({ items }: { items: ImpactItem[] }) {
   return (
     <SectionWrap id="impact" className="bg-ink-50/60 dark:bg-ink-900/50">
       <SectionHeading
+      image={SECTION_IMAGES.impact}
         eyebrow="Selected Impact"
         title={
           <>

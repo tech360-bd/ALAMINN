@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { SectionHeading, SectionWrap } from "./section-primitives";
 import { AI_WORKFLOW_STEPS, AI_AGENT_STATUSES } from "@/lib/site-data";
+import { SECTION_IMAGES } from "@/lib/section-images";
 
 const STEP_ICONS = [Send, KeyRound, GitBranch, Bot, Cpu, ScanSearch, CheckCircle2, ShieldCheck];
 
@@ -35,6 +36,7 @@ export function AloLabs() {
       />
       <div className="relative">
         <SectionHeading
+        image={SECTION_IMAGES.aloLabs}
           dark
           eyebrow="ALO Labs Connection"
           title={

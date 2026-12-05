@@ -12,6 +12,8 @@ import { motion } from "framer-motion";
 import { CheckCircle2, ArrowUpRight, ShieldCheck } from "lucide-react";
 import { SOCIAL_LINKS } from "@/lib/site-data";
 import { BRAND_ICONS } from "@/components/site/brand-icons";
+import { SECTION_IMAGES } from "@/lib/section-images";
+import { SectionImage } from "./section-primitives";
 
 const container = {
   hidden: {},
@@ -86,6 +88,13 @@ export function SocialHub() {
             the Facebook hub so every link is real and working.
           </motion.p>
         </div>
+
+        <SectionImage
+          {...SECTION_IMAGES.socialHub}
+          sizes="(max-width: 768px) 100vw, 768px"
+          dark
+          className="mx-auto mt-10 max-w-3xl"
+        />
 
         {/* Social cards grid */}
         <motion.div

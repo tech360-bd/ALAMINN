@@ -19,6 +19,7 @@ import {
 import { SectionHeading, SectionWrap } from "./section-primitives";
 import { EXPERTISE_MODULES, type ExpertiseModule } from "@/lib/site-data";
 import { DetailModal, ModalField } from "../detail-modal";
+import { SECTION_IMAGES } from "@/lib/section-images";
 
 const ICONS: Record<string, LucideIcon> = {
   Workflow,
@@ -44,6 +45,7 @@ export function Expertise() {
   return (
     <SectionWrap id="expertise" className="bg-blue-50/40 dark:bg-blue-950/20">
       <SectionHeading
+      image={SECTION_IMAGES.expertise}
         eyebrow="Expertise Command Grid"
         title={
           <>

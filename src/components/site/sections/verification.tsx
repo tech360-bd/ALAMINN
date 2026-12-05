@@ -23,6 +23,7 @@ import { SectionHeading, SectionWrap } from "./section-primitives";
 import { cn } from "@/lib/utils";
 import { CLAIM_REGISTRY, type ClaimStatus } from "@/lib/site-data";
 import { safeJsonLdStringify } from "@/lib/json-ld";
+import { SECTION_IMAGES } from "@/lib/section-images";
 
 // ────────────────────────────────────────────────────────────────────────────
 // Status metadata — colour + icon + label per verification status.
@@ -235,6 +236,7 @@ export function Verification() {
       />
 
       <SectionHeading
+      image={SECTION_IMAGES.verification}
         eyebrow="Verification & Evidence"
         title={
           <>

@@ -30,6 +30,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { captureUtmParams } from "@/lib/utm";
+import { SECTION_IMAGES } from "@/lib/section-images";
+import { SectionImage } from "./section-primitives";
 
 type SubmitState = "idle" | "loading" | "success" | "error";
 
@@ -334,6 +336,13 @@ export function Newsletter({ subscriberCount = 0 }: { subscriberCount?: number }
               Receive curated insights on operations, growth, AI automation and
               international education — evidence-controlled, never spam.
             </p>
+
+            <SectionImage
+              {...SECTION_IMAGES.newsletter}
+              dark
+              sizes="(max-width: 1023px) 100vw, 33vw"
+              className="mt-6"
+            />
 
             {/* Benefits list */}
             <div className="mt-6 space-y-3">

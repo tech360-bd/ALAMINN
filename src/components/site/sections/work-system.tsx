@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { SectionHeading, SectionWrap } from "./section-primitives";
 import { WORK_STAGES } from "@/lib/site-data";
+import { SECTION_IMAGES } from "@/lib/section-images";
 
 /**
  * WorkSystem — the eight-stage path from understanding to scale.
@@ -92,6 +93,7 @@ export function WorkSystem() {
   return (
     <SectionWrap id="work-system" className="bg-white dark:bg-ink-900/50">
       <SectionHeading
+      image={SECTION_IMAGES.workSystem}
         eyebrow="The Work System"
         title={
           <>

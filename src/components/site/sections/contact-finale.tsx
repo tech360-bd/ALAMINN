@@ -24,6 +24,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
 import { INQUIRY_TYPES } from "@/lib/site-data";
 import { captureUtmParams, type UtmParams } from "@/lib/utm";
+import { SECTION_IMAGES } from "@/lib/section-images";
+import { SectionImage } from "./section-primitives";
 
 type FormState = {
   type: string;
@@ -178,6 +180,13 @@ export function ContactFinale() {
 
       <div className="relative mx-auto max-w-[1320px]">
         <div className="mx-auto max-w-2xl text-center">
+          <SectionImage
+            {...SECTION_IMAGES.contactFinale}
+            shape="avatar"
+            dark
+            sizes="112px"
+            className="mx-auto mb-5 w-28"
+          />
           <div className="inline-flex items-center gap-2 rounded-full border border-orange-400/30 bg-orange-500/10 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-orange-300">
             <span className="h-1.5 w-1.5 rounded-full bg-orange-500 node-active" />
             Conversion Finale

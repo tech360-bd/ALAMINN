@@ -1,12 +1,60 @@
+import Image from "next/image";
 import { cn } from "@/lib/utils";
+import type { SectionImageData } from "@/lib/section-images";
 
 /**
- * Shared section shell and heading.
+ * Shared section shell, heading and image.
  *
- * Both are plain markup with a CSS reveal, so every section that uses them
- * is complete without JavaScript. They used framer-motion, which left the
- * heading invisible until hydration.
+ * All three are plain markup with a CSS reveal, so every section that uses
+ * them is complete without JavaScript. They used framer-motion, which left
+ * the heading invisible until hydration.
  */
+
+/**
+ * One image for a section: a frame that crops to the subject. The frame is
+ * 16:10 unless the caller gives another aspect; `avatar` is a circle.
+ */
+export function SectionImage({
+  src,
+  alt,
+  focus = "50% 50%",
+  sizes = "(max-width: 1023px) 100vw, 40vw",
+  aspect = "aspect-[16/10]",
+  shape = "frame",
+  priority = false,
+  dark = false,
+  className,
+}: SectionImageData & {
+  sizes?: string;
+  aspect?: string;
+  shape?: "frame" | "avatar";
+  priority?: boolean;
+  dark?: boolean;
+  className?: string;
+}) {
+  return (
+    <div
+      className={cn(
+        "relative w-full overflow-hidden border bg-ink-900",
+        shape === "avatar"
+          ? "aspect-square rounded-full ring-2 ring-orange-500/40"
+          : cn(aspect, "rounded-3xl shadow-soft"),
+        dark ? "border-white/10" : "border-ink-200 dark:border-blue-800/30",
+        className,
+      )}
+    >
+      <Image
+        src={src}
+        alt={alt}
+        fill
+        sizes={sizes}
+        priority={priority}
+        className="object-cover"
+        style={{ objectPosition: focus }}
+      />
+    </div>
+  );
+}
 
 export function SectionHeading({
   eyebrow,
@@ -14,6 +62,7 @@ export function SectionHeading({
   description,
   align = "left",
   dark = false,
+  image,
   className,
 }: {
   eyebrow?: string;
@@ -21,16 +70,11 @@ export function SectionHeading({
   description?: React.ReactNode;
   align?: "left" | "center";
   dark?: boolean;
+  image?: SectionImageData;
   className?: string;
 }) {
-  return (
-    <div
-      className={cn(
-        "rise-in max-w-3xl",
-        align === "center" && "mx-auto text-center",
-        className,
-      )}
-    >
+  const copy = (
+    <>
       {eyebrow && (
         <div
           className={cn(
@@ -62,6 +106,36 @@ export function SectionHeading({
           {description}
         </p>
       )}
+    </>
+  );
+
+  // With an image the heading is a split header: the copy on the left and
+  // the image on the right from 1024 px, stacked below that.
+  if (image) {
+    return (
+      <div
+        className={cn(
+          "rise-in grid gap-8 lg:grid-cols-12 lg:items-center lg:gap-12",
+          className,
+        )}
+      >
+        <div className="min-w-0 lg:col-span-7">{copy}</div>
+        <div className="lg:col-span-5">
+          <SectionImage {...image} dark={dark} />
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={cn(
+        "rise-in max-w-3xl",
+        align === "center" && "mx-auto text-center",
+        className,
+      )}
+    >
+      {copy}
     </div>
   );
 }

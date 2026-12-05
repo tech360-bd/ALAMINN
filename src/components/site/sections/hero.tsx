@@ -10,6 +10,8 @@ import {
 } from "lucide-react";
 import { OperatingModel } from "@/components/site/operating-model";
 import { PROFILE } from "@/lib/site-data";
+import { SECTION_IMAGES } from "@/lib/section-images";
+import { SectionImage } from "./section-primitives";
 
 /**
  * Hero — Block 1 of the homepage.
@@ -166,6 +168,13 @@ export function Hero() {
         </div>
 
         <div className="hero-rise mx-auto w-full max-w-[560px] lg:mx-0 [animation-delay:160ms]">
+          <SectionImage
+            {...SECTION_IMAGES.hero}
+            priority
+            sizes="(max-width: 1023px) 100vw, 560px"
+            aspect="aspect-[21/9]"
+            className="mb-6"
+          />
           <OperatingModel />
         </div>
       </div>

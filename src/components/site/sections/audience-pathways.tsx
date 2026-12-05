@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { SectionHeading, SectionWrap } from "./section-primitives";
 import { AUDIENCE_PATHWAYS } from "@/lib/site-data";
+import { SECTION_IMAGES } from "@/lib/section-images";
 
 const ICONS: Record<string, LucideIcon> = {
   Building2,
@@ -30,6 +31,7 @@ export function AudiencePathways() {
   return (
     <SectionWrap id="audiences" className="bg-white dark:bg-ink-900/50">
       <SectionHeading
+      image={SECTION_IMAGES.audiencePathways}
         eyebrow="Audience Pathways"
         title={
           <>

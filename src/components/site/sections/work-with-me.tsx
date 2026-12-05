@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { SectionHeading, SectionWrap } from "./section-primitives";
 import { DetailModal, ModalField } from "../detail-modal";
+import { SECTION_IMAGES } from "@/lib/section-images";
 
 type Engagement = {
   id: string;
@@ -121,6 +122,7 @@ export function WorkWithMe() {
   return (
     <SectionWrap id="work-with-me" className="bg-ink-50/60 dark:bg-ink-900/50">
       <SectionHeading
+      image={SECTION_IMAGES.workWithMe}
         eyebrow="Work With Me"
         title={
           <>

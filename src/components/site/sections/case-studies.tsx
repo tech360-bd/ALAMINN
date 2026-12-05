@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { SectionHeading, SectionWrap } from "./section-primitives";
 import { DetailModal, ModalField } from "../detail-modal";
+import { SECTION_IMAGES } from "@/lib/section-images";
 
 const CATEGORY_COLOR: Record<string, { bg: string; text: string; ring: string }> = {
   "education-operations": { bg: "bg-blue-50 dark:bg-blue-900/30", text: "text-blue-700 dark:text-blue-300", ring: "ring-blue-200 dark:ring-blue-700/40" },
@@ -42,6 +43,7 @@ export function CaseStudies({ items }: { items: CaseStudyItem[] }) {
   return (
     <SectionWrap id="case-studies" className="bg-blue-50/40 dark:bg-blue-950/20">
       <SectionHeading
+      image={SECTION_IMAGES.caseStudies}
         eyebrow="Featured Case Studies"
         title={
           <>

@@ -18,6 +18,7 @@ import { SectionHeading, SectionWrap } from "./section-primitives";
 import { ECOSYSTEM } from "@/lib/site-data";
 import { cn } from "@/lib/utils";
 import { DetailModal, ModalField } from "../detail-modal";
+import { SECTION_IMAGES } from "@/lib/section-images";
 
 const STATUS_COLOR: Record<string, string> = {
   active: "#12825C",
@@ -140,6 +141,7 @@ export function Ecosystem({ projects }: { projects: ProjectItem[] }) {
   return (
     <SectionWrap id="projects" className="bg-white dark:bg-ink-900/50">
       <SectionHeading
+      image={SECTION_IMAGES.ecosystem}
         eyebrow="Project Ecosystem"
         title={
           <>

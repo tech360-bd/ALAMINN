@@ -19,6 +19,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { MY_WORK_HIGHLIGHTS, type WorkHighlight } from "@/lib/site-data";
+import { SECTION_IMAGES } from "@/lib/section-images";
+import { SectionImage } from "./section-primitives";
 
 const ICONS: Record<WorkHighlight["icon"], LucideIcon> = {
   Workflow,
@@ -88,6 +90,12 @@ export function MyWork() {
             partnerships — each with structured outcomes, not vanity metrics.
           </motion.p>
         </div>
+
+        <SectionImage
+          {...SECTION_IMAGES.myWork}
+          sizes="(max-width: 768px) 100vw, 768px"
+          className="mx-auto mt-10 max-w-3xl"
+        />
 
         {/* Cards grid */}
         <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">

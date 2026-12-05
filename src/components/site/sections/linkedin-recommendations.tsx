@@ -22,6 +22,7 @@ import { SectionHeading, SectionWrap } from "./section-primitives";
 import { LinkedInIcon } from "@/components/site/brand-icons";
 import { cn } from "@/lib/utils";
 import { initialsFor, type LinkedInEndorsement } from "@/lib/endorsements";
+import { SECTION_IMAGES } from "@/lib/section-images";
 
 const MONTHS = [
   "Jan", "Feb", "Mar", "Apr", "May", "Jun",
@@ -111,6 +112,7 @@ export function LinkedInRecommendations({
   return (
     <SectionWrap id="recommendations">
       <SectionHeading
+      image={SECTION_IMAGES.recommendations}
         eyebrow="LinkedIn recommendations"
         title={
           hasItems ? (

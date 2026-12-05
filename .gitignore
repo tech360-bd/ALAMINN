@@ -95,3 +95,6 @@ upload/
 /playwright-report/
 /blob-report/
 /.playwright/
+
+# Scratch copies of the owner uploads used for image edits
+.imgwork/

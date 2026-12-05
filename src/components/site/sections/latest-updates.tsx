@@ -13,6 +13,8 @@
 import { motion } from "framer-motion";
 import { ArrowUpRight, Clock, Newspaper } from "lucide-react";
 import { LATEST_UPDATES_FALLBACK, type LatestUpdate } from "@/lib/site-data";
+import { SECTION_IMAGES } from "@/lib/section-images";
+import { SectionImage } from "./section-primitives";
 
 interface LatestUpdatesProps {
   /** DB-sourced articles (optional). Falls back to static set. */
@@ -94,6 +96,12 @@ export function LatestUpdates({ articles }: LatestUpdatesProps) {
             <ArrowUpRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
           </motion.a>
         </div>
+
+        <SectionImage
+          {...SECTION_IMAGES.latestUpdates}
+          sizes="(max-width: 768px) 100vw, 768px"
+          className="mx-auto mt-10 max-w-3xl"
+        />
 
         {/* Posts grid */}
         <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
