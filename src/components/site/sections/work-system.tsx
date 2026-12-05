@@ -93,7 +93,7 @@ export function WorkSystem() {
   return (
     <SectionWrap id="work-system" className="bg-white dark:bg-ink-900/50">
       <SectionHeading
-      image={SECTION_IMAGES.workSystem}
+        image={SECTION_IMAGES.workSystem}
         eyebrow="The Work System"
         title={
           <>
@@ -231,7 +231,7 @@ export function WorkSystem() {
                           >
                             <Icon className="h-4 w-4" aria-hidden="true" />
                           </span>
-                          <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-400">
+                          <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-500 dark:text-ink-600">
                             {field.label}
                           </span>
                         </dt>

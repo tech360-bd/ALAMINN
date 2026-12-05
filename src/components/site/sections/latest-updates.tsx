@@ -15,19 +15,13 @@ import { ArrowUpRight, Clock, Newspaper } from "lucide-react";
 import { LATEST_UPDATES_FALLBACK, type LatestUpdate } from "@/lib/site-data";
 import { SECTION_IMAGES } from "@/lib/section-images";
 import { SectionImage } from "./section-primitives";
+import { GB_ACTION, TONE_PILL } from "../gridbox";
+import { cn } from "@/lib/utils";
 
 interface LatestUpdatesProps {
   /** DB-sourced articles (optional). Falls back to static set. */
   articles?: LatestUpdate[];
 }
-
-const CATEGORY_COLORS: Record<string, string> = {
-  Operations: "border-blue-200 bg-blue-50 text-blue-700",
-  AI: "border-purple-200 bg-purple-50 text-purple-700",
-  Education: "border-emerald-200 bg-emerald-50 text-emerald-700",
-  Growth: "border-orange-200 bg-orange-50 text-orange-700",
-  Partnerships: "border-rose-200 bg-rose-50 text-rose-700",
-};
 
 function formatDate(iso: string): string {
   try {
@@ -104,7 +98,7 @@ export function LatestUpdates({ articles }: LatestUpdatesProps) {
         />
 
         {/* Posts grid */}
-        <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="gb-grid mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((post, i) => (
             <motion.article
               key={post.id}
@@ -112,45 +106,45 @@ export function LatestUpdates({ articles }: LatestUpdatesProps) {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: "-60px" }}
               transition={{ duration: 0.5, delay: (i % 3) * 0.08 }}
-              className="group relative flex flex-col overflow-hidden rounded-2xl border border-blue-900/10 bg-white shadow-soft transition-all duration-300 hover:-translate-y-1.5 hover:shadow-lg"
+              className="gb-card gb-card--4 group relative overflow-hidden rounded-2xl border border-blue-900/10 bg-white shadow-soft transition-all duration-300 hover:-translate-y-1.5 hover:shadow-lg"
             >
               {/* Top accent bar */}
-              <div className="h-1 w-full grad-momentum" aria-hidden="true" />
-              <div className="flex flex-1 flex-col p-6">
-                {/* Meta row */}
-                <div className="flex items-center justify-between gap-3">
-                  <span
-                    className={
-                      "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider " +
-                      (CATEGORY_COLORS[post.category] ??
-                        "border-ink-200 bg-ink-50 text-ink-700")
-                    }
+              <div className="absolute inset-x-0 top-0 h-1 grad-momentum" aria-hidden="true" />
+
+              {/* Meta row */}
+              <div className="gb-head flex items-center justify-between gap-3 px-6 pt-6">
+                <span
+                  className={cn(
+                    "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider",
+                    TONE_PILL.solution,
+                  )}
+                >
+                  {post.category}
+                </span>
+                <span className="inline-flex items-center gap-1 text-[11px] text-ink-500 dark:text-ink-600">
+                  <Clock className="h-3 w-3" />
+                  {post.readTime}
+                </span>
+              </div>
+
+              {/* Title + excerpt */}
+              <h3 className="mt-4 px-6 font-display text-lg font-bold leading-snug text-ink-950 transition-colors group-hover:text-orange-700">
+                {post.title}
+              </h3>
+              <p className="mt-2 px-6 text-sm leading-relaxed text-ink-500 dark:text-ink-600">
+                {post.excerpt}
+              </p>
+
+              {/* Footer */}
+              <div className="gb-foot mt-5 px-6 pb-6">
+                <div className="flex items-center justify-between border-t border-ink-100 pt-4 dark:border-blue-800/20">
+                  <time
+                    className="text-xs font-medium text-ink-500 dark:text-ink-600"
+                    dateTime={post.date}
                   >
-                    {post.category}
-                  </span>
-                  <span className="inline-flex items-center gap-1 text-[11px] text-ink-400">
-                    <Clock className="h-3 w-3" />
-                    {post.readTime}
-                  </span>
-                </div>
-
-                {/* Title + excerpt */}
-                <h3 className="mt-4 font-display text-lg font-bold leading-snug text-ink-950 transition-colors group-hover:text-orange-700">
-                  {post.title}
-                </h3>
-                <p className="mt-2 flex-1 text-sm leading-relaxed text-ink-500">
-                  {post.excerpt}
-                </p>
-
-                {/* Footer */}
-                <div className="mt-5 flex items-center justify-between border-t border-ink-100 pt-4">
-                  <time className="text-xs font-medium text-ink-400" dateTime={post.date}>
                     {formatDate(post.date)}
                   </time>
-                  <a
-                    href="#insights"
-                    className="inline-flex items-center gap-1 text-xs font-bold text-blue-700 transition-colors hover:text-orange-700"
-                  >
+                  <a href="#insights" className={GB_ACTION}>
                     Read
                     <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                   </a>

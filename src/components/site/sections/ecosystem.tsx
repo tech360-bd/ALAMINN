@@ -19,6 +19,7 @@ import { ECOSYSTEM } from "@/lib/site-data";
 import { cn } from "@/lib/utils";
 import { DetailModal, ModalField } from "../detail-modal";
 import { SECTION_IMAGES } from "@/lib/section-images";
+import { BitBox } from "../gridbox";
 
 const STATUS_COLOR: Record<string, string> = {
   active: "#12825C",
@@ -141,7 +142,7 @@ export function Ecosystem({ projects }: { projects: ProjectItem[] }) {
   return (
     <SectionWrap id="projects" className="bg-white dark:bg-ink-900/50">
       <SectionHeading
-      image={SECTION_IMAGES.ecosystem}
+        image={SECTION_IMAGES.ecosystem}
         eyebrow="Project Ecosystem"
         title={
           <>
@@ -355,22 +356,22 @@ export function Ecosystem({ projects }: { projects: ProjectItem[] }) {
               </p>
 
               <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                <div className="rounded-xl bg-blue-50/60 dark:bg-blue-900/20 p-4">
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">
-                    Al Aminn's approved role
-                  </div>
-                  <div className="mt-1 text-sm font-medium text-ink-800 dark:text-ink-200">
-                    {activeProject.approvedRole ?? "—"}
-                  </div>
-                </div>
-                <div className="rounded-xl bg-orange-50/50 dark:bg-orange-900/20 p-4">
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-orange-700 dark:text-orange-300">
-                    Problem being solved
-                  </div>
-                  <div className="mt-1 text-sm font-medium text-ink-800 dark:text-ink-200">
-                    {activeProject.businessProblem ?? "—"}
-                  </div>
-                </div>
+                <BitBox
+                  tone="solution"
+                  label="Al Aminn's approved role"
+                  className="p-4"
+                  valueClassName="font-medium text-ink-800 dark:text-ink-200"
+                >
+                  {activeProject.approvedRole ?? "—"}
+                </BitBox>
+                <BitBox
+                  tone="challenge"
+                  label="Problem being solved"
+                  className="p-4"
+                  valueClassName="font-medium text-ink-800 dark:text-ink-200"
+                >
+                  {activeProject.businessProblem ?? "—"}
+                </BitBox>
               </div>
 
               {/* mini status legend + open brief */}

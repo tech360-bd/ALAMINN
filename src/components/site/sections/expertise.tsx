@@ -20,6 +20,15 @@ import { SectionHeading, SectionWrap } from "./section-primitives";
 import { EXPERTISE_MODULES, type ExpertiseModule } from "@/lib/site-data";
 import { DetailModal, ModalField } from "../detail-modal";
 import { SECTION_IMAGES } from "@/lib/section-images";
+import {
+  BitBox,
+  GB_ACTION,
+  GB_META,
+  TONE_DOT,
+  TONE_PILL,
+  type GridTone,
+} from "../gridbox";
+import { cn } from "@/lib/utils";
 
 const ICONS: Record<string, LucideIcon> = {
   Workflow,
@@ -32,11 +41,12 @@ const ICONS: Record<string, LucideIcon> = {
   Users,
 };
 
-const SYSTEMS = [
-  { key: "business", label: "Business Operating System", color: "#0B63CE" },
-  { key: "growth", label: "Growth System", color: "#1677E8" },
-  { key: "education", label: "Education Growth System", color: "#FF751F" },
-  { key: "digital", label: "Intelligent Digital System", color: "#F26113" },
+/** The colour key shown above the grid: one colour, one meaning. */
+const TONE_KEY: { tone: GridTone; label: string }[] = [
+  { tone: "challenge", label: "Challenge" },
+  { tone: "solution", label: "Solution" },
+  { tone: "outcome", label: "Outcome" },
+  { tone: "meta", label: "Details" },
 ];
 
 export function Expertise() {
@@ -45,7 +55,7 @@ export function Expertise() {
   return (
     <SectionWrap id="expertise" className="bg-blue-50/40 dark:bg-blue-950/20">
       <SectionHeading
-      image={SECTION_IMAGES.expertise}
+        image={SECTION_IMAGES.expertise}
         eyebrow="Expertise Command Grid"
         title={
           <>
@@ -56,25 +66,27 @@ export function Expertise() {
         description="Eight focused modules connect operational discipline, growth engineering, team performance, education strategy and AI governance. Click any card to explore."
       />
 
-      {/* system legend */}
-      <ul className="mt-6 flex flex-wrap gap-2">
-        {SYSTEMS.map((s) => (
+      {/* colour key */}
+      <ul className="mt-6 flex flex-wrap gap-2" aria-label="Colour key">
+        {TONE_KEY.map((k) => (
           <li
-            key={s.key}
-            className="inline-flex items-center gap-1.5 rounded-full border border-ink-200 bg-white px-3 py-1.5 text-xs font-medium text-ink-700 dark:border-blue-800/30 dark:bg-ink-900 dark:text-ink-300"
+            key={k.tone}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium",
+              TONE_PILL[k.tone],
+            )}
           >
             <span
-              className="h-2 w-2 rounded-full"
-              style={{ backgroundColor: s.color }}
+              className={cn("h-2 w-2 rounded-full", TONE_DOT[k.tone])}
               aria-hidden="true"
             />
-            {s.label}
+            {k.label}
           </li>
         ))}
       </ul>
 
       {/* The grid has depth: pointing at a card lifts it toward the viewer. */}
-      <div className="depth-grid mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="depth-grid gb-grid mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {EXPERTISE_MODULES.map((m, i) => {
           const Icon = ICONS[m.icon] ?? Workflow;
           return (
@@ -82,7 +94,7 @@ export function Expertise() {
               key={m.id}
               type="button"
               onClick={() => setActive(m)}
-              className="x-card rise-in group relative overflow-hidden rounded-2xl border border-ink-200 bg-white p-5 text-left shadow-soft card-hover-sweep dark:border-blue-800/30 dark:bg-ink-900 dark:shadow-none"
+              className="x-card gb-card gb-card--5 rise-in group relative overflow-hidden rounded-2xl border border-ink-200 bg-white p-5 text-left shadow-soft card-hover-sweep dark:border-blue-800/30 dark:bg-ink-900 dark:shadow-none"
               style={{ animationDelay: `${i * 60}ms` }}
             >
               {/* shimmer glow on hover */}
@@ -101,7 +113,7 @@ export function Expertise() {
               />
 
               {/* node indicator */}
-              <div className="flex items-start justify-between">
+              <div className="gb-head flex items-start justify-between">
                 <span className="x-card__icon inline-flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-blue-700 transition-all duration-200 icon-hover-scale dark:bg-blue-900/30 dark:text-blue-300">
                   <Icon className="h-5 w-5" />
                 </span>
@@ -115,44 +127,37 @@ export function Expertise() {
                 {m.title}
               </h3>
 
-              <div className="mt-3 space-y-2">
-                <div className="rounded-lg bg-ink-50 p-2.5 dark:bg-ink-800/40">
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-ink-400">
-                    Challenge
-                  </div>
-                  <div className="mt-0.5 text-xs leading-relaxed text-ink-600 dark:text-ink-300">
-                    {m.challenge}
-                  </div>
-                </div>
-                <div className="rounded-lg bg-blue-50/60 p-2.5 dark:bg-blue-900/25">
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">
-                    Solution
-                  </div>
-                  <div className="mt-0.5 text-xs leading-relaxed text-ink-700 dark:text-ink-300">
-                    {m.solution}
-                  </div>
-                </div>
+              <div className="mt-3 grid grid-rows-2 gap-2">
+                <BitBox tone="challenge" label="Challenge" className="h-full">
+                  {m.challenge}
+                </BitBox>
+                <BitBox tone="solution" label="Solution" className="h-full">
+                  {m.solution}
+                </BitBox>
               </div>
 
-              <div className="mt-3 flex flex-wrap gap-1.5">
+              <div className="mt-3 flex flex-wrap content-start gap-1.5">
                 {m.tags.map((t) => (
                   <span
                     key={t}
-                    className="rounded-md border border-ink-200 bg-white px-2 py-0.5 text-[10px] font-medium text-ink-500 dark:border-blue-800/30 dark:bg-ink-800/40 dark:text-ink-400"
+                    className={cn(
+                      "rounded-md border px-2 py-0.5 text-[10px] font-medium",
+                      TONE_PILL.meta,
+                    )}
                   >
                     {t}
                   </span>
                 ))}
               </div>
 
-              <div className="mt-4 flex items-center justify-between border-t border-ink-100 pt-3 dark:border-blue-800/20">
-                <span className="text-[11px] text-ink-500 dark:text-ink-400">
+              <div className="gb-foot mt-4 flex items-center justify-between gap-3 border-t border-ink-100 pt-3 dark:border-blue-800/20">
+                <span className={GB_META}>
                   Related:{" "}
                   <span className="font-semibold text-ink-800 dark:text-ink-300">
                     {m.relatedProject}
                   </span>
                 </span>
-                <span className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 transition-colors group-hover:text-orange-600 dark:text-blue-400">
+                <span className={GB_ACTION}>
                   Explore
                   <ArrowUpRight className="h-3.5 w-3.5 arrow-hover-animate" />
                 </span>

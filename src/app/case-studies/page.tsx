@@ -12,8 +12,17 @@ import { ArrowRight, Clock, ShieldCheck, Sparkles } from "lucide-react";
 import { db } from "@/lib/db";
 import { safeJsonLdStringify } from "@/lib/json-ld";
 import { PublicPage } from "@/components/site/public-chrome";
-import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import {
+  BitBox,
+  GB_ACTION,
+  GB_CARD_SURFACE,
+  GB_FOOT,
+  GB_META,
+  TONE_PILL,
+  type GridTone,
+} from "@/components/site/gridbox";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = withShareCard({
   title: "Case Studies — Al Aminn",
@@ -107,7 +116,7 @@ export default async function CaseStudiesListingPage() {
                 <h2 className="flex items-center gap-2 text-xl font-semibold">
                   <Sparkles className="h-4 w-4 text-primary" /> Featured
                 </h2>
-                <div className="grid gap-5 sm:grid-cols-2">
+                <div className="gb-grid grid gap-4 sm:grid-cols-2">
                   {featured.map((cs) => (
                     <CaseStudyCard key={cs.id} cs={cs} />
                   ))}
@@ -120,7 +129,7 @@ export default async function CaseStudiesListingPage() {
                 {featured.length > 0 && (
                   <h2 className="text-xl font-semibold">All case studies</h2>
                 )}
-                <div className="grid gap-5 sm:grid-cols-2">
+                <div className="gb-grid grid gap-4 sm:grid-cols-2">
                   {rest.map((cs) => (
                     <CaseStudyCard key={cs.id} cs={cs} />
                   ))}
@@ -149,52 +158,60 @@ function CaseStudyCard({
     featured: boolean;
   };
 }) {
+  const evidenceTone: GridTone =
+    cs.evidenceStatus === "verified" ? "outcome" : "challenge";
   return (
     <Link
       href={`/case-studies/${cs.slug}`}
-      className="group block focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded-xl"
+      className={cn(
+        "gb-card gb-card--4 group p-5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
+        GB_CARD_SURFACE,
+      )}
     >
-      <Card className="h-full transition-all hover:shadow-md hover:border-primary/40 group-hover:-translate-y-0.5">
-        <CardContent className="flex h-full flex-col gap-3 p-5">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="outline">
-              {CATEGORY_LABEL[cs.category] ?? cs.category}
-            </Badge>
-            {cs.featured && (
-              <Badge variant="default" className="gap-1">
-                <Sparkles className="h-3 w-3" /> Featured
-              </Badge>
-            )}
-            <Badge
-              variant="secondary"
-              className="ml-auto gap-1 text-xs"
-              title={`Evidence status: ${cs.evidenceStatus}`}
-            >
-              <ShieldCheck className="h-3 w-3" />
-              {cs.evidenceStatus}
-            </Badge>
-          </div>
+      <div className="gb-head flex flex-wrap items-center gap-2">
+        <span className="rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-blue-700 dark:border-blue-800/40 dark:bg-blue-950/30 dark:text-blue-300">
+          {CATEGORY_LABEL[cs.category] ?? cs.category}
+        </span>
+        {cs.featured && (
+          <span className="inline-flex items-center gap-1 rounded-full border border-orange-200 bg-orange-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-orange-800 dark:border-orange-800/40 dark:bg-orange-950/30 dark:text-orange-300">
+            <Sparkles className="h-3 w-3" /> Featured
+          </span>
+        )}
+        <span
+          className={cn(
+            "ml-auto inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider",
+            TONE_PILL[evidenceTone],
+          )}
+          title={`Evidence status: ${cs.evidenceStatus}`}
+        >
+          <ShieldCheck className="h-3 w-3" />
+          {cs.evidenceStatus}
+        </span>
+      </div>
 
-          <h3 className="text-lg font-semibold leading-snug">{cs.title}</h3>
+      <h3 className="mt-3 font-display text-lg font-bold leading-snug text-ink-900">
+        {cs.title}
+      </h3>
 
-          <p className="line-clamp-3 text-sm text-muted-foreground">
-            {cs.outcome}
-          </p>
+      <BitBox
+        tone="outcome"
+        label="Verified outcome"
+        className="mt-3"
+        valueClassName="line-clamp-3"
+      >
+        {cs.outcome}
+      </BitBox>
 
-          <div className="mt-auto flex items-center justify-between pt-2 text-xs text-muted-foreground">
-            <span className="flex items-center gap-1">
-              <Clock className="h-3 w-3" /> {cs.readTime} min read
-            </span>
-            <span className="text-muted-foreground/70">
-              {cs.confidentiality}
-            </span>
-          </div>
-
-          <div className="flex items-center text-sm font-medium text-primary opacity-0 transition-opacity group-hover:opacity-100">
-            Read full case study <ArrowRight className="ml-1 h-3 w-3" />
-          </div>
-        </CardContent>
-      </Card>
+      <div className={GB_FOOT}>
+        <span className={cn("inline-flex items-center gap-1", GB_META)}>
+          <Clock className="h-3 w-3" /> {cs.readTime} min read
+        </span>
+        <span className={GB_META}>{cs.confidentiality}</span>
+        <span className={GB_ACTION}>
+          Read full case study
+          <ArrowRight className="h-3.5 w-3.5" />
+        </span>
+      </div>
     </Link>
   );
 }

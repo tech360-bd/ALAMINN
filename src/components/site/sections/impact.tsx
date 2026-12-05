@@ -19,6 +19,14 @@ import {
 import { SectionHeading, SectionWrap } from "./section-primitives";
 import { DetailModal, ModalField } from "../detail-modal";
 import { SECTION_IMAGES } from "@/lib/section-images";
+import {
+  BitBox,
+  FieldRow,
+  TONE_ICON,
+  TONE_PILL,
+  type GridTone,
+} from "../gridbox";
+import { cn } from "@/lib/utils";
 
 const CATEGORY_ICON: Record<string, LucideIcon> = {
   "operational-transformation": Workflow,
@@ -48,7 +56,7 @@ export function Impact({ items }: { items: ImpactItem[] }) {
   return (
     <SectionWrap id="impact" className="bg-ink-50/60 dark:bg-ink-900/50">
       <SectionHeading
-      image={SECTION_IMAGES.impact}
+        image={SECTION_IMAGES.impact}
         eyebrow="Selected Impact"
         title={
           <>
@@ -59,7 +67,7 @@ export function Impact({ items }: { items: ImpactItem[] }) {
         description="Selected outcomes from engagements with education institutions, technology teams and partnership programs. Click any card to read the context and result."
       />
 
-      <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+      <div className="gb-grid mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {items.map((item, i) => {
           const Icon = CATEGORY_ICON[item.category] ?? ShieldCheck;
           return (
@@ -71,53 +79,65 @@ export function Impact({ items }: { items: ImpactItem[] }) {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: "-60px" }}
               transition={{ duration: 0.4, delay: i * 0.05 }}
-              className="group relative overflow-hidden rounded-2xl border border-ink-200 dark:border-blue-800/30 bg-white dark:bg-ink-900 p-5 text-left shadow-soft dark:shadow-none transition-all hover:-translate-y-1 hover:shadow-card dark:hover:shadow-none card-hover-sweep hover-glow-blue card-bottom-reveal"
+              className="gb-card gb-card--6 group relative overflow-hidden rounded-2xl border border-ink-200 dark:border-blue-800/30 bg-white dark:bg-ink-900 p-5 text-left shadow-soft dark:shadow-none transition-all hover:-translate-y-1 hover:shadow-card dark:hover:shadow-none card-hover-sweep hover-glow-blue card-bottom-reveal"
             >
               {/* Hover glow overlay */}
               <div className="pointer-events-none absolute inset-0 rounded-2xl opacity-0 transition-opacity duration-300 group-hover:opacity-100"
                 style={{ boxShadow: "inset 0 0 0 1px rgba(11,99,206,0.08), 0 0 20px rgba(11,99,206,0.06)" }}
               />
-              <div className="flex items-start justify-between">
-                <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 icon-hover-scale">
+              <div className="gb-head flex items-start justify-between">
+                <span
+                  className={cn(
+                    "inline-flex h-10 w-10 items-center justify-center rounded-xl icon-hover-scale",
+                    TONE_ICON.solution,
+                  )}
+                >
                   <Icon className="h-5 w-5" />
                 </span>
                 <div className="flex flex-col items-end gap-1">
                   <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
-                      item.evidenceStatus === "verified"
-                        ? "bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300"
-                        : "bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300"
-                    }`}
+                    className={cn(
+                      "rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider",
+                      TONE_PILL[evidenceTone(item.evidenceStatus)],
+                    )}
                   >
                     {item.evidenceStatus.replace("-", " ")}
                   </span>
-                  <span className="rounded-full bg-ink-100 dark:bg-ink-800/40 px-2 py-0.5 text-[10px] font-medium text-ink-500 dark:text-ink-400">
+                  <span
+                    className={cn(
+                      "rounded-full border px-2 py-0.5 text-[10px] font-medium",
+                      TONE_PILL.meta,
+                    )}
+                  >
                     {item.confidentiality.replace("-", " ")}
                   </span>
                 </div>
               </div>
 
-              <div className="mt-4 text-[11px] font-semibold uppercase tracking-wider text-orange-600 dark:text-orange-400">
+              <div className="mt-4 text-[11px] font-semibold uppercase tracking-wider text-ink-500 dark:text-ink-400">
                 {item.category.replace(/-/g, " ")}
               </div>
 
-              <div className="mt-3 space-y-2.5">
-                <Field label="Challenge" value={item.challenge} />
-                <Field label="Role" value={item.role} />
-                <Field label="Action" value={item.action} />
-              </div>
+              <BitBox tone="challenge" label="Challenge" className="mt-3">
+                {item.challenge}
+              </BitBox>
+              <FieldRow label="Role" className="mt-3">
+                {item.role}
+              </FieldRow>
+              <BitBox tone="solution" label="Action" className="mt-3">
+                {item.action}
+              </BitBox>
+              <BitBox
+                tone="outcome"
+                label="Outcome"
+                className="mt-3"
+                valueClassName="font-medium text-ink-800 dark:text-ink-200 line-clamp-3"
+              >
+                {item.outcome}
+              </BitBox>
 
-              <div className="mt-4 rounded-xl border border-orange-200 dark:border-orange-800/30 bg-orange-50/50 dark:bg-orange-900/20 p-3">
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-orange-700 dark:text-orange-300">
-                  Outcome
-                </div>
-                <div className="mt-1 text-sm font-medium leading-relaxed text-ink-800 dark:text-ink-200 line-clamp-3">
-                  {item.outcome}
-                </div>
-              </div>
-
-              {/* orange outcome marker */}
-              <span className="absolute bottom-0 right-0 h-1 w-12 bg-gradient-to-r from-transparent to-orange-500" />
+              {/* outcome marker */}
+              <span className="absolute bottom-0 right-0 h-1 w-12 bg-gradient-to-r from-transparent to-emerald-500" />
             </motion.button>
           );
         })}
@@ -198,13 +218,7 @@ export function Impact({ items }: { items: ImpactItem[] }) {
   );
 }
 
-function Field({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <div className="text-[10px] font-semibold uppercase tracking-wider text-ink-400">
-        {label}
-      </div>
-      <div className="mt-0.5 text-sm leading-relaxed text-ink-700">{value}</div>
-    </div>
-  );
+/** Verified evidence is an outcome; anything else still needs attention. */
+function evidenceTone(status: string): GridTone {
+  return status === "verified" ? "outcome" : "challenge";
 }

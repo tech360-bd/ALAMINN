@@ -3,6 +3,12 @@ import { withShareCard } from "@/lib/seo/page-metadata";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  GB_CARD_SURFACE,
+  TONE_DOT,
+  TONE_ICON,
+} from "@/components/site/gridbox";
+import { cn } from "@/lib/utils";
 import { PublicPage } from "@/components/site/public-chrome";
 import { Profile } from "@/components/site/sections/profile";
 import { PROFILE } from "@/lib/site-data";
@@ -250,27 +256,35 @@ export default function AboutExpertisePage() {
               The throughline: turning ambitious goals into measurable, working systems.
             </p>
           </div>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="gb-grid grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {PILLARS.map((p) => {
               const Icon = p.icon;
               return (
-                <Card key={p.title} className="h-full">
-                  <CardHeader>
-                    <Icon className="h-8 w-8 text-primary mb-2" />
-                    <CardTitle className="text-lg">{p.title}</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <p className="text-sm text-muted-foreground mb-4">{p.body}</p>
-                    <ul className="space-y-2">
-                      {p.capabilities.map((item) => (
-                        <li key={item} className="text-sm text-muted-foreground flex gap-2">
-                          <span className="text-primary mt-0.5">•</span>
-                          <span>{item}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </CardContent>
-                </Card>
+                <article key={p.title} className={cn("gb-card gb-card--4 p-5", GB_CARD_SURFACE)}>
+                  <span
+                    className={cn(
+                      "gb-head inline-flex h-10 w-10 items-center justify-center rounded-xl",
+                      TONE_ICON.solution,
+                    )}
+                  >
+                    <Icon className="h-5 w-5" />
+                  </span>
+                  <h3 className="mt-3 font-display text-lg font-bold leading-snug text-ink-900">
+                    {p.title}
+                  </h3>
+                  <p className="mt-3 text-sm leading-relaxed text-ink-600">{p.body}</p>
+                  <ul className="gb-foot mt-4 space-y-2">
+                    {p.capabilities.map((item) => (
+                      <li key={item} className="flex gap-2 text-sm text-ink-600">
+                        <span
+                          className={cn("mt-2 h-1.5 w-1.5 shrink-0 rounded-full", TONE_DOT.solution)}
+                          aria-hidden="true"
+                        />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </article>
               );
             })}
           </div>

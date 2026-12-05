@@ -21,6 +21,13 @@ import {
 import { SectionHeading, SectionWrap } from "./section-primitives";
 import { DetailModal, ModalField } from "../detail-modal";
 import { SECTION_IMAGES } from "@/lib/section-images";
+import {
+  BitBox,
+  FieldRow,
+  GB_ACTION,
+  TONE_ICON,
+} from "../gridbox";
+import { cn } from "@/lib/utils";
 
 type Engagement = {
   id: string;
@@ -122,7 +129,7 @@ export function WorkWithMe() {
   return (
     <SectionWrap id="work-with-me" className="bg-ink-50/60 dark:bg-ink-900/50">
       <SectionHeading
-      image={SECTION_IMAGES.workWithMe}
+        image={SECTION_IMAGES.workWithMe}
         eyebrow="Work With Me"
         title={
           <>
@@ -133,7 +140,7 @@ export function WorkWithMe() {
         description="Eight focused ways to engage, each with its audience, common challenge, expected output and how to start. Engagement details are discussed after an initial review of your requirements. Click any card to review the brief."
       />
 
-      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="gb-grid mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {ENGAGEMENTS.map((e, i) => (
           <motion.button
             key={e.id}
@@ -143,50 +150,39 @@ export function WorkWithMe() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, margin: "-60px" }}
             transition={{ duration: 0.4, delay: i * 0.04 }}
-            className={`group relative flex flex-col rounded-2xl border bg-white dark:bg-ink-900 p-5 text-left shadow-soft dark:shadow-none transition-all hover:-translate-y-1 hover:shadow-card dark:hover:shadow-none card-hover-sweep ${e.accent === "blue" ? "hover-glow-blue" : "hover-glow-orange"} ${
-              e.accent === "blue" ? "border-blue-100 dark:border-blue-800/30 hover:border-blue-300 dark:hover:border-blue-600/50" : "border-orange-100 dark:border-orange-800/30 hover:border-orange-300 dark:hover:border-orange-600/50"
-            }`}
+            className="gb-card gb-card--7 group relative flex flex-col rounded-2xl border border-blue-100 bg-white p-5 text-left shadow-soft transition-all hover:-translate-y-1 hover:border-blue-300 hover:shadow-card dark:border-blue-800/30 dark:bg-ink-900 dark:shadow-none dark:hover:border-blue-600/50 dark:hover:shadow-none card-hover-sweep hover-glow-blue"
           >
             {/* Accent top bar */}
             <div
               className="absolute left-4 right-4 top-0 h-0.5 rounded-b-full opacity-0 transition-opacity group-hover:opacity-100"
               style={{
-                background: e.accent === "blue" ? "linear-gradient(90deg, #0B63CE, #3B91F5)" : "linear-gradient(90deg, #F26113, #FF751F)",
+                background: "linear-gradient(90deg, #0B63CE, #3B91F5)",
               }}
             />
             <span
-              className={`inline-flex h-10 w-10 items-center justify-center rounded-xl transition-transform group-hover:scale-110 icon-hover-scale ${
-                e.accent === "blue"
-                  ? "bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300"
-                  : "bg-orange-50 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300"
-              }`}
+              className={cn(
+                "gb-head inline-flex h-10 w-10 items-center justify-center rounded-xl transition-transform group-hover:scale-110 icon-hover-scale",
+                TONE_ICON.solution,
+              )}
             >
               <e.icon className="h-5 w-5" />
             </span>
             <h3 className="mt-3 font-display text-sm font-bold leading-snug text-ink-900">
               {e.title}
             </h3>
-            <div className="mt-3 space-y-2 text-xs">
-              <div>
-                <div className="font-semibold uppercase tracking-wider text-ink-400">Audience</div>
-                <div className="text-ink-600">{e.audience}</div>
-              </div>
-              <div>
-                <div className="font-semibold uppercase tracking-wider text-ink-400">Challenge</div>
-                <div className="text-ink-600">{e.challenge}</div>
-              </div>
-              <div>
-                <div className="font-semibold uppercase tracking-wider text-ink-400">Output</div>
-                <div className="text-ink-700">{e.output}</div>
-              </div>
-              <div>
-                <div className="font-semibold uppercase tracking-wider text-ink-400">Prep</div>
-                <div className="text-ink-600">{e.prep}</div>
-              </div>
-            </div>
-            <span className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold transition-colors group-hover:text-orange-600 dark:group-hover:text-orange-400"
-              style={{ color: e.accent === "blue" ? "#0B63CE" : "#F26113" }}
-            >
+            <FieldRow label="Audience" className="mt-3">
+              {e.audience}
+            </FieldRow>
+            <BitBox tone="challenge" label="Challenge" className="mt-3">
+              {e.challenge}
+            </BitBox>
+            <BitBox tone="solution" label="Output" className="mt-3">
+              {e.output}
+            </BitBox>
+            <FieldRow label="Prep" className="mt-3">
+              {e.prep}
+            </FieldRow>
+            <span className={`gb-foot mt-4 ${GB_ACTION}`}>
               View engagement brief
               <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 arrow-hover-animate" />
             </span>

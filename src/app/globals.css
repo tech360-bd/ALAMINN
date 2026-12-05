@@ -1965,6 +1965,71 @@ html:not(.js) .ws-fields {
   }
 }
 
+/* ─── Gridbox alignment ────────────────────────────────────────────────
+   Every card in a gridbox is a column whose footer sits at the bottom, so
+   the action row of a row of cards lines up. Where the browser supports
+   subgrid the card also shares its rows with the grid, so the icon row,
+   title, boxes and footer of every card in a row start at the same height.
+   The colour code of the boxes lives in src/components/site/gridbox.tsx. */
+.gb-card {
+  display: flex;
+  flex-direction: column;
+}
+.gb-card > .gb-foot {
+  margin-top: auto;
+}
+@supports (grid-template-rows: subgrid) {
+  /* A card that spans several rows would otherwise inherit the grid's row
+     gap between its own rows, so the gap moves to the card's margin. */
+  .gb-grid {
+    row-gap: 0;
+  }
+  .gb-grid > .gb-card {
+    margin-bottom: 1rem;
+  }
+  /* The rows are already the same height in every card of a row, so the
+     footer starts at the top of its row instead of being pushed to the
+     bottom of it. `revert-layer` hands the margin back to the footer's own
+     spacing class (`mt-4`, `mt-5`); a browser without `revert-layer` keeps
+     the auto margin, which only matters when footers differ in height. */
+  .gb-grid > .gb-card > .gb-foot {
+    margin-top: revert-layer;
+  }
+  /* `.x-card` is a size container, and a size container cannot be a
+     subgrid: the browser drops `grid-template-rows: subgrid` on it. The
+     expertise cards are never wider than 520px, where the title's container
+     query already resolves to its minimum step, so that step is pinned. */
+  .depth-grid.gb-grid > .x-card {
+    container-type: normal;
+  }
+  .depth-grid.gb-grid .x-card__title {
+    font-size: 1rem;
+  }
+  .gb-grid > .gb-card--3,
+  .gb-grid > .gb-card--4,
+  .gb-grid > .gb-card--5,
+  .gb-grid > .gb-card--6,
+  .gb-grid > .gb-card--7 {
+    display: grid;
+    grid-template-rows: subgrid;
+  }
+  .gb-grid > .gb-card--3 {
+    grid-row: span 3;
+  }
+  .gb-grid > .gb-card--4 {
+    grid-row: span 4;
+  }
+  .gb-grid > .gb-card--5 {
+    grid-row: span 5;
+  }
+  .gb-grid > .gb-card--6 {
+    grid-row: span 6;
+  }
+  .gb-grid > .gb-card--7 {
+    grid-row: span 7;
+  }
+}
+
 /* ─── Without JavaScript ───────────────────────────────────────────────
    Next.js streams a route's content into a hidden container and swaps it
    in with an inline script. Without JavaScript that swap never happens and

@@ -2,10 +2,17 @@ import type { Metadata } from "next";
 import { withShareCard } from "@/lib/seo/page-metadata";
 import Link from "next/link";
 import { db } from "@/lib/db";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PublicPage } from "@/components/site/public-chrome";
+import {
+  BitBox,
+  GB_ACTION,
+  GB_CARD_SURFACE,
+  GB_FOOT,
+  GB_META,
+  TONE_PILL,
+} from "@/components/site/gridbox";
+import { cn } from "@/lib/utils";
 import { ArrowUpRight, Sparkles } from "lucide-react";
 
 export const metadata: Metadata = withShareCard({
@@ -13,6 +20,9 @@ export const metadata: Metadata = withShareCard({
   description:
     "Projects and case studies across operations, sales, education, AI, CRM and digital transformation.",
 }, "/projects");
+
+const PILL =
+  "rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider";
 
 export default async function ProjectsPage() {
   const [projects, caseStudies] = await Promise.all([
@@ -44,43 +54,67 @@ export default async function ProjectsPage() {
         </div>
 
         <h2 className="text-2xl font-bold mb-6">Projects</h2>
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-16">
+        <div className="gb-grid grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-16">
           {projects.map((p) => (
-            <Link key={p.id} href={`/projects/${p.slug}`}>
-              <Card className="h-full hover:border-primary/40 transition-colors">
-                <CardContent className="p-5">
-                  <div className="flex items-start justify-between gap-2 mb-2">
-                    <Badge variant="outline" className="text-[10px]">{p.category}</Badge>
-                    {p.featured && <Badge variant="default" className="text-[10px]">Featured</Badge>}
-                  </div>
-                  <h3 className="font-bold text-lg mb-1">{p.name}</h3>
-                  {p.subtitle && <p className="text-xs text-muted-foreground mb-3">{p.subtitle}</p>}
-                  <p className="text-sm text-muted-foreground line-clamp-3 mb-3">{p.shortDescription}</p>
-                  <div className="flex items-center justify-between text-xs text-muted-foreground">
-                    <span>{p.status}</span>
-                    <ArrowUpRight className="h-3 w-3" />
-                  </div>
-                </CardContent>
-              </Card>
+            <Link
+              key={p.id}
+              href={`/projects/${p.slug}`}
+              className={cn("gb-card gb-card--5 group p-5", GB_CARD_SURFACE)}
+            >
+              <div className="gb-head flex items-start justify-between gap-2">
+                <span className={cn(PILL, TONE_PILL.solution)}>{p.category}</span>
+                {p.featured && <span className={cn(PILL, TONE_PILL.challenge)}>Featured</span>}
+              </div>
+              <h3 className="mt-3 font-display text-lg font-bold leading-snug text-ink-900">
+                {p.name}
+              </h3>
+              <p className="mt-1 text-xs leading-relaxed text-ink-500 dark:text-ink-600">
+                {p.subtitle ? p.subtitle : <span aria-hidden="true">&nbsp;</span>}
+              </p>
+              <p className="mt-3 text-sm leading-relaxed text-ink-600 line-clamp-3">
+                {p.shortDescription}
+              </p>
+              <div className={GB_FOOT}>
+                <span className={GB_META}>{p.status}</span>
+                <span className={GB_ACTION}>
+                  View project
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </span>
+              </div>
             </Link>
           ))}
         </div>
 
         <h2 className="text-2xl font-bold mb-6">Case Studies</h2>
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="gb-grid grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {caseStudies.map((c) => (
-            <Link key={c.id} href={`/case-studies/${c.slug}`}>
-              <Card className="h-full hover:border-primary/40 transition-colors">
-                <CardContent className="p-5">
-                  <Badge variant="outline" className="text-[10px] mb-2">{c.category}</Badge>
-                  <h3 className="font-bold text-lg mb-2">{c.title}</h3>
-                  <p className="text-sm text-muted-foreground line-clamp-3 mb-3">{c.outcome}</p>
-                  <div className="flex items-center justify-between text-xs text-muted-foreground">
-                    <span>{c.readTime} min read</span>
-                    <ArrowUpRight className="h-3 w-3" />
-                  </div>
-                </CardContent>
-              </Card>
+            <Link
+              key={c.id}
+              href={`/case-studies/${c.slug}`}
+              className={cn("gb-card gb-card--4 group p-5", GB_CARD_SURFACE)}
+            >
+              <div className="gb-head flex items-start justify-between gap-2">
+                <span className={cn(PILL, TONE_PILL.solution)}>{c.category}</span>
+                {c.featured && <span className={cn(PILL, TONE_PILL.challenge)}>Featured</span>}
+              </div>
+              <h3 className="mt-3 font-display text-lg font-bold leading-snug text-ink-900">
+                {c.title}
+              </h3>
+              <BitBox
+                tone="outcome"
+                label="Outcome"
+                className="mt-3"
+                valueClassName="line-clamp-3"
+              >
+                {c.outcome}
+              </BitBox>
+              <div className={GB_FOOT}>
+                <span className={GB_META}>{c.readTime} min read</span>
+                <span className={GB_ACTION}>
+                  Read case study
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </span>
+              </div>
             </Link>
           ))}
         </div>

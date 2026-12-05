@@ -13,12 +13,15 @@ import {
 import { SectionHeading, SectionWrap } from "./section-primitives";
 import { DetailModal, ModalField } from "../detail-modal";
 import { SECTION_IMAGES } from "@/lib/section-images";
-
-const CATEGORY_COLOR: Record<string, { bg: string; text: string; ring: string }> = {
-  "education-operations": { bg: "bg-blue-50 dark:bg-blue-900/30", text: "text-blue-700 dark:text-blue-300", ring: "ring-blue-200 dark:ring-blue-700/40" },
-  "ai-crm": { bg: "bg-orange-50 dark:bg-orange-900/30", text: "text-orange-700 dark:text-orange-300", ring: "ring-orange-200 dark:ring-orange-700/40" },
-  "sales-growth": { bg: "bg-emerald-50 dark:bg-emerald-900/30", text: "text-emerald-700 dark:text-emerald-300", ring: "ring-emerald-200 dark:ring-emerald-700/40" },
-};
+import {
+  BitBox,
+  GB_ACTION,
+  GB_LABEL,
+  TONE_LABEL,
+  TONE_PILL,
+  type GridTone,
+} from "../gridbox";
+import { cn } from "@/lib/utils";
 
 export type CaseStudyItem = {
   id: string;
@@ -43,7 +46,7 @@ export function CaseStudies({ items }: { items: CaseStudyItem[] }) {
   return (
     <SectionWrap id="case-studies" className="bg-blue-50/40 dark:bg-blue-950/20">
       <SectionHeading
-      image={SECTION_IMAGES.caseStudies}
+        image={SECTION_IMAGES.caseStudies}
         eyebrow="Featured Case Studies"
         title={
           <>
@@ -54,9 +57,8 @@ export function CaseStudies({ items }: { items: CaseStudyItem[] }) {
         description="Three verified engagements where structure replaced chaos — the context, what was done, and the measurable result. Click a card to read the full story."
       />
 
-      <div className="mt-8 grid gap-5 lg:grid-cols-3">
+      <div className="gb-grid mt-8 grid gap-4 lg:grid-cols-3">
         {items.map((c, i) => {
-          const col = CATEGORY_COLOR[c.category] ?? CATEGORY_COLOR["education-operations"];
           return (
             <motion.button
               key={c.id}
@@ -66,7 +68,7 @@ export function CaseStudies({ items }: { items: CaseStudyItem[] }) {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: "-60px" }}
               transition={{ duration: 0.45, delay: i * 0.08 }}
-              className="group relative flex flex-col overflow-hidden rounded-3xl border border-ink-200 dark:border-blue-800/30 bg-white dark:bg-ink-900 text-left shadow-soft dark:shadow-none transition-all duration-300 hover:-translate-y-1.5 hover:shadow-2xl hover:shadow-orange-500/10 dark:hover:shadow-none hover:border-orange-200 dark:hover:border-orange-700/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2 card-hover-sweep hover-glow-blue"
+              className="gb-card gb-card--5 group relative flex flex-col overflow-hidden rounded-3xl border border-ink-200 dark:border-blue-800/30 bg-white dark:bg-ink-900 text-left shadow-soft dark:shadow-none transition-all duration-300 hover:-translate-y-1.5 hover:shadow-2xl hover:shadow-orange-500/10 dark:hover:shadow-none hover:border-orange-200 dark:hover:border-orange-700/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2 card-hover-sweep hover-glow-blue"
             >
               {/* header with large number + structured diagram */}
               <div className="relative grad-intelligence p-6 text-white overflow-hidden">
@@ -81,7 +83,7 @@ export function CaseStudies({ items }: { items: CaseStudyItem[] }) {
                   <span className="font-display text-5xl font-extrabold leading-none text-white/90 transition-transform duration-300 group-hover:scale-105 origin-left">
                     {String(i + 1).padStart(2, "0")}
                   </span>
-                  <span className={`rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider transition-transform duration-300 group-hover:scale-105 ${col.text}`}>
+                  <span className="rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-blue-700 transition-transform duration-300 group-hover:scale-105">
                     {c.category.replace("-", " & ")}
                   </span>
                 </div>
@@ -113,40 +115,41 @@ export function CaseStudies({ items }: { items: CaseStudyItem[] }) {
                 </div>
               </div>
 
-              <div className="relative flex flex-1 flex-col p-6">
-                {/* Gradient overlay at bottom fading from transparent to white */}
-                <div
-                  className="pointer-events-none absolute inset-x-0 bottom-0 h-16 rounded-b-3xl"
-                  style={{
-                    background: "linear-gradient(to top, rgba(255,255,255,0.8), transparent)",
-                  }}
-                  aria-hidden="true"
-                />
-                <h3 className="font-display text-lg font-bold leading-snug text-ink-900">
-                  {c.title}
-                </h3>
+              {/* Gradient overlay at bottom fading from transparent to the card surface */}
+              <div
+                className="pointer-events-none absolute inset-x-0 bottom-0 h-16 rounded-b-3xl bg-gradient-to-t from-white/80 to-transparent dark:from-ink-900/80"
+                aria-hidden="true"
+              />
+              <h3 className="px-6 pt-6 font-display text-lg font-bold leading-snug text-ink-900">
+                {c.title}
+              </h3>
 
-                <div className="mt-3 space-y-2.5 text-sm">
-                  <Row label="Context" value={c.context} />
-                  <Row label="Challenge" value={c.challenge} />
-                  <Row label="Role" value={c.role} />
-                  <Row label="Intervention" value={c.intervention} />
-                  <Row label="System built" value={c.systemBuilt} />
-                </div>
+              <div className="mt-3 space-y-2.5 px-6 text-sm">
+                <Row label="Context" value={c.context} />
+                <Row label="Challenge" value={c.challenge} tone="challenge" />
+                <Row label="Role" value={c.role} />
+                <Row label="Intervention" value={c.intervention} tone="solution" />
+                <Row label="System built" value={c.systemBuilt} tone="solution" />
+              </div>
 
-                {/* outcome marker */}
-                <div className="mt-4 rounded-xl border border-orange-200 dark:border-orange-800/30 bg-orange-50/60 dark:bg-orange-900/20 p-3">
-                  <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-orange-700 dark:text-orange-300">
+              {/* outcome marker */}
+              <BitBox
+                tone="outcome"
+                label={
+                  <span className="inline-flex items-center gap-1.5">
                     <ShieldCheck className="h-3.5 w-3.5" />
                     Verified outcome
-                  </div>
-                  <div className="mt-1 text-sm font-medium leading-relaxed text-ink-800 dark:text-ink-200">
-                    {c.outcome}
-                  </div>
-                </div>
+                  </span>
+                }
+                className="mx-6 mt-4"
+                valueClassName="font-medium text-ink-800 dark:text-ink-200"
+              >
+                {c.outcome}
+              </BitBox>
 
-                <div className="mt-auto flex items-center justify-between border-t border-ink-100 dark:border-blue-800/20 pt-4">
-                  <span className="inline-flex items-center gap-1.5 text-xs text-ink-500 dark:text-ink-400">
+              <div className="gb-foot mt-4 px-6 pb-6">
+                <div className="flex items-center justify-between gap-2 border-t border-ink-100 pt-4 dark:border-blue-800/20">
+                  <span className="inline-flex items-center gap-1.5 text-xs text-ink-500 dark:text-ink-600">
                     <Clock className="h-3.5 w-3.5" />
                     {c.readTime} min read
                   </span>
@@ -154,7 +157,7 @@ export function CaseStudies({ items }: { items: CaseStudyItem[] }) {
                     <FileText className="h-3.5 w-3.5" />
                     {c.confidentiality.replace("-", " ")}
                   </span>
-                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-orange-600 transition-all duration-300 group-hover:gap-2 dark:text-orange-400 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100">
+                  <span className={GB_ACTION}>
                     Read
                     <ArrowUpRight className="h-3.5 w-3.5 arrow-hover-animate" />
                   </span>
@@ -196,7 +199,10 @@ export function CaseStudies({ items }: { items: CaseStudyItem[] }) {
           <div className="space-y-5">
             <div className="flex flex-wrap items-center gap-2">
               <span
-                className={`rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider ${CATEGORY_COLOR[active.category]?.bg ?? "bg-blue-50"} ${CATEGORY_COLOR[active.category]?.text ?? "text-blue-700"}`}
+                className={cn(
+                  "rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider",
+                  TONE_PILL.solution,
+                )}
               >
                 {active.category.replace("-", " & ")}
               </span>
@@ -218,15 +224,19 @@ export function CaseStudies({ items }: { items: CaseStudyItem[] }) {
               <ModalField label="System built" value={active.systemBuilt} accent="blue" />
             </div>
 
-            <div className="rounded-2xl border border-orange-200 dark:border-orange-800/30 bg-orange-50/60 dark:bg-orange-900/20 p-5">
-              <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-orange-700 dark:text-orange-300">
-                <ShieldCheck className="h-3.5 w-3.5" />
-                Verified outcome
-              </div>
-              <div className="mt-2 text-base font-medium leading-relaxed text-ink-800 dark:text-ink-200">
-                {active.outcome}
-              </div>
-            </div>
+            <BitBox
+              tone="outcome"
+              label={
+                <span className="inline-flex items-center gap-1.5">
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  Verified outcome
+                </span>
+              }
+              className="rounded-2xl p-5"
+              valueClassName="mt-2 text-base font-medium text-ink-800 dark:text-ink-200"
+            >
+              {active.outcome}
+            </BitBox>
 
             <div className="rounded-xl border border-blue-100 dark:border-blue-800/30 bg-blue-50/40 dark:bg-blue-900/20 p-4 text-xs leading-relaxed text-ink-600 dark:text-ink-300">
               <strong className="font-semibold text-ink-800 dark:text-ink-200">Evidence governance.</strong> This
@@ -240,13 +250,21 @@ export function CaseStudies({ items }: { items: CaseStudyItem[] }) {
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+function Row({
+  label,
+  value,
+  tone = "meta",
+}: {
+  label: string;
+  value: string;
+  tone?: GridTone;
+}) {
   return (
     <div className="flex gap-3">
-      <div className="w-24 shrink-0 text-[10px] font-semibold uppercase tracking-wider text-ink-400 pt-0.5">
+      <div className={cn("w-24 shrink-0 pt-0.5", GB_LABEL, TONE_LABEL[tone])}>
         {label}
       </div>
-      <div className="flex-1 text-ink-700">{value}</div>
+      <div className="flex-1 text-ink-700 dark:text-ink-200">{value}</div>
     </div>
   );
 }

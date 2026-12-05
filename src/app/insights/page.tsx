@@ -3,7 +3,14 @@ import { withShareCard } from "@/lib/seo/page-metadata";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import {
+  GB_CARD_SURFACE,
+  GB_FOOT,
+  GB_META,
+  TONE_ICON,
+  TONE_PILL,
+} from "@/components/site/gridbox";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { PublicPage } from "@/components/site/public-chrome";
 import { ArrowUpRight, Clock, Newspaper, Library, FileText, Download } from "lucide-react";
@@ -38,6 +45,9 @@ const RESOURCE_TYPE_ICON: Record<string, typeof FileText> = {
 };
 
 export const dynamic = "force-dynamic";
+
+const PILL =
+  "rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider";
 
 export default async function InsightsPage() {
   const [articles, resources] = await Promise.all([
@@ -104,23 +114,31 @@ export default async function InsightsPage() {
               </CardContent>
             </Card>
           ) : (
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-16">
+            <div className="gb-grid grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-16">
               {articles.map((a) => (
-                <Link key={a.id} href={`/articles/${a.slug}`}>
-                  <Card className="h-full hover:border-primary/40 transition-colors">
-                    <CardContent className="p-5">
-                      <div className="flex items-start justify-between gap-2 mb-2">
-                        <Badge variant="outline" className="text-[10px]">{ARTICLE_CATEGORIES[a.category] || a.category}</Badge>
-                        {a.featured && <Badge variant="default" className="text-[10px]">Featured</Badge>}
-                      </div>
-                      <h3 className="font-bold text-lg mb-2 line-clamp-2">{a.title}</h3>
-                      <p className="text-sm text-muted-foreground line-clamp-3 mb-3">{a.summary}</p>
-                      <div className="flex items-center justify-between text-xs text-muted-foreground">
-                        <span className="flex items-center gap-1"><Clock className="h-3 w-3" /> {a.readingMinutes} min</span>
-                        <span>{new Date(a.publishedAt).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}</span>
-                      </div>
-                    </CardContent>
-                  </Card>
+                <Link
+                  key={a.id}
+                  href={`/articles/${a.slug}`}
+                  className={cn("gb-card gb-card--4 group p-5", GB_CARD_SURFACE)}
+                >
+                  <div className="gb-head flex items-start justify-between gap-2">
+                    <span className={cn(PILL, TONE_PILL.solution)}>
+                      {ARTICLE_CATEGORIES[a.category] || a.category}
+                    </span>
+                    {a.featured && <span className={cn(PILL, TONE_PILL.challenge)}>Featured</span>}
+                  </div>
+                  <h3 className="mt-3 font-display text-lg font-bold leading-snug text-ink-900 line-clamp-2">
+                    {a.title}
+                  </h3>
+                  <p className="mt-3 text-sm leading-relaxed text-ink-600 line-clamp-3">{a.summary}</p>
+                  <div className={GB_FOOT}>
+                    <span className={cn("inline-flex items-center gap-1", GB_META)}>
+                      <Clock className="h-3 w-3" /> {a.readingMinutes} min
+                    </span>
+                    <span className={GB_META}>
+                      {new Date(a.publishedAt).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}
+                    </span>
+                  </div>
                 </Link>
               ))}
             </div>
@@ -140,23 +158,32 @@ export default async function InsightsPage() {
               </CardContent>
             </Card>
           ) : (
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-16">
+            <div className="gb-grid grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-16">
               {resources.map((r) => {
                 const Icon = RESOURCE_TYPE_ICON[r.type] || FileText;
                 return (
-                  <Card key={r.id} className="h-full hover:border-primary/40 transition-colors">
-                    <CardContent className="p-5">
-                      <div className="flex items-start justify-between gap-2 mb-2">
-                        <Badge variant="outline" className="text-[10px] uppercase">{r.type}</Badge>
-                        <Icon className="h-4 w-4 text-muted-foreground" />
-                      </div>
-                      <h3 className="font-bold text-lg mb-2 line-clamp-2">{r.title}</h3>
-                      <p className="text-sm text-muted-foreground line-clamp-3 mb-3">{r.description}</p>
-                      <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                  <article key={r.id} className={cn("gb-card gb-card--4 p-5", GB_CARD_SURFACE)}>
+                    <div className="gb-head flex items-start justify-between gap-2">
+                      <span className={cn(PILL, TONE_PILL.meta)}>{r.type}</span>
+                      <span
+                        className={cn(
+                          "inline-flex h-8 w-8 items-center justify-center rounded-lg",
+                          TONE_ICON.solution,
+                        )}
+                      >
+                        <Icon className="h-4 w-4" />
+                      </span>
+                    </div>
+                    <h3 className="mt-3 font-display text-lg font-bold leading-snug text-ink-900 line-clamp-2">
+                      {r.title}
+                    </h3>
+                    <p className="mt-3 text-sm leading-relaxed text-ink-600 line-clamp-3">{r.description}</p>
+                    <div className={GB_FOOT}>
+                      <span className={cn("inline-flex items-center gap-1", GB_META)}>
                         <Clock className="h-3 w-3" /> {r.readTime} min read
-                      </div>
-                    </CardContent>
-                  </Card>
+                      </span>
+                    </div>
+                  </article>
                 );
               })}
             </div>

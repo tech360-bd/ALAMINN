@@ -19,6 +19,8 @@ import {
 import { SectionHeading, SectionWrap } from "./section-primitives";
 import { DetailModal, ModalField } from "../detail-modal";
 import { SECTION_IMAGES } from "@/lib/section-images";
+import { GB_LABEL, TONE_DOT, TONE_LABEL, TONE_PILL } from "../gridbox";
+import { cn } from "@/lib/utils";
 
 export type ArticleItem = {
   id: string;
@@ -37,20 +39,6 @@ export type ArticleItem = {
   // absent (e.g. hand-built test items).
   updatedAt?: Date | string | null;
   featured: boolean;
-};
-
-const CATEGORY_COLOR: Record<string, string> = {
-  "executive-leadership": "#0B63CE",
-  "business-operations": "#1677E8",
-  "sales-growth": "#12825C",
-  "international-education": "#3B91F5",
-  "university-partnerships": "#1769D2",
-  "bangladesh-market": "#D98A0A",
-  "ai-automation": "#F26113",
-  "crm-technology": "#0A4A9E",
-  "digital-marketing": "#FF751F",
-  "personal-branding": "#A53800",
-  "professional-development": "#475467",
 };
 
 function fmtDate(d: Date | string) {
@@ -252,7 +240,7 @@ export function Insights({ items }: { items: ArticleItem[] }) {
   return (
     <SectionWrap id="insights" className="bg-blue-50/40 dark:bg-blue-950/20">
       <SectionHeading
-      image={SECTION_IMAGES.insights}
+        image={SECTION_IMAGES.insights}
         eyebrow="Thought Leadership"
         title={
           <>
@@ -318,7 +306,7 @@ export function Insights({ items }: { items: ArticleItem[] }) {
         )}
 
         {/* Medium cards */}
-        <div className="grid gap-5 lg:col-span-5">
+        <div className="gb-grid grid gap-4 lg:col-span-5">
           {medium.map((a, i) => (
             <motion.button
               key={a.id}
@@ -328,27 +316,31 @@ export function Insights({ items }: { items: ArticleItem[] }) {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: "-60px" }}
               transition={{ duration: 0.4, delay: i * 0.06 }}
-              className="group flex flex-1 flex-col rounded-3xl border border-ink-200 dark:border-blue-800/30 bg-white dark:bg-ink-900 p-5 text-left shadow-soft dark:shadow-none transition-all hover:-translate-y-1 hover:shadow-card dark:hover:shadow-none card-hover-sweep hover-glow-blue"
+              className="gb-card group rounded-3xl border border-ink-200 dark:border-blue-800/30 bg-white dark:bg-ink-900 p-5 text-left shadow-soft dark:shadow-none transition-all hover:-translate-y-1 hover:shadow-card dark:hover:shadow-none card-hover-sweep hover-glow-blue"
             >
-              <div className="flex items-center gap-2">
+              <div className="gb-head flex items-center gap-2">
                 <span
-                  className="h-2 w-2 rounded-full"
-                  style={{ backgroundColor: CATEGORY_COLOR[a.category] ?? "#0B63CE" }}
+                  className={cn("h-2 w-2 rounded-full", TONE_DOT.solution)}
+                  aria-hidden="true"
                 />
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-ink-500">
+                <span className={cn(GB_LABEL, TONE_LABEL.solution)}>
                   {a.category.replace(/-/g, " ")}
                 </span>
               </div>
-              <h4 className="mt-2 font-display text-base font-bold leading-snug text-ink-900">
+              {/* The stack is one column, so the two text blocks get equal
+                  minimum heights (two lines) to keep the footers level. */}
+              <h4 className="mt-2 min-h-[2.75rem] font-display text-base font-bold leading-snug text-ink-900">
                 {a.title}
               </h4>
-              <p className="mt-2 text-xs leading-relaxed text-ink-600 line-clamp-2">{a.summary}</p>
-              <div className="mt-3 flex items-center justify-between text-[11px] text-ink-400">
+              <p className="mt-2 min-h-[2.5rem] text-xs leading-relaxed text-ink-600 line-clamp-2">
+                {a.summary}
+              </p>
+              <div className="gb-foot mt-3 flex items-center justify-between text-[11px] text-ink-500 dark:text-ink-600">
                 <span className="inline-flex items-center gap-1">
                   <Clock className="h-3 w-3" />
                   {a.readingMinutes} min
                 </span>
-                <ArrowUpRight className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400 arrow-hover-animate" />
+                <ArrowUpRight className="h-3.5 w-3.5 text-blue-700 dark:text-blue-400 arrow-hover-animate" />
               </div>
             </motion.button>
           ))}
@@ -356,7 +348,7 @@ export function Insights({ items }: { items: ArticleItem[] }) {
       </div>
 
       {/* Compact cards row */}
-      <div className="mt-5 grid gap-4 sm:grid-cols-3">
+      <div className="gb-grid mt-5 grid gap-4 sm:grid-cols-3">
         {compact.map((a, i) => (
           <motion.button
             key={a.id}
@@ -366,19 +358,18 @@ export function Insights({ items }: { items: ArticleItem[] }) {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.35, delay: i * 0.05 }}
-            className="group rounded-2xl border border-ink-200 dark:border-blue-800/30 bg-white dark:bg-ink-900 p-4 text-left shadow-soft dark:shadow-none transition-all hover:border-blue-300 dark:hover:border-blue-600/50 hover:-translate-y-0.5 card-hover-sweep hover-glow-blue"
+            className="gb-card gb-card--3 group rounded-2xl border border-ink-200 dark:border-blue-800/30 bg-white dark:bg-ink-900 p-4 text-left shadow-soft dark:shadow-none transition-all hover:border-blue-300 dark:hover:border-blue-600/50 hover:-translate-y-0.5 card-hover-sweep hover-glow-blue"
           >
-            <div
-              className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider"
-              style={{ color: CATEGORY_COLOR[a.category] ?? "#0B63CE" }}
-            >
+            <div className={cn("gb-head flex items-center gap-1.5", GB_LABEL, TONE_LABEL.solution)}>
               <Tag className="h-3 w-3" />
               {a.category.replace(/-/g, " ")}
             </div>
             <h5 className="mt-2 font-display text-sm font-bold leading-snug text-ink-900 line-clamp-2">
               {a.title}
             </h5>
-            <div className="mt-2 text-[11px] text-ink-400">{a.readingMinutes} min read</div>
+            <div className="gb-foot mt-2 text-[11px] text-ink-500 dark:text-ink-600">
+              {a.readingMinutes} min read
+            </div>
           </motion.button>
         ))}
       </div>
@@ -424,11 +415,10 @@ export function Insights({ items }: { items: ArticleItem[] }) {
 
             <div className="flex flex-wrap items-center gap-2">
               <span
-                className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider"
-                style={{
-                  backgroundColor: `${CATEGORY_COLOR[active.category] ?? "#0B63CE"}15`,
-                  color: CATEGORY_COLOR[active.category] ?? "#0B63CE",
-                }}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider",
+                  TONE_PILL.solution,
+                )}
               >
                 <Tag className="h-3 w-3" />
                 {active.category.replace(/-/g, " ")}
