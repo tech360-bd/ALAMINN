@@ -1,12 +1,17 @@
 /**
  * One image per homepage section.
  *
- * `/sections/*` are images made from the owner's uploads: five are the
- * uploads themselves (one is cropped), the rest were generated or edited so
- * that the person in them is the owner. Those are not documentary
- * photographs of the owner in those places, and their alt text says so. The
- * entries that point at `/gallery/*` are the owner's own photographs, which
- * are also in the gallery.
+ * Every image is chosen so that its subject is the subject of the section:
+ * the FAQ image shows a question, the newsletter image an envelope, the
+ * recommendations image a handshake, the resources image a checklist, and
+ * so on.
+ *
+ * `/sections/*` are AI-generated or AI-edited images: most were generated
+ * from the owner's portrait so that the person in them is the owner, and
+ * three are the owner's own uploads (`ecosystem`, `verification` — both
+ * cropped to 16:10 — and `social-hub`). None of them is a documentary
+ * photograph of the owner in those places, and the alt text says so.
+ * `contactFinale` is the owner's own portrait from `/gallery/*`.
  *
  * To replace an image, change its `src` here; no section needs to change.
  */
@@ -39,11 +44,12 @@ export const SECTION_IMAGES = {
   },
   impact: {
     src: "/sections/impact.jpg",
-    alt: "An orange heads-up display of gauges and data panels (AI-generated image)",
+    alt: "Al Aminn pointing at a wall screen of rising bar charts in a boardroom (AI-generated image)",
+    focus: "25% 50%",
   },
   ecosystem: {
     src: "/sections/ecosystem.jpg",
-    alt: "A globe of city lights connected by data lines (AI-generated image)",
+    alt: "A city built on a circuit board, seen from above (AI-generated image)",
   },
   caseStudies: {
     src: "/sections/case-studies.jpg",
@@ -51,9 +57,9 @@ export const SECTION_IMAGES = {
     focus: "50% 3%",
   },
   recommendations: {
-    src: "/gallery/event-colleagues-group.jpg",
-    alt: "Al Aminn with two colleagues at an event",
-    focus: "50% 15%",
+    src: "/sections/recommendations.jpg",
+    alt: "Al Aminn shaking hands with a client in an office lobby (AI-generated image)",
+    focus: "50% 58%",
   },
   aloLabs: {
     src: "/sections/alo-labs.jpg",
@@ -68,36 +74,36 @@ export const SECTION_IMAGES = {
     alt: "Al Aminn writing in a notebook at a desk with books and a laptop (AI-generated image)",
   },
   latestUpdates: {
-    src: "/gallery/workspace-university-desk.jpg",
-    alt: "Al Aminn at a table with a laptop in front of a UK university banner",
-    focus: "50% 45%",
+    src: "/sections/latest-updates.jpg",
+    alt: "Al Aminn writing an article on a laptop at a desk (AI-generated image)",
+    focus: "0% 50%",
   },
   resources: {
     src: "/sections/resources.jpg",
-    alt: "A circular process diagram of gears and icons (AI-generated image)",
+    alt: "Al Aminn reviewing a printed checklist at a desk (AI-generated image)",
   },
   faq: {
-    src: "/gallery/professional-lifestyle.jpg",
-    alt: "Al Aminn in a dark suit beside a pool",
-    focus: "50% 30%",
+    src: "/sections/faq.jpg",
+    alt: "Al Aminn at a table with a glowing question mark behind him (AI-generated image)",
+    focus: "20% 50%",
   },
   verification: {
     src: "/sections/verification.jpg",
-    alt: "A glowing core inside a technical diagram (AI-generated image)",
+    alt: "A circular scanner with a glowing core (AI-generated image)",
   },
   workWithMe: {
-    src: "/gallery/event-colleague-outdoor.jpg",
-    alt: "Al Aminn with a colleague at an outdoor event",
-    focus: "50% 12%",
+    src: "/sections/work-with-me.jpg",
+    alt: "Al Aminn explaining a flowchart on a whiteboard to a client (AI-generated image)",
+    focus: "0% 50%",
   },
   socialHub: {
     src: "/sections/social-hub.jpg",
     alt: "A phone surrounded by floating app screens (AI-generated image)",
   },
   newsletter: {
-    src: "/gallery/event-photo.jpg",
-    alt: "Al Aminn seated at a café table",
-    focus: "50% 20%",
+    src: "/sections/newsletter.jpg",
+    alt: "Al Aminn typing on a laptop with a glowing envelope icon (AI-generated image)",
+    focus: "50% 25%",
   },
   contactFinale: {
     src: "/gallery/professional-portrait.jpg",
