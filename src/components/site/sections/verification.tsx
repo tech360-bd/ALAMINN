@@ -24,58 +24,60 @@ import { cn } from "@/lib/utils";
 import { CLAIM_REGISTRY, type ClaimStatus } from "@/lib/site-data";
 import { safeJsonLdStringify } from "@/lib/json-ld";
 import { SECTION_IMAGES } from "@/lib/section-images";
+import {
+  BitBox,
+  FieldRow,
+  GB_FOOT,
+  GB_LABEL,
+  GB_META,
+  TONE_BOX,
+  TONE_DOT,
+  TONE_ICON,
+  TONE_LABEL,
+  TONE_PILL,
+  type GridTone,
+} from "../gridbox";
 
 // ────────────────────────────────────────────────────────────────────────────
-// Status metadata — colour + icon + label per verification status.
-// The colour palette intentionally reuses the site's orange/blue system plus
-// emerald for hard-verified claims and amber for in-flight reviews so the
-// status is legible at a glance without breaking the design language.
+// Status metadata — icon + label + gridbox tone per verification status.
+// The tone is the gridbox colour code: a verified claim is an outcome
+// (emerald), a contextual one is a solution-type statement (blue), an
+// anecdotal one is a claim that still carries risk (orange) and a pending
+// one is timing (ink). The icon and the label keep the four statuses apart
+// where two of them would share a colour.
 // ────────────────────────────────────────────────────────────────────────────
 type StatusMeta = {
   label: string;
   icon: LucideIcon;
-  /** dot / accent colour */
-  dot: string;
-  /** chip background + text */
-  chip: string;
-  /** card left-border accent */
-  border: string;
-  /** summary card tint */
-  tint: string;
+  tone: GridTone;
+  /** card left accent bar — a static class, so Tailwind can generate it */
+  bar: string;
 };
 
 const STATUS_META: Record<ClaimStatus, StatusMeta> = {
   verified: {
     label: "Verified",
     icon: BadgeCheck,
-    dot: "bg-emerald-500",
-    chip: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-300 dark:ring-emerald-800/40",
-    border: "before:bg-emerald-500",
-    tint: "from-emerald-50/60 to-white dark:from-emerald-900/10 dark:to-ink-900/30",
+    tone: "outcome",
+    bar: "before:bg-emerald-600",
   },
   pending: {
     label: "Pending",
     icon: Clock,
-    dot: "bg-amber-500",
-    chip: "bg-amber-50 text-amber-700 ring-1 ring-amber-200 dark:bg-amber-900/30 dark:text-amber-300 dark:ring-amber-800/40",
-    border: "before:bg-amber-500",
-    tint: "from-amber-50/60 to-white dark:from-amber-900/10 dark:to-ink-900/30",
+    tone: "meta",
+    bar: "before:bg-ink-400",
   },
   contextual: {
     label: "Contextual",
     icon: AlertCircle,
-    dot: "bg-blue-500",
-    chip: "bg-blue-50 text-blue-700 ring-1 ring-blue-200 dark:bg-blue-900/30 dark:text-blue-300 dark:ring-blue-800/40",
-    border: "before:bg-blue-500",
-    tint: "from-blue-50/60 to-white dark:from-blue-900/10 dark:to-ink-900/30",
+    tone: "solution",
+    bar: "before:bg-blue-600",
   },
   anecdotal: {
     label: "Anecdotal",
     icon: Sparkles,
-    dot: "bg-orange-500",
-    chip: "bg-orange-50 text-orange-700 ring-1 ring-orange-200 dark:bg-orange-900/30 dark:text-orange-300 dark:ring-orange-800/40",
-    border: "before:bg-orange-500",
-    tint: "from-orange-50/60 to-white dark:from-orange-900/10 dark:to-ink-900/30",
+    tone: "challenge",
+    bar: "before:bg-orange-500",
   },
 };
 
@@ -130,39 +132,14 @@ function StatusBadge({ status }: { status: ClaimStatus }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider",
-        meta.chip
+        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1",
+        GB_LABEL,
+        TONE_PILL[meta.tone],
       )}
     >
       <Icon className="h-3 w-3" aria-hidden />
       {meta.label}
     </span>
-  );
-}
-
-function Field({
-  icon: Icon,
-  label,
-  children,
-}: {
-  icon: LucideIcon;
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="flex items-start gap-2">
-      <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-ink-100 text-ink-500 dark:bg-blue-900/30 dark:text-blue-200/70">
-        <Icon className="h-3.5 w-3.5" aria-hidden />
-      </span>
-      <div className="min-w-0 flex-1">
-        <div className="text-[10px] font-semibold uppercase tracking-wider text-ink-400 dark:text-blue-200/60">
-          {label}
-        </div>
-        <div className="mt-0.5 text-sm leading-relaxed text-ink-700 dark:text-blue-100/90">
-          {children}
-        </div>
-      </div>
-    </div>
   );
 }
 
@@ -256,7 +233,12 @@ export function Verification() {
         className="card-hover-sweep mt-8 overflow-hidden rounded-2xl border border-ink-200 bg-gradient-to-br from-blue-50/70 via-white to-orange-50/60 p-5 dark:border-blue-800/30 dark:from-blue-900/20 dark:via-ink-900/40 dark:to-orange-900/10 sm:p-6"
       >
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-          <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300">
+          <span
+            className={cn(
+              "inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl",
+              TONE_ICON.challenge,
+            )}
+          >
             <ShieldCheck className="h-6 w-6" />
           </span>
           <div className="flex-1">
@@ -282,7 +264,7 @@ export function Verification() {
               . If a claim ever becomes inaccurate, the registry is updated
               before the public copy is changed.
             </p>
-            <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] text-ink-500 dark:text-blue-200/60">
+            <div className={cn("mt-4 flex flex-wrap items-center gap-x-5 gap-y-2", GB_META)}>
               <span className="inline-flex items-center gap-1.5">
                 <FileCheck2 className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
                 {CLAIM_REGISTRY.length} claims tracked
@@ -316,7 +298,7 @@ export function Verification() {
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, margin: "-40px" }}
         transition={{ duration: 0.5, delay: 0.05 }}
-        className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4"
+        className="gb-grid mt-5 grid grid-cols-2 gap-4 sm:grid-cols-4"
       >
         {(["verified", "contextual", "pending", "anecdotal"] as ClaimStatus[]).map(
           (status) => {
@@ -329,27 +311,33 @@ export function Verification() {
                 onClick={() => setFilter(filter === status ? "all" : status)}
                 aria-pressed={filter === status}
                 className={cn(
-                  "group relative overflow-hidden rounded-2xl border bg-gradient-to-br p-4 text-left transition-all hover:-translate-y-0.5 hover:shadow-soft dark:hover:shadow-none",
-                  meta.tint,
-                  filter === status
-                    ? "border-orange-400 shadow-orange/20 dark:border-orange-500/50"
-                    : "border-ink-200 dark:border-blue-800/30"
+                  "gb-card gb-card--2 group relative overflow-hidden rounded-2xl border p-4 text-left transition-all hover:-translate-y-0.5 hover:shadow-soft dark:hover:shadow-none",
+                  TONE_BOX[meta.tone],
+                  filter === status &&
+                    "border-orange-400 shadow-orange/20 dark:border-orange-500/50",
                 )}
               >
                 <div className="flex items-center justify-between">
                   <span
                     className={cn(
-                      "inline-flex h-9 w-9 items-center justify-center rounded-xl bg-white/80 text-ink-600 shadow-sm dark:bg-ink-900/60 dark:text-blue-100"
+                      "inline-flex h-9 w-9 items-center justify-center rounded-xl",
+                      TONE_ICON[meta.tone],
                     )}
                   >
                     <Icon className="h-4 w-4" aria-hidden />
                   </span>
-                  <span className="font-display text-2xl font-extrabold tabular-nums text-ink-900 dark:text-white">
+                  <span className="font-display text-2xl font-extrabold tabular-nums text-ink-950 dark:text-white">
                     {counts[status]}
                   </span>
                 </div>
-                <div className="mt-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-600 dark:text-blue-200/70">
-                  <span className={cn("h-1.5 w-1.5 rounded-full", meta.dot)} />
+                <div
+                  className={cn(
+                    "mt-2 flex items-center gap-1.5",
+                    GB_LABEL,
+                    TONE_LABEL[meta.tone],
+                  )}
+                >
+                  <span className={cn("h-1.5 w-1.5 rounded-full", TONE_DOT[meta.tone])} />
                   {meta.label}
                 </div>
               </button>
@@ -396,7 +384,10 @@ export function Verification() {
             )}
           </div>
           <span
-            className="inline-flex h-7 items-center gap-1 rounded-full bg-blue-50 px-2.5 text-xs font-semibold tabular-nums text-blue-700 dark:bg-blue-900/30 dark:text-blue-300"
+            className={cn(
+              "inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-xs font-semibold tabular-nums",
+              TONE_PILL.solution,
+            )}
             aria-live="polite"
           >
             {filtered.length} of {CLAIM_REGISTRY.length}
@@ -414,7 +405,7 @@ export function Verification() {
             const dotClass =
               key === "all"
                 ? "bg-orange-500"
-                : STATUS_META[key as ClaimStatus].dot;
+                : TONE_DOT[STATUS_META[key as ClaimStatus].tone];
             return (
               <button
                 key={key}
@@ -425,7 +416,7 @@ export function Verification() {
                   "group inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all",
                   isActive
                     ? "bg-orange-600 text-white shadow-sm shadow-orange/30"
-                    : "bg-blue-50 text-blue-700 hover:bg-blue-100 hover:shadow-sm dark:bg-blue-900/30 dark:text-blue-300 dark:hover:bg-blue-900/50"
+                    : cn("border hover:shadow-sm", TONE_PILL.solution),
                 )}
               >
                 <span
@@ -483,7 +474,7 @@ export function Verification() {
           </button>
         </motion.div>
       ) : (
-        <div className="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="gb-grid mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {filtered.map((item, i) => {
             const meta = STATUS_META[item.status];
             return (
@@ -495,32 +486,33 @@ export function Verification() {
                 viewport={{ once: true, margin: "-60px" }}
                 transition={{ duration: 0.4, delay: i * 0.04 }}
                 className={cn(
-                  "card-hover-sweep group relative flex flex-col overflow-hidden rounded-2xl border border-ink-200 bg-white p-5 shadow-soft transition-all hover:-translate-y-1 hover:shadow-card dark:border-blue-800/30 dark:bg-ink-900/60 dark:shadow-none dark:hover:shadow-none",
+                  "gb-card gb-card--5 card-hover-sweep group relative overflow-hidden rounded-2xl border border-ink-200 bg-white p-5 shadow-soft transition-all hover:-translate-y-1 hover:shadow-card dark:border-blue-800/30 dark:bg-ink-900/60 dark:shadow-none dark:hover:shadow-none",
                   // Left accent bar — colour-coded by status
                   "before:absolute before:inset-y-0 before:left-0 before:w-1",
-                  meta.border
+                  meta.bar
                 )}
               >
                 {/* Header row: status badge + dot */}
                 <div className="flex items-center justify-between gap-2">
                   <StatusBadge status={item.status} />
                   <span
-                    className={cn("h-2 w-2 rounded-full", meta.dot)}
+                    className={cn("h-2 w-2 rounded-full", TONE_DOT[meta.tone])}
                     aria-hidden
                   />
                 </div>
 
                 {/* Claim statement */}
-                <h3 className="mt-3 font-display text-lg font-bold leading-snug text-ink-900 dark:text-white">
-                  <span className="bg-gradient-to-r from-orange-600 to-blue-700 bg-clip-text text-transparent dark:from-orange-400 dark:to-blue-300">
-                    “{item.claim}”
-                  </span>
+                <h3 className="mt-3 font-display text-base font-bold leading-snug text-ink-950 dark:text-white">
+                  “{item.claim}”
                 </h3>
 
                 {/* Source row */}
                 <a
                   href={item.source.anchor}
-                  className="mt-3 inline-flex items-center gap-1.5 self-start rounded-lg bg-ink-50 px-2.5 py-1 text-[11px] font-semibold text-ink-600 transition-colors hover:bg-blue-50 hover:text-blue-700 dark:bg-blue-900/30 dark:text-blue-200/80 dark:hover:bg-blue-900/50 dark:hover:text-blue-200"
+                  className={cn(
+                    "mt-3 inline-flex items-center gap-1.5 self-start rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors hover:border-blue-300 dark:hover:border-blue-500/50",
+                    TONE_PILL.meta,
+                  )}
                 >
                   <Link2 className="h-3 w-3" aria-hidden />
                   Source: {item.source.label}
@@ -528,20 +520,42 @@ export function Verification() {
                 </a>
 
                 {/* Evidence */}
-                <div className="mt-4 flex-1">
-                  <Field icon={ScrollText} label="Evidence">
-                    {item.evidence}
-                  </Field>
-                </div>
+                <BitBox
+                  tone="solution"
+                  label={
+                    <span className="inline-flex items-center gap-1">
+                      <ScrollText className="h-3 w-3" aria-hidden />
+                      Evidence
+                    </span>
+                  }
+                  className="mt-4"
+                >
+                  {item.evidence}
+                </BitBox>
 
                 {/* Footer: reviewer + date */}
-                <div className="mt-4 grid grid-cols-2 gap-2 border-t border-ink-100 pt-3 dark:border-blue-800/20">
-                  <Field icon={UserCheck} label="Reviewer">
+                <div className={cn(GB_FOOT, "items-start")}>
+                  <FieldRow
+                    label={
+                      <span className="inline-flex items-center gap-1">
+                        <UserCheck className="h-3 w-3" aria-hidden />
+                        Reviewer
+                      </span>
+                    }
+                  >
                     {item.reviewer}
-                  </Field>
-                  <Field icon={Calendar} label="Verified">
+                  </FieldRow>
+                  <FieldRow
+                    label={
+                      <span className="inline-flex items-center gap-1">
+                        <Calendar className="h-3 w-3" aria-hidden />
+                        Verified
+                      </span>
+                    }
+                    className="text-right"
+                  >
                     {formatDate(item.dateVerified)}
-                  </Field>
+                  </FieldRow>
                 </div>
               </motion.article>
             );
@@ -558,7 +572,12 @@ export function Verification() {
         className="mt-8 flex flex-col items-start justify-between gap-4 rounded-2xl border border-ink-200 bg-gradient-to-br from-orange-50/50 to-blue-50/40 p-5 dark:border-blue-800/30 dark:from-orange-900/10 dark:to-blue-900/20 sm:flex-row sm:items-center"
       >
         <div className="flex items-start gap-3">
-          <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300">
+          <span
+            className={cn(
+              "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl",
+              TONE_ICON.solution,
+            )}
+          >
             <ShieldCheck className="h-5 w-5" />
           </span>
           <div>

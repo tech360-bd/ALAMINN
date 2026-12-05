@@ -2014,6 +2014,7 @@ html:not(.js) .ws-fields {
   .depth-grid.gb-grid .x-card__title {
     font-size: 1rem;
   }
+  .gb-grid > .gb-card--2,
   .gb-grid > .gb-card--3,
   .gb-grid > .gb-card--4,
   .gb-grid > .gb-card--5,
@@ -2021,6 +2022,9 @@ html:not(.js) .ws-fields {
   .gb-grid > .gb-card--7 {
     display: grid;
     grid-template-rows: subgrid;
+  }
+  .gb-grid > .gb-card--2 {
+    grid-row: span 2;
   }
   .gb-grid > .gb-card--3 {
     grid-row: span 3;

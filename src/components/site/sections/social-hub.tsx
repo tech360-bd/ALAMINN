@@ -14,6 +14,8 @@ import { SOCIAL_LINKS } from "@/lib/site-data";
 import { BRAND_ICONS } from "@/components/site/brand-icons";
 import { SECTION_IMAGES } from "@/lib/section-images";
 import { SectionImage } from "./section-primitives";
+import { cn } from "@/lib/utils";
+import { GB_LABEL, GB_META_DARK, TONE_PILL_DARK } from "../gridbox";
 
 const container = {
   hidden: {},
@@ -102,7 +104,7 @@ export function SocialHub() {
           initial="hidden"
           whileInView="show"
           viewport={{ once: true, margin: "-80px" }}
-          className="mt-12 grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-3 lg:grid-cols-4"
+          className="gb-grid mt-12 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4"
         >
           {SOCIAL_LINKS.map((social) => {
             const Icon = BRAND_ICONS[social.icon];
@@ -116,7 +118,7 @@ export function SocialHub() {
                 rel={isExternal ? "noopener noreferrer" : undefined}
                 data-analytics="cta-click"
                 data-cta={`social-${social.label.toLowerCase()}`}
-                className="group relative flex flex-col gap-3 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04] p-5 transition-all duration-300 hover:-translate-y-1 hover:border-white/20 hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400/50 focus-visible:ring-offset-2 focus-visible:ring-offset-ink-950"
+                className="gb-card gb-card--3 group relative overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04] p-5 transition-all duration-300 hover:-translate-y-1 hover:border-white/20 hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400/50 focus-visible:ring-offset-2 focus-visible:ring-offset-ink-950"
                 style={{ ["--brand" as string]: social.brandColor }}
               >
                 {/* Brand color glow on hover */}
@@ -137,7 +139,13 @@ export function SocialHub() {
                     <Icon className="h-5 w-5" />
                   </span>
                   {social.primary ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                    <span
+                      className={cn(
+                        "inline-flex items-center gap-1 rounded-full border px-2 py-0.5",
+                        GB_LABEL,
+                        TONE_PILL_DARK.outcome,
+                      )}
+                    >
                       <CheckCircle2 className="h-3 w-3" />
                       Verified
                     </span>
@@ -146,8 +154,8 @@ export function SocialHub() {
                   )}
                 </div>
                 {/* Label + handle */}
-                <div>
-                  <div className="font-display text-sm font-bold text-white">
+                <div className="mt-3">
+                  <div className="font-display text-base font-bold leading-snug text-white">
                     {social.label}
                   </div>
                   <div className="mt-0.5 truncate text-xs text-blue-300">
@@ -155,7 +163,7 @@ export function SocialHub() {
                   </div>
                 </div>
                 {/* Tagline */}
-                <p className="mt-auto text-[11px] leading-relaxed text-blue-300/80">
+                <p className="mt-1 text-xs leading-relaxed text-blue-200/80">
                   {social.tagline}
                 </p>
               </motion.a>
@@ -169,7 +177,7 @@ export function SocialHub() {
           whileInView={{ opacity: 1 }}
           viewport={{ once: true }}
           transition={{ duration: 0.5, delay: 0.2 }}
-          className="mt-8 text-center text-xs text-blue-400/70"
+          className={cn("mt-8 text-center", GB_META_DARK)}
         >
           Every link is checked. No dead handles. Verified accounts are badged
           with a green checkmark.

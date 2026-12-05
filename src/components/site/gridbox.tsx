@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * Gridbox system — the one colour code and the one text alignment used by
- * every card grid on the site (homepage sections and their link pages).
+ * every card grid of the homepage.
  *
  * A gridbox card has the same four parts everywhere:
  *
@@ -22,6 +22,11 @@ import { cn } from "@/lib/utils";
  * Labels use the darker step of each ramp so they pass WCAG AA (4.5:1) on
  * the tinted box in both themes; the earlier `text-ink-400` (2.58:1) and
  * `text-orange-700` on orange-50 (4.04:1) labels did not.
+ *
+ * Four homepage sections are dark in both themes (ALO Labs, Social Hub,
+ * Newsletter, Contact). Their `dark:` variants do not apply in the light
+ * theme, so the same code exists a second time for a dark surface: the
+ * `*_DARK` maps and the `surface="dark"` prop of `BitBox` / `FieldRow`.
  *
  * Alignment lives in `globals.css` under "Gridbox alignment": `.gb-card`
  * pins `.gb-foot` to the bottom, and `.gb-card--N` shares the card's rows
@@ -75,11 +80,48 @@ export const TONE_DOT: Record<GridTone, string> = {
   meta: "bg-ink-400",
 };
 
+/**
+ * The same four tones on a surface that is dark in both themes. The tints
+ * are translucent over the section's own navy, and the labels use the light
+ * step of each ramp.
+ */
+export const TONE_BOX_DARK: Record<GridTone, string> = {
+  challenge: "border-orange-400/30 bg-orange-500/10",
+  solution: "border-blue-400/30 bg-blue-500/10",
+  outcome: "border-emerald-400/30 bg-emerald-500/10",
+  meta: "border-white/10 bg-white/5",
+};
+
+export const TONE_LABEL_DARK: Record<GridTone, string> = {
+  challenge: "text-orange-300",
+  solution: "text-blue-300",
+  outcome: "text-emerald-300",
+  meta: "text-blue-200/70",
+};
+
+export const TONE_PILL_DARK: Record<GridTone, string> = {
+  challenge: cn(TONE_BOX_DARK.challenge, TONE_LABEL_DARK.challenge),
+  solution: cn(TONE_BOX_DARK.solution, TONE_LABEL_DARK.solution),
+  outcome: cn(TONE_BOX_DARK.outcome, TONE_LABEL_DARK.outcome),
+  meta: cn(TONE_BOX_DARK.meta, TONE_LABEL_DARK.meta),
+};
+
+export const TONE_ICON_DARK: Record<GridTone, string> = {
+  challenge: "bg-orange-500/20 text-orange-300",
+  solution: "bg-blue-500/20 text-blue-200",
+  outcome: "bg-emerald-500/20 text-emerald-300",
+  meta: "bg-white/10 text-blue-200",
+};
+
 /** The action link in a card footer. */
 export const GB_ACTION =
   "inline-flex items-center gap-1 text-xs font-semibold text-blue-700 transition-colors group-hover:text-orange-800 dark:text-blue-300 dark:group-hover:text-orange-300";
 
-/** The card surface used by the link pages. */
+/** The action link in a card footer on a surface that is dark in both themes. */
+export const GB_ACTION_DARK =
+  "inline-flex items-center gap-1 text-xs font-semibold text-blue-300 transition-colors group-hover:text-orange-300";
+
+/** The card surface: one radius, one border, one shadow, one hover. */
 export const GB_CARD_SURFACE =
   "rounded-2xl border border-ink-200 bg-white shadow-soft transition-all hover:-translate-y-1 hover:border-blue-300 hover:shadow-card dark:border-blue-800/30 dark:bg-ink-900 dark:shadow-none dark:hover:border-blue-600/50 dark:hover:shadow-none";
 
@@ -90,9 +132,15 @@ export const GB_FOOT =
 /** The meta text in a card footer. */
 export const GB_META = "text-[11px] text-ink-500 dark:text-ink-600";
 
+/** The meta text on a surface that is dark in both themes. */
+export const GB_META_DARK = "text-[11px] text-blue-200/70";
+
 /** The uppercase label shared by every bit box, pill and field row. */
 export const GB_LABEL =
   "text-[10px] font-semibold uppercase tracking-wider";
+
+/** Which set of tones a box reads: the theme, or a surface that is always dark. */
+type Surface = "theme" | "dark";
 
 /**
  * One bit box: a tinted box with an uppercase label and a value.
@@ -100,23 +148,35 @@ export const GB_LABEL =
  */
 export function BitBox({
   tone = "meta",
+  surface = "theme",
   label,
   children,
   className,
   valueClassName,
 }: {
   tone?: GridTone;
+  surface?: Surface;
   label: ReactNode;
   children: ReactNode;
   className?: string;
   valueClassName?: string;
 }) {
+  const onDark = surface === "dark";
   return (
-    <div className={cn("rounded-xl border p-3", TONE_BOX[tone], className)}>
-      <div className={cn(GB_LABEL, TONE_LABEL[tone])}>{label}</div>
+    <div
+      className={cn(
+        "rounded-xl border p-3",
+        onDark ? TONE_BOX_DARK[tone] : TONE_BOX[tone],
+        className,
+      )}
+    >
+      <div className={cn(GB_LABEL, onDark ? TONE_LABEL_DARK[tone] : TONE_LABEL[tone])}>
+        {label}
+      </div>
       <div
         className={cn(
-          "mt-1 text-sm leading-relaxed text-ink-700 dark:text-ink-200",
+          "mt-1 text-sm leading-relaxed",
+          onDark ? "text-blue-100" : "text-ink-700 dark:text-ink-200",
           valueClassName,
         )}
       >
@@ -132,19 +192,29 @@ export function BitBox({
  */
 export function FieldRow({
   tone = "meta",
+  surface = "theme",
   label,
   children,
   className,
 }: {
   tone?: GridTone;
+  surface?: Surface;
   label: ReactNode;
   children: ReactNode;
   className?: string;
 }) {
+  const onDark = surface === "dark";
   return (
     <div className={className}>
-      <div className={cn(GB_LABEL, TONE_LABEL[tone])}>{label}</div>
-      <div className="mt-0.5 text-xs leading-relaxed text-ink-700 dark:text-ink-200">
+      <div className={cn(GB_LABEL, onDark ? TONE_LABEL_DARK[tone] : TONE_LABEL[tone])}>
+        {label}
+      </div>
+      <div
+        className={cn(
+          "mt-0.5 text-xs leading-relaxed",
+          onDark ? "text-blue-100" : "text-ink-700 dark:text-ink-200",
+        )}
+      >
         {children}
       </div>
     </div>

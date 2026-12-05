@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import { SectionImage, SectionHeading, SectionWrap } from "./section-primitives";
 import { cn } from "@/lib/utils";
 import { SECTION_IMAGES } from "@/lib/section-images";
+import { GB_META, TONE_ICON, TONE_PILL } from "../gridbox";
 
 type Category =
   | "Platform"
@@ -345,7 +346,10 @@ export function Faq() {
             whileInView={{ opacity: 1 }}
             viewport={{ once: true }}
             transition={{ duration: 0.5, delay: 0.25 }}
-            className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-ink-100 dark:border-blue-800/20 pt-5 text-xs text-ink-500 dark:text-blue-200/60"
+            className={cn(
+              "mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-ink-100 pt-5 dark:border-blue-800/20",
+              GB_META,
+            )}
           >
             <span className="inline-flex items-center gap-1.5">
               <HelpCircle className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
@@ -408,10 +412,8 @@ export function Faq() {
               {/* Result count badge */}
               <span
                 className={cn(
-                  "inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-xs font-semibold tabular-nums transition-colors",
-                  isSearching
-                    ? "bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300"
-                    : "bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300"
+                  "inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-xs font-semibold tabular-nums transition-colors",
+                  isSearching ? TONE_PILL.challenge : TONE_PILL.solution,
                 )}
                 aria-live="polite"
               >
@@ -444,7 +446,7 @@ export function Faq() {
                       "group inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition-all",
                       isActive
                         ? "bg-orange-600 text-white shadow-orange/30 shadow-sm"
-                        : "bg-blue-50 text-blue-700 hover:bg-blue-100 hover:shadow-sm dark:bg-blue-900/30 dark:text-blue-300 dark:hover:bg-blue-900/50"
+                        : cn("border hover:shadow-sm", TONE_PILL.solution),
                     )}
                   >
                     {cat}
@@ -453,7 +455,7 @@ export function Faq() {
                         "ml-0.5 text-[10px] font-bold tabular-nums",
                         isActive
                           ? "text-white/80"
-                          : "text-blue-500 dark:text-blue-400/80"
+                          : "text-blue-700 dark:text-blue-300"
                       )}
                     >
                       {count}
@@ -529,7 +531,7 @@ export function Faq() {
               type="multiple"
               value={accordionValue}
               onValueChange={handleAccordionChange}
-              className="flex flex-col gap-3"
+              className="flex flex-col gap-4"
             >
               {filteredIndices.map((faqIdx) => {
                 const faq = FAQS[faqIdx];
@@ -558,7 +560,12 @@ export function Faq() {
             className="card-hover-sweep mt-6 flex flex-col items-start justify-between gap-4 rounded-2xl border border-ink-200 dark:border-blue-800/30 bg-gradient-to-br from-blue-50/60 to-orange-50/40 p-6 dark:from-blue-900/20 dark:to-orange-900/10 sm:flex-row sm:items-center"
           >
             <div className="flex items-start gap-3">
-              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300">
+              <span
+                className={cn(
+                  "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl",
+                  TONE_ICON.challenge,
+                )}
+              >
                 <MessageCircleQuestion className="h-5 w-5" />
               </span>
               <div>
@@ -603,7 +610,7 @@ function FaqRow({
     <AccordionItem
       value={String(index)}
       className={cn(
-        "card-hover-sweep group overflow-hidden rounded-2xl border border-b bg-white px-5 transition-all duration-300 dark:bg-ink-900/60",
+        "card-hover-sweep group overflow-hidden rounded-2xl border border-b bg-white px-5 shadow-soft transition-all duration-300 dark:bg-ink-900/60 dark:shadow-none",
         // Override shadcn default `last:border-b-0` — every card keeps its bottom border.
         "last:border-b",
         // Default border
@@ -627,14 +634,14 @@ function FaqRow({
         <span
           className={cn(
             "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors",
-            "bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300",
-            // Orange tint on open / hover
-            "group-data-[state=open]:bg-orange-100 group-data-[state=open]:text-orange-700 dark:group-data-[state=open]:bg-orange-900/30 dark:group-data-[state=open]:text-orange-300"
+            TONE_ICON.solution,
+            // Orange tint on open
+            "group-data-[state=open]:bg-orange-100 group-data-[state=open]:text-orange-800 dark:group-data-[state=open]:bg-orange-900/30 dark:group-data-[state=open]:text-orange-300"
           )}
         >
           <Icon className="h-4 w-4" />
         </span>
-        <span className="flex-1 text-[15px] font-bold leading-snug">
+        <span className="flex-1 text-base font-bold leading-snug">
           {highlightMatch(faq.q, query)}
         </span>
         {/* Plus / minus toggle — swap icon via CSS so rotation feels crisp */}

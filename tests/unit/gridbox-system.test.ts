@@ -1,4 +1,5 @@
 import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -95,7 +96,7 @@ describe("gridbox alignment", () => {
     const block = css.slice(start, css.indexOf("/* ─── Without JavaScript", start));
     expect(block).toMatch(/\.gb-grid\s*\{\s*row-gap:\s*0/);
     expect(block).toMatch(/grid-template-rows:\s*subgrid/);
-    for (const rows of [3, 4, 5, 6, 7]) {
+    for (const rows of [2, 3, 4, 5, 6, 7]) {
       expect(block, `gb-card--${rows}`).toMatch(
         new RegExp(`\\.gb-card--${rows}\\s*\\{\\s*grid-row:\\s*span ${rows}`),
       );
@@ -112,5 +113,41 @@ describe("gridbox alignment", () => {
       expect(source, file).toContain("gb-grid");
       expect(source, file).toMatch(/gb-card gb-card--\d/);
     }
+  });
+});
+
+describe("gridbox dark surfaces", () => {
+  it("defines the four tones for a surface that is dark in both themes", () => {
+    for (const name of ["TONE_BOX_DARK", "TONE_LABEL_DARK", "TONE_PILL_DARK", "TONE_ICON_DARK"]) {
+      const start = gridbox.indexOf(`export const ${name}`);
+      expect(start, name).toBeGreaterThan(-1);
+      const block = gridbox.slice(start, gridbox.indexOf("};", start));
+      for (const tone of Object.keys(TONES)) {
+        expect(block, `${name}.${tone}`).toMatch(new RegExp(`\\b${tone}:`));
+      }
+    }
+  });
+
+  it("lets a bit box and a field row read either surface", () => {
+    expect(gridbox).toMatch(/surface\?: Surface/);
+    expect(gridbox).toMatch(/onDark \? TONE_BOX_DARK\[tone\] : TONE_BOX\[tone\]/);
+  });
+});
+
+describe("gridbox scope", () => {
+  /** Every .tsx file under a directory. */
+  function tsxFiles(dir: string): string[] {
+    return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) return tsxFiles(path);
+      return entry.name.endsWith(".tsx") ? [path] : [];
+    });
+  }
+
+  it("stays on the homepage: no route under src/app imports the system", () => {
+    const using = tsxFiles("src/app").filter((file) =>
+      /from\s+"[^"]*gridbox"/.test(readFileSync(file, "utf8")),
+    );
+    expect(using).toEqual([]);
   });
 });
