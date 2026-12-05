@@ -177,3 +177,84 @@ the server-rendered page.
 - 820 and 390 px: an element screenshot of the section.
 - Scripts: `tall-shots.mjs`, `section-shots.mjs` and `b4-nojs-shot.mjs` in
   the capture harness (not part of the repository).
+
+## Block 9 — Gallery and recommendations
+
+`before/` is the gallery at `778403b`, the last commit before the block.
+`after/` is the Block 9 commit. The gallery captures are of `#gallery` with
+the fixed page chrome hidden.
+
+| File | State | Viewport | Theme | Pixels |
+| --- | --- | --- | --- | --- |
+| `block9-gallery-light-1440.png` | at rest, whole section | 1440 px wide | light | 1440 × 1356 |
+| `block9-gallery-light-1440-no-javascript.png` | without JavaScript, whole section | 1440 px wide | light | 1440 × 1358 |
+| `block9-gallery-hover-light-1440.png` | pointer on the second card | 1440 px wide | light | 390 × 501 |
+| `block9-gallery-hover-dark-1440.png` | pointer on the second card | 1440 px wide | dark | 390 × 501 |
+| `block9-gallery-focus-light-1440.png` | keyboard focus on the first card | 1440 px wide | light | 338 × 440 |
+| `block9-gallery-touch-light-390-top.png` | phone, top of the section | 390 × 844 | light | 390 × 844 |
+| `block9-gallery-touch-light-390-bottom.png` | phone, bottom of the section | 390 × 844 | light | 390 × 844 |
+| `block9-gallery-touch-dark-390-top.png` | phone, top of the section | 390 × 844 | dark | 390 × 844 |
+| `block9-recommendations-depth-fixture-light-1440.png` | pointer on the first card of a rendering fixture | 1440 px wide | light | 491 × 343 |
+
+The "before" set has four files: `block9-gallery-light-1440.png`
+(1440 × 1358), `block9-gallery-hover-light-1440.png` (386 × 488),
+`block9-gallery-focus-light-1440.png` (338 × 440) and
+`block9-gallery-touch-light-390.png` (390 × 1401).
+
+### What the "before" set shows
+
+- The caption, its gradient and the zoom hint are hidden on all seven
+  cards, on a phone as well as on a desktop: nothing on a phone says what a
+  photo is.
+- The hover state shows the caption on a gradient over the photo with a
+  larger shadow. There is no depth: the card's computed `transform` is
+  `none` before and during the hover.
+- Keyboard focus shows the orange ring and nothing else. The caption stays
+  hidden.
+- The "FILTER" label is light grey.
+
+### What the "after" set shows
+
+- At rest on a pointer device the photos, heading, description and filters
+  are shown without captions: the caption is a hover and focus state.
+- Hover: the second card is turned and lifted, its caption sits on its own
+  plane above the photo, and a soft floor shadow shows under the card.
+- Keyboard focus: the first card is flat, has the orange ring, and shows its
+  caption, backing and zoom hint.
+- Phone: all seven captions are shown with their backing and the zoom hint,
+  with no hover. The two light captures cover the section from its top to its
+  bottom.
+- Without JavaScript: the heading, description, filters and all seven photos
+  are in the page. No caption is shown.
+- The "FILTER" label is darker.
+
+### The recommendations fixture
+
+`block9-recommendations-depth-fixture-light-1440.png` is not a screenshot of
+the site's content. The recommendations section has no data on this
+instance, so it is not rendered. The capture shows a fixture built from the
+component's own class names and injected into the page for the check: a card
+with the pointer on it, lifted and turned, with its quote mark raised off the
+card. The fixture is not shipped and its text is not content.
+
+### How they were taken
+
+- Production build (`npm run build`), served by `server.js` on
+  `http://127.0.0.1:3101`.
+- Headless Chromium, device scale factor 1,
+  `prefers-reduced-motion: no-preference`, so the hover capture shows the
+  effect.
+- At rest: the section's box clipped in a 1440 × 1400 viewport.
+- Hover and focus: close-ups of one card in a 1440 × 1600 viewport, with
+  40 px and 16 px of margin.
+- Phone: `hasTouch` and `isMobile`, 390 × 844 viewport captures, not element
+  captures. Chromium turns touch emulation off for a beyond-viewport capture,
+  so a tall element capture shows the hover-capable state — captions hidden
+  or fading — instead of the phone. The "before" phone capture is a tall
+  element capture (390 × 1401); in that build the caption is hidden on touch
+  as well, so it shows what a viewport capture would.
+- Without JavaScript: the header and the floating controls are hidden by a
+  style tag added to the served HTML, because a page with JavaScript
+  disabled cannot have a style tag injected.
+- Scripts: `block9-shots.cjs` and `rec-depth.cjs` in the capture harness
+  (not part of the repository).

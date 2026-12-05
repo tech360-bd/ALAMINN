@@ -12,6 +12,10 @@
  *     at the public profile.
  *   - With neither recommendations nor a profile URL, renders nothing —
  *     never an empty or invented testimonial.
+ *
+ * Depth is plain CSS (Block 9): a card lifts and turns on hover and its
+ * quote mark and avatar rise off its plane. Touch and reduced-motion users
+ * get the same cards without the transforms.
  */
 import { ArrowUpRight, Quote, ShieldCheck } from "lucide-react";
 import { SectionHeading, SectionWrap } from "./section-primitives";
@@ -41,10 +45,10 @@ function RecommendationCard({
 }) {
   const href = item.linkedinUrl || profileUrl;
   return (
-    <article className="group relative flex h-full flex-col overflow-hidden rounded-3xl border border-ink-200 bg-white p-6 shadow-soft transition-all duration-300 hover:-translate-y-0.5 hover:shadow-card dark:border-blue-800/30 dark:bg-ink-900 dark:shadow-none dark:hover:border-blue-700/40">
+    <article className="rec-card group relative flex h-full flex-col rounded-3xl border border-ink-200 bg-white p-6 shadow-soft dark:border-blue-800/30 dark:bg-ink-900 dark:shadow-none dark:hover:border-blue-700/40">
       <Quote
         aria-hidden="true"
-        className="h-7 w-7 shrink-0 fill-orange-500/15 text-orange-500/70 dark:fill-orange-400/10 dark:text-orange-400/70"
+        className="rec-card__mark h-7 w-7 shrink-0 fill-orange-500/15 text-orange-500/70 dark:fill-orange-400/10 dark:text-orange-400/70"
       />
 
       <blockquote className="mt-4 text-[15px] leading-relaxed text-ink-700 dark:text-blue-100/90">
@@ -54,7 +58,7 @@ function RecommendationCard({
       <div className="mt-auto flex items-start gap-3 pt-6">
         <span
           aria-hidden="true"
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-600 to-blue-800 text-xs font-bold tracking-wide text-white"
+          className="rec-card__avatar flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-600 to-blue-800 text-xs font-bold tracking-wide text-white"
         >
           {initialsFor(item.name)}
         </span>
@@ -132,7 +136,7 @@ export function LinkedInRecommendations({
 
       {hasItems ? (
         <>
-          <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="rec-grid mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {items.map((item) => (
               <RecommendationCard
                 key={item.id}
@@ -170,8 +174,8 @@ export function LinkedInRecommendations({
           </div>
         </>
       ) : (
-        <div className="mt-10 flex flex-col items-center gap-5 rounded-3xl border border-ink-200 bg-white p-7 text-center shadow-soft dark:border-blue-800/30 dark:bg-ink-900 dark:shadow-none sm:flex-row sm:text-left">
-          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#0A66C2]/10 text-[#0A66C2] dark:bg-blue-500/15 dark:text-blue-400">
+        <div className="rec-panel mt-10 flex flex-col items-center gap-5 rounded-3xl border border-ink-200 bg-white p-7 text-center shadow-soft dark:border-blue-800/30 dark:bg-ink-900 dark:shadow-none sm:flex-row sm:text-left">
+          <span className="rec-panel__icon flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#0A66C2]/10 text-[#0A66C2] dark:bg-blue-500/15 dark:text-blue-400">
             <LinkedInIcon className="h-7 w-7" />
           </span>
           <div className="flex-1">

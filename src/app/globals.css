@@ -1718,6 +1718,253 @@ html:not(.js) .ws-fields {
   margin: 0.75rem 0 0;
 }
 
+/* ─── Block 9 · Proof: one depth language for the gallery and the
+   recommendations. The resting state is flat and complete; depth is a
+   desktop hover enhancement. Touch and reduced-motion users get the same
+   cards with the caption readable and no transforms. ─────────────────── */
+
+/* Gallery. The grid is one perspective and every card becomes a 3D context
+   while the effect is allowed, so the card must not clip its own layers —
+   the photo plane clips itself. */
+.pg-grid {
+  --pg-shade: 7 17 31;
+}
+.pg-card {
+  transition:
+    transform 520ms var(--ease-standard),
+    box-shadow 520ms var(--ease-standard);
+}
+.pg-card__media {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  /* One plane, one stacking order: photo, caption backing, glare. The
+     isolation keeps that order inside the plane; without it the backing
+     would join the card's stacking context and could paint over the
+     caption. */
+  isolation: isolate;
+}
+.pg-card__img {
+  z-index: 0;
+  transition: transform 500ms var(--ease-standard);
+}
+/* Caption backing and glare are pseudo-elements: nothing extra in the DOM. */
+.pg-card__media::before,
+.pg-card__media::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.pg-card__media::before {
+  /* Painted above the photo and below the glare. Opaque enough for white
+     text over the brightest photo. */
+  z-index: 1;
+  background: linear-gradient(
+    to top,
+    rgb(var(--pg-shade) / 0.92) 0%,
+    rgb(var(--pg-shade) / 0.76) 30%,
+    rgb(var(--pg-shade) / 0.32) 64%,
+    rgb(var(--pg-shade) / 0) 100%
+  );
+  transition: opacity 320ms ease;
+}
+.pg-card__media::after {
+  z-index: 2;
+  background: linear-gradient(
+    112deg,
+    rgb(255 255 255 / 0) 34%,
+    rgb(255 255 255 / 0.22) 50%,
+    rgb(255 255 255 / 0) 66%
+  );
+  opacity: 0;
+  transform: translateX(-28%);
+  transition:
+    opacity 420ms ease,
+    transform 700ms var(--ease-standard);
+}
+.pg-card__caption {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  padding: 0.75rem;
+  pointer-events: none;
+  transition:
+    opacity 320ms ease,
+    transform 520ms var(--ease-standard);
+}
+/* Floor shadow: a blurred plane behind the card. */
+.pg-card::before {
+  content: "";
+  position: absolute;
+  inset: 0.75rem;
+  border-radius: inherit;
+  background: rgb(var(--pg-shade) / 0.4);
+  filter: blur(1.25rem);
+  transform: translateZ(-2.5rem);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 520ms var(--ease-standard);
+}
+/* Without hover (touch, pen) the caption, its backing and the zoom hint
+   are always shown, so nothing on a phone depends on hovering. */
+.pg-card__caption,
+.pg-card__media::before {
+  opacity: 1;
+}
+.pg-card__hint {
+  opacity: 0.9;
+}
+@media (hover: hover) {
+  .pg-card__caption,
+  .pg-card__media::before,
+  .pg-card__hint {
+    opacity: 0;
+  }
+  .pg-card:hover .pg-card__caption,
+  .pg-card:focus-visible .pg-card__caption,
+  .pg-card:hover .pg-card__media::before,
+  .pg-card:focus-visible .pg-card__media::before,
+  .pg-card:hover .pg-card__hint,
+  .pg-card:focus-visible .pg-card__hint {
+    opacity: 1;
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .pg-grid {
+    perspective: 1600px;
+  }
+  /* The 3D context exists only while the effect is allowed: at rest, on
+     touch and for reduced motion the card is a plain 2D stacking context. */
+  .pg-card {
+    transform-style: preserve-3d;
+    backface-visibility: hidden;
+  }
+  .pg-card__media,
+  .pg-card__caption {
+    backface-visibility: hidden;
+  }
+  /* The hover shadow is composed with Tailwind's ring variables, so a card
+     that is both hovered and focused keeps its focus ring. Keyboard focus
+     itself stays flat and only reveals the caption. */
+  .pg-card:hover {
+    transform: translate3d(0, -0.5rem, 2rem) rotateX(-2.5deg) rotateY(-4.5deg);
+    box-shadow:
+      var(--tw-inset-shadow, 0 0 #0000),
+      var(--tw-inset-ring-shadow, 0 0 #0000),
+      var(--tw-ring-offset-shadow, 0 0 #0000),
+      var(--tw-ring-shadow, 0 0 #0000),
+      0 1.75rem 3rem -1.25rem rgb(var(--pg-shade) / 0.45);
+  }
+  .dark .pg-card:hover {
+    box-shadow:
+      var(--tw-inset-shadow, 0 0 #0000),
+      var(--tw-inset-ring-shadow, 0 0 #0000),
+      var(--tw-ring-offset-shadow, 0 0 #0000),
+      var(--tw-ring-shadow, 0 0 #0000),
+      0 1.75rem 3rem -1.25rem rgb(0 0 0 / 0.6);
+  }
+  .dark .pg-card::before {
+    background: rgb(0 0 0 / 0.55);
+  }
+  .pg-card:hover .pg-card__caption {
+    transform: translateZ(1.25rem);
+  }
+  .pg-card:hover .pg-card__img {
+    transform: scale(1.05);
+  }
+  .pg-card:hover .pg-card__media::after {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  .pg-card:hover::before {
+    opacity: 1;
+  }
+}
+/* The reveal runs without JavaScript; reduced motion shows the cards at
+   once. `backwards`, not `both`: a forwards fill would keep the keyframe's
+   transform on the card and block the hover transform. */
+.pg-rise {
+  animation: hero-rise 700ms var(--ease-enter) backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pg-rise {
+    animation: none;
+  }
+}
+
+/* Recommendations. The same language: the card lifts and turns, the quote
+   mark and the avatar rise off its plane. */
+.rec-card,
+.rec-panel {
+  transition:
+    transform 520ms var(--ease-standard),
+    box-shadow 520ms var(--ease-standard),
+    border-color 300ms ease;
+}
+.rec-card__mark,
+.rec-card__avatar,
+.rec-panel__icon {
+  transition: transform 520ms var(--ease-standard);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .rec-grid {
+    perspective: 1600px;
+  }
+  .rec-card,
+  .rec-panel {
+    transform-style: preserve-3d;
+    backface-visibility: hidden;
+  }
+  .rec-card:hover {
+    transform: translate3d(0, -0.375rem, 1.5rem) rotateX(-2deg) rotateY(-3.5deg);
+    box-shadow:
+      var(--tw-inset-shadow, 0 0 #0000),
+      var(--tw-inset-ring-shadow, 0 0 #0000),
+      var(--tw-ring-offset-shadow, 0 0 #0000),
+      var(--tw-ring-shadow, 0 0 #0000),
+      0 1.5rem 2.75rem -1.25rem rgb(6 22 47 / 0.3);
+  }
+  .dark .rec-card:hover {
+    box-shadow:
+      var(--tw-inset-shadow, 0 0 #0000),
+      var(--tw-inset-ring-shadow, 0 0 #0000),
+      var(--tw-ring-offset-shadow, 0 0 #0000),
+      var(--tw-ring-shadow, 0 0 #0000),
+      0 1.5rem 2.75rem -1.25rem rgb(0 0 0 / 0.55);
+  }
+  .rec-card:hover .rec-card__mark {
+    transform: translateZ(2rem);
+  }
+  .rec-card:hover .rec-card__avatar {
+    transform: translateZ(1.25rem);
+  }
+  .rec-panel {
+    perspective: 1000px;
+  }
+  .rec-panel:hover {
+    transform: translate3d(0, -0.25rem, 0);
+    box-shadow:
+      var(--tw-inset-shadow, 0 0 #0000),
+      var(--tw-inset-ring-shadow, 0 0 #0000),
+      var(--tw-ring-offset-shadow, 0 0 #0000),
+      var(--tw-ring-shadow, 0 0 #0000),
+      0 1.25rem 2.5rem -1.25rem rgb(6 22 47 / 0.25);
+  }
+  .dark .rec-panel:hover {
+    box-shadow:
+      var(--tw-inset-shadow, 0 0 #0000),
+      var(--tw-inset-ring-shadow, 0 0 #0000),
+      var(--tw-ring-offset-shadow, 0 0 #0000),
+      var(--tw-ring-shadow, 0 0 #0000),
+      0 1.25rem 2.5rem -1.25rem rgb(0 0 0 / 0.5);
+  }
+  .rec-panel:hover .rec-panel__icon {
+    transform: translateZ(1.5rem);
+  }
+}
+
 /* ─── Without JavaScript ───────────────────────────────────────────────
    Next.js streams a route's content into a hidden container and swaps it
    in with an inline script. Without JavaScript that swap never happens and

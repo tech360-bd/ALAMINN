@@ -17,6 +17,7 @@ import { useCallback, useEffect } from "react";
 import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, ChevronLeft, ChevronRight, ZoomIn } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 export interface LightboxImage {
   src: string;
@@ -150,9 +151,19 @@ export function Lightbox({ images, index, onClose, onIndexChange }: LightboxProp
 }
 
 /** Trigger button with a zoom icon overlay — used by gallery tiles. */
-export function LightboxZoomHint() {
+/**
+ * Zoom affordance for a gallery tile. The caller decides when it shows:
+ * the tile's CSS owns the opacity (always on touch, on hover and on focus
+ * with a pointer), so no opacity class is baked in here.
+ */
+export function LightboxZoomHint({ className }: { className?: string } = {}) {
   return (
-    <span className="pointer-events-none absolute right-3 top-3 inline-flex h-9 w-9 items-center justify-center rounded-full bg-ink-950/50 text-white opacity-0 backdrop-blur transition-opacity duration-200 group-hover:opacity-100">
+    <span
+      className={cn(
+        "pointer-events-none absolute right-3 top-3 inline-flex h-9 w-9 items-center justify-center rounded-full bg-ink-950/50 text-white backdrop-blur transition-opacity duration-200",
+        className,
+      )}
+    >
       <ZoomIn className="h-4 w-4" />
     </span>
   );

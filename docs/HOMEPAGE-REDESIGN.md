@@ -332,6 +332,67 @@ two projects, desktop or mobile); with JavaScript disabled all eight stages
 and all eight panels are visible; screenshots in
 `docs/screenshots/homepage/`.
 
+### Block 9 — Gallery and recommendations (done, not yet accepted by the Owner)
+
+Files: `src/components/site/sections/photo-gallery.tsx` (rebuilt),
+`src/components/site/sections/linkedin-recommendations.tsx` (class names),
+`src/components/site/lightbox.tsx` (zoom hint class),
+`src/app/globals.css`, `tests/unit/block-9-proof.test.ts`,
+`tests/e2e/homepage-gallery.spec.ts`, `docs/screenshots/homepage/`,
+`docs/audit/BLOCK-9-IMPLEMENTATION-2026-12.md`,
+`docs/audit/BLOCK-9-TEST-RESULTS-2026-12.md`.
+
+Kept: `id="gallery"`, the eyebrow, heading and description, the five filters
+with `aria-pressed`, `GALLERY_ITEMS` (seven photos, alt texts, captions,
+categories and spans), the lightbox, and the card's border, radius,
+background, shadow and focus ring. In the recommendations section everything
+is kept: the data source, the conditions under which it renders, every
+string, the consent notice and both link targets. No claim was added,
+removed or reworded.
+
+Changed:
+
+- Both sections get one depth language, in plain CSS. A card lifts and turns
+  on hover, its caption sits on its own plane above the photo, a glare
+  crosses the photo and a floor shadow shows under the card. A
+  recommendation card lifts and turns and its quote mark and avatar rise off
+  its plane. Every 3D transform, the perspective and the 3D rendering
+  context are inside
+  `(hover: hover) and (prefers-reduced-motion: no-preference)`; keyboard
+  focus never moves a card.
+- The caption is revealed by keyboard focus as well as by hover, and is
+  always shown where there is no hover (touch, pen). It was hover-only, so a
+  phone showed no captions at all.
+- The gallery's reveal no longer uses framer-motion. It is a CSS animation,
+  so the heading, filters and seven photos are in the page without
+  JavaScript.
+- The heading has `id="gallery-heading"`, which the section's
+  `aria-labelledby` already pointed at.
+- The "FILTER" label is `text-ink-500 dark:text-ink-300`: 4.97:1 in the
+  light theme and 7.54:1 in the dark theme. It was `text-ink-400`, 2.58:1.
+
+Fixed while verifying the block:
+
+- The caption backing was painted behind the photo, so the white caption had
+  no backing in any state. The photo plane is now its own stacking context
+  with an explicit order: photo, backing, glare.
+- The 3D rendering context was set outside the hover-and-motion query, so
+  touch and reduced-motion users still got `preserve-3d` and
+  `backface-visibility: hidden`. Those declarations now exist only inside the
+  query, and a unit test guards it.
+
+Verification at this commit: `npm run typecheck` clean; `npm run lint` 0
+errors (40 pre-existing warnings); `npm run test:unit` 134 files / 1,376
+tests; `npm run build` 376/376 pages; `npx playwright test` 128 passed / 4
+skipped; the Block 9 unit file 18 tests and the gallery spec 16 runs;
+screenshots in `docs/screenshots/homepage/`; measurements in
+`docs/audit/BLOCK-9-TEST-RESULTS-2026-12.md`.
+
+Open for the Owner: the eyebrow and the active filter pill are below 4.5:1
+in the light theme (4.04:1 and 3.23:1, both inherited and unchanged), and on
+a pointer device the caption is still hidden at rest. See
+`docs/audit/BLOCK-9-IMPLEMENTATION-2026-12.md` §8.
+
 ### Blocks 5–15
 
 Not started.
@@ -345,4 +406,6 @@ Not started.
 | 2 Identity strip | done |
 | 3 Expertise | done |
 | 4 Work System | done |
-| 5–15 | not started |
+| 5–8 | not started |
+| 9 Gallery and recommendations | done — not yet accepted by the Owner |
+| 10–15 | not started |
