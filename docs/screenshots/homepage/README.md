@@ -258,3 +258,70 @@ card. The fixture is not shipped and its text is not content.
   disabled cannot have a style tag injected.
 - Scripts: `block9-shots.cjs` and `rec-depth.cjs` in the capture harness
   (not part of the repository).
+
+## Gridbox — the whole homepage (December 2026)
+
+`before/` is the homepage and the seven link pages at `69ebd87`, the commit
+before the link pages were reverted. `after/` is `d191683`, where the six
+remaining homepage sections use the system. The measurements behind the set
+are in `docs/audit/GRIDBOX-HOMEPAGE-2026-12.md`.
+
+| File | What | Viewport | Theme |
+| --- | --- | --- | --- |
+| `gridbox-{alo-labs,social-hub,faq,verification,newsletter,contact}-light-1440.jpg` | the whole section | 1440 px wide | light |
+| `gridbox-…-light-768.jpg` | the whole section | 768 px wide | light |
+| `gridbox-…-light-390.jpg` | the whole section | 390 px wide | light |
+| `gridbox-…-dark-1440.jpg` (after only) | the whole section | 1440 px wide | dark |
+| `gridbox-…-dark-390.jpg` (after only) | the whole section | 390 px wide | dark |
+| `gridbox-page-{impact,projects,insights,case-studies,work-with-me,ecosystem,about}-light-1440.jpg` | the whole page | 1440 px wide | light |
+
+### What the "before" set shows
+
+- **FAQ:** chips and the result count without a border, 12 px between the
+  rows, 15 px questions.
+- **Verification:** four status palettes (emerald, amber, blue, orange) on
+  gradient tiles, gradient claim titles, and evidence, reviewer and date as
+  icon rows.
+- **Newsletter:** four edition cards in a flex row, the month in orange.
+- **ALO Labs:** neutral pipeline steps, agent cards with the name beside the
+  icon, and an amber status style that no agent uses.
+- **Social Hub:** cards with the label beside the icon.
+- **Contact:** 12 px between the tiles, 12 px radius on the tiles and the
+  consent rows.
+- **Link pages:** the seven pages carry the Gridbox boxes.
+
+### What the "after" set shows
+
+- **FAQ:** bordered chips and count, 16 px between the rows, 16 px questions,
+  the card shadow on every row.
+- **Verification:** one tone per status on plain tone tiles, plain ink claim
+  titles, the evidence as a bit box and the reviewer and date as field rows
+  in the footer; the rows of the three cards in a row start at the same
+  height.
+- **Newsletter:** the four editions as a four-column grid whose month, title,
+  preview and action rows line up; below 1024 px the same horizontal strip.
+- **ALO Labs:** blue tone steps with the orange human-approval gate, agent
+  cards with the icon and status in the head row and the name and description
+  below.
+- **Social Hub:** the icon and badge in the head row, the label, handle and
+  tagline below; the rows of the four cards in a row line up.
+- **Contact:** 16 px between the tiles, 16 px radius, tone boxes on the tiles,
+  chips, consent rows and the consent note.
+- **Link pages:** the seven pages are back at their `978c757` source.
+
+### How they were taken
+
+- Production build (`npm run build`), served by `server.js` on
+  `http://127.0.0.1:3101`. Before: build `7hpR3d5x3yzP83hyHqtow`; after: build
+  `NJa3rKg4qvooCu1TIftRX`.
+- Headless Chromium, device scale factor 1,
+  `prefers-reduced-motion: no-preference`.
+- Sections: element screenshots taken after scrolling the page once from top
+  to bottom, so the in-view animations have run, with the fixed page chrome
+  hidden.
+- Link pages: full-page screenshots.
+- Dark theme: `localStorage.theme` set to `dark` before load; `html.dark`
+  confirmed on the page.
+- JPEG, quality 90.
+- Scripts: `gridbox-shots.cjs` and `gb-dark-shots.cjs` in the capture harness
+  (not part of the repository).
