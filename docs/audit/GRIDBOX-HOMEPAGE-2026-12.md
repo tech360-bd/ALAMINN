@@ -25,7 +25,7 @@ preview, not production.
 | --- | --- | --- |
 | `dd52ac9` | `revert(gridbox)`: the 7 link pages back at their `978c757` source | 7 |
 | `d191683` | `feat(gridbox)`: the 6 remaining homepage sections, the dark-surface tones, `gb-card--2`, the unit test | 9 |
-| this commit | before/after screenshots, this document, the screenshots README | 63 |
+| `ce6060c` | `docs(gridbox)`: 62 before/after screenshots, this document, the screenshots README | 64 |
 
 Both code commits are local. The earlier Gridbox commit `a3991d5` (the system
 and the first 11 sections) is unchanged.
