@@ -59,6 +59,7 @@ export function buildHigherStudyMetadata(
     keywords: opts.keywords,
     alternates: {
       canonical,
+      types: { "application/rss+xml": `${HIGHER_STUDY_BASE_URL}/feed.xml` },
     },
     openGraph: {
       title: opts.title,

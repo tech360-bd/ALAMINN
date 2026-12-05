@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
+import { withShareCard } from "@/lib/seo/page-metadata";
 import { db } from "@/lib/db";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { PublicPage } from "@/components/site/public-chrome";
 import { Award, Target, Users, Bot, Database, Building2, Layers, TrendingUp } from "lucide-react";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withShareCard({
   title: "Impact & Achievements",
   description: "Evidence-controlled records of operational transformations, sales systems, automation and CRM implementations.",
-};
+}, "/impact");
 
 const CATEGORY_ICONS: Record<string, typeof Award> = {
   "operational-transformation": Target,

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { withShareCard } from "@/lib/seo/page-metadata";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -6,11 +7,11 @@ import { Badge } from "@/components/ui/badge";
 import { PublicPage } from "@/components/site/public-chrome";
 import { ArrowUpRight, Sparkles, Building2 } from "lucide-react";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withShareCard({
   title: "Ecosystem",
   description:
     "A connected ecosystem of platforms: ALO Education, ALO Labs, TECH360, English AI, ICLA Global Academy and Alaminn.info.",
-};
+}, "/ecosystem");
 
 const ECOSYSTEM = [
   {

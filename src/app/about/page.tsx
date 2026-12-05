@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { withShareCard } from "@/lib/seo/page-metadata";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,11 +12,11 @@ import {
   Database, Briefcase, TrendingUp, Users, Lightbulb,
 } from "lucide-react";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withShareCard({
   title: "About & Expertise",
   description:
     "Al Aminn — executive operations leader, sales strategist, education-business growth specialist and AI-powered systems builder. Professional profile, biography, career journey, core expertise and selected work.",
-};
+}, "/about");
 
 const PILLARS = [
   {

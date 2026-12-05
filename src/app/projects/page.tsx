@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { withShareCard } from "@/lib/seo/page-metadata";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { Card, CardContent } from "@/components/ui/card";
@@ -7,11 +8,11 @@ import { Button } from "@/components/ui/button";
 import { PublicPage } from "@/components/site/public-chrome";
 import { ArrowUpRight, Sparkles } from "lucide-react";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withShareCard({
   title: "Projects & Case Studies",
   description:
     "Projects and case studies across operations, sales, education, AI, CRM and digital transformation.",
-};
+}, "/projects");
 
 export default async function ProjectsPage() {
   const [projects, caseStudies] = await Promise.all([

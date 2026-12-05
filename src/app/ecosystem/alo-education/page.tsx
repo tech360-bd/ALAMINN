@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { withShareCard } from "@/lib/seo/page-metadata";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { Button } from "@/components/ui/button";
@@ -7,11 +8,11 @@ import { Badge } from "@/components/ui/badge";
 import { PublicPage } from "@/components/site/public-chrome";
 import { ArrowLeft, ArrowUpRight, GraduationCap, ShieldCheck, Globe2 } from "lucide-react";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withShareCard({
   title: "ALO Education",
   description:
     "ALO Education is the dedicated student-services platform handling the complete international education journey.",
-};
+}, "/ecosystem/alo-education");
 
 const SUBSIDIARIES = {
   slug: "alo-education",

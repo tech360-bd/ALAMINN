@@ -14,6 +14,10 @@ export const SITE_URL = "https://alaminn.info";
 export const SITE_NAME = "Alaminn.info";
 /** Portrait used when a page has no cover image of its own. */
 export const DEFAULT_SHARE_IMAGE = `${SITE_URL}/brand/portrait.jpg`;
+/** The public RSS feed, advertised as an alternate representation of the site. */
+export const RSS_FEED = {
+  "application/rss+xml": `${SITE_URL}/feed.xml`,
+} as const;
 
 export type ShareMetadataInput = {
   title: string;
@@ -64,7 +68,7 @@ export function shareMetadata(
   const modifiedTime = toIso(input.modifiedTime);
 
   return {
-    alternates: { canonical: path },
+    alternates: { canonical: path, types: { ...RSS_FEED } },
     openGraph: {
       title: input.title,
       description: input.description,
@@ -92,5 +96,41 @@ export function shareMetadata(
       description: input.description,
       images: [image],
     },
+  };
+}
+
+/** The page title as plain text, for share cards. */
+function plainTitle(title: Metadata["title"]): string {
+  if (typeof title === "string") return title;
+  if (title && typeof title === "object") {
+    if ("absolute" in title && typeof title.absolute === "string")
+      return title.absolute;
+    if ("default" in title && typeof title.default === "string")
+      return title.default;
+  }
+  return SITE_NAME;
+}
+
+/**
+ * Fills canonical, Open Graph and Twitter from a page's own title and
+ * description. Without this a page inherits the root layout's homepage card.
+ * Keys already present on `meta` win, so a page keeps its own alternates or
+ * Open Graph block; its alternates are merged with the feed link.
+ */
+export function withShareCard(
+  meta: Metadata,
+  path: string,
+  image?: string | null,
+): Metadata {
+  const share = shareMetadata({
+    title: plainTitle(meta.title),
+    description: typeof meta.description === "string" ? meta.description : "",
+    path,
+    image,
+  });
+  return {
+    ...share,
+    ...meta,
+    alternates: { ...share.alternates, ...(meta.alternates ?? {}) },
   };
 }

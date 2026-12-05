@@ -6,9 +6,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { FACEBOOK_URL } from "@/lib/site-data";
 import {
   DEFAULT_SHARE_IMAGE,
+  RSS_FEED,
   SITE_URL,
   absoluteMediaUrl,
   shareMetadata,
+  withShareCard,
 } from "@/lib/seo/page-metadata";
 import { JsonLd } from "@/components/site/json-ld";
 import type { ArticleItem } from "@/components/site/sections/insights";
@@ -74,7 +76,10 @@ describe("shareMetadata", () => {
       authors: ["Al Aminn"],
     });
 
-    expect(meta.alternates).toEqual({ canonical: "/articles/first-post" });
+    expect(meta.alternates).toEqual({
+      canonical: "/articles/first-post",
+      types: RSS_FEED,
+    });
     expect(meta.openGraph).toMatchObject({
       title: "First post",
       description: "Summary",
@@ -110,7 +115,10 @@ describe("shareMetadata", () => {
       image: "/brand/cover.jpg",
     });
 
-    expect(meta.alternates).toEqual({ canonical: "/projects/demo" });
+    expect(meta.alternates).toEqual({
+      canonical: "/projects/demo",
+      types: RSS_FEED,
+    });
     expect(meta.openGraph).toMatchObject({
       type: "website",
       url: "/projects/demo",
@@ -176,10 +184,95 @@ describe("sitemap", () => {
     expect(urls).toContain(`${SITE_URL}/articles/first-post`);
     expect(urls).toContain(`${SITE_URL}/content/about-alo`);
 
+    expect(urls).toContain(`${SITE_URL}/higher-study/sop-builder`);
+    expect(urls).toContain(`${SITE_URL}/higher-study/proposal-builder`);
+
     expect(urls).not.toContain(`${SITE_URL}/articles`);
     expect(urls).not.toContain(`${SITE_URL}/contact`);
     expect(urls).not.toContain(`${SITE_URL}/expertise`);
+    for (const route of ["courses", "universities", "research", "resources"]) {
+      expect(urls).not.toContain(`${SITE_URL}/higher-study/${route}`);
+    }
     expect(new Set(urls).size).toBe(urls.length);
+  });
+
+  it("does not claim a modification date for the hand-written pages", async () => {
+    const entries = await sitemap();
+    const staticEntry = entries.find(
+      (entry) => entry.url === `${SITE_URL}/about`,
+    );
+    const dynamicEntry = entries.find(
+      (entry) => entry.url === `${SITE_URL}/articles/first-post`,
+    );
+
+    expect(staticEntry?.lastModified).toBeUndefined();
+    expect(dynamicEntry?.lastModified).toEqual(
+      new Date("2026-01-03T00:00:00Z"),
+    );
+  });
+});
+
+describe("withShareCard", () => {
+  it("gives a page with only a title and description its own canonical and card", () => {
+    const meta = withShareCard(
+      { title: "About & Expertise", description: "Professional profile." },
+      "/about",
+    );
+
+    expect(meta.title).toBe("About & Expertise");
+    expect(meta.alternates?.canonical).toBe("/about");
+    expect(meta.alternates?.types).toEqual(RSS_FEED);
+    expect(meta.openGraph).toMatchObject({
+      title: "About & Expertise",
+      description: "Professional profile.",
+      url: "/about",
+      siteName: "Alaminn.info",
+      type: "website",
+    });
+    expect(meta.twitter).toMatchObject({ card: "summary_large_image" });
+  });
+
+  it("keeps the page's own canonical and adds the feed link", () => {
+    const meta = withShareCard(
+      {
+        title: "Case Studies",
+        description: "Evidence-controlled case studies.",
+        alternates: { canonical: "/case-studies" },
+      },
+      "/case-studies",
+    );
+
+    expect(meta.alternates?.canonical).toBe("/case-studies");
+    expect(meta.alternates?.types).toEqual(RSS_FEED);
+  });
+
+  it("does not replace an Open Graph block the page already defines", () => {
+    const own = { title: "Own card", description: "Own description." };
+    const meta = withShareCard(
+      { title: "Page", description: "Page description.", openGraph: own },
+      "/page",
+    );
+
+    expect(meta.openGraph).toBe(own);
+  });
+
+  it("reads the text of a template title", () => {
+    const meta = withShareCard(
+      { title: { default: "Fallback title", template: "%s · Al Aminn" } },
+      "/page",
+    );
+
+    expect(meta.openGraph).toMatchObject({
+      title: "Fallback title",
+      description: "",
+    });
+  });
+
+  it("falls back to the site name when the page has no usable title", () => {
+    const meta = withShareCard({}, "/page");
+
+    expect(meta.title).toBeUndefined();
+    expect(meta.openGraph).toMatchObject({ title: "Alaminn.info" });
   });
 });
 
@@ -206,6 +299,7 @@ describe("app routes", () => {
     "community/settings",
     "community/groups/[groupId]",
     "newsletter/unsubscribe",
+    "reports",
   ];
 
   it.each(routes)("keeps /%s out of search results", (route) => {

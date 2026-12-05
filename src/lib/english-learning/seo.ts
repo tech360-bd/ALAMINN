@@ -42,6 +42,7 @@ export function buildEnglishLearningMetadata(
     keywords: opts.keywords,
     alternates: {
       canonical,
+      types: { "application/rss+xml": `${ENGLISH_LEARNING_BASE_URL}/feed.xml` },
     },
     openGraph: {
       title: opts.title,

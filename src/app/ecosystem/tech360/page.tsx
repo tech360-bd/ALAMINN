@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { withShareCard } from "@/lib/seo/page-metadata";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { Button } from "@/components/ui/button";
@@ -7,11 +8,11 @@ import { Badge } from "@/components/ui/badge";
 import { PublicPage } from "@/components/site/public-chrome";
 import { ArrowLeft, ArrowUpRight, Code2, ShieldCheck } from "lucide-react";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withShareCard({
   title: "TECH360",
   description:
     "TECH360 — technical delivery for websites, CRM systems, automation and digital transformation projects.",
-};
+}, "/ecosystem/tech360");
 
 const TECH360 = {
   name: "TECH360",

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { withShareCard } from "@/lib/seo/page-metadata";
 import Link from "next/link";
 import { PublicPage } from "@/components/site/public-chrome";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,11 +12,11 @@ import {
 import { ContactForm } from "./contact-form";
 import { ScheduleButton } from "./schedule-button";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withShareCard({
   title: "Work With Me",
   description:
     "Work with Al Aminn — engagement types, services, collaboration models and scheduling. One conversion-focused page for discovery calls, strategy sessions, partnerships and education advisory.",
-};
+}, "/work-with-me");
 
 const ENGAGEMENT_TYPES = [
   {

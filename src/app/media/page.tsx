@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { withShareCard } from "@/lib/seo/page-metadata";
 import Link from "next/link";
 import { PublicPage } from "@/components/site/public-chrome";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -6,10 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Newspaper, Radio, Camera, Mic, ArrowUpRight } from "lucide-react";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withShareCard({
   title: "Media & Press",
   description: "Press kit, media appearances and interview topics for Al Aminn.",
-};
+}, "/media");
 
 const TOPICS = [
   "Operating systems for growth in service businesses",

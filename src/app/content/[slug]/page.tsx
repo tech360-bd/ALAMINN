@@ -7,6 +7,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { WebsiteComments } from "@/components/community/website-comments";
+import { withShareCard } from "@/lib/seo/page-metadata";
 
 export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ slug: string }> };
@@ -19,11 +20,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const entry = await loadPublished(slug);
   if (!entry) return { title: "Not found — Alaminn.info", robots: { index: false } };
-  return {
-    title: entry.seoTitle || entry.title,
-    description: entry.seoDescription || entry.summary,
-    alternates: { canonical: `/content/${entry.slug}` },
-  };
+  return withShareCard(
+    {
+      title: entry.seoTitle || entry.title,
+      description: entry.seoDescription || entry.summary,
+      alternates: { canonical: `/content/${entry.slug}` },
+    },
+    `/content/${entry.slug}`,
+  );
 }
 
 export default async function PublishedContentPage({ params }: Props) {

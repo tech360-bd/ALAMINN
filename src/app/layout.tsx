@@ -116,6 +116,9 @@ export const metadata: Metadata = {
     // set its own canonical gets a self-referencing one. A root-relative "/"
     // made every page canonicalise to the homepage.
     canonical: "./",
+    types: {
+      "application/rss+xml": "/feed.xml",
+    },
   },
   category: "business",
 };

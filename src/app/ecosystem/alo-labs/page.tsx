@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { withShareCard } from "@/lib/seo/page-metadata";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { Button } from "@/components/ui/button";
@@ -7,11 +8,11 @@ import { Badge } from "@/components/ui/badge";
 import { PublicPage } from "@/components/site/public-chrome";
 import { ArrowLeft, ArrowUpRight, Bot, ShieldCheck, Lock, FileText } from "lucide-react";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withShareCard({
   title: "ALO Labs",
   description:
     "ALO Labs is the central AI command center where agents, skills and workflows live. Governed, audited, never duplicated.",
-};
+}, "/ecosystem/alo-labs");
 
 const LABS = {
   name: "ALO Labs",

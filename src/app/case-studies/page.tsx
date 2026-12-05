@@ -6,6 +6,7 @@
  * No fabricated metrics — every card shows evidence status + confidentiality.
  */
 import type { Metadata } from "next";
+import { withShareCard } from "@/lib/seo/page-metadata";
 import Link from "next/link";
 import { ArrowRight, Clock, ShieldCheck, Sparkles } from "lucide-react";
 import { db } from "@/lib/db";
@@ -14,12 +15,12 @@ import { PublicPage } from "@/components/site/public-chrome";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withShareCard({
   title: "Case Studies — Al Aminn",
   description:
     "Verified, evidence-controlled case studies of operating-system work across education, AI-CRM, sales growth and partnerships. Each entry records the context, challenge, role, intervention, system built and verified outcome.",
   alternates: { canonical: "/case-studies" },
-};
+}, "/case-studies");
 
 const CATEGORY_LABEL: Record<string, string> = {
   "education-operations": "Education Operations",

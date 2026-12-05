@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { withShareCard } from "@/lib/seo/page-metadata";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { Card, CardContent } from "@/components/ui/card";
@@ -7,11 +8,11 @@ import { Button } from "@/components/ui/button";
 import { PublicPage } from "@/components/site/public-chrome";
 import { ArrowUpRight, Clock, Newspaper, Library, FileText, Download } from "lucide-react";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withShareCard({
   title: "Insights",
   description:
     "Articles, resources, professional posts and updates — practical, evidence-aware content on operations, growth, AI and systems.",
-};
+}, "/insights");
 
 const ARTICLE_CATEGORIES: Record<string, string> = {
   "executive-leadership": "Executive Leadership",
