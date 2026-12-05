@@ -1,19 +1,8 @@
 import type { Metadata } from "next";
 import { withShareCard } from "@/lib/seo/page-metadata";
 import { db } from "@/lib/db";
-import {
-  BitBox,
-  FieldRow,
-  GB_CARD_SURFACE,
-  GB_FOOT,
-  GB_LABEL,
-  GB_META,
-  TONE_ICON,
-  TONE_LABEL,
-  TONE_PILL,
-  type GridTone,
-} from "@/components/site/gridbox";
-import { cn } from "@/lib/utils";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { PublicPage } from "@/components/site/public-chrome";
 import { Award, Target, Users, Bot, Database, Building2, Layers, TrendingUp } from "lucide-react";
 
@@ -57,57 +46,28 @@ export default async function ImpactPage() {
           </p>
         </div>
 
-        <div className="gb-grid grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {records.map((r) => {
             const Icon = CATEGORY_ICONS[r.category] || Award;
-            const evidenceTone: GridTone =
-              r.evidenceStatus === "verified" ? "outcome" : "challenge";
             return (
-              <article key={r.id} className={cn("gb-card gb-card--7 p-5", GB_CARD_SURFACE)}>
-                <div className="gb-head flex items-start justify-between gap-2">
-                  <span
-                    className={cn(
-                      "inline-flex h-10 w-10 items-center justify-center rounded-xl",
-                      TONE_ICON.solution,
-                    )}
-                  >
-                    <Icon className="h-5 w-5" />
-                  </span>
-                  <span
-                    className={cn(
-                      "rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider",
-                      TONE_PILL[evidenceTone],
-                    )}
-                  >
-                    {r.evidenceStatus}
-                  </span>
-                </div>
-                <div className={cn("mt-4", GB_LABEL, TONE_LABEL.meta)}>
-                  {r.category.replace(/-/g, " ")}
-                </div>
-                <BitBox tone="challenge" label="Challenge" className="mt-3">
-                  <h3 className="font-semibold text-ink-900 dark:text-ink-100">{r.challenge}</h3>
-                </BitBox>
-                <FieldRow label="Role" className="mt-3">
-                  {r.role}
-                </FieldRow>
-                <BitBox tone="solution" label="Action" className="mt-3">
-                  {r.action}
-                </BitBox>
-                <BitBox
-                  tone="outcome"
-                  label="Outcome"
-                  className="mt-3"
-                  valueClassName="font-medium text-ink-800 dark:text-ink-200"
-                >
-                  {r.outcome}
-                </BitBox>
-                <div className={GB_FOOT}>
-                  <span className={GB_META}>
-                    {new Date(r.date).toLocaleDateString(undefined, { year: "numeric", month: "short" })}
-                  </span>
-                </div>
-              </article>
+              <Card key={r.id} className="h-full">
+                <CardContent className="p-5">
+                  <div className="flex items-start justify-between gap-2 mb-3">
+                    <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
+                      <Icon className="h-5 w-5 text-primary" />
+                    </div>
+                    <Badge variant="outline" className="text-[10px]">{r.category}</Badge>
+                  </div>
+                  <h3 className="font-semibold mb-2 text-sm">{r.challenge}</h3>
+                  <p className="text-xs text-muted-foreground mb-3"><strong>Role:</strong> {r.role}</p>
+                  <p className="text-sm mb-2"><strong>Action:</strong> {r.action}</p>
+                  <p className="text-sm text-foreground/80 mb-3"><strong>Outcome:</strong> {r.outcome}</p>
+                  <div className="flex items-center justify-between text-xs text-muted-foreground pt-2 border-t">
+                    <span>{new Date(r.date).toLocaleDateString(undefined, { year: "numeric", month: "short" })}</span>
+                    <span className="capitalize">{r.evidenceStatus}</span>
+                  </div>
+                </CardContent>
+              </Card>
             );
           })}
         </div>

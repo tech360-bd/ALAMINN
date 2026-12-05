@@ -3,14 +3,6 @@ import { withShareCard } from "@/lib/seo/page-metadata";
 import Link from "next/link";
 import { PublicPage } from "@/components/site/public-chrome";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  FieldRow,
-  GB_CARD_SURFACE,
-  GB_META,
-  TONE_ICON,
-  TONE_PILL,
-} from "@/components/site/gridbox";
-import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
   ArrowUpRight, Mail, MapPin, Calendar, MessageSquare,
@@ -141,32 +133,23 @@ export default function WorkWithMePage() {
               Four ways to work together — each with a clear audience, scope and outcome.
             </p>
           </div>
-          <div className="gb-grid grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {ENGAGEMENT_TYPES.map((e) => {
               const Icon = e.icon;
               return (
-                <article key={e.title} className={cn("gb-card gb-card--5 p-5", GB_CARD_SURFACE)}>
-                  <span
-                    className={cn(
-                      "gb-head inline-flex h-10 w-10 items-center justify-center rounded-xl",
-                      TONE_ICON.solution,
-                    )}
-                  >
-                    <Icon className="h-5 w-5" />
-                  </span>
-                  <h3 className="mt-3 font-display text-base font-bold leading-snug text-ink-900">
-                    {e.title}
-                  </h3>
-                  <div className={cn("mt-1 inline-flex items-center gap-1", GB_META)}>
-                    <Clock className="h-3 w-3" /> {e.duration}
-                  </div>
-                  <p className="mt-3 text-sm leading-relaxed text-ink-600">{e.desc}</p>
-                  <div className="gb-foot mt-4 border-t border-ink-100 pt-3 dark:border-blue-800/20">
-                    <FieldRow tone="solution" label="Best for">
-                      {e.best}
-                    </FieldRow>
-                  </div>
-                </article>
+                <Card key={e.title} className="h-full">
+                  <CardHeader>
+                    <Icon className="h-8 w-8 text-primary mb-2" />
+                    <CardTitle className="text-lg">{e.title}</CardTitle>
+                    <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                      <Clock className="h-3 w-3" /> {e.duration}
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-sm text-muted-foreground mb-3">{e.desc}</p>
+                    <div className="text-xs font-semibold text-primary">{e.best}</div>
+                  </CardContent>
+                </Card>
               );
             })}
           </div>
@@ -186,37 +169,24 @@ export default function WorkWithMePage() {
             Each engagement is scoped to the specific system that turns your goals into measurable outcomes.
           </p>
         </div>
-        <div className="gb-grid grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {SERVICES.map((s) => {
             const Icon = s.icon;
             return (
-              <article key={s.title} className={cn("gb-card gb-card--4 p-5", GB_CARD_SURFACE)}>
-                <span
-                  className={cn(
-                    "gb-head inline-flex h-10 w-10 items-center justify-center rounded-xl",
-                    TONE_ICON.solution,
-                  )}
-                >
-                  <Icon className="h-5 w-5" />
-                </span>
-                <h3 className="mt-3 font-display text-lg font-bold leading-snug text-ink-900">
-                  {s.title}
-                </h3>
-                <p className="mt-3 text-sm leading-relaxed text-ink-600">{s.desc}</p>
-                <div className="gb-foot mt-4 flex flex-wrap content-start gap-1.5">
-                  {s.tags.map((t) => (
-                    <span
-                      key={t}
-                      className={cn(
-                        "rounded-full border px-2 py-0.5 text-[10px] font-semibold",
-                        TONE_PILL.solution,
-                      )}
-                    >
-                      {t}
-                    </span>
-                  ))}
-                </div>
-              </article>
+              <Card key={s.title} className="h-full">
+                <CardHeader>
+                  <Icon className="h-8 w-8 text-primary mb-2" />
+                  <CardTitle className="text-lg">{s.title}</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-sm text-muted-foreground mb-3">{s.desc}</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {s.tags.map((t) => (
+                      <span key={t} className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">{t}</span>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
             );
           })}
         </div>
@@ -231,17 +201,15 @@ export default function WorkWithMePage() {
               A structured four-step process — from discovery to handover.
             </p>
           </div>
-          <div className="gb-grid grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {COLLABORATION.map((c) => (
-              <article key={c.step} className={cn("gb-card gb-card--3 p-5", GB_CARD_SURFACE)}>
-                <div className="gb-head font-display text-3xl font-extrabold text-blue-600 dark:text-blue-400">
-                  {c.step}
-                </div>
-                <h3 className="mt-2 font-display text-lg font-bold leading-snug text-ink-900">
-                  {c.title}
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed text-ink-600">{c.desc}</p>
-              </article>
+              <Card key={c.step} className="h-full">
+                <CardContent className="p-6">
+                  <div className="text-3xl font-extrabold text-primary/30 mb-2">{c.step}</div>
+                  <h3 className="font-bold text-lg mb-2">{c.title}</h3>
+                  <p className="text-sm text-muted-foreground">{c.desc}</p>
+                </CardContent>
+              </Card>
             ))}
           </div>
         </div>
