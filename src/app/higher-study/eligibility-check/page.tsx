@@ -32,7 +32,7 @@ import { EligibilityCheckerForm } from "@/components/higher-study/eligibility-ch
 export const metadata: Metadata = buildHigherStudyMetadata({
   title: "Eligibility Checker — Higher Study | Alaminn.info",
   description:
-    "Answer 6 quick questions about your study level, country of interest, academic background, English test, work experience and budget — get matched with universities, courses and scholarships from our verified database. Free, no sign-up required.",
+    "Answer 6 quick questions about study level, country, academics, English test, experience and budget — get matched with universities, courses and scholarships.",
   path: "/higher-study/eligibility-check",
   keywords: [
     "eligibility checker",

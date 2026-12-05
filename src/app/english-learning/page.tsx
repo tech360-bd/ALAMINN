@@ -52,9 +52,9 @@ import { NewsletterSubscribe } from "@/components/english-learning/newsletter-su
 import { ReferralCta } from "@/components/english-learning/referral-cta";
 
 export const metadata: Metadata = buildEnglishLearningMetadata({
-  title: "English Learning — IELTS, TOEFL, PTE, Duolingo, GRE & GMAT Prep",
+  title: "English Learning — IELTS, TOEFL, PTE & GMAT Prep",
   description:
-    "Prepare for IELTS, TOEFL, PTE, Duolingo, GRE and GMAT with verified courses, practice tests, 1:1 tutors and study resources. Referral handoff to ALO Education for paid packages.",
+    "Prepare for IELTS, TOEFL, PTE, Duolingo, GRE and GMAT with verified courses, practice tests and 1:1 tutors. Referral handoff to ALO Education.",
   path: "/english-learning",
   keywords: [
     "english learning",

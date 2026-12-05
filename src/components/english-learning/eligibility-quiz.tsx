@@ -228,9 +228,9 @@ export function EligibilityQuiz() {
           <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-purple-100 text-purple-700">
             <ListChecks className="h-7 w-7" aria-hidden="true" />
           </div>
-          <h1 className="mt-4 font-display text-3xl font-extrabold text-ink-900">
+          <h2 className="mt-4 font-display text-3xl font-extrabold text-ink-900">
             English Level Check
-          </h1>
+          </h2>
           <p className="mt-2 text-sm text-ink-600">
             10 questions · 5 minutes · instant recommendation. No email or
             signup required.
@@ -290,9 +290,9 @@ export function EligibilityQuiz() {
       <div className="mx-auto max-w-2xl px-4 py-12 sm:px-6">
         <Card className="p-8 text-center">
           <Trophy className="mx-auto h-12 w-12 text-amber-500" aria-hidden="true" />
-          <h1 className="mt-3 font-display text-3xl font-extrabold text-ink-900">
+          <h2 className="mt-3 font-display text-3xl font-extrabold text-ink-900">
             Your level: {levelInfo?.label ?? result.level}
-          </h1>
+          </h2>
           <p className="mt-1 text-3xl font-extrabold text-purple-600">
             {scorePercent}%
           </p>

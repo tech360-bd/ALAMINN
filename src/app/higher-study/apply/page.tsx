@@ -30,7 +30,7 @@ import { ApplyCta } from "@/components/higher-study/apply-cta";
 export const metadata: Metadata = buildHigherStudyMetadata({
   title: "Apply Through ALO Education — Higher Study | Alaminn.info",
   description:
-    "Start your verified application via ALO Education with a consent-tracked referral. No PII in URLs, 24-hour signed referral token, audited end-to-end handoff, and free application support from our partner team.",
+    "Start your application via ALO Education with a consent-tracked referral: no personal data in URLs, a signed referral token and an audited handoff.",
   path: "/higher-study/apply",
   keywords: [
     "apply to university",

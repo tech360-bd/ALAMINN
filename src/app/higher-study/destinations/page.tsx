@@ -54,7 +54,7 @@ import type {
 export const metadata: Metadata = buildHigherStudyMetadata({
   title: "Study Destinations — Higher Study | Alaminn.info",
   description:
-    "Browse 30 verified study destinations across Europe, North America, Asia-Pacific and the Middle East. Compare tuition ranges, popular subjects, top universities and student visa routes — then start an application via ALO Education.",
+    "Browse 30 verified study destinations and compare tuition ranges, popular subjects, top universities and student visa routes.",
   path: "/higher-study/destinations",
   keywords: [
     "study destinations",

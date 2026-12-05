@@ -15,7 +15,7 @@ import { ScheduleButton } from "./schedule-button";
 export const metadata: Metadata = withShareCard({
   title: "Work With Me",
   description:
-    "Work with Al Aminn — engagement types, services, collaboration models and scheduling. One conversion-focused page for discovery calls, strategy sessions, partnerships and education advisory.",
+    "Work with Al Aminn: discovery calls, strategy sessions, partnerships and education advisory — engagement types, collaboration models and how to start.",
 }, "/work-with-me");
 
 const ENGAGEMENT_TYPES = [

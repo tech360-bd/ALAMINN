@@ -9,7 +9,8 @@ import { Newspaper, Radio, Camera, Mic, ArrowUpRight } from "lucide-react";
 
 export const metadata: Metadata = withShareCard({
   title: "Media & Press",
-  description: "Press kit, media appearances and interview topics for Al Aminn.",
+  description:
+    "Press kit, media appearances and interview topics for Al Aminn — biography, photos and contact details for editors and event organisers.",
 }, "/media");
 
 const TOPICS = [

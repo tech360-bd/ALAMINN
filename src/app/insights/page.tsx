@@ -9,7 +9,7 @@ import { PublicPage } from "@/components/site/public-chrome";
 import { ArrowUpRight, Clock, Newspaper, Library, FileText, Download } from "lucide-react";
 
 export const metadata: Metadata = withShareCard({
-  title: "Insights",
+  title: "Insights — Operations, Growth & AI Systems",
   description:
     "Articles, resources, professional posts and updates — practical, evidence-aware content on operations, growth, AI and systems.",
 }, "/insights");

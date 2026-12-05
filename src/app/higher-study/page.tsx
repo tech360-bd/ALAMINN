@@ -84,9 +84,9 @@ import type { Prisma } from "@prisma/client";
 // ─── Metadata ────────────────────────────────────────────────────────
 
 export const metadata: Metadata = buildHigherStudyMetadata({
-  title: "Higher Study — Universities, Courses, Scholarships & PhD Opportunities",
+  title: "Higher Study — Universities, Courses & Scholarships",
   description:
-    "Verified higher-study intelligence across 30 destinations. Browse universities, courses, scholarships, PhD opportunities and supervisors — with consent-tracked referral handoff to ALO Education for application processing.",
+    "Verified higher-study intelligence across 30 destinations: universities, courses, scholarships and PhD opportunities, with referral handoff to ALO Education.",
   path: "/higher-study",
   keywords: [
     "higher study",

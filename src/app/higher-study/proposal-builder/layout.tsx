@@ -9,7 +9,7 @@ import { buildHigherStudyMetadata } from "@/lib/higher-study/seo";
 export const metadata: Metadata = buildHigherStudyMetadata({
   title: "Research Proposal Builder — Draft a PhD or Masters Proposal",
   description:
-    "Assemble a structured research proposal draft in nine steps: problem and gap, objectives and questions, methodology, data and analysis, ethics, feasibility, timeline and references. Human academic review is required before submission.",
+    "Assemble a structured research proposal draft in nine steps: problem, objectives, methodology, data, ethics, timeline and references. Human review is required.",
   path: "/higher-study/proposal-builder",
   keywords: [
     "research proposal",

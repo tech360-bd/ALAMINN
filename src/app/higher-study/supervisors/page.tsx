@@ -62,7 +62,7 @@ import type { Prisma } from "@prisma/client";
 export const metadata: Metadata = buildHigherStudyMetadata({
   title: "Supervisor Finder — Higher Study | Alaminn.info",
   description:
-    "Find university supervisors currently accepting PhD / research students. Filter by name, university, country, department, research area, accepting-students status and verified date. Includes email guide, CV checklist and research proposal checklist.",
+    "Find university supervisors currently accepting PhD and research students. Filter by university, country, department, research area and accepting status.",
   path: "/higher-study/supervisors",
   keywords: [
     "PhD supervisor",

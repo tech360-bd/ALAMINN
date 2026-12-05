@@ -41,7 +41,7 @@ import type { FaqItem } from "@/lib/higher-study/types";
 export const metadata: Metadata = buildHigherStudyMetadata({
   title: "Application Guide — Higher Study | Alaminn.info",
   description:
-    "Complete 18-step application journey for studying abroad: research, shortlist, prepare documents, apply, accept offer, apply for visa, plan pre-departure. Includes required documents checklist, 12-month timeline, common mistakes and links to deeper guides.",
+    "The 18-step application journey for studying abroad: research, shortlist, documents, apply, offer, visa and pre-departure, with checklists.",
   path: "/higher-study/application-guide",
   keywords: [
     "application guide",

@@ -9,7 +9,7 @@ import { PublicPage } from "@/components/site/public-chrome";
 import { ArrowLeft, ArrowUpRight, Code2, ShieldCheck } from "lucide-react";
 
 export const metadata: Metadata = withShareCard({
-  title: "TECH360",
+  title: "TECH360 — Software & Automation Delivery",
   description:
     "TECH360 — technical delivery for websites, CRM systems, automation and digital transformation projects.",
 }, "/ecosystem/tech360");

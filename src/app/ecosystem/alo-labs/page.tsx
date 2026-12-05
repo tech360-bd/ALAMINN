@@ -9,7 +9,7 @@ import { PublicPage } from "@/components/site/public-chrome";
 import { ArrowLeft, ArrowUpRight, Bot, ShieldCheck, Lock, FileText } from "lucide-react";
 
 export const metadata: Metadata = withShareCard({
-  title: "ALO Labs",
+  title: "ALO Labs — Governed AI Command Center",
   description:
     "ALO Labs is the central AI command center where agents, skills and workflows live. Governed, audited, never duplicated.",
 }, "/ecosystem/alo-labs");

@@ -12,9 +12,9 @@ import { HigherStudyShell } from "@/components/higher-study/higher-study-shell";
 import { buildHigherStudyMetadata } from "@/lib/higher-study/seo";
 
 export const metadata: Metadata = buildHigherStudyMetadata({
-  title: "Higher Study — Universities, Courses, Scholarships & PhDs",
+  title: "Higher Study — Universities, Courses & Scholarships",
   description:
-    "Verified higher-study intelligence across 30 destinations: universities, courses, scholarships, PhD opportunities, supervisors and study resources — with referral handoff to ALO Education for application processing.",
+    "Verified higher-study intelligence across 30 destinations: universities, courses, scholarships and PhD opportunities, with referral handoff to ALO Education.",
   path: "/higher-study",
   keywords: [
     "higher study",

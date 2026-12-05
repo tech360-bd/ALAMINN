@@ -33,7 +33,7 @@ import { Badge } from "@/components/ui/badge";
 export const metadata: Metadata = buildHigherStudyMetadata({
   title: "Intake Calendar — Higher Study",
   description:
-    "Browse university intakes by start date and application deadline. Plan your application timeline across Fall, Spring and Summer intakes at top universities worldwide.",
+    "Browse university intakes by start date and application deadline. Plan your application timeline across Fall, Spring and Summer intakes worldwide.",
   path: "/higher-study/intakes",
   keywords: [
     "university intakes",

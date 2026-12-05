@@ -11,9 +11,9 @@ import { Footer } from "@/components/site/footer";
 import { buildEnglishLearningMetadata } from "@/lib/english-learning/seo";
 
 export const metadata: Metadata = buildEnglishLearningMetadata({
-  title: "English Learning — IELTS, TOEFL, PTE, Duolingo, GRE & GMAT Prep",
+  title: "English Learning — IELTS, TOEFL, PTE & GMAT Prep",
   description:
-    "Prepare for IELTS, TOEFL, PTE, Duolingo English Test, GRE and GMAT with verified courses, practice tests, 1:1 tutors and study resources — with referral handoff to ALO Education for paid course packages and tutor bookings.",
+    "Prepare for IELTS, TOEFL, PTE, Duolingo, GRE and GMAT with verified courses, practice tests and 1:1 tutors. Referral handoff to ALO Education.",
   path: "/english-learning",
   keywords: [
     "english learning",

@@ -62,7 +62,7 @@ import type { Prisma } from "@prisma/client";
 export const metadata: Metadata = buildHigherStudyMetadata({
   title: "Scholarships — Higher Study | Alaminn.info",
   description:
-    "Browse 24 funding types — fully-funded, government, university, PhD studentships, merit-based, need-based and more. Filter by country, study level, subject, nationality, deadline range and verified status. Apply through ALO Education with consent-tracked referral.",
+    "Browse fully-funded, government, university and PhD studentship scholarships. Filter by country, study level, subject, nationality and deadline.",
   path: "/higher-study/scholarships",
   keywords: [
     "scholarships",

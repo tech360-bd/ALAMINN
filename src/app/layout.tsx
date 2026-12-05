@@ -49,7 +49,7 @@ export const metadata: Metadata = {
     template: "%s · Al Aminn",
   },
   description:
-    "Al Aminn transforms strategy into scalable operations, growth and intelligent systems. Working across business operations, sales, international education, university partnerships, AI automation, CRM and digital transformation.",
+    "Al Aminn transforms strategy into scalable operations, growth and intelligent systems — across sales, education, AI automation and CRM.",
   keywords: [
     "Al Aminn",
     "Alaminn",

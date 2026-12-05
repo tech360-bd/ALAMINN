@@ -18,7 +18,7 @@ import { Badge } from "@/components/ui/badge";
 export const metadata: Metadata = withShareCard({
   title: "Case Studies — Al Aminn",
   description:
-    "Verified, evidence-controlled case studies of operating-system work across education, AI-CRM, sales growth and partnerships. Each entry records the context, challenge, role, intervention, system built and verified outcome.",
+    "Evidence-controlled case studies of operating-system work in education, AI-CRM, sales and partnerships: context, role, system built and outcome.",
   alternates: { canonical: "/case-studies" },
 }, "/case-studies");
 

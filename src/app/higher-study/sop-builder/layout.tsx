@@ -9,7 +9,7 @@ import { buildHigherStudyMetadata } from "@/lib/higher-study/seo";
 export const metadata: Metadata = buildHigherStudyMetadata({
   title: "SOP Builder — Draft a Statement of Purpose",
   description:
-    "Assemble a structured Statement of Purpose draft in eight steps: academic background, projects, work experience, motivation, programme and university choice, skills and career goals. You review and edit every line before submitting.",
+    "Assemble a structured Statement of Purpose draft in eight steps: background, projects, work experience, motivation, programme choice, skills and goals.",
   path: "/higher-study/sop-builder",
   keywords: [
     "statement of purpose",

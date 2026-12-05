@@ -49,7 +49,7 @@ import type { Prisma } from "@prisma/client";
 export const metadata: Metadata = buildHigherStudyMetadata({
   title: "Global Universities Directory — Higher Study | Alaminn.info",
   description:
-    "Browse universities across all destinations outside the UK — USA, Canada, Australia, Ireland, Germany, Netherlands, Sweden, Australia, UAE and more. Filter by country, study level, tuition range, scholarships, research strengths and verified status.",
+    "Browse universities outside the UK — USA, Canada, Australia, Ireland, Germany and more. Filter by country, study level, tuition and scholarships.",
   path: "/higher-study/global-universities",
   keywords: [
     "global universities",
