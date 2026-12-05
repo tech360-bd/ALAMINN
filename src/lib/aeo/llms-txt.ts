@@ -26,22 +26,13 @@ export function getSiteUrl(): string {
 
 /** Collect live counts (bounded) for the llms.txt header. */
 export async function collectLlmsStats(): Promise<LlmsSectionStats> {
-  const [universities, courses, scholarships, researchAreas, resources] =
-    await Promise.all([
-      db.higherStudyUniversity
-        .count({ where: { publicationStatus: "published" } })
-        .catch(() => 0),
-      db.higherStudyCourse
-        .count({ where: { publicationStatus: "published" } })
-        .catch(() => 0),
-      db.higherStudyScholarship
-        .count({ where: { publicationStatus: "published" } })
-        .catch(() => 0),
-      db.higherStudyResearchArea.count().catch(() => 0),
-      db.higherStudyResource
-        .count({ where: { publicationStatus: "published" } })
-        .catch(() => 0),
-    ]);
+  const [universities, courses, scholarships, researchAreas, resources] = await Promise.all([
+    db.higherStudyUniversity.count({ where: { publicationStatus: "published" } }).catch(() => 0),
+    db.higherStudyCourse.count({ where: { publicationStatus: "published" } }).catch(() => 0),
+    db.higherStudyScholarship.count({ where: { publicationStatus: "published" } }).catch(() => 0),
+    db.higherStudyResearchArea.count().catch(() => 0),
+    db.higherStudyResource.count({ where: { publicationStatus: "published" } }).catch(() => 0),
+  ]);
   return { universities, courses, scholarships, researchAreas, resources };
 }
 
@@ -57,56 +48,20 @@ export interface LlmsLink {
 
 /** The pages an answer engine should read first. */
 export const LLMS_CORE_LINKS: readonly LlmsLink[] = [
-  {
-    label: "Higher Study discovery",
-    path: "/higher-study",
-    note: "Course finder, university comparison, scholarships, PhD supervisor matching, research proposal builder",
-  },
-  {
-    label: "ALO Education ecosystem",
-    path: "/ecosystem/alo-education",
-    note: "Application & counseling source-of-truth ecosystem description",
-  },
-  {
-    label: "Course finder",
-    path: "/higher-study/course-finder",
-    note: "Filterable course search across destinations",
-  },
-  {
-    label: "Compare universities",
-    path: "/higher-study/compare/universities",
-    note: "Side-by-side university comparison",
-  },
-  {
-    label: "Scholarships",
-    path: "/higher-study/scholarships",
-    note: "Scholarship search and filtering",
-  },
-  {
-    label: "PhD research",
-    path: "/higher-study/phd-research",
-    note: "Research areas, supervisors and proposal builder",
-  },
-  {
-    label: "Apply",
-    path: "/higher-study/apply",
-    note: "Start an application through the ALO Education referral flow",
-  },
+  { label: "Higher Study discovery", path: "/higher-study", note: "Course finder, university comparison, scholarships, PhD supervisor matching, research proposal builder" },
+  { label: "ALO Education ecosystem", path: "/ecosystem/alo-education", note: "Application & counseling source-of-truth ecosystem description" },
+  { label: "Course finder", path: "/higher-study/course-finder", note: "Filterable course search across destinations" },
+  { label: "Compare universities", path: "/higher-study/compare/universities", note: "Side-by-side university comparison" },
+  { label: "Scholarships", path: "/higher-study/scholarships", note: "Scholarship search and filtering" },
+  { label: "PhD research", path: "/higher-study/phd-research", note: "Research areas, supervisors and proposal builder" },
+  { label: "Apply", path: "/higher-study/apply", note: "Start an application through the ALO Education referral flow" },
 ];
 
 /** Secondary material. */
 export const LLMS_OPTIONAL_LINKS: readonly LlmsLink[] = [
-  {
-    label: "Full content (llms-full.txt)",
-    path: "/llms-full.txt",
-    note: "The public content of the site as one plain-text file: articles, case studies, projects and the published Higher Study and English Learning catalog",
-  },
+  { label: "Full content (llms-full.txt)", path: "/llms-full.txt", note: "The public content of the site as one plain-text file: articles, case studies, projects and the published Higher Study and English Learning catalog" },
   { label: "About", path: "/about", note: "Company background" },
-  {
-    label: "Contact",
-    path: "/contact",
-    note: "Contact and consultation booking",
-  },
+  { label: "Contact", path: "/contact", note: "Contact and consultation booking" },
   { label: "Privacy", path: "/legal/privacy", note: "Privacy policy" },
   { label: "Terms", path: "/legal/terms", note: "Terms of service" },
 ];
@@ -120,133 +75,65 @@ function line(label: string, path: string, note: string): string {
  * bounded sample of the most relevant live entries (never all rows —
  * the file stays under a sane budget).
  */
-export async function generateLlmsTxt(): Promise<{
-  body: string;
-  stats: LlmsSectionStats;
-}> {
+export async function generateLlmsTxt(): Promise<{ body: string; stats: LlmsSectionStats }> {
   const stats = await collectLlmsStats();
 
-  const [universities, courses, scholarships, researchAreas] =
-    await Promise.all([
-      db.higherStudyUniversity
-        .findMany({
-          where: { publicationStatus: "published" },
-          select: { slug: true, officialName: true, overview: true },
-          take: 40,
-          orderBy: { officialName: "asc" },
-        })
-        .catch(
-          () =>
-            [] as Array<{
-              slug: string;
-              officialName: string;
-              overview: string | null;
-            }>,
-        ),
-      db.higherStudyCourse
-        .findMany({
-          where: { publicationStatus: "published" },
-          select: { slug: true, title: true, studyLevel: true },
-          take: 40,
-          orderBy: { title: "asc" },
-        })
-        .catch(
-          () =>
-            [] as Array<{ slug: string; title: string; studyLevel: string }>,
-        ),
-      db.higherStudyScholarship
-        .findMany({
-          where: { publicationStatus: "published" },
-          select: { slug: true, name: true, provider: true },
-          take: 30,
-          orderBy: { name: "asc" },
-        })
-        .catch(
-          () =>
-            [] as Array<{
-              slug: string;
-              name: string;
-              provider: string | null;
-            }>,
-        ),
-      db.higherStudyResearchArea
-        .findMany({
-          select: { slug: true, name: true },
-          take: 20,
-          orderBy: { name: "asc" },
-        })
-        .catch(() => [] as Array<{ slug: string; name: string }>),
-    ]);
+  const [universities, courses, scholarships, researchAreas] = await Promise.all([
+    db.higherStudyUniversity
+      .findMany({ where: { publicationStatus: "published" }, select: { slug: true, officialName: true, overview: true }, take: 40, orderBy: { officialName: "asc" } })
+      .catch(() => [] as Array<{ slug: string; officialName: string; overview: string | null }>),
+    db.higherStudyCourse
+      .findMany({ where: { publicationStatus: "published" }, select: { slug: true, title: true, studyLevel: true }, take: 40, orderBy: { title: "asc" } })
+      .catch(() => [] as Array<{ slug: string; title: string; studyLevel: string }>),
+    db.higherStudyScholarship
+      .findMany({ where: { publicationStatus: "published" }, select: { slug: true, name: true, provider: true }, take: 30, orderBy: { name: "asc" } })
+      .catch(() => [] as Array<{ slug: string; name: string; provider: string | null }>),
+    db.higherStudyResearchArea
+      .findMany({ select: { slug: true, name: true }, take: 20, orderBy: { name: "asc" } })
+      .catch(() => [] as Array<{ slug: string; name: string }>),
+  ]);
 
   const parts: string[] = [];
   parts.push(`# ALAMINN`);
   parts.push("");
   parts.push(`> ${LLMS_TXT_SUMMARY}`);
   parts.push("");
-  parts.push(
-    `Live content at generation time: ${stats.universities} published universities, ${stats.courses} published courses, ${stats.scholarships} published scholarships, ${stats.researchAreas} research areas, ${stats.resources} resources.`,
-  );
+  parts.push(`Live content at generation time: ${stats.universities} published universities, ${stats.courses} published courses, ${stats.scholarships} published scholarships, ${stats.researchAreas} research areas, ${stats.resources} resources.`);
   parts.push("");
   parts.push("## Core");
-  for (const link of LLMS_CORE_LINKS)
-    parts.push(line(link.label, link.path, link.note));
+  for (const link of LLMS_CORE_LINKS) parts.push(line(link.label, link.path, link.note));
   parts.push("");
 
   if (universities.length) {
     parts.push("## Universities (sample)");
     for (const u of universities) {
-      parts.push(
-        line(
-          u.officialName,
-          `/higher-study/universities/${u.slug}`,
-          (u.overview ?? "").replace(/\s+/g, " ").slice(0, 120),
-        ),
-      );
+      parts.push(line(u.officialName, `/higher-study/universities/${u.slug}`, (u.overview ?? "").replace(/\s+/g, " ").slice(0, 120)));
     }
     parts.push("");
   }
   if (courses.length) {
     parts.push("## Courses (sample)");
     for (const c of courses) {
-      parts.push(
-        line(
-          `${c.title} (${c.studyLevel})`,
-          `/higher-study/courses/${c.slug}`,
-          `${c.studyLevel} programme page`,
-        ),
-      );
+      parts.push(line(`${c.title} (${c.studyLevel})`, `/higher-study/courses/${c.slug}`, `${c.studyLevel} programme page`));
     }
     parts.push("");
   }
   if (scholarships.length) {
     parts.push("## Scholarships (sample)");
     for (const s of scholarships) {
-      parts.push(
-        line(
-          s.name,
-          `/higher-study/scholarships/${s.slug}`,
-          s.provider ? `${s.provider} scholarship` : "Scholarship detail page",
-        ),
-      );
+      parts.push(line(s.name, `/higher-study/scholarships/${s.slug}`, s.provider ? `${s.provider} scholarship` : "Scholarship detail page"));
     }
     parts.push("");
   }
   if (researchAreas.length) {
     parts.push("## Research areas (sample)");
     for (const r of researchAreas) {
-      parts.push(
-        line(
-          r.name,
-          `/higher-study/research/${r.slug}`,
-          "Research area detail",
-        ),
-      );
+      parts.push(line(r.name, `/higher-study/research/${r.slug}`, "Research area detail"));
     }
     parts.push("");
   }
   parts.push("## Optional");
-  for (const link of LLMS_OPTIONAL_LINKS)
-    parts.push(line(link.label, link.path, link.note));
+  for (const link of LLMS_OPTIONAL_LINKS) parts.push(line(link.label, link.path, link.note));
   parts.push("");
 
   return { body: parts.join("\n"), stats };
