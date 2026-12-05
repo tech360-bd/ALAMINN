@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { PublicPage } from "@/components/site/public-chrome";
 import { serializeJsonLd } from "@/lib/json-ld";
+import { SITE_URL, DEFAULT_SHARE_IMAGE, absoluteMediaUrl, shareMetadata } from "@/lib/seo/page-metadata";
 import { ArrowLeft, ArrowUpRight, CheckCircle2 } from "lucide-react";
 
 type Params = { params: Promise<{ slug: string }> };
@@ -15,16 +16,28 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug } = await params;
   const project = await db.project.findFirst({
     where: { slug, visibility: "public" },
-    select: { name: true, shortDescription: true },
+    select: { name: true, shortDescription: true, coverMedia: true, logo: true },
   });
   if (!project) return { title: "Project not found" };
-  return { title: project.name, description: project.shortDescription };
+  return {
+    title: project.name,
+    description: project.shortDescription,
+    ...shareMetadata({
+      title: project.name,
+      description: project.shortDescription,
+      path: `/projects/${slug}`,
+      image: project.coverMedia ?? project.logo,
+    }),
+  };
 }
 
 export default async function ProjectDetailPage({ params }: Params) {
   const { slug } = await params;
   const project = await db.project.findUnique({ where: { slug } });
   if (!project || project.visibility !== "public") notFound();
+
+  const projectUrl = `${SITE_URL}/projects/${project.slug}`;
+  const image = absoluteMediaUrl(project.coverMedia) ?? absoluteMediaUrl(project.logo) ?? DEFAULT_SHARE_IMAGE;
 
   return (
     <PublicPage>
@@ -36,7 +49,12 @@ export default async function ProjectDetailPage({ params }: Params) {
             "@type": "CreativeWork",
             name: project.name,
             description: project.shortDescription,
-            url: `https://alaminn.info/projects/${project.slug}`,
+            image: [image],
+            author: { "@type": "Person", name: "Al Aminn", url: SITE_URL },
+            dateModified: project.updatedAt.toISOString(),
+            mainEntityOfPage: { "@type": "WebPage", "@id": projectUrl },
+            inLanguage: "en",
+            url: projectUrl,
           }),
         }}
       />

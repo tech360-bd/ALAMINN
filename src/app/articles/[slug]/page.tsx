@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { PublicPage } from "@/components/site/public-chrome";
 import { serializeJsonLd } from "@/lib/json-ld";
+import { SITE_NAME, SITE_URL, DEFAULT_SHARE_IMAGE, absoluteMediaUrl, shareMetadata } from "@/lib/seo/page-metadata";
 import { WebsiteComments } from "@/components/community/website-comments";
 import { ArrowLeft, Clock, Calendar, User } from "lucide-react";
 
@@ -15,10 +16,23 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug } = await params;
   const a = await db.article.findFirst({
     where: { slug, status: "published" },
-    select: { title: true, summary: true },
+    select: { title: true, summary: true, author: true, publishedAt: true, updatedAt: true, coverMedia: true },
   });
   if (!a) return { title: "Article not found" };
-  return { title: a.title, description: a.summary };
+  return {
+    title: a.title,
+    description: a.summary,
+    ...shareMetadata({
+      title: a.title,
+      description: a.summary,
+      path: `/articles/${slug}`,
+      image: a.coverMedia,
+      type: "article",
+      publishedTime: a.publishedAt,
+      modifiedTime: a.updatedAt,
+      authors: [a.author],
+    }),
+  };
 }
 
 export default async function ArticleDetailPage({ params }: Params) {
@@ -28,6 +42,8 @@ export default async function ArticleDetailPage({ params }: Params) {
 
   // Render body as preformatted markdown (we don't add an MDX runtime here for safety)
   const paragraphs = article.body.split(/\n\n+/);
+  const articleUrl = `${SITE_URL}/articles/${article.slug}`;
+  const image = absoluteMediaUrl(article.coverMedia) ?? DEFAULT_SHARE_IMAGE;
 
   return (
     <PublicPage>
@@ -39,9 +55,21 @@ export default async function ArticleDetailPage({ params }: Params) {
             "@type": "Article",
             headline: article.title,
             description: article.summary,
-            author: { "@type": "Person", name: article.author },
-            datePublished: new Date(article.publishedAt).toISOString(),
-            url: `https://alaminn.info/articles/${article.slug}`,
+            image: [image],
+            author: { "@type": "Person", name: article.author, url: SITE_URL },
+            publisher: {
+              "@type": "Organization",
+              name: SITE_NAME,
+              url: SITE_URL,
+              logo: { "@type": "ImageObject", url: `${SITE_URL}/logo.svg` },
+            },
+            datePublished: article.publishedAt.toISOString(),
+            dateModified: article.updatedAt.toISOString(),
+            mainEntityOfPage: { "@type": "WebPage", "@id": articleUrl },
+            articleSection: article.category.replace(/-/g, " "),
+            keywords: article.tags ?? undefined,
+            inLanguage: "en",
+            url: articleUrl,
           }),
         }}
       />

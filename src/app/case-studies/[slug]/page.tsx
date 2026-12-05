@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { PublicPage } from "@/components/site/public-chrome";
 import { serializeJsonLd } from "@/lib/json-ld";
+import { SITE_NAME, SITE_URL, DEFAULT_SHARE_IMAGE, shareMetadata } from "@/lib/seo/page-metadata";
 import { ArrowLeft, Clock, ShieldCheck } from "lucide-react";
 
 type Params = { params: Promise<{ slug: string }> };
@@ -18,7 +19,16 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     select: { title: true, outcome: true },
   });
   if (!cs) return { title: "Case study not found" };
-  return { title: cs.title, description: cs.outcome };
+  return {
+    title: cs.title,
+    description: cs.outcome,
+    ...shareMetadata({
+      title: cs.title,
+      description: cs.outcome,
+      path: `/case-studies/${slug}`,
+      type: "article",
+    }),
+  };
 }
 
 export default async function CaseStudyDetailPage({ params }: Params) {
@@ -27,6 +37,8 @@ export default async function CaseStudyDetailPage({ params }: Params) {
     where: { slug, confidentiality: { notIn: ["private", "internal", "draft"] } },
   });
   if (!cs) notFound();
+
+  const caseStudyUrl = `${SITE_URL}/case-studies/${cs.slug}`;
 
   return (
     <PublicPage>
@@ -38,8 +50,20 @@ export default async function CaseStudyDetailPage({ params }: Params) {
             "@type": "Article",
             headline: cs.title,
             description: cs.outcome,
+            image: [DEFAULT_SHARE_IMAGE],
+            author: { "@type": "Person", name: "Al Aminn", url: SITE_URL },
+            publisher: {
+              "@type": "Organization",
+              name: SITE_NAME,
+              url: SITE_URL,
+              logo: { "@type": "ImageObject", url: `${SITE_URL}/logo.svg` },
+            },
+            datePublished: cs.createdAt.toISOString(),
+            dateModified: cs.updatedAt.toISOString(),
+            mainEntityOfPage: { "@type": "WebPage", "@id": caseStudyUrl },
             articleSection: cs.category,
-            url: `https://alaminn.info/case-studies/${cs.slug}`,
+            inLanguage: "en",
+            url: caseStudyUrl,
           }),
         }}
       />

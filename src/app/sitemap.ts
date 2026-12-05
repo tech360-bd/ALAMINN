@@ -2,11 +2,12 @@ import type { MetadataRoute } from "next";
 import { db } from "@/lib/db";
 
 /**
- * Dynamic sitemap — enumerates all 89+ routes for SEO.
+ * Sitemap for the public site.
  *
- * Static routes are listed first (high priority, monthly change).
- * Dynamic routes (universities, courses, scholarships, etc.) are fetched
- * from the database at build time and listed with weekly change frequency.
+ * Static routes are listed first. Dynamic routes (universities, courses,
+ * scholarships, articles, CMS entries, etc.) are fetched from the database and
+ * listed after them. Routes that only redirect (/articles, /contact,
+ * /expertise) are not listed; their targets are.
  *
  * The /api/cron/sitemap-generate endpoint can be wired to ping search
  * engines after a rebuild.
@@ -19,17 +20,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticRoutes: MetadataRoute.Sitemap = [
     { url: `${siteUrl}/`, lastModified: now, changeFrequency: "weekly", priority: 1.0 },
     { url: `${siteUrl}/about`, lastModified: now, changeFrequency: "monthly", priority: 0.9 },
-    { url: `${siteUrl}/expertise`, lastModified: now, changeFrequency: "monthly", priority: 0.9 },
+    { url: `${siteUrl}/insights`, lastModified: now, changeFrequency: "weekly", priority: 0.8 },
     { url: `${siteUrl}/impact`, lastModified: now, changeFrequency: "monthly", priority: 0.8 },
     { url: `${siteUrl}/projects`, lastModified: now, changeFrequency: "weekly", priority: 0.8 },
     { url: `${siteUrl}/case-studies`, lastModified: now, changeFrequency: "monthly", priority: 0.7 },
-    { url: `${siteUrl}/articles`, lastModified: now, changeFrequency: "weekly", priority: 0.7 },
+    { url: `${siteUrl}/work-with-me`, lastModified: now, changeFrequency: "monthly", priority: 0.8 },
     { url: `${siteUrl}/media`, lastModified: now, changeFrequency: "monthly", priority: 0.6 },
+    { url: `${siteUrl}/community`, lastModified: now, changeFrequency: "weekly", priority: 0.5 },
     { url: `${siteUrl}/ecosystem`, lastModified: now, changeFrequency: "monthly", priority: 0.7 },
     { url: `${siteUrl}/ecosystem/alo-education`, lastModified: now, changeFrequency: "monthly", priority: 0.7 },
     { url: `${siteUrl}/ecosystem/alo-labs`, lastModified: now, changeFrequency: "monthly", priority: 0.7 },
     { url: `${siteUrl}/ecosystem/tech360`, lastModified: now, changeFrequency: "monthly", priority: 0.7 },
-    { url: `${siteUrl}/contact`, lastModified: now, changeFrequency: "yearly", priority: 0.6 },
     { url: `${siteUrl}/legal/privacy`, lastModified: now, changeFrequency: "yearly", priority: 0.3 },
     { url: `${siteUrl}/legal/terms`, lastModified: now, changeFrequency: "yearly", priority: 0.3 },
   ];
@@ -79,7 +80,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const dynamicRoutes: MetadataRoute.Sitemap = [];
 
   try {
-    const [universities, courses, scholarships, supervisors, destinations, subjects, research, resources, articles, projects, caseStudies, intakes] = await Promise.all([
+    const [universities, courses, scholarships, supervisors, destinations, subjects, research, resources, articles, projects, caseStudies, intakes, cmsEntries] = await Promise.all([
       db.higherStudyUniversity.findMany({ where: { publicationStatus: "published" }, select: { slug: true, updatedAt: true } }).catch(() => []),
       db.higherStudyCourse.findMany({ where: { publicationStatus: "published" }, select: { slug: true, updatedAt: true } }).catch(() => []),
       db.higherStudyScholarship.findMany({ where: { publicationStatus: "published" }, select: { slug: true, updatedAt: true } }).catch(() => []),
@@ -92,6 +93,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       db.project.findMany({ where: { visibility: "public" }, select: { slug: true, updatedAt: true } }).catch(() => []),
       db.caseStudy.findMany({ select: { slug: true, updatedAt: true } }).catch(() => []),
       db.higherStudyIntake.findMany({ select: { slug: true, updatedAt: true } }).catch(() => []),
+      db.cmsEntry.findMany({ where: { status: "published" }, select: { slug: true, updatedAt: true } }).catch(() => []),
     ]);
 
     for (const u of universities) {
@@ -188,6 +190,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         lastModified: i.updatedAt ?? now,
         changeFrequency: "weekly",
         priority: 0.6,
+      });
+    }
+    for (const c of cmsEntries) {
+      dynamicRoutes.push({
+        url: `${siteUrl}/content/${c.slug}`,
+        lastModified: c.updatedAt ?? now,
+        changeFrequency: "monthly",
+        priority: 0.5,
       });
     }
   } catch {
