@@ -5,6 +5,10 @@
 -- Additive only: every statement adds a nullable column; no table, row or
 -- existing column is dropped, renamed or rewritten. The legacy comma
 -- separated `gallery` column is left untouched.
+--
+-- `galleryItems` is MEDIUMTEXT, not TEXT: a gallery of 24 pictures whose
+-- descriptions are not plain Latin text can exceed the 65,535 bytes a TEXT
+-- column holds, and MySQL would then refuse the save.
 
 ALTER TABLE `Project`
   ADD COLUMN `objectives` LONGTEXT NULL,
@@ -22,4 +26,4 @@ ALTER TABLE `Project`
   ADD COLUMN `heroRatio` VARCHAR(191) NULL,
   ADD COLUMN `heroMobileImage` VARCHAR(500) NULL,
   ADD COLUMN `heroMobileAlt` VARCHAR(500) NULL,
-  ADD COLUMN `galleryItems` TEXT NULL;
+  ADD COLUMN `galleryItems` MEDIUMTEXT NULL;
