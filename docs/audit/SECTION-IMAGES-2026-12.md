@@ -38,10 +38,10 @@ His answers to the clarifying questions: scope = all pages of the site
 
 - **The first-page portrait is a raised disc inside a ring** (`.imgf-disc`
   in `src/app/globals.css`): a conic halo, a bevelled ring, an inner shadow
-  and a gloss. It tilts in 3D when pointed at; the picture itself never
-  moves, and touch and reduced-motion users get the same disc without the
-  tilt. The same disc is used on `/about`, `/media` and in the contact
-  section.
+  and a gloss. The disc tilts in 3D as one piece when pointed at; it does
+  not slide or change size, and touch and reduced-motion users get the same
+  disc without the tilt. The same disc is used on `/about`, `/media` and in
+  the contact section.
 - **The other frames lift slightly on hover** (`.imgf`).
 - **One mapping for the whole site.** `src/lib/section-images.ts` holds
   `SECTION_IMAGES` (the 19 homepage sections) and `PAGE_IMAGES` (the other
