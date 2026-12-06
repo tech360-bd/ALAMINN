@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { withShareCard } from "@/lib/seo/page-metadata";
 import Link from "next/link";
 import { db } from "@/lib/db";
+import { PUBLIC_PROJECT_WHERE } from "@/lib/projects/visibility";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { PublicPage } from "@/components/site/public-chrome";
@@ -60,7 +61,7 @@ export default async function EcosystemPage() {
   // Pull live project records for additional context
   const projects = await db.project
     .findMany({
-      where: { visibility: "public" },
+      where: PUBLIC_PROJECT_WHERE,
       orderBy: { createdAt: "desc" },
       select: { id: true, name: true, slug: true, category: true, shortDescription: true, status: true, featured: true },
     })

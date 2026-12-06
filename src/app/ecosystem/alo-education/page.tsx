@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { withShareCard } from "@/lib/seo/page-metadata";
 import Link from "next/link";
 import { db } from "@/lib/db";
+import { PUBLIC_PROJECT_WHERE } from "@/lib/projects/visibility";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -40,8 +41,8 @@ const SUBSIDIARIES = {
 
 export default async function AloEducationPage() {
   const project = await db.project
-    .findUnique({
-      where: { slug: "alo-education" },
+    .findFirst({
+      where: { slug: "alo-education", ...PUBLIC_PROJECT_WHERE },
       select: { name: true, slug: true, shortDescription: true, fullDescription: true, status: true, technologies: true, approvedUrl: true },
     })
     .catch(() => null);

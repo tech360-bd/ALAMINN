@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Trash2, Pencil } from "lucide-react";
+import Link from "next/link";
+import { Trash2, Pencil, Eye } from "lucide-react";
 import { CrudList, type Column } from "@/components/admin/crud-list";
 import { WorkspaceFrame } from "@/components/admin/workspace-frame";
 import { ResourceDialog, type Field } from "@/components/admin/resource-dialog";
@@ -171,6 +172,11 @@ function AdminProjectsBody() {
         createLabel="Add Project"
         rowActions={(p) => (
           <div className="flex justify-end gap-1">
+            <Button size="icon" variant="ghost" aria-label={`Preview ${p.name}`} asChild>
+              <Link href={`/projects/${p.slug}?preview=1`} target="_blank" rel="noopener noreferrer">
+                <Eye className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </Button>
             <Button size="icon" variant="ghost" aria-label={`Edit ${p.name}`} onClick={() => { setEditing(p); setDialogOpen(true); }}><Pencil className="h-4 w-4" aria-hidden="true" /></Button>
             <Button size="icon" variant="ghost" aria-label={`Delete ${p.name}`} onClick={() => destroy(p)}><Trash2 className="h-4 w-4" aria-hidden="true" /></Button>
           </div>

@@ -27,6 +27,7 @@ import {
   LLMS_FULL_SECTION_LIMIT,
   generateLlmsFullTxt,
 } from "@/lib/aeo/llms-full";
+import { PUBLIC_PROJECT_WHERE } from "@/lib/projects/visibility";
 
 const SITE = "https://alaminn.info";
 const GENERATED_AT = new Date("2026-12-05T00:00:00Z");
@@ -289,7 +290,9 @@ describe("generateLlmsFullTxt", () => {
       visibility: "public",
       journalSection: "",
     });
-    expect(where("project")).toEqual({ visibility: "public" });
+    // Public projects only, and never one marked private: the text file is
+    // public, so it uses the same filter as every other public surface.
+    expect(where("project")).toEqual(PUBLIC_PROJECT_WHERE);
     expect(where("higherStudyUniversity")).toEqual({
       publicationStatus: "published",
     });

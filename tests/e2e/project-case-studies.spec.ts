@@ -99,3 +99,43 @@ test("the homepage project panel links to the project's case study", async ({ pa
   await expect(page).toHaveURL(new RegExp(`${href}$`));
   await expect(page.locator("h1")).toBeVisible();
 });
+
+test("a picture that cannot load leaves a quiet placeholder, never a broken image", async ({ page }) => {
+  await page.goto("/projects");
+  const href = await page.locator('a[href^="/projects/"]').first().getAttribute("href");
+  expect(href, "a project to open").toBeTruthy();
+
+  // The picture fails before the page's own JavaScript has loaded, which is
+  // the case a plain error handler misses.
+  await page.route("**/projects/**", (route) =>
+    route.request().resourceType() === "image" ? route.abort() : route.continue(),
+  );
+  const response = await page.goto(href!);
+  expect(response?.status(), `${href} still answers 200`).toBe(200);
+  // Pictures below the fold load lazily, so scroll the whole page.
+  await scrollThrough(page);
+
+  const figures = page.locator("article figure");
+  const count = await figures.count();
+  expect(count, "picture frames on the page").toBeGreaterThan(0);
+  for (let i = 0; i < count; i++) {
+    const figure = figures.nth(i);
+    const placeholder = figure.locator('[role="img"]');
+    await expect(placeholder, `frame ${i} shows the placeholder`).toBeVisible();
+    // The frame keeps its size, so nothing on the page jumps.
+    const box = await figure.boundingBox();
+    expect(box?.height, `frame ${i} keeps its height`).toBeGreaterThan(100);
+    // The broken image element is gone, and the description is still announced.
+    expect(await figure.locator("img").count(), `frame ${i} has no broken image`).toBe(0);
+    const label = await placeholder.getAttribute("aria-label");
+    expect(label?.trim().length, `frame ${i} keeps its description`).toBeGreaterThan(0);
+  }
+  await expect(page.getByText("Picture unavailable").first()).toBeVisible();
+
+  // The page itself is unaffected.
+  await expect(page.locator("h1")).toBeVisible();
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(overflow, "no horizontal overflow").toBeLessThanOrEqual(0);
+});

@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { PUBLIC_PROJECT_WHERE } from "@/lib/projects/visibility";
 import { PUBLIC_ARTICLE_WHERE, PUBLIC_CASE_STUDY_WHERE } from "@/lib/journal/visibility";
 import { Navbar } from "@/components/site/navbar";
 import { Footer } from "@/components/site/footer";
@@ -60,7 +61,7 @@ async function getPublicData() {
     endorsements,
   ] = await Promise.all([
     db.project.findMany({
-      where: { visibility: "public" },
+      where: PUBLIC_PROJECT_WHERE,
       orderBy: [{ featured: "desc" }, { createdAt: "desc" }],
       }),
       db.caseStudy.findMany({

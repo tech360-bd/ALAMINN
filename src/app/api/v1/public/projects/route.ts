@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { PUBLIC_PROJECT_WHERE } from "@/lib/projects/visibility";
 
 function ok(data: unknown, message = "OK") {
   return NextResponse.json({ success: true, message, data, meta: {}, errors: [] });
@@ -11,7 +12,8 @@ export async function GET(req: NextRequest) {
     const url = new URL(req.url);
     const q = url.searchParams.get("q")?.trim() || "";
 
-    const where: Record<string, unknown> = { visibility: "public" };
+    // The same rule the project page and the sitemap use.
+    const where: Record<string, unknown> = { ...PUBLIC_PROJECT_WHERE };
 
     if (q.length >= 2) {
       where.OR = [

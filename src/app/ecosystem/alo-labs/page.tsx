@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { withShareCard } from "@/lib/seo/page-metadata";
 import Link from "next/link";
 import { db } from "@/lib/db";
+import { PUBLIC_PROJECT_WHERE } from "@/lib/projects/visibility";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -38,8 +39,8 @@ const LABS = {
 
 export default async function AloLabsPage() {
   const project = await db.project
-    .findUnique({
-      where: { slug: "alo-labs-agent-hub" },
+    .findFirst({
+      where: { slug: "alo-labs-agent-hub", ...PUBLIC_PROJECT_WHERE },
       select: { name: true, shortDescription: true, fullDescription: true, status: true, technologies: true },
     })
     .catch(() => null);

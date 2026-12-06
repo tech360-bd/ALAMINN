@@ -17,8 +17,9 @@ test.skip(
   "Set ADMIN_E2E_EMAIL and ADMIN_E2E_PASSWORD to run admin tests.",
 );
 
-const NAME = "E2E Case Study Project";
-const SLUG = `e2e-case-study-${Date.now()}`;
+const STAMP = Date.now();
+const NAME = `E2E Case Study Project ${STAMP}`;
+const SLUG = `e2e-case-study-${STAMP}`;
 
 async function login(page: Page) {
   await page.goto("/admin/login");
@@ -41,6 +42,8 @@ test("an editor can create, publish, change and delete a project case study", as
   page.on("dialog", (dialog) => dialog.accept());
 
   await login(page);
+  const origin = new URL(page.url()).origin;
+  try {
   await page.goto("/admin/projects");
   await page.getByRole("button", { name: "Add Project" }).click();
 
@@ -114,6 +117,14 @@ test("an editor can create, publish, change and delete a project case study", as
   await page.goto(`/projects/${SLUG}`);
   await expect(page.getByText("Changed by the browser test")).toBeVisible();
 
+  // ── The console links to the page an editor sees ──────────────────────
+  await page.goto("/admin/projects");
+  const previewHref = await page.getByRole("link", { name: `Preview ${NAME}` }).getAttribute("href");
+  expect(previewHref).toBe(`/projects/${SLUG}?preview=1`);
+  const preview = await page.request.get(previewHref!);
+  expect(preview.status()).toBe(200);
+  expect(await preview.text()).toContain(NAME);
+
   // ── Delete it ─────────────────────────────────────────────────────────
   await page.goto("/admin/projects");
   await page.getByRole("button", { name: `Delete ${NAME}` }).click();
@@ -121,6 +132,14 @@ test("an editor can create, publish, change and delete a project case study", as
 
   await page.goto(`/projects/${SLUG}`);
   await expect(page.getByRole("heading", { name: NAME, level: 1 })).toHaveCount(0);
+  } finally {
+    // Leave nothing behind, even when an expectation fails half-way.
+    const list = await page.request.get(`/api/v1/admin/projects?q=${SLUG}`);
+    const items = (await list.json()).data as Array<{ id: string; slug: string }>;
+    for (const item of items.filter((project) => project.slug === SLUG)) {
+      await page.request.delete(`/api/v1/admin/projects/${item.id}`, { headers: { Origin: origin } });
+    }
+  }
 
   expect(errors, "no page errors").toEqual([]);
 });

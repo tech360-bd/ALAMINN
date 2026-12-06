@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { db } from "@/lib/db";
+import { PUBLIC_PROJECT_WHERE } from "@/lib/projects/visibility";
 import {
   JOURNAL_SECTIONS,
   PUBLIC_ARTICLE_WHERE,
@@ -112,7 +113,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       db.higherStudyResearchArea.findMany({ select: { slug: true, updatedAt: true } }).catch(() => []),
       db.higherStudyResource.findMany({ where: { publicationStatus: "published" }, select: { slug: true, updatedAt: true } }).catch(() => []),
       db.article.findMany({ where: { ...PUBLIC_ARTICLE_WHERE, journalSection: "" }, select: { slug: true, publishedAt: true } }).catch(() => []),
-      db.project.findMany({ where: { visibility: "public" }, select: { slug: true, updatedAt: true } }).catch(() => []),
+      db.project.findMany({ where: PUBLIC_PROJECT_WHERE, select: { slug: true, updatedAt: true } }).catch(() => []),
       db.caseStudy.findMany({ where: PUBLIC_CASE_STUDY_WHERE, select: { slug: true, updatedAt: true } }).catch(() => []),
       db.higherStudyIntake.findMany({ select: { slug: true, updatedAt: true } }).catch(() => []),
       db.cmsEntry.findMany({ where: PUBLIC_CMS_WHERE, select: { slug: true, updatedAt: true } }).catch(() => []),

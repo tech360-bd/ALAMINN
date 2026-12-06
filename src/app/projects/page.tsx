@@ -6,6 +6,7 @@ import { PUBLIC_CASE_STUDY_WHERE } from "@/lib/journal/visibility";
 import { JournalCover } from "@/components/site/journal-cover";
 import { ProjectCard } from "@/components/site/project/project-card";
 import type { ProjectRecord } from "@/lib/projects/content";
+import { PUBLIC_PROJECT_WHERE } from "@/lib/projects/visibility";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -26,7 +27,7 @@ export const metadata: Metadata = withShareCard({
 export default async function ProjectsPage() {
   const [projects, caseStudies] = await Promise.all([
     db.project.findMany({
-      where: { visibility: "public" },
+      where: PUBLIC_PROJECT_WHERE,
       orderBy: [{ featured: "desc" }, { createdAt: "desc" }],
     }),
     db.caseStudy.findMany({
