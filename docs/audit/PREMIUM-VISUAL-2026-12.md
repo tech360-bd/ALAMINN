@@ -292,20 +292,25 @@ published.
 - The Alaminn.info draft contains counts (87 console pages, 15 workspaces,
   test totals) that will drift; they are dated and need a refresh before
   publication.
-- A missing or private record still answers HTTP 200 with the not-found page
-  (the root loading boundary streams first). Unchanged by this work.
+- A missing or private **project** now answers a real 404 (commit `d3dd3d0`).
+  A missing article, case study, journal story or English-learning course
+  still answers HTTP 200 with the not-found page (the root loading boundary
+  streams first).
 - The decorative picture beside the "Projects" heading on `/projects` was
   removed because the six cards below now carry their own pictures. The
   picture beside "Case Studies" was kept. Say if you want it back.
-- Homepage layout defects noted earlier are untouched: the inquiry-type label
-  wraps at 390, ALO Labs step 01 wraps, the dark rectangle behind
-  `#expertise`.
+- Homepage layout defects noted earlier, after the final check: the
+  inquiry-type label no longer wraps at 390; the ALO Labs connectors are
+  icons (as text the arrow drew an empty box); the case-study cards line
+  their field labels up. "ALO Labs step 01 wraps" could not be reproduced as
+  a defect, and the "dark rectangle" behind `#expertise` was the sticky
+  header in the capture. See `docs/audit/FINAL-CHECK-2026-12.md`.
 - The homepage has no separate "education and research" section; the
   expertise, insights and resources sections cover it and the research
   material lives under `/higher-study`.
-- Open from before: the six sitemap research-area addresses that 404,
-  structured data on the remaining pages, and the owner decisions listed in
-  the earlier audits.
+- Open from before: structured data on the remaining pages, and the owner
+  decisions listed in the earlier audits. The six sitemap research-area
+  addresses that answered 404 were fixed in the final check.
 
 ## 13. Screenshots
 

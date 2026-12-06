@@ -137,14 +137,21 @@ active-pill colour and the same open question as Block 9 item D2.
 
 ## 7. Open items, not changed
 
-- **Case Studies, card 03:** at 1440 the "ROLE" label sits 20 px lower than in
+- **Case Studies, card 03:** at 1440 the "ROLE" label sat 20 px lower than in
   cards 01 and 02, because its challenge text wraps to four lines and the five
-  field rows inside the card are a plain stack, not a subgrid. The card rows
-  themselves are aligned (all three cards have the same five row tops). A fix
-  means a nested subgrid for the field list.
-- **Active filter chip:** 3.23:1, see §6.4.
+  field rows inside the card were a plain stack, not a subgrid. **Fixed in the
+  final check:** every field is its own row of the card's subgrid
+  (`gb-card--9`, `gb-card--10` with a cover picture), so the five labels start
+  at the same height in all three cards.
+- **Active filter chip:** 3.23:1, see §6.4. Owner decision, unchanged.
 - **Dark `#expertise`:** a translucent rectangle behind the navigation action
-  in the dark theme; cause unknown.
+  in the dark theme; cause unknown. **Explained in the final check:** it is the
+  sticky header, which a section capture taken at the top of the section
+  includes. With the header hidden the section shows no rectangle.
+
+Fixed in the final check as well: the ALO Labs pipeline connectors were the
+text "→", which the font on the page does not have, so they drew an empty box
+between the step cards. They are icons now.
 
 ## 8. Screenshots
 

@@ -172,12 +172,13 @@ anonymous visitor can and cannot see, and removes everything again:
    shell before the page decides). A private record and a record that does
    not exist answer identically and both carry `noindex`, so nothing is
    revealed, but search engines see a soft 404. Fixing it site-wide is a
-   separate change.
+   separate change. Project pages are the exception since `d3dd3d0`: a
+   project a visitor may not see answers a real 404.
 4. **The Pinterest references could not be opened** (all four addresses
    returned HTTP 403), so no design was taken from them. A
    reference-to-page mapping will be written once screenshots are available.
-5. **Still open from earlier work:** the layout defects listed in
-   `docs/audit/SECTION-IMAGES-2026-12.md`, the six sitemap research-area
-   404s, JSON-LD on the remaining pages, and the pending Owner decisions
-   (Block 9 D1–D3, permission for photographs with colleagues, friends and
-   children).
+5. **Still open from earlier work:** JSON-LD on the remaining pages and the
+   pending Owner decisions (Block 9 D1–D3, permission for photographs with
+   colleagues, friends and children). The homepage layout defects and the
+   six sitemap research-area 404s were fixed in the final check; see
+   `docs/audit/FINAL-CHECK-2026-12.md`.

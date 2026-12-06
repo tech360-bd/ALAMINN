@@ -30,7 +30,7 @@ site.
 | 11 | "workflow prompts draft a LinkedIn post, an article, a newsletter, a case study or a research proposal" | "14 workflow prompts draft a LinkedIn post, a newsletter, a case study, a statement of purpose and other short pieces" | `src/lib/agent/workflows.ts` lists 14 workflows; none is an article or a research-proposal workflow. |
 | 12 | "a missing or private record answers 200 with the not-found page … This is still open." | "a missing article, case study, journal story or English-learning course answers 200 with the not-found page and a noindex tag. Project pages were corrected in December 2026 and now answer a real 404; the other record pages are still open." | Measured on the local build (section 4). |
 | 13 | "The site is live at alaminn.info" | "The site is built to run at alaminn.info" | The repository cannot show that the live site is up. The owner may restore the statement. |
-| 14 | "1,477 unit tests, 136 browser checks and a 122-check privacy harness all pass" | "1,488 unit tests pass, 140 browser checks pass (4 more belong to the other screen size and were skipped), and a 122-check privacy harness passes" | Recounted on 2026-12-06 (section 5). |
+| 14 | "1,477 unit tests, 136 browser checks and a 122-check privacy harness all pass" | "1,488 unit tests pass, 149 browser checks pass (5 more were skipped), and a 122-check privacy harness passes" | Recounted on 2026-12-06 (section 5). |
 
 The draft's note now records the audit date and says that the figures are a
 snapshot.
@@ -106,12 +106,13 @@ narrow gate in `src/proxy.ts`.
 | Check | Result |
 | --- | --- |
 | Unit tests (`npm run test:unit`) | 146 files, 1,488 tests passed |
-| Browser tests (Playwright, 1440 and 390) | 140 passed, 4 skipped |
+| Browser tests (Playwright, 1440 and 390) | 149 passed, 5 skipped |
 | Journal privacy harness | 122 of 122 checks passed |
 
-The four skipped browser tests are command-center tests that belong to the
-other screen size. These are results from a local build; they say nothing
-about production.
+Four of the five skipped browser tests are command-center tests that belong
+to the other screen size; the fifth is a layout check that needs a wide
+screen. These are results from a local build; they say nothing about
+production.
 
 ---
 
