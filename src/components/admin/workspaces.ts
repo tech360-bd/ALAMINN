@@ -296,6 +296,13 @@ export const PLATFORM_SECTIONS: NavSection[] = [
     icon: MessagesSquare,
     links: [{ href: "/admin/community", label: "Community Moderation" }],
   },
+  {
+    // The owner's own page. The route itself is restricted to the
+    // family.view permission (OWNER and SUPER_ADMIN).
+    label: "Family",
+    icon: Users,
+    links: [{ href: "/admin/family", label: "Family Page" }],
+  },
 ];
 
 /** Actions offered in the command palette and the top-bar quick menu. Each one opens a real page. */

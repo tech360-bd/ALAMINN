@@ -3341,3 +3341,54 @@ model ServiceReviewEvent {
   @@index([serviceReviewId, createdAt])
   @@index([actorUserId, createdAt])
 }
+
+// ─── Family page (owner-editable) ─────────────────────────────────────
+// One public page the owner maintains from /admin/family: the page text,
+// the family members and the updates. No family photograph is seeded; the
+// owner chooses every picture.
+model FamilyPage {
+  id         String         @id @default("family")
+  title      String         @default("Family")
+  subtitle   String         @default("")
+  intro      String         @default("")
+  heroImage  String?
+  heroAlt    String?
+  visibility String         @default("public") // public | hidden
+  noIndex    Boolean        @default(true)
+  updatedAt  DateTime       @updatedAt
+  members    FamilyMember[]
+  posts      FamilyPost[]
+}
+
+model FamilyMember {
+  id        String     @id @default(cuid())
+  pageId    String     @default("family")
+  name      String
+  relation  String     @default("")
+  note      String     @default("")
+  photoUrl  String?
+  photoAlt  String?
+  sortOrder Int        @default(0)
+  visible   Boolean    @default(true)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  page      FamilyPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  @@index([pageId, sortOrder])
+}
+
+model FamilyPost {
+  id        String     @id @default(cuid())
+  pageId    String     @default("family")
+  title     String
+  body      String     @default("")
+  imageUrl  String?
+  imageAlt  String?
+  sortOrder Int        @default(0)
+  visible   Boolean    @default(true)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  page      FamilyPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  @@index([pageId, sortOrder])
+}

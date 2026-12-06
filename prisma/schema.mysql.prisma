@@ -3342,3 +3342,54 @@ model ServiceReviewEvent {
   @@index([serviceReviewId, createdAt])
   @@index([actorUserId, createdAt])
 }
+
+// ─── Family page (owner-editable) ─────────────────────────────────────
+// One public page the owner maintains from /admin/family: the page text,
+// the family members and the updates. No family photograph is seeded; the
+// owner chooses every picture.
+model FamilyPage {
+  id         String         @id @default("family") @db.VarChar(191)
+  title      String         @default("Family") @db.VarChar(191)
+  subtitle   String         @default("") @db.VarChar(500)
+  intro      String         @default("") @db.Text
+  heroImage  String?        @db.VarChar(500)
+  heroAlt    String?        @db.VarChar(500)
+  visibility String         @default("public") @db.VarChar(191)
+  noIndex    Boolean        @default(true)
+  updatedAt  DateTime       @updatedAt
+  members    FamilyMember[]
+  posts      FamilyPost[]
+}
+
+model FamilyMember {
+  id        String     @id @default(cuid()) @db.VarChar(191)
+  pageId    String     @default("family") @db.VarChar(191)
+  name      String     @db.VarChar(191)
+  relation  String     @default("") @db.VarChar(191)
+  note      String     @default("") @db.Text
+  photoUrl  String?    @db.VarChar(500)
+  photoAlt  String?    @db.VarChar(500)
+  sortOrder Int        @default(0)
+  visible   Boolean    @default(true)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  page      FamilyPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  @@index([pageId, sortOrder])
+}
+
+model FamilyPost {
+  id        String     @id @default(cuid()) @db.VarChar(191)
+  pageId    String     @default("family") @db.VarChar(191)
+  title     String     @db.VarChar(191)
+  body      String     @default("") @db.Text
+  imageUrl  String?    @db.VarChar(500)
+  imageAlt  String?    @db.VarChar(500)
+  sortOrder Int        @default(0)
+  visible   Boolean    @default(true)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  page      FamilyPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  @@index([pageId, sortOrder])
+}
