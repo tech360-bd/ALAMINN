@@ -73,7 +73,7 @@ export default async function CaseStudyDetailPage({ params }: Params) {
         }}
       />
       <article className="container mx-auto max-w-3xl px-4 py-16 sm:py-20">
-        <Link href="/projects" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-6">
+        <Link href="/case-studies" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-6">
           <ArrowLeft className="h-3 w-3" /> All case studies
         </Link>
 
@@ -136,7 +136,7 @@ export default async function CaseStudyDetailPage({ params }: Params) {
 
         <div className="flex flex-wrap gap-3">
           <Button asChild variant="outline">
-            <Link href="/projects">More case studies</Link>
+            <Link href="/case-studies">More case studies</Link>
           </Button>
           <Button asChild>
             <Link href="/contact">Work with me</Link>

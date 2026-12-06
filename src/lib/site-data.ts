@@ -204,7 +204,7 @@ export const GALLERY_ITEMS: GalleryItem[] = [
     span: "default",
   },
   {
-    src: "/gallery/dashboard.png",
+    src: "/gallery/dashboard.jpg",
     alt: "Project dashboard screenshot",
     caption: "Project dashboard — systems in action",
     category: "Project",

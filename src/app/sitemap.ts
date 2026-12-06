@@ -110,7 +110,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       db.higherStudySupervisor.findMany({ where: { publicationStatus: "published" }, select: { slug: true, updatedAt: true } }).catch(() => []),
       db.higherStudyCountry.findMany({ where: { status: "published" }, select: { slug: true, updatedAt: true } }).catch(() => []),
       db.higherStudySubject.findMany({ select: { slug: true, updatedAt: true } }).catch(() => []),
-      db.higherStudyResearchArea.findMany({ select: { slug: true, updatedAt: true } }).catch(() => []),
+      // `/higher-study/research/[researchSlug]` is the research PROJECT page.
+      // Research areas have no page of their own (they are a filter on
+      // /higher-study/phd-research), so their slugs must not be listed here.
+      db.higherStudyResearchProject.findMany({ where: { publicationStatus: "published" }, select: { slug: true, updatedAt: true } }).catch(() => []),
       db.higherStudyResource.findMany({ where: { publicationStatus: "published" }, select: { slug: true, updatedAt: true } }).catch(() => []),
       db.article.findMany({ where: { ...PUBLIC_ARTICLE_WHERE, journalSection: "" }, select: { slug: true, publishedAt: true } }).catch(() => []),
       db.project.findMany({ where: PUBLIC_PROJECT_WHERE, select: { slug: true, updatedAt: true } }).catch(() => []),

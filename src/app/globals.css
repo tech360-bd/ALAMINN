@@ -2019,7 +2019,9 @@ html:not(.js) .ws-fields {
   .gb-grid > .gb-card--4,
   .gb-grid > .gb-card--5,
   .gb-grid > .gb-card--6,
-  .gb-grid > .gb-card--7 {
+  .gb-grid > .gb-card--7,
+  .gb-grid > .gb-card--9,
+  .gb-grid > .gb-card--10 {
     display: grid;
     grid-template-rows: subgrid;
   }
@@ -2040,6 +2042,14 @@ html:not(.js) .ws-fields {
   }
   .gb-grid > .gb-card--7 {
     grid-row: span 7;
+  }
+  /* Nine rows: a card whose every field is its own row, so the field labels
+     line up across the cards. Ten rows: the same card with a cover picture. */
+  .gb-grid > .gb-card--9 {
+    grid-row: span 9;
+  }
+  .gb-grid > .gb-card--10 {
+    grid-row: span 10;
   }
 }
 

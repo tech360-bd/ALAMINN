@@ -212,8 +212,11 @@ export function ContactFinale() {
             <div className="border-b border-white/10 p-5 sm:p-6">
               <div className="flex items-center justify-between">
                 {STEPS.map((label, i) => (
-                  <div key={label} className="flex flex-1 items-center">
-                    <div className="flex flex-col items-center">
+                  // `contents`: the step adds no box of its own, so the label
+                  // column and the connecting line are items of the row and
+                  // the three lines share the width that is left equally.
+                  <div key={label} className="contents">
+                    <div className="flex shrink-0 flex-col items-center">
                       <div
                         className={cn(
                           "inline-flex h-9 w-9 items-center justify-center rounded-full border-2 font-display text-xs font-extrabold transition-all duration-300",
@@ -226,7 +229,7 @@ export function ContactFinale() {
                       </div>
                       <span
                         className={cn(
-                          "mt-1.5",
+                          "mt-1.5 whitespace-nowrap",
                           GB_LABEL,
                           i === step ? TONE_LABEL_DARK.challenge : TONE_LABEL_DARK.meta,
                         )}
@@ -235,7 +238,7 @@ export function ContactFinale() {
                       </span>
                     </div>
                     {i < STEPS.length - 1 && (
-                      <div className="mx-2 h-0.5 flex-1 rounded-full bg-white/10">
+                      <div className="mx-1 h-0.5 flex-1 rounded-full bg-white/10 sm:mx-2">
                         <div
                           className="h-full rounded-full bg-gradient-to-r from-orange-500 to-blue-500 transition-all duration-500"
                           style={{ width: i < step ? "100%" : "0%" }}

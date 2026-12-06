@@ -152,4 +152,22 @@ test.describe("sitemap", () => {
     expect(about).not.toBeNull();
     expect(about?.[1]).not.toContain("<lastmod>");
   });
+
+  test("every research address it lists is a research project page that answers 200", async ({
+    request,
+  }) => {
+    // `/higher-study/research/<slug>` is the research project page. Research
+    // areas have no page of their own, so an area slug listed here answers
+    // 404. The list is empty when the instance has no published project.
+    const xml = await (await request.get("/sitemap.xml")).text();
+    const research = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)]
+      .map((match) => match[1])
+      .filter((loc) => loc.includes("/higher-study/research/"));
+
+    for (const loc of research) {
+      const path = new URL(loc).pathname;
+      const response = await request.get(path);
+      expect(response.status(), path).toBe(200);
+    }
+  });
 });

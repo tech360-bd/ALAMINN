@@ -49,6 +49,11 @@ export type CaseStudyItem = {
 
 export function CaseStudies({ items }: { items: CaseStudyItem[] }) {
   const [active, setActive] = useState<CaseStudyItem | null>(null);
+  // A cover picture takes the first row of its card. When only some cards
+  // have one, every card spans ten rows and the header of a card without a
+  // cover takes the first two, so the field labels still start at the same
+  // height in all of them.
+  const anyCover = items.some((item) => item.coverImage);
 
   return (
     <SectionWrap id="case-studies" className="bg-blue-50/40 dark:bg-blue-950/20">
@@ -75,7 +80,10 @@ export function CaseStudies({ items }: { items: CaseStudyItem[] }) {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: "-60px" }}
               transition={{ duration: 0.45, delay: i * 0.08 }}
-              className="gb-card gb-card--5 group relative flex flex-col overflow-hidden rounded-3xl border border-ink-200 dark:border-blue-800/30 bg-white dark:bg-ink-900 text-left shadow-soft dark:shadow-none transition-all duration-300 hover:-translate-y-1.5 hover:shadow-2xl hover:shadow-orange-500/10 dark:hover:shadow-none hover:border-orange-200 dark:hover:border-orange-700/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2 card-hover-sweep hover-glow-blue"
+              className={cn(
+                "gb-card gb-card--9 group relative flex flex-col overflow-hidden rounded-3xl border border-ink-200 dark:border-blue-800/30 bg-white dark:bg-ink-900 text-left shadow-soft dark:shadow-none transition-all duration-300 hover:-translate-y-1.5 hover:shadow-2xl hover:shadow-orange-500/10 dark:hover:shadow-none hover:border-orange-200 dark:hover:border-orange-700/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2 card-hover-sweep hover-glow-blue",
+                (c.coverImage || anyCover) && "gb-card--10",
+              )}
             >
               {c.coverImage ? (
                 <JournalCover
@@ -92,7 +100,12 @@ export function CaseStudies({ items }: { items: CaseStudyItem[] }) {
               ) : null}
 
               {/* header with large number + structured diagram */}
-              <div className="relative grad-intelligence p-6 text-white overflow-hidden">
+              <div
+                className={cn(
+                  "relative grad-intelligence p-6 text-white overflow-hidden",
+                  anyCover && !c.coverImage && "lg:row-span-2 lg:flex lg:flex-col lg:justify-between",
+                )}
+              >
                 {/* Large watermark number in background */}
                 <span
                   className="pointer-events-none absolute -right-3 -bottom-3 font-display text-[7rem] font-extrabold leading-none text-white/10 transition-all duration-500 group-hover:scale-110 group-hover:text-orange-500/20 dark:group-hover:text-orange-400/20 select-none"
@@ -145,11 +158,23 @@ export function CaseStudies({ items }: { items: CaseStudyItem[] }) {
                 {c.title}
               </h3>
 
-              <div className="mt-3 space-y-2.5 px-6 text-sm">
+              {/* One grid row per field, so the five labels line up across
+                  the cards even when a value wraps to more lines in one of
+                  them. The card shares its rows with the grid (gb-card--9,
+                  or gb-card--10 when a cover picture takes the first row). */}
+              <div className="mt-3 px-6 text-sm">
                 <Row label="Context" value={c.context} />
+              </div>
+              <div className="mt-2.5 px-6 text-sm">
                 <Row label="Challenge" value={c.challenge} tone="challenge" />
+              </div>
+              <div className="mt-2.5 px-6 text-sm">
                 <Row label="Role" value={c.role} />
+              </div>
+              <div className="mt-2.5 px-6 text-sm">
                 <Row label="Intervention" value={c.intervention} tone="solution" />
+              </div>
+              <div className="mt-2.5 px-6 text-sm">
                 <Row label="System built" value={c.systemBuilt} tone="solution" />
               </div>
 

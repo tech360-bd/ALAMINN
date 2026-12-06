@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   Send,
   Cpu,
+  ArrowRight,
 } from "lucide-react";
 import { SectionHeading, SectionWrap } from "./section-primitives";
 import { AI_WORKFLOW_STEPS, AI_AGENT_STATUSES } from "@/lib/site-data";
@@ -105,8 +106,11 @@ export function AloLabs() {
                   </div>
                   {/* connector arrow — centred in the gap */}
                   {i < AI_WORKFLOW_STEPS.length - 1 && (
-                    <div className="absolute -right-3 top-1/2 hidden -translate-y-1/2 text-blue-300/40 lg:block">
-                      →
+                    <div
+                      className="absolute -right-3 top-1/2 hidden -translate-y-1/2 text-blue-300/40 lg:block"
+                      aria-hidden="true"
+                    >
+                      <ArrowRight className="h-3.5 w-3.5" />
                     </div>
                   )}
                 </motion.div>

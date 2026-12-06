@@ -96,7 +96,7 @@ describe("gridbox alignment", () => {
     const block = css.slice(start, css.indexOf("/* ─── Without JavaScript", start));
     expect(block).toMatch(/\.gb-grid\s*\{\s*row-gap:\s*0/);
     expect(block).toMatch(/grid-template-rows:\s*subgrid/);
-    for (const rows of [2, 3, 4, 5, 6, 7]) {
+    for (const rows of [2, 3, 4, 5, 6, 7, 9, 10]) {
       expect(block, `gb-card--${rows}`).toMatch(
         new RegExp(`\\.gb-card--${rows}\\s*\\{\\s*grid-row:\\s*span ${rows}`),
       );
