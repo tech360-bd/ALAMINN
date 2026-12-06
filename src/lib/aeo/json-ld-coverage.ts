@@ -7,4 +7,4 @@
  * .test.ts rescans the source on every run and fails when the number
  * drifts. Update it in the same commit that adds or removes a template.
  */
-export const JSON_LD_PAGE_TEMPLATES = 34;
+export const JSON_LD_PAGE_TEMPLATES = 38;

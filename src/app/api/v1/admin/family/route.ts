@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
 import { ok, fail, readJson, writeAudit } from "@/lib/admin-api-server";
 import { serverErrorId } from "@/lib/http/safe-error";
+import { MediaConflictError, rewritten, syncMediaForRecord } from "@/lib/journal/media";
 import {
   FAMILY_DEFAULTS,
   FAMILY_LIMITS,
@@ -65,7 +66,29 @@ export async function PUT(req: NextRequest) {
   const noIndex = b.noIndex !== false;
 
   try {
-    const data = { title, subtitle, intro, heroImage, heroAlt, visibility, noIndex };
+    // The page's pictures follow the page: public while the page is shown,
+    // private while it is hidden. Members are part of the page, so their
+    // pictures are moved with it.
+    const members = await db.familyMember.findMany({
+      where: { pageId: FAMILY_PAGE_ID },
+      select: { id: true, photoUrl: true },
+    });
+    const memberIds = new Set(members.map((member) => member.id));
+    const media = await syncMediaForRecord(db, {
+      urls: [heroImage, ...members.map((member) => member.photoUrl)],
+      visibility: visibility === "hidden" ? "private" : "public",
+      exclude: (ref) =>
+        ref.kind === "familyPage" || (ref.kind === "familyMember" && memberIds.has(ref.id)),
+    });
+    const data = {
+      title,
+      subtitle,
+      intro,
+      heroImage: rewritten(heroImage, media.rewrites),
+      heroAlt,
+      visibility,
+      noIndex,
+    };
     const page = await db.familyPage.upsert({
       where: { id: FAMILY_PAGE_ID },
       create: { id: FAMILY_PAGE_ID, ...data },
@@ -75,8 +98,9 @@ export async function PUT(req: NextRequest) {
       visibility,
       noIndex,
     });
-    return ok(page, "Family page saved.");
+    return ok(page, "Family page saved.", { warnings: media.warnings });
   } catch (e) {
+    if (e instanceof MediaConflictError) return fail(e.message, ["media_conflict"], 409);
     return fail(
       "Failed to save the family page.",
       [serverErrorId(e, "v1/admin/family")],

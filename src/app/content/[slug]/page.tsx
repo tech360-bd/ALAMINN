@@ -6,14 +6,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
+import { REACHABLE_CMS_WHERE } from "@/lib/journal/visibility";
 import { WebsiteComments } from "@/components/community/website-comments";
 import { withShareCard } from "@/lib/seo/page-metadata";
 
 export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ slug: string }> };
 
+/** Published and public or unlisted; a private entry is never reachable. */
 async function loadPublished(slug: string) {
-  return db.cmsEntry.findFirst({ where: { slug, status: "published" } });
+  return db.cmsEntry.findFirst({ where: { slug, ...REACHABLE_CMS_WHERE } });
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -25,6 +27,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       title: entry.seoTitle || entry.title,
       description: entry.seoDescription || entry.summary,
       alternates: { canonical: `/content/${entry.slug}` },
+      // An unlisted entry is reachable by its address but never indexed.
+      robots: entry.visibility === "public" ? undefined : { index: false, follow: false },
     },
     `/content/${entry.slug}`,
   );

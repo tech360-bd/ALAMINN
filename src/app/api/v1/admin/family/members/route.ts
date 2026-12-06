@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
 import { ok, fail, readJson, writeAudit } from "@/lib/admin-api-server";
 import { serverErrorId } from "@/lib/http/safe-error";
+import { MediaConflictError, rewritten, syncMediaForRecord } from "@/lib/journal/media";
 import {
   FAMILY_LIMITS,
   FAMILY_PAGE_ID,
@@ -34,6 +35,15 @@ export async function POST(req: NextRequest) {
 
   try {
     await ensureFamilyPage();
+    const page = await db.familyPage.findUnique({
+      where: { id: FAMILY_PAGE_ID },
+      select: { visibility: true },
+    });
+    // A member's picture follows the page: public while it is shown.
+    const media = await syncMediaForRecord(db, {
+      urls: [photoUrl],
+      visibility: page?.visibility === "hidden" ? "private" : "public",
+    });
     const last = await db.familyMember.findFirst({
       where: { pageId: FAMILY_PAGE_ID },
       orderBy: { sortOrder: "desc" },
@@ -45,7 +55,7 @@ export async function POST(req: NextRequest) {
         name,
         relation,
         note,
-        photoUrl,
+        photoUrl: rewritten(photoUrl, media.rewrites),
         photoAlt,
         sortOrder: (last?.sortOrder ?? -1) + 1,
         visible: b.visible !== false,
@@ -54,8 +64,9 @@ export async function POST(req: NextRequest) {
     await writeAudit(guard.session, "family.member.create", "FamilyMember", member.id, {
       name,
     });
-    return ok(member, "Family member added.", {}, 201);
+    return ok(member, "Family member added.", { warnings: media.warnings }, 201);
   } catch (e) {
+    if (e instanceof MediaConflictError) return fail(e.message, ["media_conflict"], 409);
     return fail(
       "Failed to add the family member.",
       [serverErrorId(e, "v1/admin/family/members")],

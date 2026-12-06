@@ -17,6 +17,7 @@
  */
 
 import { db } from "@/lib/db";
+import { PUBLIC_ARTICLE_WHERE, PUBLIC_CASE_STUDY_WHERE } from "@/lib/journal/visibility";
 import { PROFILE } from "@/lib/site-data";
 import {
   LLMS_CORE_LINKS,
@@ -145,7 +146,7 @@ async function buildSections(siteUrl: string): Promise<LlmsFullSection[]> {
     englishCourses,
   ] = await Promise.all([
     db.article.findMany({
-      where: { status: "published" },
+      where: { ...PUBLIC_ARTICLE_WHERE, journalSection: "" },
       orderBy: { publishedAt: "desc" },
       take: limit,
       select: {
@@ -160,6 +161,7 @@ async function buildSections(siteUrl: string): Promise<LlmsFullSection[]> {
       },
     }),
     db.caseStudy.findMany({
+      where: PUBLIC_CASE_STUDY_WHERE,
       orderBy: { createdAt: "desc" },
       take: limit,
       select: {

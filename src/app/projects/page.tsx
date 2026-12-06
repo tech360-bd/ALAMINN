@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { withShareCard } from "@/lib/seo/page-metadata";
 import Link from "next/link";
 import { db } from "@/lib/db";
+import { PUBLIC_CASE_STUDY_WHERE } from "@/lib/journal/visibility";
+import { JournalCover } from "@/components/site/journal-cover";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -9,6 +11,9 @@ import { PublicPage } from "@/components/site/public-chrome";
 import { PageHero, PageSectionHeader } from "@/components/site/page-hero";
 import { PAGE_IMAGES } from "@/lib/section-images";
 import { ArrowUpRight, Sparkles } from "lucide-react";
+
+/** Rendered on every request so the case studies listed here follow the admin console. */
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = withShareCard({
   title: "Projects & Case Studies",
@@ -24,8 +29,9 @@ export default async function ProjectsPage() {
       select: { id: true, name: true, slug: true, subtitle: true, category: true, shortDescription: true, status: true, featured: true, technologies: true },
     }),
     db.caseStudy.findMany({
+      where: PUBLIC_CASE_STUDY_WHERE,
       orderBy: [{ featured: "desc" }, { createdAt: "desc" }],
-      select: { id: true, title: true, slug: true, category: true, outcome: true, featured: true, readTime: true },
+      select: { id: true, title: true, slug: true, category: true, outcome: true, featured: true, readTime: true, coverImage: true, coverAlt: true, coverFocus: true, coverCaption: true, coverRatio: true },
     }),
   ]);
 
@@ -75,7 +81,14 @@ export default async function ProjectsPage() {
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {caseStudies.map((c) => (
             <Link key={c.id} href={`/case-studies/${c.slug}`}>
-              <Card className="h-full hover:border-primary/40 transition-colors">
+              <Card className="h-full overflow-hidden hover:border-primary/40 transition-colors">
+                {c.coverImage ? (
+                  <JournalCover
+                    cover={{ url: c.coverImage, alt: c.coverAlt || c.title, focus: c.coverFocus, caption: c.coverCaption, ratio: c.coverRatio }}
+                    showCaption={false}
+                    className="rounded-none border-0 border-b shadow-none"
+                  />
+                ) : null}
                 <CardContent className="p-5">
                   <Badge variant="outline" className="text-[10px] mb-2">{c.category}</Badge>
                   <h3 className="font-bold text-lg mb-2">{c.title}</h3>

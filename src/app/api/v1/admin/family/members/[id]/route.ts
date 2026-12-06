@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
 import { ok, fail, readJson, writeAudit } from "@/lib/admin-api-server";
 import { serverErrorId } from "@/lib/http/safe-error";
+import { MediaConflictError, rewritten, syncMediaForRecord } from "@/lib/journal/media";
 import {
   FAMILY_LIMITS,
   cleanImageUrl,
@@ -61,10 +62,26 @@ export async function PATCH(
   if (Object.keys(data).length === 0) return fail("Nothing to change.", ["empty"]);
 
   try {
-    const member = await db.familyMember.update({ where: { id }, data });
+    const current = await db.familyMember.findUnique({
+      where: { id },
+      select: { photoUrl: true, page: { select: { visibility: true } } },
+    });
+    if (!current) return fail("Family member not found.", ["not_found"], 404);
+    const nextPhoto = data.photoUrl !== undefined ? (data.photoUrl as string | null) : current.photoUrl;
+    // A member's picture follows the page: public while it is shown.
+    const media = await syncMediaForRecord(db, {
+      urls: [nextPhoto],
+      visibility: current.page.visibility === "hidden" ? "private" : "public",
+      exclude: (ref) => ref.kind === "familyMember" && ref.id === id,
+    });
+    const member = await db.familyMember.update({
+      where: { id },
+      data: { ...data, photoUrl: rewritten(nextPhoto, media.rewrites) },
+    });
     await writeAudit(guard.session, "family.member.update", "FamilyMember", id);
-    return ok(member, "Family member saved.");
+    return ok(member, "Family member saved.", { warnings: media.warnings });
   } catch (e) {
+    if (e instanceof MediaConflictError) return fail(e.message, ["media_conflict"], 409);
     return fail(
       "Failed to save the family member.",
       [serverErrorId(e, "v1/admin/family/members/[id]")],

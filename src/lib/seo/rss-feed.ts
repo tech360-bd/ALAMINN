@@ -1,9 +1,12 @@
 /**
  * RSS 2.0 feed for the public site.
  * -------------------------------------------------------------------
- * Built from live database rows only: published articles and published
- * CMS entries of type "article" or "post". Nothing is invented here —
- * an empty database produces a valid, empty feed.
+ * Built from live database rows only: published, public articles, published,
+ * public journal stories (Life Moments, Travel Stories, Social Stories and
+ * Research) and published, public CMS entries of type "article" or "post".
+ * Unlisted and private records are never included, and neither are family
+ * stories. Nothing is invented here — an empty database produces a valid,
+ * empty feed.
  *
  * Served at /feed.xml (application/rss+xml) and advertised from every
  * page through `<link rel="alternate" type="application/rss+xml">`.
@@ -11,6 +14,12 @@
 
 import { db } from "@/lib/db";
 import { getSiteUrl } from "@/lib/aeo/llms-txt";
+import {
+  JOURNAL_SECTIONS,
+  KIND_LABEL,
+  PUBLIC_ARTICLE_WHERE,
+  PUBLIC_CMS_WHERE,
+} from "@/lib/journal/visibility";
 
 /** Most recent items kept in the feed. */
 export const FEED_ITEM_LIMIT = 50;
@@ -134,9 +143,9 @@ export async function generateRssFeed(): Promise<{
   body: string;
   itemCount: number;
 }> {
-  const [articles, cmsEntries] = await Promise.all([
+  const [articles, journalStories, cmsEntries] = await Promise.all([
     db.article.findMany({
-      where: { status: "published" },
+      where: { ...PUBLIC_ARTICLE_WHERE, journalSection: "" },
       orderBy: { publishedAt: "desc" },
       take: FEED_ITEM_LIMIT,
       select: {
@@ -147,8 +156,21 @@ export async function generateRssFeed(): Promise<{
         publishedAt: true,
       },
     }),
+    db.article.findMany({
+      where: { ...PUBLIC_ARTICLE_WHERE, journalSection: { in: [...JOURNAL_SECTIONS] } },
+      orderBy: { publishedAt: "desc" },
+      take: FEED_ITEM_LIMIT,
+      select: {
+        title: true,
+        slug: true,
+        summary: true,
+        tags: true,
+        journalSection: true,
+        publishedAt: true,
+      },
+    }),
     db.cmsEntry.findMany({
-      where: { status: "published", type: { in: ["article", "post"] } },
+      where: { ...PUBLIC_CMS_WHERE, type: { in: ["article", "post"] } },
       orderBy: { publishedAt: "desc" },
       take: FEED_ITEM_LIMIT,
       select: {
@@ -173,6 +195,21 @@ export async function generateRssFeed(): Promise<{
       description: cleanText(article.summary),
       date,
       categories: parseTags(article.tags),
+    });
+  }
+  for (const story of journalStories) {
+    const date = toDate(story.publishedAt);
+    const title = cleanText(story.title);
+    if (!title || !story.slug || !date) continue;
+    const section = (JOURNAL_SECTIONS as readonly string[]).includes(story.journalSection)
+      ? KIND_LABEL[story.journalSection as (typeof JOURNAL_SECTIONS)[number]]
+      : null;
+    items.push({
+      title,
+      path: `/journal/${encodeURIComponent(story.slug)}`,
+      description: cleanText(story.summary),
+      date,
+      categories: [...(section ? [section] : []), ...parseTags(story.tags)],
     });
   }
   for (const entry of cmsEntries) {

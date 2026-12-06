@@ -166,8 +166,8 @@ export async function GET(req: NextRequest) {
   try {
     const [projects, articles, caseStudies, resources, impacts] = await Promise.all([
       db.project.count(),
-      db.article.count({ where: { status: "published" } }),
-      db.caseStudy.count(),
+      db.article.count({ where: { status: "published", visibility: "public" } }),
+      db.caseStudy.count({ where: { status: "published", visibility: "public" } }),
       db.resource.count({ where: { status: "published" } }),
       db.impactRecord.count(),
     ]);

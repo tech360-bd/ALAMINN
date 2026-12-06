@@ -1,5 +1,11 @@
 import type { MetadataRoute } from "next";
 import { db } from "@/lib/db";
+import {
+  JOURNAL_SECTIONS,
+  PUBLIC_ARTICLE_WHERE,
+  PUBLIC_CASE_STUDY_WHERE,
+  PUBLIC_CMS_WHERE,
+} from "@/lib/journal/visibility";
 
 /**
  * Sitemap for the public site.
@@ -17,6 +23,14 @@ import { db } from "@/lib/db";
  * The /api/cron/sitemap-generate endpoint can be wired to ping search
  * engines after a rebuild.
  */
+/**
+ * Rendered on every request, never at build time: the owner publishes and
+ * unpublishes from the admin console, so a sitemap frozen into the build
+ * would keep listing records that are no longer public and miss the ones
+ * that are.
+ */
+export const dynamic = "force-dynamic";
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const siteUrl = "https://alaminn.info";
   const now = new Date();
@@ -29,6 +43,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${siteUrl}/impact`, changeFrequency: "monthly", priority: 0.8 },
     { url: `${siteUrl}/projects`, changeFrequency: "weekly", priority: 0.8 },
     { url: `${siteUrl}/case-studies`, changeFrequency: "monthly", priority: 0.7 },
+    { url: `${siteUrl}/journal`, changeFrequency: "weekly", priority: 0.8 },
+    { url: `${siteUrl}/journal/life`, changeFrequency: "weekly", priority: 0.6 },
+    { url: `${siteUrl}/journal/travel`, changeFrequency: "weekly", priority: 0.6 },
+    { url: `${siteUrl}/journal/social`, changeFrequency: "weekly", priority: 0.6 },
+    { url: `${siteUrl}/journal/research`, changeFrequency: "weekly", priority: 0.6 },
     { url: `${siteUrl}/work-with-me`, changeFrequency: "monthly", priority: 0.8 },
     { url: `${siteUrl}/media`, changeFrequency: "monthly", priority: 0.6 },
     { url: `${siteUrl}/community`, changeFrequency: "weekly", priority: 0.5 },
@@ -83,7 +102,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const dynamicRoutes: MetadataRoute.Sitemap = [];
 
   try {
-    const [universities, courses, scholarships, supervisors, destinations, subjects, research, resources, articles, projects, caseStudies, intakes, cmsEntries] = await Promise.all([
+    const [universities, courses, scholarships, supervisors, destinations, subjects, research, resources, articles, projects, caseStudies, intakes, cmsEntries, journalStories] = await Promise.all([
       db.higherStudyUniversity.findMany({ where: { publicationStatus: "published" }, select: { slug: true, updatedAt: true } }).catch(() => []),
       db.higherStudyCourse.findMany({ where: { publicationStatus: "published" }, select: { slug: true, updatedAt: true } }).catch(() => []),
       db.higherStudyScholarship.findMany({ where: { publicationStatus: "published" }, select: { slug: true, updatedAt: true } }).catch(() => []),
@@ -92,11 +111,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       db.higherStudySubject.findMany({ select: { slug: true, updatedAt: true } }).catch(() => []),
       db.higherStudyResearchArea.findMany({ select: { slug: true, updatedAt: true } }).catch(() => []),
       db.higherStudyResource.findMany({ where: { publicationStatus: "published" }, select: { slug: true, updatedAt: true } }).catch(() => []),
-      db.article.findMany({ where: { status: "published" }, select: { slug: true, publishedAt: true } }).catch(() => []),
+      db.article.findMany({ where: { ...PUBLIC_ARTICLE_WHERE, journalSection: "" }, select: { slug: true, publishedAt: true } }).catch(() => []),
       db.project.findMany({ where: { visibility: "public" }, select: { slug: true, updatedAt: true } }).catch(() => []),
-      db.caseStudy.findMany({ select: { slug: true, updatedAt: true } }).catch(() => []),
+      db.caseStudy.findMany({ where: PUBLIC_CASE_STUDY_WHERE, select: { slug: true, updatedAt: true } }).catch(() => []),
       db.higherStudyIntake.findMany({ select: { slug: true, updatedAt: true } }).catch(() => []),
-      db.cmsEntry.findMany({ where: { status: "published" }, select: { slug: true, updatedAt: true } }).catch(() => []),
+      db.cmsEntry.findMany({ where: PUBLIC_CMS_WHERE, select: { slug: true, updatedAt: true } }).catch(() => []),
+      db.article.findMany({ where: { ...PUBLIC_ARTICLE_WHERE, journalSection: { in: [...JOURNAL_SECTIONS] } }, select: { slug: true, publishedAt: true } }).catch(() => []),
     ]);
 
     for (const u of universities) {
@@ -167,6 +187,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       dynamicRoutes.push({
         url: `${siteUrl}/articles/${a.slug}`,
         lastModified: a.publishedAt ?? now,
+        changeFrequency: "monthly",
+        priority: 0.6,
+      });
+    }
+    for (const story of journalStories) {
+      dynamicRoutes.push({
+        url: `${siteUrl}/journal/${story.slug}`,
+        lastModified: story.publishedAt ?? now,
         changeFrequency: "monthly",
         priority: 0.6,
       });

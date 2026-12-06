@@ -9,6 +9,7 @@
  * owner from the admin console.
  */
 import { db } from "@/lib/db";
+import { PUBLIC_FAMILY_POST_WHERE } from "@/lib/journal/visibility";
 
 export const FAMILY_PAGE_ID = "family";
 
@@ -116,8 +117,10 @@ export async function loadFamilyContent(): Promise<FamilyContent> {
           where: { visible: true },
           orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
         },
+        // Published by the owner, approved by the owner, and public. A
+        // draft, an unapproved or a private story is never loaded here.
         posts: {
-          where: { visible: true },
+          where: PUBLIC_FAMILY_POST_WHERE,
           orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
         },
       },

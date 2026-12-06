@@ -21,6 +21,12 @@ type Props = {
   onUploaded: (asset: UploadResult) => void;
   /** Button label. */
   label?: string;
+  /**
+   * Who may load the uploaded file: "public" and "unlisted" are served to
+   * everyone, "private" only to an authenticated admin. Defaults to the
+   * upload endpoint's own default (public).
+   */
+  visibility?: "public" | "unlisted" | "private";
 };
 
 /**
@@ -31,7 +37,7 @@ type Props = {
  * forces a `content-type: application/json` header, which would
  * clobber the multipart boundary the browser sets automatically.
  */
-export function UploadButton({ category, onUploaded, label = "Upload File" }: Props) {
+export function UploadButton({ category, onUploaded, label = "Upload File", visibility }: Props) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
 
@@ -43,6 +49,7 @@ export function UploadButton({ category, onUploaded, label = "Upload File" }: Pr
       const fd = new FormData();
       fd.append("file", file);
       if (category) fd.append("category", category);
+      if (visibility) fd.append("visibility", visibility);
 
       const res = await fetch("/api/v1/admin/uploads", {
         method: "POST",

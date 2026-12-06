@@ -18,6 +18,7 @@ import { readConnectionPublic } from "@/lib/integrations/store";
 import { readBackupFreshness } from "@/lib/backup-status";
 import { env } from "@/lib/env";
 import { summarizeHealth } from "@/lib/command-center/metrics";
+import { PUBLIC_ARTICLE_WHERE } from "@/lib/journal/visibility";
 import type { WorkspaceId } from "@/components/admin/workspaces";
 import {
   attentionTone,
@@ -533,9 +534,9 @@ function buildSpecs(now: Date, userId: string): WorkspaceSpec[] {
           label: "Published articles",
           perm: "articles.view",
           tone: "neutral",
-          hint: "Articles with status published.",
-          href: "/admin/articles",
-          run: count(() => db.article.count({ where: { status: "published" } })),
+          hint: "Published articles with Public visibility.",
+          href: "/admin/journal?type=article",
+          run: count(() => db.article.count({ where: { ...PUBLIC_ARTICLE_WHERE } })),
         },
         {
           key: "articlesInReview",
@@ -543,7 +544,7 @@ function buildSpecs(now: Date, userId: string): WorkspaceSpec[] {
           perm: "articles.view",
           tone: "action",
           hint: "Articles not yet published.",
-          href: "/admin/articles",
+          href: "/admin/journal",
           run: count(() => db.article.count({ where: { status: { in: ["draft", "review"] } } })),
         },
         {

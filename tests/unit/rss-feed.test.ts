@@ -11,8 +11,17 @@ vi.mock("@/lib/db", () => ({
     {},
     {
       get: (_target, model: string) => ({
-        findMany: async (args: unknown) => {
+        findMany: async (args: { where?: { journalSection?: unknown } }) => {
           (state.calls[model] ??= []).push(args);
+          // The article table is read twice: professional articles
+          // (journalSection "") and journal stories (journalSection in …).
+          if (
+            model === "article" &&
+            args?.where?.journalSection &&
+            typeof args.where.journalSection === "object"
+          ) {
+            return state.rows.journalStory ?? [];
+          }
           return state.rows[model] ?? [];
         },
       }),
@@ -176,6 +185,16 @@ describe("generateRssFeed", () => {
           publishedAt: new Date("2026-02-01T00:00:00Z"),
         },
       ],
+      journalStory: [
+        {
+          title: "A trip",
+          slug: "a-trip",
+          summary: "Trip summary",
+          tags: "journey",
+          journalSection: "travel",
+          publishedAt: new Date("2026-01-20T00:00:00Z"),
+        },
+      ],
       cmsEntry: [
         {
           title: "CMS post",
@@ -191,28 +210,52 @@ describe("generateRssFeed", () => {
     const { body, itemCount } = await generateRssFeed();
     const doc = parse(body);
 
-    expect(itemCount).toBe(3);
+    expect(itemCount).toBe(4);
     expect(
       [...doc.querySelectorAll("item > title")].map((n) => n.textContent),
-    ).toEqual(["Newer", "CMS post", "Older"]);
+    ).toEqual(["Newer", "A trip", "CMS post", "Older"]);
     expect(
       [...doc.querySelectorAll("item > link")].map((n) => n.textContent),
     ).toEqual([
       `${SITE}/articles/newer`,
+      `${SITE}/journal/a-trip`,
       `${SITE}/content/cms-post`,
       `${SITE}/articles/older`,
     ]);
     expect(
       [...doc.querySelectorAll("item > category")].map((n) => n.textContent),
-    ).toEqual(["ai", "crm", "sales", "operations", "growth"]);
+    ).toEqual([
+      "ai",
+      "Travel Story",
+      "journey",
+      "crm",
+      "sales",
+      "operations",
+      "growth",
+    ]);
 
+    // Professional articles: published, public, not a journal story.
     expect(state.calls.article[0]).toMatchObject({
-      where: { status: "published" },
+      where: { status: "published", visibility: "public", journalSection: "" },
+      orderBy: { publishedAt: "desc" },
+      take: FEED_ITEM_LIMIT,
+    });
+    // Journal stories: published, public, in one of the four sections.
+    expect(state.calls.article[1]).toMatchObject({
+      where: {
+        status: "published",
+        visibility: "public",
+        journalSection: { in: ["life", "travel", "social", "research"] },
+      },
       orderBy: { publishedAt: "desc" },
       take: FEED_ITEM_LIMIT,
     });
     expect(state.calls.cmsEntry[0]).toMatchObject({
-      where: { status: "published", type: { in: ["article", "post"] } },
+      where: {
+        status: "published",
+        visibility: "public",
+        type: { in: ["article", "post"] },
+      },
       take: FEED_ITEM_LIMIT,
     });
   });
@@ -249,6 +292,24 @@ describe("generateRssFeed", () => {
           publishedAt: new Date("2026-01-01T00:00:00Z"),
         },
       ],
+      journalStory: [
+        {
+          title: "Story without a date",
+          slug: "story-no-date",
+          summary: "x",
+          tags: null,
+          journalSection: "life",
+          publishedAt: null,
+        },
+        {
+          title: "Story",
+          slug: "story",
+          summary: "x",
+          tags: null,
+          journalSection: "life",
+          publishedAt: new Date("2026-01-03T00:00:00Z"),
+        },
+      ],
       cmsEntry: [
         {
           title: "No publish date",
@@ -264,10 +325,10 @@ describe("generateRssFeed", () => {
     const { body, itemCount } = await generateRssFeed();
     const doc = parse(body);
 
-    expect(itemCount).toBe(2);
+    expect(itemCount).toBe(3);
     expect(
       [...doc.querySelectorAll("item > title")].map((n) => n.textContent),
-    ).toEqual(["No publish date", "Good"]);
+    ).toEqual(["Story", "No publish date", "Good"]);
   });
 
   it("returns an empty feed when the database has nothing published", async () => {

@@ -256,6 +256,18 @@ model Article {
   updatedAt          DateTime @updatedAt
   featured           Boolean  @default(false)
   coverMedia         String?
+  visibility         String   @default("public") // public | unlisted | private
+  journalSection     String   @default("") // "" (article) | life | travel | social | research
+  sourceUrl          String?
+  embedUrl           String?
+  coverAlt           String?
+  coverFocus         String? // "50% 50%"
+  coverCaption       String?
+  coverRatio         String? // 16:10 | 4:3 | 1:1 | 3:4 | 9:16 | 21:9
+  gallery            String? // JSON [{ url, alt, focus }]
+
+  @@index([status, visibility])
+  @@index([journalSection])
 }
 
 model Resource {
@@ -304,6 +316,15 @@ model CaseStudy {
   featured        Boolean  @default(false)
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
+  status        String   @default("published") // draft | review | approved | scheduled | published | archived
+  visibility    String   @default("public") // public | unlisted | private
+  coverImage    String?
+  coverAlt      String?
+  coverFocus    String?
+  coverCaption  String?
+  coverRatio    String? // 16:10 | 4:3 | 1:1 | 3:4 | 9:16 | 21:9
+
+  @@index([status, visibility])
 }
 
 // ─── AI Workspace ─────────────────────────────────────────────────
@@ -517,6 +538,9 @@ model MediaAsset {
 
   @@index([category])
   @@index([createdAt])
+  visibility String   @default("public") // public | unlisted | private
+
+  @@index([url])
 }
 
 // ══════════════════════════════════════════════════════════════════
@@ -2592,6 +2616,9 @@ model CmsEntry {
 
   @@index([status, type])
   @@index([category])
+  visibility     String    @default("public") // public | unlisted | private
+
+  @@index([status, visibility])
 }
 
 model CmsRevision {
@@ -3391,4 +3418,16 @@ model FamilyPost {
   page      FamilyPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
 
   @@index([pageId, sortOrder])
+  status        String    @default("draft") // draft | published | archived
+  visibility    String    @default("private") // public | unlisted | private
+  ownerApproved Boolean   @default(false)
+  approvedAt    DateTime?
+  approvedBy    String?
+  category      String    @default("")
+  tags          String? // comma separated
+  gallery       String? // JSON [{ url, alt, focus }]
+  imageFocus    String?
+  imageCaption  String?
+
+  @@index([status, visibility])
 }

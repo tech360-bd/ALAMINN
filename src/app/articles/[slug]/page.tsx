@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -9,17 +9,35 @@ import { serializeJsonLd } from "@/lib/json-ld";
 import { SITE_NAME, SITE_URL, DEFAULT_SHARE_IMAGE, absoluteMediaUrl, shareMetadata } from "@/lib/seo/page-metadata";
 import { WebsiteComments } from "@/components/community/website-comments";
 import { CoverImage } from "@/components/site/cover-image";
+import { REACHABLE_ARTICLE_WHERE, kindOf } from "@/lib/journal/visibility";
 import { ArrowLeft, Clock, Calendar, User } from "lucide-react";
 
 type Params = { params: Promise<{ slug: string }> };
 
+const NOINDEX = { index: false, follow: false } as const;
+
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug } = await params;
+  // Published and public or unlisted: a draft, an archived or a private
+  // article is never described here.
   const a = await db.article.findFirst({
-    where: { slug, status: "published" },
-    select: { title: true, summary: true, author: true, publishedAt: true, updatedAt: true, coverMedia: true },
+    where: { slug, ...REACHABLE_ARTICLE_WHERE },
+    select: {
+      title: true,
+      summary: true,
+      author: true,
+      publishedAt: true,
+      updatedAt: true,
+      coverMedia: true,
+      visibility: true,
+      journalSection: true,
+    },
   });
-  if (!a) return { title: "Article not found" };
+  if (!a) return { title: "Article not found", robots: NOINDEX };
+  if (kindOf(a.journalSection) !== "article") {
+    // A journal story lives at /journal/[slug]; that is its canonical address.
+    return { title: a.title, alternates: { canonical: `/journal/${slug}` } };
+  }
   return {
     title: a.title,
     description: a.summary,
@@ -33,13 +51,18 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
       modifiedTime: a.updatedAt,
       authors: [a.author],
     }),
+    // An unlisted article is reachable by its address but never indexed.
+    robots: a.visibility === "public" ? undefined : NOINDEX,
   };
 }
 
 export default async function ArticleDetailPage({ params }: Params) {
   const { slug } = await params;
-  const article = await db.article.findUnique({ where: { slug } });
-  if (!article || article.status !== "published") notFound();
+  const article = await db.article.findFirst({ where: { slug, ...REACHABLE_ARTICLE_WHERE } });
+  if (!article) notFound();
+  if (kindOf(article.journalSection) !== "article") {
+    redirect(`/journal/${encodeURIComponent(slug)}`);
+  }
 
   // Render body as preformatted markdown (we don't add an MDX runtime here for safety)
   const paragraphs = article.body.split(/\n\n+/);
@@ -90,7 +113,7 @@ export default async function ArticleDetailPage({ params }: Params) {
           <span className="flex items-center gap-1"><Clock className="h-4 w-4" /> {article.readingMinutes} min read</span>
         </div>
 
-        <CoverImage src={article.coverMedia} alt={article.title} className="mb-10" />
+        <CoverImage src={article.coverMedia} alt={article.coverAlt || article.title} className="mb-10" />
 
         <div className="prose prose-lg max-w-none space-y-4">
           {paragraphs.map((p, i) => (
@@ -98,7 +121,7 @@ export default async function ArticleDetailPage({ params }: Params) {
           ))}
         </div>
 
-        <WebsiteComments contentType="article" slug={article.slug} />
+        {article.visibility === "public" && <WebsiteComments contentType="article" slug={article.slug} />}
 
         {article.tags && (
           <div className="mt-10 pt-6 border-t">

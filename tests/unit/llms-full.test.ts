@@ -282,7 +282,13 @@ describe("generateLlmsFullTxt", () => {
     const take = (model: string) =>
       (state.calls[model][0] as { take: number }).take;
 
-    expect(where("article")).toEqual({ status: "published" });
+    // Published, public professional articles only: journal stories have
+    // their own section and are not part of the citable article catalog.
+    expect(where("article")).toEqual({
+      status: "published",
+      visibility: "public",
+      journalSection: "",
+    });
     expect(where("project")).toEqual({ visibility: "public" });
     expect(where("higherStudyUniversity")).toEqual({
       publicationStatus: "published",

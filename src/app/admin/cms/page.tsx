@@ -14,13 +14,14 @@ import { cn } from "@/lib/utils";
 type Entry = {
   id: string; slug: string; type: string; title: string; summary: string; body: string;
   category: string; tags: string; seoTitle: string | null; seoDescription: string | null;
-  status: string; publishedAt: string | null; updatedAt: string;
+  status: string; visibility: string; publishedAt: string | null; updatedAt: string;
 };
 type Revision = {
   id: string; revisionNumber: number; title: string; status: string; createdAt: string;
 };
 
 type CmsStatus = "draft" | "review" | "approved" | "published" | "archived";
+type CmsVisibility = "public" | "unlisted" | "private";
 
 function CmsBody() {
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -29,6 +30,9 @@ function CmsBody() {
   const [form, setForm] = useState({ slug: "", title: "", summary: "", body: "", category: "", tags: "", seoTitle: "", seoDescription: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Chosen next to the Publish button; a published entry is Public unless
+  // the owner picks Unlisted or Private.
+  const [publishVisibility, setPublishVisibility] = useState<CmsVisibility>("public");
 
   const load = useCallback(async () => {
     try {
@@ -110,7 +114,8 @@ function CmsBody() {
     setError(null);
     try {
       await adminFetch(`/api/v1/admin/cms/entries/${activeId}/status`, {
-        method: "POST", body: JSON.stringify({ status }),
+        method: "POST",
+        body: JSON.stringify(status === "published" ? { status, visibility: publishVisibility } : { status }),
       });
       await openEntry(activeId);
       await load();
@@ -138,6 +143,26 @@ function CmsBody() {
   return (
     <div>
       <PageHeader as="h2" title="Website CMS" subtitle="Draft, review, approve and publish database-backed content" />
+      <Card className="mb-4">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-base">Content Studio</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-wrap gap-2">
+          {[
+            { href: "/admin/journal?type=life", label: "Life Moments" },
+            { href: "/admin/journal?type=travel", label: "Travel Stories" },
+            { href: "/admin/family", label: "Family Stories" },
+            { href: "/admin/journal?type=social", label: "Social Stories" },
+            { href: "/admin/journal?type=article", label: "Articles" },
+            { href: "/admin/journal?type=research", label: "Research" },
+            { href: "/admin/case-studies", label: "Case Studies" },
+          ].map((item) => (
+            <Button key={item.href} asChild size="sm" variant="outline">
+              <Link href={item.href}>{item.label}</Link>
+            </Button>
+          ))}
+        </CardContent>
+      </Card>
       {error && <p role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
       <div className="grid gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
         <Card className="h-[75vh] overflow-y-auto">
@@ -148,7 +173,7 @@ function CmsBody() {
               <button key={entry.id} type="button" onClick={() => void openEntry(entry.id)}
                 className={cn("block w-full rounded-lg border p-2 text-left", entry.id === activeId ? "border-orange-400 bg-orange-50/60" : "border-transparent hover:bg-muted/50")}>
                 <span className="block truncate text-xs font-medium">{entry.title}</span>
-                <span className="mt-1 flex items-center gap-2 text-[10px] text-muted-foreground"><Badge variant="outline">{entry.status}</Badge> /{entry.slug}</span>
+                <span className="mt-1 flex items-center gap-2 text-[10px] text-muted-foreground"><Badge variant="outline">{entry.status}</Badge><Badge variant={entry.visibility === "public" ? "default" : "outline"}>{entry.visibility}</Badge> /{entry.slug}</span>
               </button>
             ))}
           </CardContent>
@@ -162,9 +187,25 @@ function CmsBody() {
                 {active.status !== "published" && <Button size="sm" variant="outline" disabled={busy} onClick={() => void save()}><CheckCircle2 className="mr-1 h-3.5 w-3.5" />Save</Button>}
                 {active.status === "draft" && <Button size="sm" variant="outline" disabled={busy} onClick={() => void changeStatus("review")}><Send className="mr-1 h-3.5 w-3.5" />Submit</Button>}
                 {active.status === "review" && <Button size="sm" variant="outline" disabled={busy} onClick={() => void changeStatus("approved")}>Approve</Button>}
-                {active.status === "approved" && <Button size="sm" disabled={busy} onClick={() => void changeStatus("published")}>Publish</Button>}
+                {active.status === "approved" && (
+                  <>
+                    <select
+                      aria-label="Visibility once published"
+                      value={publishVisibility}
+                      onChange={(e) => setPublishVisibility(e.target.value as CmsVisibility)}
+                      disabled={busy}
+                      className="h-8 rounded-md border bg-background px-2 text-xs"
+                    >
+                      <option value="public">Public</option>
+                      <option value="unlisted">Unlisted</option>
+                      <option value="private">Private</option>
+                    </select>
+                    <Button size="sm" disabled={busy} onClick={() => void changeStatus("published")}>Publish</Button>
+                  </>
+                )}
                 <Button size="sm" variant="outline" asChild><Link href={`/api/v1/admin/cms/entries/${active.id}/preview`} target="_blank" rel="noreferrer"><Eye className="mr-1 h-3.5 w-3.5" />Preview</Link></Button>
-                {active.status === "published" && <Button size="sm" variant="outline" asChild><Link href={`/content/${active.slug}`} target="_blank"><Eye className="mr-1 h-3.5 w-3.5" />View live</Link></Button>}
+                {active.status === "published" && active.visibility !== "private" && <Button size="sm" variant="outline" asChild><Link href={`/content/${active.slug}`} target="_blank"><Eye className="mr-1 h-3.5 w-3.5" />View live</Link></Button>}
+                {active.status === "published" && active.visibility === "private" && <span className="self-center text-xs text-muted-foreground">Published, but private: only the admin console can open it.</span>}
               </div>
             )}
           </CardHeader>

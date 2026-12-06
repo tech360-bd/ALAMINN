@@ -9,6 +9,7 @@ import {
 import { generateLlmsTxt } from "@/lib/aeo/llms-txt";
 import { generateLlmsFullTxt } from "@/lib/aeo/llms-full";
 import { JSON_LD_PAGE_TEMPLATES } from "@/lib/aeo/json-ld-coverage";
+import { PUBLIC_ARTICLE_WHERE } from "@/lib/journal/visibility";
 import sitemap from "@/app/sitemap";
 
 export const dynamic = "force-dynamic";
@@ -70,7 +71,7 @@ export async function GET(req: NextRequest) {
     db.higherStudyCourse.count({
       where: { publicationStatus: "published", overview: { not: null } },
     }),
-    db.article.count({ where: { status: "published" } }),
+    db.article.count({ where: { ...PUBLIC_ARTICLE_WHERE } }),
     db.higherStudyResource
       .count({ where: { category: "faq", publicationStatus: "published" } })
       .catch(() => 0),

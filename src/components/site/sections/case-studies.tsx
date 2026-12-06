@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { SectionHeading, SectionWrap } from "./section-primitives";
 import { DetailModal, ModalField } from "../detail-modal";
+import { JournalCover } from "../journal-cover";
 import { SECTION_IMAGES } from "@/lib/section-images";
 import {
   BitBox,
@@ -38,6 +39,12 @@ export type CaseStudyItem = {
   confidentiality: string;
   readTime: number;
   featured: boolean;
+  /** Optional cover; a case study without one renders as before. */
+  coverImage?: string | null;
+  coverAlt?: string | null;
+  coverFocus?: string | null;
+  coverCaption?: string | null;
+  coverRatio?: string | null;
 };
 
 export function CaseStudies({ items }: { items: CaseStudyItem[] }) {
@@ -70,6 +77,20 @@ export function CaseStudies({ items }: { items: CaseStudyItem[] }) {
               transition={{ duration: 0.45, delay: i * 0.08 }}
               className="gb-card gb-card--5 group relative flex flex-col overflow-hidden rounded-3xl border border-ink-200 dark:border-blue-800/30 bg-white dark:bg-ink-900 text-left shadow-soft dark:shadow-none transition-all duration-300 hover:-translate-y-1.5 hover:shadow-2xl hover:shadow-orange-500/10 dark:hover:shadow-none hover:border-orange-200 dark:hover:border-orange-700/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2 card-hover-sweep hover-glow-blue"
             >
+              {c.coverImage ? (
+                <JournalCover
+                  cover={{
+                    url: c.coverImage,
+                    alt: c.coverAlt || c.title,
+                    focus: c.coverFocus,
+                    caption: c.coverCaption,
+                    ratio: c.coverRatio,
+                  }}
+                  showCaption={false}
+                  className="rounded-none border-0 border-b shadow-none"
+                />
+              ) : null}
+
               {/* header with large number + structured diagram */}
               <div className="relative grad-intelligence p-6 text-white overflow-hidden">
                 {/* Large watermark number in background */}
@@ -197,6 +218,17 @@ export function CaseStudies({ items }: { items: CaseStudyItem[] }) {
       >
         {active && (
           <div className="space-y-5">
+            {active.coverImage ? (
+              <JournalCover
+                cover={{
+                  url: active.coverImage,
+                  alt: active.coverAlt || active.title,
+                  focus: active.coverFocus,
+                  caption: active.coverCaption,
+                  ratio: active.coverRatio,
+                }}
+              />
+            ) : null}
             <div className="flex flex-wrap items-center gap-2">
               <span
                 className={cn(

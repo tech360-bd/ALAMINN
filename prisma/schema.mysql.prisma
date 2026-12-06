@@ -256,6 +256,18 @@ model Article {
   updatedAt          DateTime @updatedAt
   featured           Boolean  @default(false)
   coverMedia         String?  @db.VarChar(500)
+  visibility         String   @default("public") @db.VarChar(191) // public | unlisted | private
+  journalSection     String   @default("") @db.VarChar(191) // "" (article) | life | travel | social | research
+  sourceUrl          String?  @db.VarChar(500)
+  embedUrl           String?  @db.VarChar(500)
+  coverAlt           String?  @db.VarChar(500)
+  coverFocus         String?  @db.VarChar(191) // "50% 50%"
+  coverCaption       String?  @db.VarChar(500)
+  coverRatio         String?  @db.VarChar(191) // 16:10 | 4:3 | 1:1 | 3:4 | 9:16 | 21:9
+  gallery            String?  @db.Text // JSON [{ url, alt, focus }]
+
+  @@index([status, visibility])
+  @@index([journalSection])
 }
 
 model Resource {
@@ -304,6 +316,15 @@ model CaseStudy {
   featured        Boolean  @default(false)
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
+  status        String   @default("published") @db.VarChar(191) // draft | review | approved | scheduled | published | archived
+  visibility    String   @default("public") @db.VarChar(191) // public | unlisted | private
+  coverImage    String?  @db.VarChar(500)
+  coverAlt      String?  @db.VarChar(500)
+  coverFocus    String?  @db.VarChar(191)
+  coverCaption  String?  @db.VarChar(500)
+  coverRatio    String?  @db.VarChar(191) // 16:10 | 4:3 | 1:1 | 3:4 | 9:16 | 21:9
+
+  @@index([status, visibility])
 }
 
 // ─── AI Workspace ─────────────────────────────────────────────────
@@ -517,6 +538,9 @@ model MediaAsset {
 
   @@index([category])
   @@index([createdAt])
+  visibility String   @default("public") @db.VarChar(191) // public | unlisted | private
+
+  @@index([url])
 }
 
 // ══════════════════════════════════════════════════════════════════
@@ -2593,6 +2617,9 @@ model CmsEntry {
 
   @@index([status, type])
   @@index([category])
+  visibility     String    @default("public") // public | unlisted | private
+
+  @@index([status, visibility])
 }
 
 model CmsRevision {
@@ -3392,4 +3419,16 @@ model FamilyPost {
   page      FamilyPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
 
   @@index([pageId, sortOrder])
+  status        String    @default("draft") @db.VarChar(191) // draft | published | archived
+  visibility    String    @default("private") @db.VarChar(191) // public | unlisted | private
+  ownerApproved Boolean   @default(false)
+  approvedAt    DateTime?
+  approvedBy    String?   @db.VarChar(191)
+  category      String    @default("") @db.VarChar(191)
+  tags          String?   @db.VarChar(500) // comma separated
+  gallery       String?   @db.Text // JSON [{ url, alt, focus }]
+  imageFocus    String?   @db.VarChar(191)
+  imageCaption  String?   @db.VarChar(500)
+
+  @@index([status, visibility])
 }

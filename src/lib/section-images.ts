@@ -242,6 +242,12 @@ export const PAGE_IMAGES = {
     alt: "Al Aminn reviewing a printed checklist at a desk (AI-generated image)",
     shape: "landscape",
   },
+  // /journal — the journal hub reuses the writing-desk picture
+  journalHero: {
+    src: "/sections/insights.jpg",
+    alt: "Al Aminn writing in a notebook at a desk with books and a laptop (AI-generated image)",
+    shape: "landscape",
+  },
   // /case-studies
   caseStudiesHero: {
     src: "/sections/owner-orb.jpg",

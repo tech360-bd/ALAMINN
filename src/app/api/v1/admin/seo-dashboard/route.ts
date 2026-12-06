@@ -5,7 +5,7 @@ import { env } from "@/lib/env";
 import { kitAction, kitRead, kitOk, kitError, kitAudit } from "@/lib/kits/api";
 import { auditHtml, safeSitePath } from "@/lib/kits/seo";
 export const dynamic = "force-dynamic";
-export async function GET(req: NextRequest) { return kitRead(req, "articles.view", async () => { const [history, articles] = await Promise.all([db.seoAudit.findMany({ orderBy: { createdAt: "desc" }, take: 30 }), db.article.findMany({ select: { id: true, title: true, slug: true, summary: true, status: true, coverMedia: true }, take: 200, orderBy: { updatedAt: "desc" } })]); return kitOk({ history, articles, siteUrl: env().siteUrl }); }); }
+export async function GET(req: NextRequest) { return kitRead(req, "articles.view", async () => { const [history, articles] = await Promise.all([db.seoAudit.findMany({ orderBy: { createdAt: "desc" }, take: 30 }), db.article.findMany({ select: { id: true, title: true, slug: true, summary: true, status: true, visibility: true, journalSection: true, coverMedia: true }, take: 200, orderBy: { updatedAt: "desc" } })]); return kitOk({ history, articles, siteUrl: env().siteUrl }); }); }
 export async function POST(req: NextRequest) { return kitAction(req, "articles.update", z.object({ path: z.string().max(500) }), async (data, session) => {
   let path: string; try { path = safeSitePath(data.path); } catch (e) { return kitError((e as Error).message); }
   const url = new URL(path, env().siteUrl);

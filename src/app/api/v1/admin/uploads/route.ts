@@ -12,6 +12,7 @@ import {
   CANONICAL_EXT,
 } from "@/lib/upload-validation";
 import { serverErrorId } from "@/lib/http/safe-error";
+import { resolveUploadStorageDir } from "@/lib/upload-storage";
 
 export const dynamic = "force-dynamic";
 
@@ -42,11 +43,9 @@ const PRIVATE_CATEGORIES = new Set(["private", "governance", "evidence", "intern
  * Persistent upload storage outside ephemeral `public/uploads` so standalone
  * builds, PM2 releases, and Docker volume mounts preserve uploaded files and
  * browsers never execute raw uploads directly from `public/`.
+ * Re-exported from `@/lib/upload-storage`, where the folder layout lives.
  */
-export function resolveUploadStorageDir(): string {
-  const configured = process.env.UPLOAD_STORAGE_DIR?.trim();
-  return configured ? resolve(configured) : resolve(process.cwd(), "storage", "uploads");
-}
+export { resolveUploadStorageDir };
 
 export async function POST(req: NextRequest) {
   const guard = await requirePermission(req, "resources.create");
@@ -112,11 +111,17 @@ export async function POST(req: NextRequest) {
   const width = image?.width ?? null;
   const height = image?.height ?? null;
 
+  // public | unlisted → the public folder; private → the private folder.
+  // An unknown value is refused rather than silently treated as public.
   const visibilityParam = ((form.get("visibility") as string | null) || "").trim().toLowerCase();
+  if (visibilityParam && !["public", "unlisted", "private"].includes(visibilityParam)) {
+    return fail('visibility must be "public", "unlisted" or "private".', ["invalid_visibility"]);
+  }
   const categoryRaw = ((form.get("category") as string | null) || "").trim() || null;
   const isPrivate =
     visibilityParam === "private" ||
     (categoryRaw !== null && PRIVATE_CATEGORIES.has(categoryRaw.toLowerCase()));
+  const assetVisibility = isPrivate ? "private" : visibilityParam === "unlisted" ? "unlisted" : "public";
 
   const baseDir = resolveUploadStorageDir();
   const subDir = isPrivate ? resolve(baseDir, "private") : resolve(baseDir, "public");
@@ -154,6 +159,7 @@ export async function POST(req: NextRequest) {
         width,
         height,
         category,
+        visibility: assetVisibility,
       },
     });
     await writeAudit(guard.session, "media.uploaded", "MediaAsset", asset.id, {
@@ -161,7 +167,7 @@ export async function POST(req: NextRequest) {
       url,
       mimeType: mime,
       size: file.size,
-      visibility: isPrivate ? "private" : "public",
+      visibility: assetVisibility,
     });
     return ok(
       {
@@ -170,7 +176,7 @@ export async function POST(req: NextRequest) {
         filename: asset.filename,
         mimeType: asset.mimeType,
         size: asset.size,
-        visibility: isPrivate ? "private" : "public",
+        visibility: assetVisibility,
       },
       "File uploaded.",
       {},

@@ -10,12 +10,22 @@ import { withShareCard } from "@/lib/seo/page-metadata";
 import Link from "next/link";
 import { ArrowRight, Clock, ShieldCheck, Sparkles } from "lucide-react";
 import { db } from "@/lib/db";
+import { PUBLIC_CASE_STUDY_WHERE } from "@/lib/journal/visibility";
+import { JournalCover } from "@/components/site/journal-cover";
 import { safeJsonLdStringify } from "@/lib/json-ld";
 import { PublicPage } from "@/components/site/public-chrome";
 import { PageHero, PageSectionHeader } from "@/components/site/page-hero";
 import { PAGE_IMAGES } from "@/lib/section-images";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+
+/**
+ * Rendered on every request: the owner publishes, unpublishes and changes
+ * the visibility of case studies from the admin console, and the list must
+ * follow at once — a case study that stops being public must leave the page
+ * without waiting for a rebuild.
+ */
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = withShareCard({
   title: "Case Studies — Al Aminn",
@@ -36,6 +46,7 @@ const CATEGORY_LABEL: Record<string, string> = {
 export default async function CaseStudiesListingPage() {
   const caseStudies = await db.caseStudy
     .findMany({
+      where: PUBLIC_CASE_STUDY_WHERE,
       orderBy: [{ featured: "desc" }, { createdAt: "desc" }],
       select: {
         id: true,
@@ -47,6 +58,11 @@ export default async function CaseStudiesListingPage() {
         confidentiality: true,
         readTime: true,
         featured: true,
+        coverImage: true,
+        coverAlt: true,
+        coverFocus: true,
+        coverCaption: true,
+        coverRatio: true,
       },
     })
     .catch(() => []);
@@ -148,6 +164,11 @@ function CaseStudyCard({
     confidentiality: string;
     readTime: number;
     featured: boolean;
+    coverImage: string | null;
+    coverAlt: string | null;
+    coverFocus: string | null;
+    coverCaption: string | null;
+    coverRatio: string | null;
   };
 }) {
   return (
@@ -155,7 +176,14 @@ function CaseStudyCard({
       href={`/case-studies/${cs.slug}`}
       className="group block focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded-xl"
     >
-      <Card className="h-full transition-all hover:shadow-md hover:border-primary/40 group-hover:-translate-y-0.5">
+      <Card className="h-full overflow-hidden transition-all hover:shadow-md hover:border-primary/40 group-hover:-translate-y-0.5">
+        {cs.coverImage ? (
+          <JournalCover
+            cover={{ url: cs.coverImage, alt: cs.coverAlt || cs.title, focus: cs.coverFocus, caption: cs.coverCaption, ratio: cs.coverRatio }}
+            showCaption={false}
+            className="rounded-none border-0 border-b shadow-none"
+          />
+        ) : null}
         <CardContent className="flex h-full flex-col gap-3 p-5">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="outline">

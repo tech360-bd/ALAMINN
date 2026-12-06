@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { PUBLIC_ARTICLE_WHERE, PUBLIC_CMS_WHERE } from "@/lib/journal/visibility";
 
 export type CommentTarget = { contentType: "article" | "cms"; contentId: string; slug: string; title: string };
 
@@ -7,10 +8,10 @@ export async function findPublishedCommentTarget(contentType: unknown, slugValue
   const slug = slugValue.trim().toLowerCase();
   if (!slug || slug.length > 191) return null;
   if (contentType === "article") {
-    const article = await db.article.findFirst({ where: { slug, status: "published" }, select: { id: true, slug: true, title: true } });
+    const article = await db.article.findFirst({ where: { slug, ...PUBLIC_ARTICLE_WHERE }, select: { id: true, slug: true, title: true } });
     return article ? { contentType, contentId: article.id, slug: article.slug, title: article.title } : null;
   }
-  const entry = await db.cmsEntry.findFirst({ where: { slug, status: "published" }, select: { id: true, slug: true, title: true } });
+  const entry = await db.cmsEntry.findFirst({ where: { slug, ...PUBLIC_CMS_WHERE }, select: { id: true, slug: true, title: true } });
   return entry ? { contentType, contentId: entry.id, slug: entry.slug, title: entry.title } : null;
 }
 

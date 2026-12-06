@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/admin-api-server";
 import { isValidSlug } from "@/lib/cms/state";
 import { snapshotRevision } from "@/lib/cms/revisions";
+import { VISIBILITIES } from "@/lib/journal/visibility";
 
 export const dynamic = "force-dynamic";
 
@@ -27,10 +28,12 @@ export async function GET(req: NextRequest) {
   if (guard.denied) return guard.response;
   const status = req.nextUrl.searchParams.get("status");
   const type = req.nextUrl.searchParams.get("type");
+  const visibility = req.nextUrl.searchParams.get("visibility");
   const entries = await db.cmsEntry.findMany({
     where: {
       ...(status ? { status } : {}),
       ...(type ? { type } : {}),
+      ...(visibility && (VISIBILITIES as readonly string[]).includes(visibility) ? { visibility } : {}),
     },
     orderBy: { updatedAt: "desc" },
     take: 200,
@@ -71,11 +74,17 @@ export async function POST(req: NextRequest) {
       seoTitle: parsed.data.seoTitle,
       seoDescription: parsed.data.seoDescription,
       status: "draft",
+      // A new entry is private until it is published on purpose.
+      visibility: "private",
       authorId: guard.session.userId,
     },
   });
   await snapshotRevision(entry, guard.session.userId);
-  await writeAudit(guard.session, "cms_entry_created", "CmsEntry", entry.id, { slug: entry.slug, status: "draft" });
+  await writeAudit(guard.session, "cms_entry_created", "CmsEntry", entry.id, {
+    slug: entry.slug,
+    status: "draft",
+    visibility: entry.visibility,
+  });
   return NextResponse.json({ success: true, message: "Draft created.", data: { entry }, meta: {}, errors: [] }, { status: 201 });
 }
 

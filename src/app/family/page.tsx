@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import Link from "next/link";
 import { withShareCard } from "@/lib/seo/page-metadata";
 import { PublicPage } from "@/components/site/public-chrome";
 import { loadFamilyContent } from "@/lib/family/content";
@@ -115,9 +116,14 @@ export default async function FamilyPage() {
 
         {page.posts.length > 0 && (
           <section className="mt-16" aria-labelledby="family-updates">
-            <h2 id="family-updates" className="mb-8 text-3xl font-bold tracking-tight">
-              Updates
-            </h2>
+            <div className="mb-8 flex flex-wrap items-baseline justify-between gap-4">
+              <h2 id="family-updates" className="text-3xl font-bold tracking-tight">
+                Updates
+              </h2>
+              <Link href="/journal/family" className="text-sm font-medium text-primary hover:underline">
+                Family Stories in the Journal →
+              </Link>
+            </div>
             <div className="grid gap-8 md:grid-cols-2">
               {page.posts.map((post) => (
                 <article key={post.id} className="overflow-hidden rounded-2xl border bg-card">

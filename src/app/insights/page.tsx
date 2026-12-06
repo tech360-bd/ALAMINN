@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { withShareCard } from "@/lib/seo/page-metadata";
 import Link from "next/link";
 import { db } from "@/lib/db";
+import { PUBLIC_ARTICLE_WHERE } from "@/lib/journal/visibility";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -44,7 +45,7 @@ export const dynamic = "force-dynamic";
 export default async function InsightsPage() {
   const [articles, resources] = await Promise.all([
     db.article.findMany({
-      where: { status: "published" },
+      where: { ...PUBLIC_ARTICLE_WHERE, journalSection: "" },
       orderBy: [{ featured: "desc" }, { publishedAt: "desc" }],
       select: {
         id: true, title: true, slug: true, summary: true, category: true,

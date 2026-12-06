@@ -168,6 +168,7 @@ export const WORKSPACES: Workspace[] = [
     href: "/admin/cms",
     icon: FileText,
     links: [
+      { href: "/admin/journal", label: "Journal Studio" },
       { href: "/admin/articles", label: "Articles" },
       { href: "/admin/case-studies", label: "Case Studies" },
       { href: "/admin/endorsements", label: "Endorsements" },

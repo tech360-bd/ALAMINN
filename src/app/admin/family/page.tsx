@@ -8,18 +8,21 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
-import { ArrowUpRight, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ArrowUpRight, Check, Loader2, Pencil, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/admin/page-primitives";
-import { UploadButton } from "@/components/admin/upload-button";
+import { ImageField } from "@/components/admin/image-field";
+import { GalleryField } from "@/components/admin/gallery-field";
 import { adminFetch, fmtDay } from "@/components/admin/lib";
 
 /**
  * Family page editor — the page the owner maintains himself.
  *
  * Everything the public page at /family shows is edited here: the page
- * text and picture, the family members and the updates. Nothing is
- * seeded with family data.
+ * text and picture, the family members and the family stories. A family
+ * story becomes public only when it is Published, set to Public and
+ * approved by the owner; approval is its own button and is recorded.
  */
 
 type FamilyMember = {
@@ -39,6 +42,16 @@ type FamilyPost = {
   body: string;
   imageUrl: string | null;
   imageAlt: string | null;
+  imageFocus: string | null;
+  imageCaption: string | null;
+  category: string;
+  tags: string | null;
+  gallery: string | null;
+  status: string;
+  visibility: string;
+  ownerApproved: boolean;
+  approvedAt: string | null;
+  approvedBy: string | null;
   sortOrder: number;
   visible: boolean;
   createdAt: string;
@@ -58,7 +71,10 @@ type FamilyPage = {
 };
 
 type MemberDraft = Omit<FamilyMember, "id" | "sortOrder">;
-type PostDraft = Omit<FamilyPost, "id" | "sortOrder" | "createdAt">;
+type PostDraft = Omit<
+  FamilyPost,
+  "id" | "sortOrder" | "createdAt" | "ownerApproved" | "approvedAt" | "approvedBy" | "gallery"
+> & { gallery: string };
 
 const EMPTY_MEMBER: MemberDraft = {
   name: "",
@@ -74,66 +90,30 @@ const EMPTY_POST: PostDraft = {
   body: "",
   imageUrl: null,
   imageAlt: "",
+  imageFocus: "",
+  imageCaption: "",
+  category: "",
+  tags: "",
+  gallery: "[]",
+  status: "draft",
+  visibility: "private",
   visible: true,
 };
 
-function PictureField({
-  id,
-  url,
-  alt,
-  onChange,
-}: {
-  id: string;
-  url: string | null;
-  alt: string;
-  onChange: (next: { url: string | null; alt: string }) => void;
-}) {
-  return (
-    <div className="space-y-2">
-      <Label htmlFor={id}>Picture</Label>
-      <div className="flex flex-wrap items-center gap-3">
-        {url ? (
-          <img
-            src={url}
-            alt=""
-            className="h-20 w-20 rounded-lg border object-cover"
-          />
-        ) : (
-          <div className="flex h-20 w-20 items-center justify-center rounded-lg border border-dashed text-[11px] text-muted-foreground">
-            No picture
-          </div>
-        )}
-        <div className="flex flex-col gap-2">
-          <UploadButton
-            category="family"
-            label="Upload picture"
-            onUploaded={(asset) => onChange({ url: asset.url, alt })}
-          />
-          {url && (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => onChange({ url: null, alt })}
-            >
-              Remove picture
-            </Button>
-          )}
-        </div>
-      </div>
-      <Input
-        id={id}
-        value={url ?? ""}
-        placeholder="Or paste a picture address that starts with / or https://"
-        onChange={(e) => onChange({ url: e.target.value || null, alt })}
-      />
-      <Input
-        value={alt}
-        placeholder="Describe the picture for screen readers"
-        onChange={(e) => onChange({ url, alt: e.target.value })}
-      />
-    </div>
-  );
+const STATUS_OPTIONS = [
+  { value: "draft", label: "Draft" },
+  { value: "published", label: "Published" },
+  { value: "archived", label: "Archived" },
+];
+
+const VISIBILITY_OPTIONS = [
+  { value: "private", label: "Private — only the admin console" },
+  { value: "unlisted", label: "Unlisted — reachable by its address, never listed" },
+  { value: "public", label: "Public — listed on the family page and in the Journal" },
+];
+
+function warningsOf(meta: Record<string, unknown> | undefined): string[] {
+  return Array.isArray(meta?.warnings) ? (meta?.warnings as string[]) : [];
 }
 
 export default function AdminFamilyPage() {
@@ -200,6 +180,7 @@ export default function AdminFamilyPage() {
         }),
       });
       setPage((current) => (current ? { ...current, ...result.data } : current));
+      warningsOf(result.meta).forEach((warning) => toast.warning(warning));
       toast.success("Family page saved.");
     } catch (e) {
       toast.error(message(e));
@@ -212,16 +193,18 @@ export default function AdminFamilyPage() {
     setBusy(true);
     try {
       if (editingMember) {
-        await adminFetch(`/api/v1/admin/family/members/${editingMember}`, {
+        const result = await adminFetch(`/api/v1/admin/family/members/${editingMember}`, {
           method: "PATCH",
           body: JSON.stringify(memberDraft),
         });
+        warningsOf(result.meta).forEach((warning) => toast.warning(warning));
         toast.success("Family member saved.");
       } else {
-        await adminFetch("/api/v1/admin/family/members", {
+        const result = await adminFetch("/api/v1/admin/family/members", {
           method: "POST",
           body: JSON.stringify(memberDraft),
         });
+        warningsOf(result.meta).forEach((warning) => toast.warning(warning));
         toast.success("Family member added.");
       }
       setMemberDraft(EMPTY_MEMBER);
@@ -249,17 +232,19 @@ export default function AdminFamilyPage() {
     setBusy(true);
     try {
       if (editingPost) {
-        await adminFetch(`/api/v1/admin/family/posts/${editingPost}`, {
+        const result = await adminFetch(`/api/v1/admin/family/posts/${editingPost}`, {
           method: "PATCH",
           body: JSON.stringify(postDraft),
         });
-        toast.success("Update saved.");
+        warningsOf(result.meta).forEach((warning) => toast.warning(warning));
+        toast.success("Family story saved.");
       } else {
-        await adminFetch("/api/v1/admin/family/posts", {
+        const result = await adminFetch("/api/v1/admin/family/posts", {
           method: "POST",
           body: JSON.stringify(postDraft),
         });
-        toast.success("Update added.");
+        warningsOf(result.meta).forEach((warning) => toast.warning(warning));
+        toast.success("Family story added. It stays private until you approve it.");
       }
       setPostDraft(EMPTY_POST);
       setEditingPost(null);
@@ -271,11 +256,28 @@ export default function AdminFamilyPage() {
     }
   }
 
+  async function setApproval(post: FamilyPost, approved: boolean) {
+    setBusy(true);
+    try {
+      const result = await adminFetch(`/api/v1/admin/family/posts/${post.id}/approve`, {
+        method: "POST",
+        body: JSON.stringify({ approved }),
+      });
+      warningsOf(result.meta).forEach((warning) => toast.warning(warning));
+      toast.success(approved ? "Family story approved." : "Approval withdrawn.");
+      await load();
+    } catch (e) {
+      toast.error(message(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function removePost(post: FamilyPost) {
-    if (!confirm(`Remove the update "${post.title}"?`)) return;
+    if (!confirm(`Remove the family story "${post.title}"?`)) return;
     try {
       await adminFetch(`/api/v1/admin/family/posts/${post.id}`, { method: "DELETE" });
-      toast.success("Update removed.");
+      toast.success("Family story removed.");
       await load();
     } catch (e) {
       toast.error(message(e));
@@ -301,17 +303,26 @@ export default function AdminFamilyPage() {
     );
   }
 
+  const pageUploadVisibility = page.visibility === "hidden" ? "private" : "public";
+
   return (
     <div className="space-y-8 p-6">
       <PageHeader
         title="Family"
-        subtitle="The public page at /family. Only the owner and the super admin can change it."
+        subtitle="The public page at /family and the Family Stories of the Journal. Only the owner and the super admin can change it."
         actions={
-          <Button asChild variant="outline" size="sm">
-            <Link href="/family" target="_blank">
-              View page <ArrowUpRight className="ml-1 h-3 w-3" />
-            </Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline" size="sm">
+              <Link href="/family" target="_blank">
+                View page <ArrowUpRight className="ml-1 h-3 w-3" />
+              </Link>
+            </Button>
+            <Button asChild variant="outline" size="sm">
+              <Link href="/journal/family" target="_blank">
+                Family Stories <ArrowUpRight className="ml-1 h-3 w-3" />
+              </Link>
+            </Button>
+          </div>
         }
       />
 
@@ -348,11 +359,16 @@ export default function AdminFamilyPage() {
             onChange={(e) => setPage({ ...page, intro: e.target.value })}
           />
         </div>
-        <PictureField
+        <ImageField
           id="family-hero"
-          url={page.heroImage}
-          alt={page.heroAlt ?? ""}
-          onChange={({ url, alt }) => setPage({ ...page, heroImage: url, heroAlt: alt })}
+          label="Page picture"
+          category="family"
+          uploadVisibility={pageUploadVisibility}
+          showRatio={false}
+          showFocus={false}
+          showCaption={false}
+          value={{ url: page.heroImage ?? "", alt: page.heroAlt ?? "", focus: "", caption: "", ratio: "" }}
+          onChange={(next) => setPage({ ...page, heroImage: next.url || null, heroAlt: next.alt })}
         />
         <div className="flex flex-wrap items-center gap-6 pt-2">
           <div className="flex items-center gap-2">
@@ -457,11 +473,16 @@ export default function AdminFamilyPage() {
             />
           </div>
           <div className="md:col-span-2">
-            <PictureField
+            <ImageField
               id="member-photo"
-              url={memberDraft.photoUrl}
-              alt={memberDraft.photoAlt ?? ""}
-              onChange={({ url, alt }) => setMemberDraft({ ...memberDraft, photoUrl: url, photoAlt: alt })}
+              label="Picture"
+              category="family"
+              uploadVisibility={pageUploadVisibility}
+              showRatio={false}
+              showFocus={false}
+              showCaption={false}
+              value={{ url: memberDraft.photoUrl ?? "", alt: memberDraft.photoAlt ?? "", focus: "", caption: "", ratio: "" }}
+              onChange={(next) => setMemberDraft({ ...memberDraft, photoUrl: next.url || null, photoAlt: next.alt })}
             />
           </div>
           <div className="flex items-center gap-2">
@@ -492,22 +513,46 @@ export default function AdminFamilyPage() {
         </div>
       </section>
 
-      {/* ─── Updates ─────────────────────────────────────────────── */}
+      {/* ─── Family stories ─────────────────────────────────────── */}
       <section className="space-y-4 rounded-xl border p-5">
-        <h2 className="type-section">Updates</h2>
+        <div>
+          <h2 className="type-section">Family stories</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            A story is shown to visitors only when it is Published, set to Public and approved by you. Saving a story
+            never publishes it, and its pictures stay private until then.
+          </p>
+        </div>
         {page.posts.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No updates yet. Write the first one below.</p>
+          <p className="text-sm text-muted-foreground">No family stories yet. Write the first one below.</p>
         ) : (
           <ul className="divide-y rounded-lg border">
             {page.posts.map((post) => (
               <li key={post.id} className="flex flex-wrap items-center gap-3 p-3">
                 <div className="min-w-0 flex-1">
-                  <p className="font-medium">
-                    {post.title}{" "}
-                    {!post.visible && <Badge variant="outline" className="ml-1 text-[10px]">Hidden</Badge>}
+                  <p className="font-medium">{post.title}</p>
+                  <p className="mt-1 flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+                    <Badge variant={post.status === "published" ? "default" : "secondary"}>{post.status}</Badge>
+                    <Badge variant={post.visibility === "public" ? "default" : "outline"}>{post.visibility}</Badge>
+                    {post.ownerApproved ? (
+                      <Badge variant="outline" className="gap-1">
+                        <ShieldCheck className="h-3 w-3" /> Approved
+                      </Badge>
+                    ) : (
+                      <Badge variant="outline">Not approved</Badge>
+                    )}
+                    {!post.visible && <Badge variant="outline">Hidden</Badge>}
+                    <span>{fmtDay(post.createdAt)}</span>
                   </p>
-                  <p className="text-xs text-muted-foreground">{fmtDay(post.createdAt)}</p>
                 </div>
+                {post.ownerApproved ? (
+                  <Button size="sm" variant="outline" disabled={busy} onClick={() => void setApproval(post, false)}>
+                    Withdraw approval
+                  </Button>
+                ) : (
+                  <Button size="sm" disabled={busy} onClick={() => void setApproval(post, true)}>
+                    <Check className="mr-1 h-3 w-3" /> Approve
+                  </Button>
+                )}
                 <Button
                   size="sm"
                   variant="outline"
@@ -518,6 +563,13 @@ export default function AdminFamilyPage() {
                       body: post.body,
                       imageUrl: post.imageUrl,
                       imageAlt: post.imageAlt ?? "",
+                      imageFocus: post.imageFocus ?? "",
+                      imageCaption: post.imageCaption ?? "",
+                      category: post.category ?? "",
+                      tags: post.tags ?? "",
+                      gallery: post.gallery ?? "[]",
+                      status: post.status,
+                      visibility: post.visibility,
                       visible: post.visible,
                     });
                   }}
@@ -552,12 +604,80 @@ export default function AdminFamilyPage() {
               onChange={(e) => setPostDraft({ ...postDraft, body: e.target.value })}
             />
           </div>
-          <PictureField
+          <ImageField
             id="post-image"
-            url={postDraft.imageUrl}
-            alt={postDraft.imageAlt ?? ""}
-            onChange={({ url, alt }) => setPostDraft({ ...postDraft, imageUrl: url, imageAlt: alt })}
+            label="Cover picture"
+            category="family"
+            uploadVisibility="private"
+            showRatio={false}
+            help="Pictures are uploaded privately. They become public only when the story is published, public and approved."
+            value={{
+              url: postDraft.imageUrl ?? "",
+              alt: postDraft.imageAlt ?? "",
+              focus: postDraft.imageFocus ?? "",
+              caption: postDraft.imageCaption ?? "",
+              ratio: "",
+            }}
+            onChange={(next) =>
+              setPostDraft({
+                ...postDraft,
+                imageUrl: next.url || null,
+                imageAlt: next.alt,
+                imageFocus: next.focus,
+                imageCaption: next.caption,
+              })
+            }
           />
+          <GalleryField
+            id="post-gallery"
+            label="Gallery"
+            category="family"
+            uploadVisibility="private"
+            value={postDraft.gallery}
+            onChange={(gallery) => setPostDraft({ ...postDraft, gallery })}
+          />
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="post-category">Category</Label>
+              <Input
+                id="post-category"
+                value={postDraft.category}
+                maxLength={120}
+                onChange={(e) => setPostDraft({ ...postDraft, category: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="post-tags">Tags (comma separated)</Label>
+              <Input
+                id="post-tags"
+                value={postDraft.tags ?? ""}
+                maxLength={500}
+                onChange={(e) => setPostDraft({ ...postDraft, tags: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="post-status">Status</Label>
+              <Select value={postDraft.status} onValueChange={(status) => setPostDraft({ ...postDraft, status })}>
+                <SelectTrigger id="post-status"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {STATUS_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="post-visibility">Visibility</Label>
+              <Select value={postDraft.visibility} onValueChange={(visibility) => setPostDraft({ ...postDraft, visibility })}>
+                <SelectTrigger id="post-visibility"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {VISIBILITY_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <Switch
@@ -565,7 +685,7 @@ export default function AdminFamilyPage() {
                 checked={postDraft.visible}
                 onCheckedChange={(checked) => setPostDraft({ ...postDraft, visible: checked })}
               />
-              <Label htmlFor="post-visible">Show on the page</Label>
+              <Label htmlFor="post-visible">Show in the family page and the Journal list</Label>
             </div>
             <div className="flex gap-2">
               {editingPost && (
@@ -581,7 +701,7 @@ export default function AdminFamilyPage() {
               )}
               <Button onClick={savePost} disabled={busy || !postDraft.title.trim()}>
                 {editingPost ? <Pencil className="mr-1 h-4 w-4" /> : <Plus className="mr-1 h-4 w-4" />}
-                {editingPost ? "Save update" : "Add update"}
+                {editingPost ? "Save story" : "Add story"}
               </Button>
             </div>
           </div>

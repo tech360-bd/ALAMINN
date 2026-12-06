@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { readFile } from "node:fs/promises";
 import { extname, resolve, sep } from "node:path";
-import { resolveUploadStorageDir } from "@/app/api/v1/admin/uploads/route";
+import { resolveUploadStorageDir } from "@/lib/upload-storage";
 
 export const dynamic = "force-dynamic";
 

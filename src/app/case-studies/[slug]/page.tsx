@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
+import { REACHABLE_CASE_STUDY_WHERE } from "@/lib/journal/visibility";
+import { JournalCover } from "@/components/site/journal-cover";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -15,10 +17,10 @@ type Params = { params: Promise<{ slug: string }> };
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug } = await params;
   const cs = await db.caseStudy.findFirst({
-    where: { slug, confidentiality: { notIn: ["private", "internal", "draft"] } },
-    select: { title: true, outcome: true },
+    where: { slug, ...REACHABLE_CASE_STUDY_WHERE, confidentiality: { notIn: ["private", "internal", "draft"] } },
+    select: { title: true, outcome: true, visibility: true, coverImage: true },
   });
-  if (!cs) return { title: "Case study not found" };
+  if (!cs) return { title: "Case study not found", robots: { index: false, follow: false } };
   return {
     title: cs.title,
     description: cs.outcome,
@@ -26,15 +28,18 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
       title: cs.title,
       description: cs.outcome,
       path: `/case-studies/${slug}`,
+      image: cs.coverImage,
       type: "article",
     }),
+    // An unlisted case study is reachable by its address but never indexed.
+    robots: cs.visibility === "public" ? undefined : { index: false, follow: false },
   };
 }
 
 export default async function CaseStudyDetailPage({ params }: Params) {
   const { slug } = await params;
   const cs = await db.caseStudy.findFirst({
-    where: { slug, confidentiality: { notIn: ["private", "internal", "draft"] } },
+    where: { slug, ...REACHABLE_CASE_STUDY_WHERE, confidentiality: { notIn: ["private", "internal", "draft"] } },
   });
   if (!cs) notFound();
 
@@ -50,7 +55,7 @@ export default async function CaseStudyDetailPage({ params }: Params) {
             "@type": "Article",
             headline: cs.title,
             description: cs.outcome,
-            image: [DEFAULT_SHARE_IMAGE],
+            image: [cs.coverImage ?? DEFAULT_SHARE_IMAGE],
             author: { "@type": "Person", name: "Al Aminn", url: SITE_URL },
             publisher: {
               "@type": "Organization",
@@ -81,6 +86,14 @@ export default async function CaseStudyDetailPage({ params }: Params) {
         </div>
 
         <h1 className="text-4xl sm:text-5xl font-bold tracking-tight mb-4">{cs.title}</h1>
+
+        {cs.coverImage ? (
+          <JournalCover
+            cover={{ url: cs.coverImage, alt: cs.coverAlt || cs.title, focus: cs.coverFocus, caption: cs.coverCaption, ratio: cs.coverRatio }}
+            priority
+            className="mb-10"
+          />
+        ) : null}
 
         <div className="prose prose-lg max-w-none mb-10 space-y-6">
           <section>

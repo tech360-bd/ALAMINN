@@ -151,6 +151,7 @@ export function PublicFooter() {
           <h4 className="font-semibold mb-3 text-sm">Explore</h4>
           <ul className="space-y-1 text-sm text-muted-foreground">
             <li><Link href="/insights" className="hover:text-foreground">Insights</Link></li>
+            <li><Link href="/journal" className="hover:text-foreground">Journal</Link></li>
             <li><Link href="/higher-study" className="hover:text-foreground">Higher Study</Link></li>
             <li><Link href="/media" className="hover:text-foreground">Media</Link></li>
           </ul>

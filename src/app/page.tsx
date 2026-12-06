@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { PUBLIC_ARTICLE_WHERE, PUBLIC_CASE_STUDY_WHERE } from "@/lib/journal/visibility";
 import { Navbar } from "@/components/site/navbar";
 import { Footer } from "@/components/site/footer";
 import { Hero } from "@/components/site/sections/hero";
@@ -63,13 +64,13 @@ async function getPublicData() {
       orderBy: [{ featured: "desc" }, { createdAt: "desc" }],
       }),
       db.caseStudy.findMany({
-        where: { featured: true },
+        where: { ...PUBLIC_CASE_STUDY_WHERE, featured: true },
         orderBy: { createdAt: "desc" },
         take: 3,
       }),
       db.impactRecord.findMany({ orderBy: { createdAt: "desc" }, take: 6 }),
       db.article.findMany({
-        where: { status: "published" },
+        where: { ...PUBLIC_ARTICLE_WHERE, journalSection: "" },
         orderBy: [{ featured: "desc" }, { publishedAt: "desc" }],
         take: 6,
       }),
