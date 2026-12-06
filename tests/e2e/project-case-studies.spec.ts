@@ -112,14 +112,15 @@ test("a picture that cannot load leaves a quiet placeholder, never a broken imag
   );
   const response = await page.goto(href!);
   expect(response?.status(), `${href} still answers 200`).toBe(200);
-  // Pictures below the fold load lazily, so scroll the whole page.
-  await scrollThrough(page);
 
   const figures = page.locator("article figure");
   const count = await figures.count();
   expect(count, "picture frames on the page").toBeGreaterThan(0);
   for (let i = 0; i < count; i++) {
     const figure = figures.nth(i);
+    // Pictures below the fold load lazily. A picture that is never requested
+    // never fails, so bring each frame into view and let its picture fail.
+    await figure.scrollIntoViewIfNeeded();
     const placeholder = figure.locator('[role="img"]');
     await expect(placeholder, `frame ${i} shows the placeholder`).toBeVisible();
     // The frame keeps its size, so nothing on the page jumps.
