@@ -217,7 +217,7 @@ export default function WorkWithMePage() {
 
       {/* Schedule + Inquiry */}
       <section id="schedule" className="container mx-auto max-w-7xl px-4 py-16 scroll-mt-20">
-        <div className="grid lg:grid-cols-[2fr,1fr] gap-8" id="inquiry">
+        <div className="grid lg:grid-cols-[2fr_1fr] gap-8" id="inquiry">
           {/* Inquiry form */}
           <Card>
             <CardHeader>

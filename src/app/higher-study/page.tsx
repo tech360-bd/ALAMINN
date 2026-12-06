@@ -1391,7 +1391,7 @@ function CompareCtaCard({
         {title}
       </h3>
       <p className="text-sm leading-relaxed text-ink-600">{description}</p>
-      <div className="mt-2 flex items-center gap-2">
+      <div className="mt-2 flex flex-wrap items-center gap-2">
         <Button
           asChild
           className="h-10 gap-1.5 rounded-xl bg-orange-600 px-4 text-sm font-semibold text-white shadow-orange hover:bg-orange-700"

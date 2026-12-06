@@ -124,7 +124,7 @@ export default function AboutExpertisePage() {
     <PublicPage>
       {/* Hero */}
       <section className="container mx-auto max-w-7xl px-4 py-16 sm:py-20">
-        <div className="grid lg:grid-cols-[2fr,1fr] gap-12 items-start">
+        <div className="grid lg:grid-cols-[2fr_1fr] gap-12 items-start">
           <div>
             <span className="inline-flex items-center gap-2 text-sm text-primary font-medium mb-4">
               <Sparkles className="h-4 w-4" /> About &amp; Expertise
