@@ -12,6 +12,8 @@ import { ArrowRight, Clock, ShieldCheck, Sparkles } from "lucide-react";
 import { db } from "@/lib/db";
 import { safeJsonLdStringify } from "@/lib/json-ld";
 import { PublicPage } from "@/components/site/public-chrome";
+import { PageHero, PageSectionHeader } from "@/components/site/page-hero";
+import { PAGE_IMAGES } from "@/lib/section-images";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 
@@ -73,20 +75,18 @@ export default async function CaseStudiesListingPage() {
       />
 
       <section className="container mx-auto max-w-5xl px-4 py-16 sm:py-20">
-        <header className="mb-12 space-y-4">
-          <Badge variant="secondary" className="gap-1">
-            <ShieldCheck className="h-3 w-3" /> Evidence-controlled
-          </Badge>
-          <h1 className="text-4xl sm:text-5xl font-bold tracking-tight">
-            Case Studies
-          </h1>
-          <p className="max-w-2xl text-lg text-muted-foreground">
-            Each case study documents the context, challenge, role,
-            intervention, the system that was built, and the verified outcome.
-            No fabricated metrics — every entry carries an evidence status and a
-            confidentiality level.
-          </p>
-          <div className="flex flex-wrap gap-2 pt-2 text-sm text-muted-foreground">
+        <PageHero
+          className="mb-12"
+          eyebrow={
+            <Badge variant="secondary" className="gap-1">
+              <ShieldCheck className="h-3 w-3" /> Evidence-controlled
+            </Badge>
+          }
+          title="Case Studies"
+          description="Each case study documents the context, challenge, role, intervention, the system that was built, and the verified outcome. No fabricated metrics — every entry carries an evidence status and a confidentiality level."
+          image={PAGE_IMAGES.caseStudiesHero}
+        >
+          <div className="flex flex-wrap gap-2 text-sm text-muted-foreground">
             <span>Categories:</span>
             {categories.map((c) => (
               <Badge key={c} variant="outline">
@@ -94,7 +94,7 @@ export default async function CaseStudiesListingPage() {
               </Badge>
             ))}
           </div>
-        </header>
+        </PageHero>
 
         {caseStudies.length === 0 ? (
           <div className="rounded-lg border border-dashed p-12 text-center text-muted-foreground">
@@ -104,9 +104,10 @@ export default async function CaseStudiesListingPage() {
           <div className="space-y-12">
             {featured.length > 0 && (
               <div className="space-y-4">
-                <h2 className="flex items-center gap-2 text-xl font-semibold">
-                  <Sparkles className="h-4 w-4 text-primary" /> Featured
-                </h2>
+                <PageSectionHeader
+                  title={<span className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-primary" /> Featured</span>}
+                  image={PAGE_IMAGES.caseStudiesFeatured}
+                />
                 <div className="grid gap-5 sm:grid-cols-2">
                   {featured.map((cs) => (
                     <CaseStudyCard key={cs.id} cs={cs} />

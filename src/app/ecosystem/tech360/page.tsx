@@ -6,6 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { PublicPage } from "@/components/site/public-chrome";
+import { PageSectionHeader } from "@/components/site/page-hero";
+import { SectionImage } from "@/components/site/sections/section-primitives";
+import { PAGE_IMAGES } from "@/lib/section-images";
 import { ArrowLeft, ArrowUpRight, Code2, ShieldCheck } from "lucide-react";
 
 export const metadata: Metadata = withShareCard({
@@ -59,6 +62,8 @@ export default async function Tech360Page() {
         <h1 className="text-4xl sm:text-5xl font-bold tracking-tight mb-4">{TECH360.name}</h1>
         <p className="text-xl text-muted-foreground mb-8">{TECH360.tagline}</p>
 
+        <SectionImage {...PAGE_IMAGES.tech360} priority className="mb-10" />
+
         <div className="space-y-4 mb-12">
           {TECH360.body.map((p, i) => <p key={i} className="text-foreground leading-relaxed">{p}</p>)}
         </div>
@@ -68,7 +73,11 @@ export default async function Tech360Page() {
           <CardContent><p className="text-sm">{TECH360.role}</p></CardContent>
         </Card>
 
-        <h2 className="text-2xl font-bold mb-4">What TECH360 delivers</h2>
+        <PageSectionHeader
+          className="mb-4"
+          title="What TECH360 delivers"
+          image={PAGE_IMAGES.tech360Delivery}
+        />
         <ul className="space-y-3 mb-12">
           {TECH360.features.map((f) => (
             <li key={f} className="flex gap-3">

@@ -94,7 +94,7 @@ export function LatestUpdates({ articles }: LatestUpdatesProps) {
         <SectionImage
           {...SECTION_IMAGES.latestUpdates}
           sizes="(max-width: 768px) 100vw, 768px"
-          className="mx-auto mt-10 max-w-3xl"
+          className="mt-10"
         />
 
         {/* Posts grid */}

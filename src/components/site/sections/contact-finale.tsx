@@ -189,7 +189,6 @@ export function ContactFinale() {
         <div className="mx-auto max-w-2xl text-center">
           <SectionImage
             {...SECTION_IMAGES.contactFinale}
-            shape="avatar"
             dark
             sizes="112px"
             className="mx-auto mb-5 w-28"

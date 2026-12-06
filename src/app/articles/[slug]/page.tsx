@@ -8,6 +8,7 @@ import { PublicPage } from "@/components/site/public-chrome";
 import { serializeJsonLd } from "@/lib/json-ld";
 import { SITE_NAME, SITE_URL, DEFAULT_SHARE_IMAGE, absoluteMediaUrl, shareMetadata } from "@/lib/seo/page-metadata";
 import { WebsiteComments } from "@/components/community/website-comments";
+import { CoverImage } from "@/components/site/cover-image";
 import { ArrowLeft, Clock, Calendar, User } from "lucide-react";
 
 type Params = { params: Promise<{ slug: string }> };
@@ -88,6 +89,8 @@ export default async function ArticleDetailPage({ params }: Params) {
           <span className="flex items-center gap-1"><Calendar className="h-4 w-4" /> {new Date(article.publishedAt).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" })}</span>
           <span className="flex items-center gap-1"><Clock className="h-4 w-4" /> {article.readingMinutes} min read</span>
         </div>
+
+        <CoverImage src={article.coverMedia} alt={article.title} className="mb-10" />
 
         <div className="prose prose-lg max-w-none space-y-4">
           {paragraphs.map((p, i) => (

@@ -4,6 +4,8 @@ import { db } from "@/lib/db";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { PublicPage } from "@/components/site/public-chrome";
+import { PageHero } from "@/components/site/page-hero";
+import { PAGE_IMAGES } from "@/lib/section-images";
 import { Award, Target, Users, Bot, Database, Building2, Layers, TrendingUp } from "lucide-react";
 
 export const metadata: Metadata = withShareCard({
@@ -33,18 +35,13 @@ export default async function ImpactPage() {
   return (
     <PublicPage>
       <section className="container mx-auto max-w-7xl px-4 py-16 sm:py-20">
-        <div className="max-w-3xl mb-12">
-          <span className="inline-flex items-center gap-2 text-sm text-primary font-medium mb-4">
-            <Award className="h-4 w-4" /> Impact & Achievements
-          </span>
-          <h1 className="text-4xl sm:text-5xl font-bold tracking-tight mb-4">
-            Outcomes, not activity.
-          </h1>
-          <p className="text-lg text-muted-foreground">
-            Each record below describes a real challenge, the role I played, the action taken and the
-            measurable outcome. Evidence is controlled — sensitive details are anonymised or summarised.
-          </p>
-        </div>
+        <PageHero
+          className="mb-12"
+          eyebrow={<><Award className="h-4 w-4" /> Impact &amp; Achievements</>}
+          title="Outcomes, not activity."
+          description="Each record below describes a real challenge, the role I played, the action taken and the measurable outcome. Evidence is controlled — sensitive details are anonymised or summarised."
+          image={PAGE_IMAGES.impactHero}
+        />
 
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {records.map((r) => {

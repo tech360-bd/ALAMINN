@@ -1,6 +1,6 @@
 import Image from "next/image";
 import { cn } from "@/lib/utils";
-import type { SectionImageData } from "@/lib/section-images";
+import type { ImageShape, SectionImageData } from "@/lib/section-images";
 
 /**
  * Shared section shell, heading and image.
@@ -11,35 +11,88 @@ import type { SectionImageData } from "@/lib/section-images";
  */
 
 /**
- * One image for a section: a frame that crops to the subject. The frame is
- * 16:10 unless the caller gives another aspect; `avatar` is a circle.
+ * The standard frames. Every picture is shown in the frame that matches its
+ * own proportions, at one standard width, so nothing is stretched into a
+ * shape it does not have and no two sections show the same picture at
+ * wildly different sizes.
+ */
+const FRAME: Record<
+  Exclude<ImageShape, "circle">,
+  { aspect: string; width: string }
+> = {
+  landscape: { aspect: "aspect-[16/10]", width: "max-w-[48rem]" },
+  wide: { aspect: "aspect-[21/9]", width: "" },
+  square: { aspect: "aspect-square", width: "max-w-[32.5rem]" },
+  tall: { aspect: "aspect-[3/4]", width: "max-w-[26.25rem]" },
+  story: { aspect: "aspect-[9/16]", width: "max-w-[18.75rem]" },
+};
+
+/** Standard width of the circular portrait. */
+const DISC_WIDTH = "max-w-[20rem]";
+
+/**
+ * One picture for a section or a page, in a standard frame.
+ *
+ * `shape` comes from the picture's own entry in `src/lib/section-images.ts`
+ * (default `landscape`). A portrait uses `circle`: a raised disc with a
+ * ring, which is the 3D treatment the owner asked for. The disc and the
+ * frames are plain CSS in `globals.css`; the 3D tilt is a hover
+ * enhancement and never hides or moves the picture itself.
  */
 export function SectionImage({
   src,
   alt,
   focus = "50% 50%",
+  shape = "landscape",
   sizes = "(max-width: 1023px) 100vw, 40vw",
-  aspect = "aspect-[16/10]",
-  shape = "frame",
   priority = false,
   dark = false,
+  fill = false,
   className,
 }: SectionImageData & {
   sizes?: string;
-  aspect?: string;
-  shape?: "frame" | "avatar";
   priority?: boolean;
   dark?: boolean;
+  /** Drop the standard width and fill the column the frame sits in. */
+  fill?: boolean;
   className?: string;
 }) {
+  if (shape === "circle") {
+    return (
+      <div
+        className={cn(
+          "imgf-disc",
+          !fill && DISC_WIDTH,
+          dark && "imgf-disc--dark",
+          className,
+        )}
+      >
+        <span className="imgf-disc__halo" aria-hidden="true" />
+        <div className="imgf-disc__frame">
+          <div className="imgf-disc__photo">
+            <Image
+              src={src}
+              alt={alt}
+              fill
+              sizes={sizes}
+              priority={priority}
+              className="object-cover"
+              style={{ objectPosition: focus }}
+            />
+          </div>
+          <span className="imgf-disc__gloss" aria-hidden="true" />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       className={cn(
-        "relative w-full overflow-hidden border bg-ink-900",
-        shape === "avatar"
-          ? "aspect-square rounded-full ring-2 ring-orange-500/40"
-          : cn(aspect, "rounded-3xl shadow-soft"),
-        dark ? "border-white/10" : "border-ink-200 dark:border-blue-800/30",
+        "imgf mx-auto w-full",
+        FRAME[shape].aspect,
+        !fill && FRAME[shape].width,
+        dark ? "imgf--dark" : "border-ink-200 dark:border-blue-800/30",
         className,
       )}
     >

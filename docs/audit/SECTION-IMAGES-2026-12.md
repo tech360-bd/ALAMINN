@@ -1,117 +1,124 @@
-# Section images — one image in every homepage section
+# Site images — one picture per topic, in a standard frame
 
-**Date:** 2026-12-05 (sandbox clock) · **Branch:** `arena/17805a57-alaminn` ·
+**Date:** 2026-12-06 (sandbox clock) · **Branch:** `arena/17805a57-alaminn` ·
 **Status:** implemented and verified on a local production preview; nothing
 is pushed.
 
+Supersedes the 2026-12-05 version of this note, which covered the homepage
+only.
+
 ## 1. What the Owner asked
 
-Edit the high-quality images from the uploads so that the person in them is
-the Owner, and put an image in every section of the homepage.
+1. The pictures and the picture style he supplied are for **every section of
+   the site**, not only the homepage.
+2. Some pictures must be kept at their standard size and must not be
+   arranged so that they look bad.
+3. The first-page portrait: "Alamin put it in the middle of a circle and
+   gave it a 3D-quality image shape so it looks good — think more about
+   this."
+4. Size and format depend on position and topic; "higher quality and more
+   professional designer".
+
+His answers to the clarifying questions: scope = all pages of the site
+(admin excluded); pictures = a mix of his own photographs and AI images.
 
 ## 2. What was done
 
-- Every section has an image. The mapping is in `src/lib/section-images.ts`;
-  changing a `src` there replaces the image and no section file needs to
-  change.
-- Fifteen images were generated or edited with the Owner's portrait
-  (`public/brand/portrait.jpg`) as the reference, so the person in them is
-  the Owner. They are in `public/sections/`.
-- Three images show no person; they are the Owner's own uploads, two of them
-  cropped to the 16:10 frame.
-- The contact section keeps the Owner's own photograph as a circle.
-- In the second pass nine images were replaced: Impact, Project Ecosystem,
-  Recommendations, Latest Updates, Resources, FAQ, Verification, Work With Me
-  and Newsletter. Five of the six sections that were still on the Owner's
-  photographs now have a generated image; the sixth, Contact, keeps the real
-  portrait.
+- **Six standard frames.** Every picture is shown in the frame that matches
+  its own proportions, at one standard width:
 
-| Section | Image | Source | Person |
-| --- | --- | --- | --- |
-| Hero | `/sections/hero.jpg` | generated with the portrait as reference | Owner (AI-generated) |
-| Expertise | `/sections/expertise.jpg` | edited from the upload "profile with glasses" | Owner (AI-generated) |
-| My Work | `/sections/my-work.jpg` | generated with the portrait as reference | Owner (AI-generated) |
-| Work System | `/sections/work-system.jpg` | edited from the upload "world map": the Owner added | Owner (AI-generated) |
-| Impact | `/sections/impact.jpg` | replaced: generated with the portrait as reference | Owner (AI-generated) |
-| Project Ecosystem | `/sections/ecosystem.jpg` | replaced: the upload "circuit-board city", cropped to 16:10 | none |
-| Case Studies | `/sections/case-studies.jpg` | edited from the upload "phone and orb" | Owner (AI-generated) |
-| Recommendations | `/sections/recommendations.jpg` | replaced: generated with the portrait as reference | Owner with a client (AI-generated) |
-| ALO Labs | `/sections/alo-labs.jpg` | generated with the portrait as reference | Owner (AI-generated) |
-| Audience Pathways | `/sections/audience-pathways.jpg` | generated with the portrait as reference | Owner (AI-generated) |
-| Insights | `/sections/insights.jpg` | generated with the portrait as reference | Owner (AI-generated) |
-| Latest Updates | `/sections/latest-updates.jpg` | replaced: generated with the portrait as reference | Owner (AI-generated) |
-| Resources | `/sections/resources.jpg` | replaced: generated with the portrait as reference | Owner (AI-generated) |
-| FAQ | `/sections/faq.jpg` | replaced: generated with the portrait as reference | Owner (AI-generated) |
-| Verification | `/sections/verification.jpg` | replaced: the upload "circular scanner", cropped to 16:10 | none |
-| Work With Me | `/sections/work-with-me.jpg` | replaced: generated with the portrait as reference | Owner with a client (AI-generated) |
-| Social Hub | `/sections/social-hub.jpg` | upload "phone with app screens", as it is | none |
-| Newsletter | `/sections/newsletter.jpg` | replaced: generated with the portrait as reference | Owner (AI-generated) |
-| Contact | `/gallery/professional-portrait.jpg`, as a circle | the Owner's photograph | Owner |
+  | Frame | Proportions | Standard width | Used for |
+  | --- | --- | --- | --- |
+  | `circle` | 1:1 | 20 rem | portraits only |
+  | `landscape` | 16:10 | 48 rem | wide pictures |
+  | `square` | 1:1 | 32.5 rem | square pictures |
+  | `tall` | 3:4 | 26.25 rem | portrait pictures |
+  | `story` | 9:16 | 18.75 rem | phone-shaped pictures |
+  | `wide` | 21:9 | full column | hero banners (none in use) |
+
+- **The first-page portrait is a raised disc inside a ring** (`.imgf-disc`
+  in `src/app/globals.css`): a conic halo, a bevelled ring, an inner shadow
+  and a gloss. It tilts in 3D when pointed at; the picture itself never
+  moves, and touch and reduced-motion users get the same disc without the
+  tilt. The same disc is used on `/about`, `/media` and in the contact
+  section.
+- **The other frames lift slightly on hover** (`.imgf`).
+- **One mapping for the whole site.** `src/lib/section-images.ts` holds
+  `SECTION_IMAGES` (the 19 homepage sections) and `PAGE_IMAGES` (the other
+  public pages). A page reuses the picture of its topic, so the same topic
+  looks the same wherever it appears. To replace a picture only its `src`
+  (and `shape`) changes; no section or page file changes.
+- **Pages that now show a picture:** `/about`, `/impact`, `/projects`,
+  `/insights`, `/case-studies`, `/work-with-me`, `/ecosystem`,
+  `/ecosystem/alo-education`, `/ecosystem/alo-labs`, `/ecosystem/tech360`,
+  `/media`, `/higher-study`, `/english-learning`, `/community`.
+- **Content pages show their own cover.** `/articles/[slug]` and
+  `/projects/[slug]` show the record's `coverMedia` at its own proportions,
+  full column width, with rounded corners — nothing is cropped or stretched
+  (`src/components/site/cover-image.tsx`). A cover that is not set is not
+  shown. Case studies have no cover field.
+- **Nine of the Owner's own graphics are now section pictures**, at their
+  own proportions: `public/sections/owner-*.jpg`. Four of his photographs
+  are used: the studio portrait (hero, about, media, contact), the pool
+  photograph (family page), the phone photograph (about, work with me) and
+  the university desk (ALO Education).
+- **Two new AI scenes:** `/sections/english-learning.jpg` (an open book
+  with speech bubbles) and `/sections/tech360.jpg` (a laptop with a column
+  of light).
 
 ## 3. What the Owner should know
 
-- **The fifteen images with the Owner in them are AI-generated or edited.**
-  They resemble him; they are not photographs of him in those places. Their
-  alt text says "AI-generated", which screen readers announce. The Owner
-  should look at each one before the site is published. The likeness was
-  checked at screenshot size only.
-- **The subjects of the five replaced sections are this agent's choice.** The
-  question about what the six photo-based sections should show was not
-  answered, so each image was made to match its section: a man writing an
-  article (Latest Updates), a neon question mark (FAQ), a flowchart on a
-  whiteboard (Work With Me), an envelope icon (Newsletter) and a handshake
-  (Recommendations). Say what you want instead and only `section-images.ts`
-  changes.
-- **No photograph of another real person is used as a section image.** The
-  second person in Recommendations and Work With Me is seen from behind and
-  is generated; two blurred figures stand in the background of Resources.
-  The Owner's photographs that show colleagues are no longer used as section
-  images. The photo gallery (Block 9) still shows them; the permission to
-  publish those is a separate, unanswered question.
-- **Nothing showing a child was placed on the site.**
-- **The three images without a person are the Owner's uploads.** Their alt
-  text says "AI-generated" because they look generated; say if that is wrong
-  and it will be removed.
-- **Some of the abstract uploads contain unreadable pseudo-text** (the phone
-  screens in Social Hub). The two new crops avoid it.
-- **The chart in the Impact image carries no numbers or labels**, so it
-  cannot be read as a claim.
-- **Three images are square** (`case-studies`, `newsletter`,
-  `recommendations`, 1024 × 1024) and are cropped by the 16:10 frame. The
-  crop is set per image with `focus`.
-- **Uploads that were not used:** the two photographs with a child, the
-  photograph of a child, the group photograph "Coffee & Friends", the
-  control-room photograph and the holographic-desk photograph.
+- **Pictures that show him in a scene are AI-generated or edited.** They
+  resemble him; they are not photographs of him in those places. Their alt
+  text says "AI-generated". He should look at each one before the site is
+  published.
+- **The pictures with unreadable pseudo-text** are his own uploads (phone
+  screens, control room, circuit city) and the new TECH360 scene, whose
+  laptop screen shows generated code-like glyphs.
+- **No photograph of another real person is used as a section picture.**
+  The photographs that show colleagues or friends are used only in the
+  photo gallery (Block 9), and permission to publish those is still an
+  open question. Nothing showing a child is on the site.
+- **The Owner's design reference links were not found.** The three files
+  in his Drive are a competitor analysis, a school-site mockup for another
+  brand and StudyIn copy; none contains reference links for alaminn.info.
+  The frames above are therefore this agent's choice until he sends the
+  links.
+- **Uploads that are not used:** the two photographs with a child, the
+  photograph of a child, "Coffee & Friends", the two-men photographs, the
+  tenant infographic, the Cyrillic infographic and the orange HUD.
 
 ## 4. Layout
 
-- Sections that use the shared heading show the image beside the heading
-  from 1024 px and under it below that.
-- My Work, Latest Updates and Social Hub show a centred band under the
-  heading. The FAQ shows it under the heading in its left column, and the
-  newsletter in its left column.
-- The hero shows the portrait above the operating model. At 1440 × 900 the
-  hero is 915 px tall and the portrait sits 129–341 px from the top, so it is
-  on the first screen. At 390 × 844 the portrait starts 767 px down, so only
-  its top edge is on the first screen.
-- The contact section shows a circular portrait above its heading.
-- The hero clips its decorative background orbs, so its own content box is about
-  125 px wider than the visible width. The page itself has no horizontal overflow at
-  either width.
+- Homepage sections that use the shared heading show the picture beside the
+  heading from 1024 px and under it below that. My Work, Latest Updates
+  and Social Hub show a centred band under the heading; FAQ and Newsletter
+  show it in the left column.
+- Page heroes put the copy on the left and the topic's picture on the right
+  (`src/components/site/page-hero.tsx`). The same split header is used for
+  page sections.
+- The hero shows the portrait disc above the operating model.
+- The hero clips its decorative background orbs, so its own content box is
+  about 125 px wider than the visible width. The page itself has no
+  horizontal overflow.
 
 ## 5. Verification
 
 | Gate | Result |
 | --- | --- |
-| `npx tsc --noEmit` | 0 errors |
+| `npx tsc -p tsconfig.typecheck.json --noEmit` | 0 errors |
 | `npm run lint` | 0 errors, 40 pre-existing warnings |
-| `npm run test:unit` | 136 files, 1,387 tests passed |
-| `npm run build` | 376 of 376 pages, build `7hpR3d5x3yzP83hyHqtow` |
+| `npm run test:unit` | 136 files, 1,393 tests passed |
+| `npm run build` | build `dLW_PV0iVGVcDGFQOISdC` |
 | `npx playwright test` | 130 passed, 4 skipped |
 
-- Every section's image loads at 1440 px and 390 px in Chromium, with no
-  horizontal overflow.
-- The new tests fail if a section loses its image, if an image fails to
-  load, if an alt text is empty, or if a file in the mapping is missing from
-  `public/`.
+- All 16 public pages load every picture with alt text and no horizontal
+  overflow at 1440, 768 and 390 px in Chromium (light mode); the hero,
+  `/about`, Expertise, Audience Pathways and Contact were also checked in
+  dark mode.
+- `tests/unit/section-images.test.ts` reads every picture's real pixel size
+  and fails when a frame would hide more than a quarter of it, when a file
+  is missing, when an alt text is empty or does not say "AI-generated" for
+  an AI picture, or when a circle is used for something that is not a
+  portrait.
 - The instance is a local preview; only Chromium was used.

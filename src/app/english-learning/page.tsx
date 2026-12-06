@@ -29,6 +29,8 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { db } from "@/lib/db";
+import { SectionImage } from "@/components/site/sections/section-primitives";
+import { PAGE_IMAGES } from "@/lib/section-images";
 import {
   buildEnglishLearningMetadata,
   buildOrganizationJsonLd,
@@ -261,6 +263,14 @@ export default async function EnglishLearningHomePage() {
                 </Link>
               </Button>
             </div>
+
+            <SectionImage
+              {...PAGE_IMAGES.englishLearning}
+              dark
+              priority
+              sizes="(max-width: 1023px) 100vw, 768px"
+              className="mt-10"
+            />
           </div>
         </div>
       </section>

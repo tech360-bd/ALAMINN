@@ -6,6 +6,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PublicPage } from "@/components/site/public-chrome";
+import { PageHero, PageSectionHeader } from "@/components/site/page-hero";
+import { PAGE_IMAGES } from "@/lib/section-images";
 import { ArrowUpRight, Sparkles } from "lucide-react";
 
 export const metadata: Metadata = withShareCard({
@@ -30,20 +32,19 @@ export default async function ProjectsPage() {
   return (
     <PublicPage>
       <section className="container mx-auto max-w-7xl px-4 py-16 sm:py-20">
-        <div className="max-w-3xl mb-12">
-          <span className="inline-flex items-center gap-2 text-sm text-primary font-medium mb-4">
-            <Sparkles className="h-4 w-4" /> Projects & Case Studies
-          </span>
-          <h1 className="text-4xl sm:text-5xl font-bold tracking-tight mb-4">
-            Working systems, not just ideas.
-          </h1>
-          <p className="text-lg text-muted-foreground">
-            Selected projects and case studies across the ecosystem. Every entry respects
-            confidentiality — sensitive details are anonymised or summarised.
-          </p>
-        </div>
+        <PageHero
+          className="mb-12"
+          eyebrow={<><Sparkles className="h-4 w-4" /> Projects &amp; Case Studies</>}
+          title="Working systems, not just ideas."
+          description="Selected projects and case studies across the ecosystem. Every entry respects confidentiality — sensitive details are anonymised or summarised."
+          image={PAGE_IMAGES.projectsHero}
+        />
 
-        <h2 className="text-2xl font-bold mb-6">Projects</h2>
+        <PageSectionHeader
+          className="mb-6"
+          title="Projects"
+          image={PAGE_IMAGES.projectsList}
+        />
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-16">
           {projects.map((p) => (
             <Link key={p.id} href={`/projects/${p.slug}`}>
@@ -66,7 +67,11 @@ export default async function ProjectsPage() {
           ))}
         </div>
 
-        <h2 className="text-2xl font-bold mb-6">Case Studies</h2>
+        <PageSectionHeader
+          className="mb-6"
+          title="Case Studies"
+          image={PAGE_IMAGES.projectsCaseStudies}
+        />
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {caseStudies.map((c) => (
             <Link key={c.id} href={`/case-studies/${c.slug}`}>

@@ -95,7 +95,7 @@ export function SocialHub() {
           {...SECTION_IMAGES.socialHub}
           sizes="(max-width: 768px) 100vw, 768px"
           dark
-          className="mx-auto mt-10 max-w-3xl"
+          className="mt-10"
         />
 
         {/* Social cards grid */}

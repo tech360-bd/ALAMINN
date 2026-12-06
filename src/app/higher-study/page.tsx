@@ -55,6 +55,8 @@ import { ApplyCta } from "@/components/higher-study/apply-cta";
 import { HigherStudyHomeHeroSearch } from "@/components/higher-study/home-hero-search";
 import { HomeNewsletterSubscribe } from "@/components/higher-study/home-newsletter-subscribe";
 import { db } from "@/lib/db";
+import { SectionImage } from "@/components/site/sections/section-primitives";
+import { PAGE_IMAGES } from "@/lib/section-images";
 import {
   buildHigherStudyMetadata,
   buildOrganizationJsonLd,
@@ -251,6 +253,14 @@ export default function HigherStudyHomePage() {
                 </Link>
               </Button>
             </div>
+
+            <SectionImage
+              {...PAGE_IMAGES.higherStudy}
+              dark
+              priority
+              sizes="(max-width: 1023px) 100vw, 768px"
+              className="mt-10"
+            />
           </div>
 
           {/* Stats strip */}

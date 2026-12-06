@@ -168,12 +168,12 @@ export function Hero() {
         </div>
 
         <div className="hero-rise mx-auto w-full max-w-[560px] lg:mx-0 [animation-delay:160ms]">
+          {/* The owner's portrait: a raised disc inside a ring. */}
           <SectionImage
             {...SECTION_IMAGES.hero}
             priority
-            sizes="(max-width: 1023px) 100vw, 560px"
-            aspect="aspect-[21/9]"
-            className="mb-6"
+            sizes="(max-width: 1023px) 320px, 320px"
+            className="mb-8"
           />
           <OperatingModel />
         </div>

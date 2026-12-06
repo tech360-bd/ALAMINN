@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { withShareCard } from "@/lib/seo/page-metadata";
 import Link from "next/link";
 import { PublicPage } from "@/components/site/public-chrome";
+import { PageHero, PageSectionHeader } from "@/components/site/page-hero";
+import { PAGE_IMAGES } from "@/lib/section-images";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
@@ -100,17 +102,12 @@ export default function WorkWithMePage() {
     <PublicPage>
       {/* Hero */}
       <section className="container mx-auto max-w-7xl px-4 py-16 sm:py-20">
-        <div className="max-w-3xl">
-          <span className="inline-flex items-center gap-2 text-sm text-primary font-medium mb-4">
-            <MessageSquare className="h-4 w-4" /> Work With Me
-          </span>
-          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight mb-6">
-            Let&apos;s map the path <span className="text-primary">forward.</span>
-          </h1>
-          <p className="text-lg text-muted-foreground leading-relaxed mb-8">
-            One page for engagement types, services, collaboration models and scheduling.
-            Book a discovery call or send a structured inquiry — I respond within 1-2 business days.
-          </p>
+        <PageHero
+          eyebrow={<><MessageSquare className="h-4 w-4" /> Work With Me</>}
+          title={<>Let&apos;s map the path <span className="text-primary">forward.</span></>}
+          description="One page for engagement types, services, collaboration models and scheduling. Book a discovery call or send a structured inquiry — I respond within 1-2 business days."
+          image={PAGE_IMAGES.workWithMeHero}
+        >
           <div className="flex flex-wrap gap-3">
             <Button asChild size="lg">
               <a href="#schedule">
@@ -121,18 +118,18 @@ export default function WorkWithMePage() {
               <a href="#inquiry">Send an Inquiry</a>
             </Button>
           </div>
-        </div>
+        </PageHero>
       </section>
 
       {/* Engagement Types */}
       <section id="engagements" className="bg-muted/30 py-16 scroll-mt-20">
         <div className="container mx-auto max-w-7xl px-4">
-          <div className="text-center mb-12">
-            <h2 className="text-3xl font-bold mb-3">Engagement Types</h2>
-            <p className="text-muted-foreground max-w-2xl mx-auto">
-              Four ways to work together — each with a clear audience, scope and outcome.
-            </p>
-          </div>
+          <PageSectionHeader
+            className="mb-12"
+            title="Engagement Types"
+            description="Four ways to work together — each with a clear audience, scope and outcome."
+            image={PAGE_IMAGES.workWithMeEngagements}
+          />
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {ENGAGEMENT_TYPES.map((e) => {
               const Icon = e.icon;
@@ -158,17 +155,13 @@ export default function WorkWithMePage() {
 
       {/* Services */}
       <section id="services" className="container mx-auto max-w-7xl px-4 py-16 scroll-mt-20">
-        <div className="max-w-3xl mb-12">
-          <span className="inline-flex items-center gap-2 text-sm text-primary font-medium mb-4">
-            <Target className="h-4 w-4" /> Services &amp; Capabilities
-          </span>
-          <h2 className="text-3xl sm:text-4xl font-bold tracking-tight mb-4">
-            Six domains of practice.
-          </h2>
-          <p className="text-lg text-muted-foreground">
-            Each engagement is scoped to the specific system that turns your goals into measurable outcomes.
-          </p>
-        </div>
+        <PageSectionHeader
+          className="mb-12"
+          eyebrow={<><Target className="h-4 w-4" /> Services &amp; Capabilities</>}
+          title="Six domains of practice."
+          description="Each engagement is scoped to the specific system that turns your goals into measurable outcomes."
+          image={PAGE_IMAGES.workWithMeServices}
+        />
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {SERVICES.map((s) => {
             const Icon = s.icon;
@@ -195,12 +188,12 @@ export default function WorkWithMePage() {
       {/* Collaboration Process */}
       <section id="collaboration" className="bg-muted/30 py-16 scroll-mt-20">
         <div className="container mx-auto max-w-7xl px-4">
-          <div className="text-center mb-12">
-            <h2 className="text-3xl font-bold mb-3">How We&apos;ll Work Together</h2>
-            <p className="text-muted-foreground max-w-2xl mx-auto">
-              A structured four-step process — from discovery to handover.
-            </p>
-          </div>
+          <PageSectionHeader
+            className="mb-12"
+            title="How We&apos;ll Work Together"
+            description="A structured four-step process — from discovery to handover."
+            image={PAGE_IMAGES.workWithMeProcess}
+          />
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {COLLABORATION.map((c) => (
               <Card key={c.step} className="h-full">

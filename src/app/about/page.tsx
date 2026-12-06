@@ -5,6 +5,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PublicPage } from "@/components/site/public-chrome";
 import { Profile } from "@/components/site/sections/profile";
+import { SectionImage } from "@/components/site/sections/section-primitives";
+import { PageSectionHeader } from "@/components/site/page-hero";
+import { PAGE_IMAGES } from "@/lib/section-images";
 import { PROFILE } from "@/lib/site-data";
 import {
   GraduationCap, Bot, Sparkles, MapPin, Mail, Globe2,
@@ -148,38 +151,45 @@ export default function AboutExpertisePage() {
               </Button>
             </div>
           </div>
-          <Card>
-            <CardContent className="p-6 space-y-4">
-              <div className="flex items-center gap-2 text-sm">
-                <MapPin className="h-4 w-4 text-muted-foreground" />
-                <span>{PROFILE.location}</span>
-              </div>
-              <div className="flex items-center gap-2 text-sm">
-                <Globe2 className="h-4 w-4 text-muted-foreground" />
-                <span>Languages: {PROFILE.languages.join(", ")}</span>
-              </div>
-              <div className="flex items-center gap-2 text-sm">
-                <Mail className="h-4 w-4 text-muted-foreground" />
-                <a href="mailto:hello@alaminn.info" className="text-primary hover:underline">hello@alaminn.info</a>
-              </div>
-              <div className="pt-4 border-t">
-                <p className="text-xs font-semibold uppercase text-muted-foreground mb-2">Trust Line</p>
-                <p className="text-sm">{PROFILE.trustLine}</p>
-              </div>
-            </CardContent>
-          </Card>
+          <div className="space-y-6">
+            <SectionImage
+              {...PAGE_IMAGES.aboutHero}
+              priority
+              sizes="(max-width: 1023px) 320px, 320px"
+            />
+            <Card>
+              <CardContent className="p-6 space-y-4">
+                <div className="flex items-center gap-2 text-sm">
+                  <MapPin className="h-4 w-4 text-muted-foreground" />
+                  <span>{PROFILE.location}</span>
+                </div>
+                <div className="flex items-center gap-2 text-sm">
+                  <Globe2 className="h-4 w-4 text-muted-foreground" />
+                  <span>Languages: {PROFILE.languages.join(", ")}</span>
+                </div>
+                <div className="flex items-center gap-2 text-sm">
+                  <Mail className="h-4 w-4 text-muted-foreground" />
+                  <a href="mailto:hello@alaminn.info" className="text-primary hover:underline">hello@alaminn.info</a>
+                </div>
+                <div className="pt-4 border-t">
+                  <p className="text-xs font-semibold uppercase text-muted-foreground mb-2">Trust Line</p>
+                  <p className="text-sm">{PROFILE.trustLine}</p>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
         </div>
       </section>
 
       {/* Professional Focus */}
       <section className="bg-muted/30 py-16">
         <div className="container mx-auto max-w-7xl px-4">
-          <div className="text-center mb-12">
-            <h2 className="text-3xl font-bold mb-3">Professional Focus</h2>
-            <p className="text-muted-foreground max-w-2xl mx-auto">
-              Six focus areas, connected by a single principle: turn ambitious goals into working systems.
-            </p>
-          </div>
+          <PageSectionHeader
+            className="mb-12"
+            title="Professional Focus"
+            description="Six focus areas, connected by a single principle: turn ambitious goals into working systems."
+            image={PAGE_IMAGES.aboutFocus}
+          />
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
             {FOCUS_AREAS.map((f) => {
               const Icon = f.icon;
@@ -196,17 +206,13 @@ export default function AboutExpertisePage() {
 
       {/* Career Journey */}
       <section className="container mx-auto max-w-7xl px-4 py-16 sm:py-20">
-        <div className="max-w-3xl mb-12">
-          <span className="inline-flex items-center gap-2 text-sm text-primary font-medium mb-4">
-            <Compass className="h-4 w-4" /> Career Journey
-          </span>
-          <h2 className="text-3xl sm:text-4xl font-bold tracking-tight mb-4">
-            From operations to intelligent systems.
-          </h2>
-          <p className="text-lg text-muted-foreground">
-            A progression through four phases — each building on the last to create a connected, systems-driven practice.
-          </p>
-        </div>
+        <PageSectionHeader
+          className="mb-12"
+          eyebrow={<><Compass className="h-4 w-4" /> Career Journey</>}
+          title="From operations to intelligent systems."
+          description="A progression through four phases — each building on the last to create a connected, systems-driven practice."
+          image={PAGE_IMAGES.aboutCareer}
+        />
         <div className="relative">
           {/* Timeline line */}
           <div className="absolute left-4 top-0 bottom-0 w-px bg-border sm:left-1/2" aria-hidden="true" />
@@ -238,18 +244,13 @@ export default function AboutExpertisePage() {
       {/* Core Expertise — merged from /expertise */}
       <section className="bg-muted/30 py-16">
         <div className="container mx-auto max-w-7xl px-4">
-          <div className="max-w-3xl mb-12">
-            <span className="inline-flex items-center gap-2 text-sm text-primary font-medium mb-4">
-              <Target className="h-4 w-4" /> Core Expertise &amp; Capabilities
-            </span>
-            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight mb-4">
-              Six domains, one operating principle.
-            </h2>
-            <p className="text-lg text-muted-foreground">
-              My work spans operations, sales, education, partnerships, AI and digital systems.
-              The throughline: turning ambitious goals into measurable, working systems.
-            </p>
-          </div>
+          <PageSectionHeader
+            className="mb-12"
+            eyebrow={<><Target className="h-4 w-4" /> Core Expertise &amp; Capabilities</>}
+            title="Six domains, one operating principle."
+            description="My work spans operations, sales, education, partnerships, AI and digital systems. The throughline: turning ambitious goals into measurable, working systems."
+            image={PAGE_IMAGES.aboutExpertise}
+          />
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {PILLARS.map((p) => {
               const Icon = p.icon;
@@ -279,7 +280,8 @@ export default function AboutExpertisePage() {
 
       {/* Operating Philosophy */}
       <section className="container mx-auto max-w-7xl px-4 py-16 sm:py-20">
-        <div className="max-w-3xl mx-auto text-center">
+        <div className="grid gap-8 lg:grid-cols-12 lg:items-center lg:gap-12">
+        <div className="min-w-0 lg:col-span-7">
           <span className="inline-flex items-center gap-2 text-sm text-primary font-medium mb-4">
             <Lightbulb className="h-4 w-4" /> Operating Philosophy
           </span>
@@ -292,10 +294,14 @@ export default function AboutExpertisePage() {
             that turns this team&apos;s ambitious goals into measurable, working outcomes. Evidence-controlled
             publishing, no fabricated metrics, and governed AI workflows ensure every claim is verifiable.
           </p>
-          <div className="flex flex-wrap justify-center gap-4 text-sm text-muted-foreground">
+          <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
             <span className="inline-flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-emerald-600" /> Governed AI workflows</span>
             <span className="inline-flex items-center gap-2"><Award className="h-4 w-4 text-amber-600" /> Evidence-controlled publishing</span>
           </div>
+        </div>
+        <div className="lg:col-span-5">
+          <SectionImage {...PAGE_IMAGES.aboutPhilosophy} />
+        </div>
         </div>
       </section>
 
@@ -306,7 +312,14 @@ export default function AboutExpertisePage() {
       <section className="container mx-auto max-w-7xl px-4 py-16">
         <Card className="border-primary/20">
           <CardContent className="p-8 sm:p-12">
-            <div className="grid lg:grid-cols-[1fr,auto] gap-6 items-center">
+            <div className="grid gap-6 lg:grid-cols-[auto_1fr_auto] lg:items-center">
+              <div className="mx-auto w-full max-w-[15rem]">
+                <SectionImage
+                  {...PAGE_IMAGES.aboutEcosystem}
+                  fill
+                  sizes="(max-width: 1023px) 100vw, 240px"
+                />
+              </div>
               <div>
                 <h2 className="text-2xl sm:text-3xl font-bold mb-3">A Connected Ecosystem</h2>
                 <p className="text-muted-foreground mb-4 max-w-2xl">

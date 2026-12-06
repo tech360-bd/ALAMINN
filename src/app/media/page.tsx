@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import { withShareCard } from "@/lib/seo/page-metadata";
 import Link from "next/link";
 import { PublicPage } from "@/components/site/public-chrome";
+import { PageHero } from "@/components/site/page-hero";
+import { SectionImage } from "@/components/site/sections/section-primitives";
+import { PAGE_IMAGES } from "@/lib/section-images";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -32,17 +35,13 @@ export default function MediaPage() {
   return (
     <PublicPage>
       <section className="container mx-auto max-w-5xl px-4 py-16 sm:py-20">
-        <div className="max-w-3xl mb-12">
-          <span className="inline-flex items-center gap-2 text-sm text-primary font-medium mb-4">
-            <Radio className="h-4 w-4" /> Media & Press
-          </span>
-          <h1 className="text-4xl sm:text-5xl font-bold tracking-tight mb-4">
-            Press kit, media appearances and interview topics.
-          </h1>
-          <p className="text-lg text-muted-foreground">
-            For interview requests, podcast appearances, panels or written commentary, reach out via the contact page.
-          </p>
-        </div>
+        <PageHero
+          className="mb-12"
+          eyebrow={<><Radio className="h-4 w-4" /> Media &amp; Press</>}
+          title="Press kit, media appearances and interview topics."
+          description="For interview requests, podcast appearances, panels or written commentary, reach out via the contact page."
+          image={PAGE_IMAGES.mediaHero}
+        />
 
         <div className="grid lg:grid-cols-2 gap-6 mb-12">
           <Card>
@@ -78,12 +77,23 @@ export default function MediaPage() {
 
         <Card className="border-primary/20 mb-12">
           <CardContent className="p-6">
-            <h2 className="text-xl font-bold mb-3">Press Kit</h2>
-            <p className="text-sm text-muted-foreground mb-4">
-              Bio, headshot, brand assets and quick facts available on request.
-              Reach out via the contact page with "Press kit" in the subject line.
-            </p>
-            <Button asChild><Link href="/contact">Request press kit <ArrowUpRight className="h-3 w-3 ml-1" /></Link></Button>
+            <div className="grid gap-6 md:grid-cols-[auto_1fr] md:items-center">
+              <div className="mx-auto w-full max-w-[16rem]">
+                <SectionImage
+                  {...PAGE_IMAGES.mediaPressKit}
+                  fill
+                  sizes="(max-width: 767px) 100vw, 256px"
+                />
+              </div>
+              <div>
+                <h2 className="text-xl font-bold mb-3">Press Kit</h2>
+                <p className="text-sm text-muted-foreground mb-4">
+                  Bio, headshot, brand assets and quick facts available on request.
+                  Reach out via the contact page with "Press kit" in the subject line.
+                </p>
+                <Button asChild><Link href="/contact">Request press kit <ArrowUpRight className="h-3 w-3 ml-1" /></Link></Button>
+              </div>
+            </div>
           </CardContent>
         </Card>
 

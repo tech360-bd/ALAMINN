@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { PublicPage } from "@/components/site/public-chrome";
+import { CoverImage } from "@/components/site/cover-image";
 import { serializeJsonLd } from "@/lib/json-ld";
 import { SITE_URL, DEFAULT_SHARE_IMAGE, absoluteMediaUrl, shareMetadata } from "@/lib/seo/page-metadata";
 import { ArrowLeft, ArrowUpRight, CheckCircle2 } from "lucide-react";
@@ -72,6 +73,12 @@ export default async function ProjectDetailPage({ params }: Params) {
         <h1 className="text-4xl sm:text-5xl font-bold tracking-tight mb-4">{project.name}</h1>
         {project.subtitle && <p className="text-xl text-muted-foreground mb-6">{project.subtitle}</p>}
         <p className="text-base text-foreground/80 leading-relaxed mb-8">{project.shortDescription}</p>
+
+        <CoverImage
+          src={project.coverMedia ?? project.logo}
+          alt={project.name}
+          className="mb-10"
+        />
 
         {project.fullDescription && (
           <div className="prose prose-lg max-w-none mb-10">

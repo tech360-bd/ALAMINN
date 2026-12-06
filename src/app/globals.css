@@ -2043,6 +2043,130 @@ html:not(.js) .ws-fields {
   }
 }
 
+/* ─── Image frames ─────────────────────────────────────────────────────
+   One picture, one standard frame. `.imgf` is a rounded card that keeps the
+   picture's own proportions — the aspect and the standard width come from
+   the picture's entry in src/lib/section-images.ts — and lifts a little
+   when pointed at. `.imgf-disc` is the circular portrait: a raised disc
+   inside a ring, with the depth that makes a portrait look finished. Both
+   are complete at rest; the tilt is a hover enhancement, so touch and
+   reduced-motion users get the same picture without movement. ───────── */
+.imgf {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.5rem;
+  border: 1px solid var(--color-ink-200);
+  background-color: var(--color-ink-900);
+  box-shadow: var(--shadow-sm);
+}
+.imgf--dark {
+  border-color: rgb(255 255 255 / 0.1);
+}
+.imgf::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+  pointer-events: none;
+}
+
+.imgf-disc {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  margin-inline: auto;
+  perspective: 1200px;
+}
+.imgf-disc__halo {
+  position: absolute;
+  inset: -7%;
+  border-radius: 9999px;
+  background: conic-gradient(
+    from 200deg,
+    var(--color-orange-500),
+    var(--color-blue-500),
+    var(--color-blue-300),
+    var(--color-blue-600),
+    var(--color-orange-500)
+  );
+  opacity: 0.4;
+  filter: blur(1.25rem);
+}
+.imgf-disc__frame {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  padding: 4%;
+  background: linear-gradient(
+    145deg,
+    #ffffff 0%,
+    var(--color-ink-100) 42%,
+    var(--color-blue-100) 100%
+  );
+  box-shadow:
+    0 1.75rem 3rem -1.25rem rgb(6 22 47 / 0.5),
+    0 0 0 1px rgb(6 22 47 / 0.08),
+    inset 0 1px 0 rgb(255 255 255 / 0.9);
+  transform-style: preserve-3d;
+  transition:
+    transform 600ms var(--ease-standard),
+    box-shadow 600ms var(--ease-standard);
+}
+.imgf-disc__photo {
+  position: absolute;
+  inset: 5.5%;
+  border-radius: 9999px;
+  overflow: hidden;
+  background-color: var(--color-ink-900);
+  box-shadow:
+    0 0 0 1px rgb(6 22 47 / 0.3),
+    inset 0 1.25rem 2rem rgb(255 255 255 / 0.14),
+    inset 0 -1.5rem 2.5rem rgb(6 22 47 / 0.5);
+}
+.imgf-disc__gloss {
+  position: absolute;
+  inset: 5.5%;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: linear-gradient(
+    135deg,
+    rgb(255 255 255 / 0.4) 0%,
+    rgb(255 255 255 / 0) 36%,
+    rgb(255 255 255 / 0) 68%,
+    rgb(11 99 206 / 0.22) 100%
+  );
+}
+.imgf-disc--dark .imgf-disc__frame {
+  background: linear-gradient(
+    145deg,
+    rgb(255 255 255 / 0.22) 0%,
+    rgb(255 255 255 / 0.06) 45%,
+    rgb(11 99 206 / 0.3) 100%
+  );
+  box-shadow:
+    0 1.75rem 3rem -1.25rem rgb(0 0 0 / 0.7),
+    0 0 0 1px rgb(255 255 255 / 0.14);
+}
+.imgf-disc--dark .imgf-disc__halo {
+  opacity: 0.6;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .imgf {
+    transition:
+      transform 500ms var(--ease-standard),
+      box-shadow 500ms var(--ease-standard);
+  }
+  .imgf:hover {
+    transform: translate3d(0, -0.375rem, 0);
+    box-shadow: 0 1.5rem 2.75rem -1.25rem rgb(6 22 47 / 0.35);
+  }
+  .imgf-disc:hover .imgf-disc__frame {
+    transform: rotateY(-10deg) rotateX(6deg);
+  }
+}
+
 /* ─── Without JavaScript ───────────────────────────────────────────────
    Next.js streams a route's content into a hidden container and swaps it
    in with an inline script. Without JavaScript that swap never happens and

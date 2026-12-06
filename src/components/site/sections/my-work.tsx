@@ -86,7 +86,7 @@ export function MyWork() {
         <SectionImage
           {...SECTION_IMAGES.myWork}
           sizes="(max-width: 768px) 100vw, 768px"
-          className="mx-auto mt-10 max-w-3xl"
+          className="mt-10"
         />
 
         {/* Cards grid */}

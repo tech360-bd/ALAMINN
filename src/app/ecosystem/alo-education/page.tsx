@@ -6,6 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { PublicPage } from "@/components/site/public-chrome";
+import { PageSectionHeader } from "@/components/site/page-hero";
+import { SectionImage } from "@/components/site/sections/section-primitives";
+import { PAGE_IMAGES } from "@/lib/section-images";
 import { ArrowLeft, ArrowUpRight, GraduationCap, ShieldCheck, Globe2 } from "lucide-react";
 
 export const metadata: Metadata = withShareCard({
@@ -72,6 +75,8 @@ export default async function AloEducationPage() {
         <h1 className="text-4xl sm:text-5xl font-bold tracking-tight mb-4">{SUBSIDIARIES.name}</h1>
         <p className="text-xl text-muted-foreground mb-8">{SUBSIDIARIES.tagline}</p>
 
+        <SectionImage {...PAGE_IMAGES.aloEducation} priority className="mb-10" />
+
         <div className="prose prose-lg max-w-none mb-12 space-y-4">
           {SUBSIDIARIES.body.map((p, i) => <p key={i} className="text-foreground leading-relaxed">{p}</p>)}
         </div>
@@ -81,7 +86,11 @@ export default async function AloEducationPage() {
           <CardContent><p className="text-sm">{SUBSIDIARIES.role}</p></CardContent>
         </Card>
 
-        <h2 className="text-2xl font-bold mb-4">What the platform delivers</h2>
+        <PageSectionHeader
+          className="mb-4"
+          title="What the platform delivers"
+          image={PAGE_IMAGES.aloEducationCampus}
+        />
         <ul className="space-y-3 mb-12">
           {SUBSIDIARIES.features.map((f) => (
             <li key={f} className="flex gap-3">

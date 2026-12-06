@@ -6,6 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { PublicPage } from "@/components/site/public-chrome";
+import { PageSectionHeader } from "@/components/site/page-hero";
+import { SectionImage } from "@/components/site/sections/section-primitives";
+import { PAGE_IMAGES } from "@/lib/section-images";
 import { ArrowLeft, ArrowUpRight, Bot, ShieldCheck, Lock, FileText } from "lucide-react";
 
 export const metadata: Metadata = withShareCard({
@@ -59,6 +62,8 @@ export default async function AloLabsPage() {
         <h1 className="text-4xl sm:text-5xl font-bold tracking-tight mb-4">{LABS.name}</h1>
         <p className="text-xl text-muted-foreground mb-8">{LABS.tagline}</p>
 
+        <SectionImage {...PAGE_IMAGES.aloLabs} priority className="mb-10" />
+
         <div className="space-y-4 mb-12">
           {LABS.body.map((p, i) => <p key={i} className="text-foreground leading-relaxed">{p}</p>)}
         </div>
@@ -81,7 +86,11 @@ export default async function AloLabsPage() {
           <CardContent><p className="text-sm">{LABS.role}</p></CardContent>
         </Card>
 
-        <h2 className="text-2xl font-bold mb-4">What the platform delivers</h2>
+        <PageSectionHeader
+          className="mb-4"
+          title="What the platform delivers"
+          image={PAGE_IMAGES.aloLabsGovernance}
+        />
         <ul className="space-y-3 mb-12">
           {LABS.features.map((f) => (
             <li key={f} className="flex gap-3">

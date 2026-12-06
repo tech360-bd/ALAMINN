@@ -6,6 +6,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PublicPage } from "@/components/site/public-chrome";
+import { PageHero, PageSectionHeader } from "@/components/site/page-hero";
+import { PAGE_IMAGES } from "@/lib/section-images";
 import { ArrowUpRight, Clock, Newspaper, Library, FileText, Download } from "lucide-react";
 
 export const metadata: Metadata = withShareCard({
@@ -62,18 +64,13 @@ export default async function InsightsPage() {
   return (
     <PublicPage>
       <section className="container mx-auto max-w-7xl px-4 py-16 sm:py-20">
-        <div className="max-w-3xl mb-12">
-          <span className="inline-flex items-center gap-2 text-sm text-primary font-medium mb-4">
-            <Newspaper className="h-4 w-4" /> Insights
-          </span>
-          <h1 className="text-4xl sm:text-5xl font-bold tracking-tight mb-4">
-            Working notes on operations, growth, AI and systems.
-          </h1>
-          <p className="text-lg text-muted-foreground">
-            A single hub for articles, resources, professional posts and updates.
-            Practical, evidence-aware content on the systems behind sustainable growth.
-          </p>
-        </div>
+        <PageHero
+          className="mb-12"
+          eyebrow={<><Newspaper className="h-4 w-4" /> Insights</>}
+          title="Working notes on operations, growth, AI and systems."
+          description="A single hub for articles, resources, professional posts and updates. Practical, evidence-aware content on the systems behind sustainable growth."
+          image={PAGE_IMAGES.insightsHero}
+        />
 
         {/* Tab-like category filters */}
         <div className="mb-10 flex flex-wrap items-center gap-2 border-b pb-4">
@@ -93,9 +90,11 @@ export default async function InsightsPage() {
 
         {/* Articles */}
         <div id="articles" className="scroll-mt-24">
-          <h2 className="text-2xl font-bold mb-6 flex items-center gap-2">
-            <Newspaper className="h-5 w-5 text-primary" /> Articles
-          </h2>
+          <PageSectionHeader
+            className="mb-6"
+            title={<span className="flex items-center gap-2"><Newspaper className="h-5 w-5 text-primary" /> Articles</span>}
+            image={PAGE_IMAGES.insightsArticles}
+          />
           {articles.length === 0 ? (
             <Card>
               <CardContent className="p-8 text-center text-muted-foreground">
@@ -129,9 +128,11 @@ export default async function InsightsPage() {
 
         {/* Resources */}
         <div id="resources" className="scroll-mt-24">
-          <h2 className="text-2xl font-bold mb-6 flex items-center gap-2">
-            <Library className="h-5 w-5 text-primary" /> Resources
-          </h2>
+          <PageSectionHeader
+            className="mb-6"
+            title={<span className="flex items-center gap-2"><Library className="h-5 w-5 text-primary" /> Resources</span>}
+            image={PAGE_IMAGES.insightsResources}
+          />
           {resources.length === 0 ? (
             <Card>
               <CardContent className="p-8 text-center text-muted-foreground">
