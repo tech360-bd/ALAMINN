@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
 import { ok, fail, readJson, writeAudit } from "@/lib/admin-api-server";
 import { serverErrorId } from "@/lib/http/safe-error";
+import { parseProjectUpdate } from "@/lib/projects/admin";
 
 export const dynamic = "force-dynamic";
 
@@ -23,25 +25,25 @@ export async function PUT(req: NextRequest, ctx: RouteCtx) {
   const { id } = await ctx.params;
   const body = await readJson(req);
   if (!body) return fail("Invalid JSON body.");
-  const b = body as Record<string, unknown>;
+  const parsed = parseProjectUpdate(body as Record<string, unknown>);
+  if (!parsed.ok) return fail(parsed.error, parsed.fields);
+  if (Object.keys(parsed.data).length === 0) {
+    return fail("Nothing to change.", ["empty"], 400);
+  }
   try {
     const updated = await db.project.update({
       where: { id },
-      data: {
-        ...(b.name !== undefined ? { name: String(b.name) } : {}),
-        ...(b.subtitle !== undefined ? { subtitle: b.subtitle ? String(b.subtitle) : null } : {}),
-        ...(b.category !== undefined ? { category: String(b.category) } : {}),
-        ...(b.shortDescription !== undefined ? { shortDescription: String(b.shortDescription) } : {}),
-        ...(b.fullDescription !== undefined ? { fullDescription: String(b.fullDescription) } : {}),
-        ...(b.status !== undefined ? { status: String(b.status) } : {}),
-        ...(b.featured !== undefined ? { featured: b.featured === true } : {}),
-        ...(b.visibility !== undefined ? { visibility: String(b.visibility) } : {}),
-        ...(b.technologies !== undefined ? { technologies: b.technologies ? String(b.technologies) : null } : {}),
-      },
+      data: parsed.data as Prisma.ProjectUncheckedUpdateInput,
     });
     await writeAudit(guard.session, "project.update", "Project", id);
     return ok(updated, "Project updated.");
   } catch (e) {
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
+      return fail("A project with this slug already exists.", ["slug"], 409);
+    }
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2025") {
+      return fail("Project not found.", ["not_found"], 404);
+    }
     return fail("Failed to update project.", [serverErrorId(e, "v1/admin/projects/[id]")], 500);
   }
 }

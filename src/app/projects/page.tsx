@@ -4,6 +4,8 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { PUBLIC_CASE_STUDY_WHERE } from "@/lib/journal/visibility";
 import { JournalCover } from "@/components/site/journal-cover";
+import { ProjectCard } from "@/components/site/project/project-card";
+import type { ProjectRecord } from "@/lib/projects/content";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -26,7 +28,6 @@ export default async function ProjectsPage() {
     db.project.findMany({
       where: { visibility: "public" },
       orderBy: [{ featured: "desc" }, { createdAt: "desc" }],
-      select: { id: true, name: true, slug: true, subtitle: true, category: true, shortDescription: true, status: true, featured: true, technologies: true },
     }),
     db.caseStudy.findMany({
       where: PUBLIC_CASE_STUDY_WHERE,
@@ -46,30 +47,11 @@ export default async function ProjectsPage() {
           image={PAGE_IMAGES.projectsHero}
         />
 
-        <PageSectionHeader
-          className="mb-6"
-          title="Projects"
-          image={PAGE_IMAGES.projectsList}
-        />
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-16">
+        {/* No header picture here: every card below carries the project's own. */}
+        <PageSectionHeader className="mb-6" title="Projects" />
+        <div className="grid items-stretch gap-6 sm:grid-cols-2 lg:grid-cols-3 mb-16">
           {projects.map((p) => (
-            <Link key={p.id} href={`/projects/${p.slug}`}>
-              <Card className="h-full hover:border-primary/40 transition-colors">
-                <CardContent className="p-5">
-                  <div className="flex items-start justify-between gap-2 mb-2">
-                    <Badge variant="outline" className="text-[10px]">{p.category}</Badge>
-                    {p.featured && <Badge variant="default" className="text-[10px]">Featured</Badge>}
-                  </div>
-                  <h3 className="font-bold text-lg mb-1">{p.name}</h3>
-                  {p.subtitle && <p className="text-xs text-muted-foreground mb-3">{p.subtitle}</p>}
-                  <p className="text-sm text-muted-foreground line-clamp-3 mb-3">{p.shortDescription}</p>
-                  <div className="flex items-center justify-between text-xs text-muted-foreground">
-                    <span>{p.status}</span>
-                    <ArrowUpRight className="h-3 w-3" />
-                  </div>
-                </CardContent>
-              </Card>
-            </Link>
+            <ProjectCard key={p.id} project={p as ProjectRecord} />
           ))}
         </div>
 

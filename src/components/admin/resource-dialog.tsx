@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -11,8 +11,9 @@ import { Loader2 } from "lucide-react";
 import { adminFetch, slugify } from "./lib";
 import { GalleryField } from "./gallery-field";
 import { ImageField } from "./image-field";
+import { ProjectGalleryField } from "./project-gallery-field";
 
-type FieldBase = { name: string; label: string; required?: boolean; help?: string };
+type FieldBase = { name: string; label: string; required?: boolean; help?: string; /** Optional heading this field is listed under. */ group?: string };
 
 export type Field =
   | (FieldBase & { type: "text" | "email" | "tel" | "number" | "url" | "textarea"; placeholder?: string; rows?: number })
@@ -21,18 +22,21 @@ export type Field =
   | (FieldBase & { type: "date" })
   | (FieldBase & {
       /**
-       * A cover picture. `name` holds the address; the other keys hold the
-       * description for screen readers, the focal point, the optional
-       * caption and the frame it is shown in.
+       * A picture. `name` holds the address; the other keys, when given,
+       * hold the description for screen readers, the focal point, the
+       * optional caption and the frame it is shown in. A key that is left
+       * out is neither shown nor written.
        */
       type: "image";
-      altKey: string;
-      focusKey: string;
-      captionKey: string;
-      ratioKey: string;
+      altKey?: string;
+      focusKey?: string;
+      captionKey?: string;
+      ratioKey?: string;
       category?: string;
     })
-  | (FieldBase & { type: "gallery"; category?: string });
+  | (FieldBase & { type: "gallery"; category?: string })
+  /** A project's pictures: `{ url, alt, focus, caption, credit, mobileUrl, placement }`. */
+  | (FieldBase & { type: "project-gallery"; category?: string });
 
 export type SaveResult = { data: unknown; warnings: string[] };
 
@@ -105,6 +109,7 @@ export function ResourceDialog({
     const v = values[f.name] ?? (f.type === "checkbox" ? false : "");
 
     if (f.type === "image") {
+      const { altKey, focusKey, captionKey, ratioKey } = f;
       return (
         <ImageField
           key={f.name}
@@ -113,23 +118,41 @@ export function ResourceDialog({
           category={f.category}
           uploadVisibility={uploadVisibility}
           help={f.help}
+          showFocus={Boolean(focusKey)}
+          showCaption={Boolean(captionKey)}
+          showRatio={Boolean(ratioKey)}
           value={{
             url: text(f.name),
-            alt: text(f.altKey),
-            focus: text(f.focusKey),
-            caption: text(f.captionKey),
-            ratio: text(f.ratioKey) || "16:10",
+            alt: altKey ? text(altKey) : "",
+            focus: focusKey ? text(focusKey) : "",
+            caption: captionKey ? text(captionKey) : "",
+            ratio: ratioKey ? text(ratioKey) || "16:10" : "",
           }}
           onChange={(next) =>
-            setValues((s) => ({
-              ...s,
-              [f.name]: next.url,
-              [f.altKey]: next.alt,
-              [f.focusKey]: next.focus,
-              [f.captionKey]: next.caption,
-              [f.ratioKey]: next.ratio,
-            }))
+            setValues((s) => {
+              const patch: Record<string, unknown> = { [f.name]: next.url };
+              if (altKey) patch[altKey] = next.alt;
+              if (focusKey) patch[focusKey] = next.focus;
+              if (captionKey) patch[captionKey] = next.caption;
+              if (ratioKey) patch[ratioKey] = next.ratio;
+              return { ...s, ...patch };
+            })
           }
+        />
+      );
+    }
+
+    if (f.type === "project-gallery") {
+      return (
+        <ProjectGalleryField
+          key={f.name}
+          id={f.name}
+          label={f.label}
+          category={f.category}
+          uploadVisibility={uploadVisibility}
+          help={f.help}
+          value={text(f.name)}
+          onChange={(next) => set(f.name, next)}
         />
       );
     }
@@ -164,7 +187,8 @@ export function ResourceDialog({
           />
         ) : f.type === "select" ? (
           <Select value={String(v)} onValueChange={(val) => set(f.name, val)}>
-            <SelectTrigger><SelectValue placeholder="Select..." /></SelectTrigger>
+            {/* The id ties the trigger to its label, so the label names the control. */}
+            <SelectTrigger id={f.name}><SelectValue placeholder="Select..." /></SelectTrigger>
             <SelectContent>
               {f.options.map((o) => (
                 <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
@@ -230,7 +254,23 @@ export function ResourceDialog({
           <div className="py-2">{renderPreview(values)}</div>
         ) : (
           <div className="grid gap-4 py-2">
-            {fields.map(renderField)}
+            {fields.map((f, index) => {
+              const previous = fields[index - 1];
+              const heading = f.group && f.group !== previous?.group ? (
+                <h3
+                  key={`group-${f.group}`}
+                  className="border-b pb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+                >
+                  {f.group}
+                </h3>
+              ) : null;
+              return (
+                <Fragment key={f.name}>
+                  {heading}
+                  {renderField(f)}
+                </Fragment>
+              );
+            })}
           </div>
         )}
 

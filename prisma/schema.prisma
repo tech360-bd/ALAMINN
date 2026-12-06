@@ -231,7 +231,23 @@ model Project {
   approvedUrl      String?
   logo             String?
   coverMedia       String?
-  gallery          String? // comma separated
+  gallery          String? // comma separated (legacy; kept for existing rows)
+  objectives       String? // what the project set out to achieve
+  modules          String? // modules and features, one per line
+  challenges       String? // challenges met and how, one per line
+  roadmap          String? // next steps, one per line
+  coverAlt         String?
+  coverFocus       String? // "50% 50%"
+  coverCaption     String?
+  coverRatio       String? // 16:10 | 4:3 | 1:1 | 3:4 | 9:16 | 21:9
+  heroImage        String?
+  heroAlt          String?
+  heroFocus        String? // "50% 50%"
+  heroCaption      String?
+  heroRatio        String? // 16:10 | 4:3 | 1:1 | 3:4 | 9:16 | 21:9
+  heroMobileImage  String? // separate composition for phones
+  heroMobileAlt    String?
+  galleryItems     String? // JSON [{ url, alt, focus, caption, credit, mobileUrl, placement }]
   featured         Boolean   @default(false)
   visibility       String    @default("public") // public | private
   startDate        DateTime?

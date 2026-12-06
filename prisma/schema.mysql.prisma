@@ -231,7 +231,23 @@ model Project {
   approvedUrl      String?   @db.VarChar(500)
   logo             String?   @db.VarChar(500)
   coverMedia       String?   @db.VarChar(500)
-  gallery          String?   @db.VarChar(500) // comma separated
+  gallery          String?   @db.VarChar(500) // comma separated (legacy; kept for existing rows)
+  objectives       String?   @db.LongText // what the project set out to achieve
+  modules          String?   @db.LongText // modules and features, one per line
+  challenges       String?   @db.LongText // challenges met and how, one per line
+  roadmap          String?   @db.LongText // next steps, one per line
+  coverAlt         String?   @db.VarChar(500)
+  coverFocus       String?   @db.VarChar(191) // "50% 50%"
+  coverCaption     String?   @db.VarChar(500)
+  coverRatio       String?   @db.VarChar(191) // 16:10 | 4:3 | 1:1 | 3:4 | 9:16 | 21:9
+  heroImage        String?   @db.VarChar(500)
+  heroAlt          String?   @db.VarChar(500)
+  heroFocus        String?   @db.VarChar(191) // "50% 50%"
+  heroCaption      String?   @db.VarChar(500)
+  heroRatio        String?   @db.VarChar(191) // 16:10 | 4:3 | 1:1 | 3:4 | 9:16 | 21:9
+  heroMobileImage  String?   @db.VarChar(500) // separate composition for phones
+  heroMobileAlt    String?   @db.VarChar(500)
+  galleryItems     String?   @db.Text // JSON [{ url, alt, focus, caption, credit, mobileUrl, placement }]
   featured         Boolean   @default(false)
   visibility       String    @default("public") @db.VarChar(191) // public | private
   startDate        DateTime?

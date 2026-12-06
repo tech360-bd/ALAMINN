@@ -1,9 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowUpRight,
+  BookOpen,
   Circle,
   ExternalLink,
   Filter,
@@ -20,6 +22,8 @@ import { cn } from "@/lib/utils";
 import { DetailModal, ModalField } from "../detail-modal";
 import { SECTION_IMAGES } from "@/lib/section-images";
 import { BitBox } from "../gridbox";
+import { projectCover, type ProjectRecord } from "@/lib/projects/content";
+import { ProjectPicture } from "../project/project-picture";
 
 const STATUS_COLOR: Record<string, string> = {
   active: "#12825C",
@@ -40,6 +44,12 @@ export type ProjectItem = {
   featured: boolean;
   approvedRole: string | null;
   businessProblem: string | null;
+  /** The project's own cover, when it has one. */
+  coverMedia?: string | null;
+  coverAlt?: string | null;
+  coverFocus?: string | null;
+  coverCaption?: string | null;
+  coverRatio?: string | null;
 };
 
 /** Display-friendly version of a category slug, e.g. "professional-brand" → "professional brand". */
@@ -314,6 +324,17 @@ export function Ecosystem({ projects }: { projects: ProjectItem[] }) {
               transition={{ duration: 0.3 }}
               className="rounded-3xl border border-ink-200 dark:border-blue-800/30 bg-white dark:bg-ink-900 p-6 shadow-card dark:shadow-none sm:p-8 hover:shadow-lg dark:hover:shadow-xl transition-shadow"
             >
+              {(() => {
+                const cover = projectCover(activeProject as unknown as ProjectRecord);
+                return cover ? (
+                  <ProjectPicture
+                    picture={cover}
+                    showCaption={false}
+                    className="mb-6 rounded-2xl"
+                  />
+                ) : null;
+              })()}
+
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <div className="flex items-center gap-2">
@@ -382,13 +403,22 @@ export function Ecosystem({ projects }: { projects: ProjectItem[] }) {
                     Showing {visibleCount} of {totalCount} platforms
                   </span>
                 </div>
-                <button
-                  onClick={() => setModalProject(activeProject)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 dark:border-blue-700/40 bg-blue-50 dark:bg-blue-900/30 px-3 py-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300 transition-colors hover:bg-blue-100 dark:hover:bg-blue-900/50 hover:shadow-sm btn-sheen"
-                >
-                  <Maximize2 className="h-3.5 w-3.5" />
-                  View full brief
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    onClick={() => setModalProject(activeProject)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 dark:border-blue-700/40 bg-blue-50 dark:bg-blue-900/30 px-3 py-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300 transition-colors hover:bg-blue-100 dark:hover:bg-blue-900/50 hover:shadow-sm btn-sheen"
+                  >
+                    <Maximize2 className="h-3.5 w-3.5" />
+                    View full brief
+                  </button>
+                  <Link
+                    href={`/projects/${activeProject.slug}`}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-orange-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-orange-700 hover:shadow-sm"
+                  >
+                    <BookOpen className="h-3.5 w-3.5" />
+                    Read the case study
+                  </Link>
+                </div>
               </div>
             </motion.div>
           </div>
@@ -432,14 +462,25 @@ export function Ecosystem({ projects }: { projects: ProjectItem[] }) {
             ) : (
               <span className="text-xs text-ink-500">No public URL approved for this project.</span>
             )}
-            <a
-              href="#contact"
-              onClick={() => setModalProject(null)}
-              className="inline-flex h-10 items-center gap-2 rounded-xl bg-orange-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-orange-700"
-            >
-              <ArrowUpRight className="h-4 w-4" />
-              Discuss this project
-            </a>
+            <div className="flex flex-wrap items-center gap-2">
+              {modalProject && (
+                <Link
+                  href={`/projects/${modalProject.slug}`}
+                  className="inline-flex h-10 items-center gap-2 rounded-xl border border-blue-200 dark:border-blue-700/40 bg-blue-50 dark:bg-blue-900/30 px-4 text-sm font-semibold text-blue-700 dark:text-blue-300 transition-colors hover:bg-blue-100 dark:hover:bg-blue-900/50"
+                >
+                  <BookOpen className="h-4 w-4" />
+                  Read the case study
+                </Link>
+              )}
+              <a
+                href="#contact"
+                onClick={() => setModalProject(null)}
+                className="inline-flex h-10 items-center gap-2 rounded-xl bg-orange-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-orange-700"
+              >
+                <ArrowUpRight className="h-4 w-4" />
+                Discuss this project
+              </a>
+            </div>
           </div>
         }
       >

@@ -1,0 +1,101 @@
+import { expect, test } from "@playwright/test";
+
+/**
+ * Every project card leads to a case study.
+ *
+ * The public projects page and the project pages need no credentials, so
+ * this runs against any instance, in each project's own viewport. The test
+ * reads the project addresses from the page itself, so it holds whatever
+ * projects the instance has.
+ */
+
+async function scrollThrough(page: import("@playwright/test").Page) {
+  await page.evaluate(async () => {
+    const end = document.body.scrollHeight;
+    for (let y = 0; y <= end; y += 500) {
+      window.scrollTo({ top: y, behavior: "instant" });
+      await new Promise((resolve) => setTimeout(resolve, 60));
+    }
+    window.scrollTo({ top: 0, behavior: "instant" });
+  });
+}
+
+test("every project card opens a case study with its parts and pictures", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+
+  await page.goto("/projects");
+  const hrefs = await page
+    .locator('a[href^="/projects/"]')
+    .evaluateAll((links) => [
+      ...new Set(links.map((link) => link.getAttribute("href") ?? "")),
+    ]);
+  expect(hrefs.length, "project cards on the projects page").toBeGreaterThan(0);
+
+  for (const href of hrefs) {
+    const response = await page.goto(href);
+    expect(response?.status(), `${href} answers 200`).toBe(200);
+
+    // The first part: the hero, with the project's name and status.
+    await expect(page.locator("h1")).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toBeVisible();
+
+    // The sidebar names the parts that have been written; each one exists.
+    const toc = page.getByRole("navigation", { name: "On this page" });
+    await expect(toc).toBeVisible();
+    const ids = await toc
+      .locator("a")
+      .evaluateAll((links) => links.map((link) => (link.getAttribute("href") ?? "").replace("#", "")));
+    expect(ids, `${href} lists its parts`).toContain("outcomes");
+    for (const id of ids) {
+      await expect(page.locator(`#${id}`), `${href} #${id}`).toHaveCount(1);
+    }
+
+    // A part that has not been written is named as not published, never faked.
+    const published = await toc.locator("a").count();
+    const pendingBlock = page.locator('section[aria-labelledby="case-study-pending"]');
+    const pending = await pendingBlock.locator("li").count();
+    if (pending > 0) {
+      await expect(pendingBlock.getByRole("heading", { name: "Not published yet" })).toBeVisible();
+    }
+    expect(published + pending, `${href} accounts for every part`).toBe(11);
+
+    // Pictures: a description for screen readers, and really loaded.
+    await scrollThrough(page);
+    const images = page.locator("article img");
+    const count = await images.count();
+    for (let i = 0; i < count; i++) {
+      const image = images.nth(i);
+      const alt = await image.getAttribute("alt");
+      expect(alt?.trim().length, `${href} image ${i} alt`).toBeGreaterThan(0);
+      await expect
+        .poll(
+          () => image.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0),
+          { message: `${href} image ${i} loaded`, timeout: 15000 },
+        )
+        .toBe(true);
+    }
+
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    expect(overflow, `${href} has no horizontal overflow`).toBeLessThanOrEqual(0);
+  }
+
+  expect(errors, "no page errors").toEqual([]);
+});
+
+test("the homepage project panel links to the project's case study", async ({ page }) => {
+  await page.goto("/");
+  const panel = page.locator("#projects");
+  await panel.scrollIntoViewIfNeeded();
+
+  const link = panel.getByRole("link", { name: /Read the case study/i }).first();
+  await expect(link).toBeVisible();
+  const href = await link.getAttribute("href");
+  expect(href).toMatch(/^\/projects\/.+/);
+
+  await link.click();
+  await expect(page).toHaveURL(new RegExp(`${href}$`));
+  await expect(page.locator("h1")).toBeVisible();
+});
