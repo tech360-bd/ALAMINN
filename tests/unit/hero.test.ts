@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { PROFILE } from "@/lib/site-data";
+import { renderedText } from "../support/jsx-text";
 
 /**
  * Guards the content and the claim rules of the homepage hero (Block 1).
@@ -34,13 +35,7 @@ describe("hero content", () => {
     const h1 = hero.match(/<h1[^>]*>([\s\S]*?)<\/h1>/)?.[1] ?? "";
     // Rendered text, as a browser reads it: JSX drops whitespace-only lines
     // between elements, so only explicit `{" "}` keeps two spans apart.
-    const text = h1
-      .replace(/>\s+</g, "><")
-      .replace(/\{"\s*"\}/g, " ")
-      .replace(/<[^>]+>/g, "")
-      .replace(/\s+/g, " ")
-      .trim();
-    expect(text).toBe(PROFILE.headline);
+    expect(renderedText(h1)).toBe(PROFILE.headline);
   });
 
   it("keeps both actions and their anchors", () => {

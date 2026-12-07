@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { pathPattern } from "../support/regex";
 
 /**
  * Phase 4 SEO surfaces: the RSS feed, llms-full.txt, the feed link, the
@@ -85,7 +86,9 @@ test.describe("page metadata", () => {
         .locator('link[rel="canonical"]')
         .first()
         .getAttribute("href");
-      expect(canonical).toMatch(new RegExp(`${path.replace(/\//g, "\\/")}$`));
+      // The path is data, so it is matched literally: `pathPattern` escapes
+      // every pattern character before it becomes a regular expression.
+      expect(canonical).toMatch(pathPattern(path));
 
       const title = (await page.title()).replace(/\s·\sAl Aminn$/, "");
       await expect(page.locator('meta[property="og:title"]')).toHaveAttribute(
@@ -94,7 +97,7 @@ test.describe("page metadata", () => {
       );
       await expect(page.locator('meta[property="og:url"]')).toHaveAttribute(
         "content",
-        new RegExp(`${path.replace(/\//g, "\\/")}$`),
+        pathPattern(path),
       );
       await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute(
         "content",
@@ -117,7 +120,7 @@ test.describe("page metadata", () => {
         .locator('link[rel="canonical"]')
         .first()
         .getAttribute("href");
-      expect(canonical).toMatch(new RegExp(`${path.replace(/\//g, "\\/")}$`));
+      expect(canonical).toMatch(pathPattern(path));
       const title = await page.title();
       expect(title).not.toMatch(/^Higher Study — Universities/);
       expect(title).not.toMatch(/^Al Aminn — Executive Operations/);

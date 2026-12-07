@@ -9,6 +9,12 @@
  */
 
 import type { SeoCheck } from "@/lib/kits/seo";
+import {
+  decodeEntities,
+  elementTexts,
+  titleText,
+  visibleText,
+} from "@/lib/seo/html-text";
 
 export const KEYWORD_MAX_CHARS = 80;
 export const KEYWORD_DENSITY_HIGH = 3; // percent
@@ -23,25 +29,6 @@ export interface KeywordCheckResult {
   wordCount: number;
   /** Occurrences as a percentage of the page's words. */
   density: number;
-}
-
-function decode(value: string): string {
-  return value
-    .replace(/&nbsp;/gi, " ")
-    .replace(/&amp;/gi, "&")
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&lt;/gi, "<")
-    .replace(/&gt;/gi, ">")
-    .replace(/&#(\d+);/g, (_m, code: string) =>
-      String.fromCodePoint(Number(code)),
-    );
-}
-
-function textOf(html: string): string {
-  return decode(html.replace(/<[^>]+>/g, " "))
-    .replace(/\s+/g, " ")
-    .trim();
 }
 
 function collapse(value: string): string {
@@ -93,31 +80,22 @@ export function checkKeyword(
     throw new Error(`Keep the phrase under ${KEYWORD_MAX_CHARS} characters.`);
   }
 
-  const title = collapse(
-    decode(html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? ""),
-  );
+  const title = titleText(html);
   const descriptionTag = (html.match(/<meta\b[^>]*>/gi) ?? []).find((tag) =>
     /\bname\s*=\s*["']description["']/i.test(tag),
   );
   const description = collapse(
-    decode(
+    decodeEntities(
       descriptionTag?.match(/\bcontent\s*=\s*["']([^"']*)["']/i)?.[1] ?? "",
     ),
   );
-  const h1s = [...html.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>/gi)].map((m) =>
-    textOf(m[1]),
-  );
-  const subheadings = [...html.matchAll(/<h[23]\b[^>]*>([\s\S]*?)<\/h[23]>/gi)]
-    .map((m) => textOf(m[1]))
-    .join(" ");
-  const bodyHtml = html
-    .replace(/<head\b[\s\S]*?<\/head>/gi, " ")
-    .replace(/<script\b[\s\S]*?<\/script>/gi, " ")
-    .replace(/<style\b[\s\S]*?<\/style>/gi, " ")
-    .replace(/<noscript\b[\s\S]*?<\/noscript>/gi, " ");
+  const h1s = elementTexts(html, ["h1"]);
+  const subheadings = elementTexts(html, ["h2", "h3"]).join(" ");
   // Match on normalised text so "higher-study", "Higher Study" and
-  // "higher  study" all count as the same phrase.
-  const bodyText = normaliseKeyword(textOf(bodyHtml));
+  // "higher  study" all count as the same phrase. The document is read as
+  // visible text: no tags, no comments, no script or style, entities
+  // decoded once.
+  const bodyText = normaliseKeyword(visibleText(html));
   const words = bodyText.match(/[\p{L}\p{N}]+/gu) ?? [];
   const wordCount = words.length;
   const lead = words.slice(0, LEAD_WORDS).join(" ");

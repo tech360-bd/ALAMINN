@@ -23,11 +23,18 @@
  *
  * See docs/case-studies/README.md for what each part needs.
  */
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { db } from "@/lib/db";
+import { cleanSlug } from "@/lib/journal/fields";
 import { parseProjectUpdate } from "@/lib/projects/admin";
 import { parseProjectGallery } from "@/lib/projects/fields";
+import {
+  FileExistsError,
+  isMissingFileError,
+  readTextFile,
+  replaceFile,
+  writeNewFile,
+} from "./draft-file";
 
 const DRAFT_DIR = "docs/case-studies";
 
@@ -144,10 +151,9 @@ async function exportDraft(slug: string, force: boolean): Promise<void> {
   const project = (await db.project.findUnique({ where: { slug } })) as ProjectRow | null;
   if (!project) fail(`No project has the slug "${slug}".`);
 
+  // The file name is built from the slug, so the slug has to be a slug.
+  if (cleanSlug(slug) !== slug) fail(`"${slug}" is not a valid project slug.`);
   const file = resolve(DRAFT_DIR, `${slug}.json`);
-  if (existsSync(file) && !force) {
-    fail(`${DRAFT_DIR}/${slug}.json already exists. Pass --force to replace it with the database's current content.`);
-  }
 
   const draft: Record<string, unknown> = {
     _note:
@@ -161,17 +167,36 @@ async function exportDraft(slug: string, force: boolean): Promise<void> {
   for (const part of PICTURE_PARTS) draft[part] = written(project[part]) ? project[part] : "";
   draft.galleryItems = parseProjectGallery(project.galleryItems as string | null);
 
-  writeFileSync(file, `${JSON.stringify(draft, null, 2)}\n`);
+  const text = `${JSON.stringify(draft, null, 2)}\n`;
+  try {
+    // Without --force the file is created exclusively, so nothing that
+    // appears at this path in the meantime is replaced. With --force the
+    // content is swapped in one step, never half-written.
+    if (force) await replaceFile(file, text);
+    else await writeNewFile(file, text);
+  } catch (error) {
+    if (error instanceof FileExistsError) {
+      fail(`${DRAFT_DIR}/${slug}.json already exists. Pass --force to replace it with the database's current content.`);
+    }
+    throw error;
+  }
   console.log(`Wrote ${DRAFT_DIR}/${slug}.json`);
 }
 
 async function applyDraft(file: string, confirm: boolean, allowRemote: boolean): Promise<void> {
   const path = resolve(file);
-  if (!existsSync(path)) fail(`${file} does not exist.`);
+
+  let text: string;
+  try {
+    text = await readTextFile(path);
+  } catch (error) {
+    if (isMissingFileError(error)) fail(`${file} does not exist.`);
+    throw error;
+  }
 
   let raw: unknown;
   try {
-    raw = JSON.parse(readFileSync(path, "utf8"));
+    raw = JSON.parse(text);
   } catch {
     fail(`${file} is not valid JSON.`);
   }
