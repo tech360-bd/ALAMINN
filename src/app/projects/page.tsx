@@ -7,8 +7,6 @@ import { JournalCover } from "@/components/site/journal-cover";
 import { ProjectCard } from "@/components/site/project/project-card";
 import type { ProjectRecord } from "@/lib/projects/content";
 import { PUBLIC_PROJECT_WHERE } from "@/lib/projects/visibility";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PublicPage } from "@/components/site/public-chrome";
 import { PageHero, PageSectionHeader } from "@/components/site/page-hero";
@@ -63,25 +61,36 @@ export default async function ProjectsPage() {
         />
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {caseStudies.map((c) => (
-            <Link key={c.id} href={`/case-studies/${c.slug}`}>
-              <Card className="h-full overflow-hidden hover:border-primary/40 transition-colors">
-                {c.coverImage ? (
-                  <JournalCover
-                    cover={{ url: c.coverImage, alt: c.coverAlt || c.title, focus: c.coverFocus, caption: c.coverCaption, ratio: c.coverRatio }}
-                    showCaption={false}
-                    className="rounded-none border-0 border-b shadow-none"
-                  />
-                ) : null}
-                <CardContent className="p-5">
-                  <Badge variant="outline" className="text-label mb-2">{c.category}</Badge>
-                  <h3 className="font-bold text-lg mb-2">{c.title}</h3>
-                  <p className="text-sm text-muted-foreground line-clamp-3 mb-3">{c.outcome}</p>
-                  <div className="flex items-center justify-between text-xs text-muted-foreground">
-                    <span>{c.readTime} min read</span>
-                    <ArrowUpRight className="h-3 w-3" />
-                  </div>
-                </CardContent>
-              </Card>
+            <Link
+              key={c.id}
+              href={`/case-studies/${c.slug}`}
+              className="group flex h-full flex-col overflow-hidden rounded-xl border border-ink-200 bg-white shadow-soft transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-ink-300 hover:shadow-card focus-outline dark:border-blue-800/30 dark:bg-ink-900 dark:shadow-none motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+            >
+              {c.coverImage ? (
+                <JournalCover
+                  cover={{ url: c.coverImage, alt: c.coverAlt || c.title, focus: c.coverFocus, caption: c.coverCaption, ratio: c.coverRatio }}
+                  showCaption={false}
+                  className="rounded-none border-0 border-b shadow-none"
+                />
+              ) : null}
+              <div className="flex flex-1 flex-col p-6">
+                <span className="mb-3 w-fit rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-eyebrow text-blue-700 dark:border-blue-800/40 dark:bg-blue-900/30 dark:text-blue-300">
+                  {c.category.replace(/-/g, " ")}
+                </span>
+                <h3 className="mb-2 font-display text-[clamp(1.125rem,1.25vw,1.375rem)] font-semibold leading-snug text-ink-900 dark:text-white">
+                  {c.title}
+                </h3>
+                <p className="mb-4 line-clamp-3 text-supporting leading-relaxed text-ink-600 dark:text-blue-200">
+                  {c.outcome}
+                </p>
+                <div className="mt-auto flex items-center justify-between border-t border-ink-100 pt-4 text-label dark:border-blue-800/30">
+                  <span className="text-ink-500 dark:text-blue-300">{c.readTime} min read</span>
+                  <span className="inline-flex items-center gap-1 font-semibold text-blue-700 dark:text-blue-300">
+                    Read the case study
+                    <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </span>
+                </div>
+              </div>
             </Link>
           ))}
         </div>

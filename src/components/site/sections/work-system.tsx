@@ -187,9 +187,10 @@ export function WorkSystem() {
               style={{ "--ws-order": i * 2 + 2 } as CSSProperties}
               className={`ws-panel relative ml-14 md:ml-0 ${i === active ? "is-active" : ""}`}
             >
-              <div className="ws-panel__grid grid gap-3 lg:grid-cols-12 lg:gap-0">
-                {/* base layer */}
-                <div className="ws-summary grad-intelligence rounded-2xl p-6 text-white lg:col-span-4 lg:rounded-3xl lg:p-7">
+              <div className="ws-panel__grid grid items-stretch gap-3 lg:grid-cols-12 lg:gap-0">
+                {/* base layer — stretches with the field grid so the panel
+                    does not end in a dead band under the gradient card. */}
+                <div className="ws-summary grad-intelligence flex flex-col rounded-2xl p-6 text-white lg:col-span-4 lg:rounded-3xl lg:p-7">
                   <div className="eyebrow text-orange-300">
                     Stage {String(i + 1).padStart(2, "0")} / 08
                   </div>
@@ -202,7 +203,7 @@ export function WorkSystem() {
                   <p className="mt-3 text-sm leading-relaxed text-blue-100">
                     {s.objective}
                   </p>
-                  <div className="mt-6 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-xs font-medium">
+                  <div className="mt-auto inline-flex w-fit items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-label font-medium [margin-top:1.5rem] lg:[margin-top:auto]">
                     <Flag
                       className="h-3.5 w-3.5 shrink-0 text-orange-300"
                       aria-hidden="true"

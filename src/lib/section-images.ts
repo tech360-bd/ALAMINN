@@ -232,14 +232,15 @@ export const PAGE_IMAGES = {
     shape: "landscape",
   },
   insightsArticles: {
-    src: "/sections/latest-updates.jpg",
-    alt: "Al Aminn writing an article on a laptop at a desk (AI-generated image)",
-    focus: "0% 50%",
+    src: "/sections/owner-orb.jpg",
+    alt: "Abstract network orb representing connected written insights (AI-generated image)",
+    focus: "50% 50%",
     shape: "landscape",
   },
   insightsResources: {
-    src: "/sections/resources.jpg",
-    alt: "Al Aminn reviewing a printed checklist at a desk (AI-generated image)",
+    src: "/sections/owner-network.jpg",
+    alt: "Illustrated operations dashboards and connected workflow panels (AI-generated image)",
+    focus: "50% 50%",
     shape: "landscape",
   },
   // /journal — the journal hub reuses the writing-desk picture

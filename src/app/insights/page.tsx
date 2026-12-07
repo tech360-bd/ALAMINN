@@ -4,7 +4,6 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { PUBLIC_ARTICLE_WHERE } from "@/lib/journal/visibility";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PublicPage } from "@/components/site/public-chrome";
 import { PageHero, PageSectionHeader } from "@/components/site/page-hero";
@@ -106,21 +105,31 @@ export default async function InsightsPage() {
           ) : (
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-16">
               {articles.map((a) => (
-                <Link key={a.id} href={`/articles/${a.slug}`}>
-                  <Card className="h-full hover:border-primary/40 transition-colors">
-                    <CardContent className="p-5">
-                      <div className="flex items-start justify-between gap-2 mb-2">
-                        <Badge variant="outline" className="text-label">{ARTICLE_CATEGORIES[a.category] || a.category}</Badge>
-                        {a.featured && <Badge variant="default" className="text-label">Featured</Badge>}
-                      </div>
-                      <h3 className="font-bold text-lg mb-2 line-clamp-2">{a.title}</h3>
-                      <p className="text-sm text-muted-foreground line-clamp-3 mb-3">{a.summary}</p>
-                      <div className="flex items-center justify-between text-xs text-muted-foreground">
-                        <span className="flex items-center gap-1"><Clock className="h-3 w-3" /> {a.readingMinutes} min</span>
-                        <span>{new Date(a.publishedAt).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}</span>
-                      </div>
-                    </CardContent>
-                  </Card>
+                <Link
+                  key={a.id}
+                  href={`/articles/${a.slug}`}
+                  className="group flex h-full flex-col rounded-xl border border-ink-200 bg-white p-6 shadow-soft transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-ink-300 hover:shadow-card focus-outline dark:border-blue-800/30 dark:bg-ink-900 dark:shadow-none motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+                >
+                  <div className="mb-3 flex items-start justify-between gap-2">
+                    <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-eyebrow text-blue-700 dark:border-blue-800/40 dark:bg-blue-900/30 dark:text-blue-300">
+                      {ARTICLE_CATEGORIES[a.category] || a.category}
+                    </span>
+                    {a.featured && (
+                      <span className="rounded-full bg-orange-600 px-2.5 py-1 text-eyebrow text-white">Featured</span>
+                    )}
+                  </div>
+                  <h3 className="mb-2 line-clamp-2 font-display text-[clamp(1.125rem,1.25vw,1.375rem)] font-semibold leading-snug text-ink-900 dark:text-white">
+                    {a.title}
+                  </h3>
+                  <p className="mb-4 line-clamp-3 text-supporting leading-relaxed text-ink-600 dark:text-blue-200">
+                    {a.summary}
+                  </p>
+                  <div className="mt-auto flex items-center justify-between border-t border-ink-100 pt-4 text-label text-ink-500 dark:border-blue-800/30 dark:text-blue-300">
+                    <span className="flex items-center gap-1.5">
+                      <Clock className="h-3.5 w-3.5" aria-hidden="true" /> {a.readingMinutes} min read
+                    </span>
+                    <time>{new Date(a.publishedAt).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}</time>
+                  </div>
                 </Link>
               ))}
             </div>
@@ -146,19 +155,26 @@ export default async function InsightsPage() {
               {resources.map((r) => {
                 const Icon = RESOURCE_TYPE_ICON[r.type] || FileText;
                 return (
-                  <Card key={r.id} className="h-full hover:border-primary/40 transition-colors">
-                    <CardContent className="p-5">
-                      <div className="flex items-start justify-between gap-2 mb-2">
-                        <Badge variant="outline" className="text-label uppercase">{r.type}</Badge>
-                        <Icon className="h-4 w-4 text-muted-foreground" />
-                      </div>
-                      <h3 className="font-bold text-lg mb-2 line-clamp-2">{r.title}</h3>
-                      <p className="text-sm text-muted-foreground line-clamp-3 mb-3">{r.description}</p>
-                      <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                        <Clock className="h-3 w-3" /> {r.readTime} min read
-                      </div>
-                    </CardContent>
-                  </Card>
+                  <div
+                    key={r.id}
+                    className="flex h-full flex-col rounded-xl border border-ink-200 bg-white p-6 shadow-soft dark:border-blue-800/30 dark:bg-ink-900 dark:shadow-none"
+                  >
+                    <div className="mb-3 flex items-start justify-between gap-2">
+                      <span className="rounded-full border border-ink-200 bg-ink-50 px-2.5 py-1 text-eyebrow uppercase text-ink-700 dark:border-blue-800/40 dark:bg-blue-900/30 dark:text-blue-200">
+                        {r.type}
+                      </span>
+                      <Icon className="h-4 w-4 shrink-0 text-ink-400" aria-hidden="true" />
+                    </div>
+                    <h3 className="mb-2 line-clamp-2 font-display text-[clamp(1.125rem,1.25vw,1.375rem)] font-semibold leading-snug text-ink-900 dark:text-white">
+                      {r.title}
+                    </h3>
+                    <p className="mb-4 line-clamp-3 text-supporting leading-relaxed text-ink-600 dark:text-blue-200">
+                      {r.description}
+                    </p>
+                    <div className="mt-auto flex items-center gap-1.5 border-t border-ink-100 pt-4 text-label text-ink-500 dark:border-blue-800/30 dark:text-blue-300">
+                      <Clock className="h-3.5 w-3.5" aria-hidden="true" /> {r.readTime} min read
+                    </div>
+                  </div>
                 );
               })}
             </div>
