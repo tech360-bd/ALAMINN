@@ -413,7 +413,7 @@ export function Newsletter({ subscriberCount = 0 }: { subscriberCount?: number }
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, margin: "-40px" }}
             transition={{ duration: 0.5, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
-            className="lg:col-span-7"
+            className="lg:col-span-7 lg:self-center"
           >
             {submitState === "success" ? (
               <div className="relative flex flex-col items-center gap-3 overflow-hidden rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-8 text-center">
@@ -531,7 +531,10 @@ export function Newsletter({ subscriberCount = 0 }: { subscriberCount?: number }
                 <Button
                   type="submit"
                   disabled={submitState === "loading" || !consent || !email}
-                  className="group relative h-11 w-full overflow-hidden bg-orange-600 text-white hover:bg-orange-700 disabled:opacity-50 sm:w-auto sm:px-8"
+                  /* Halving the opacity of orange over navy reads as a muddy
+                     brown, not as "disabled", so the disabled state gets its
+                     own neutral surface. */
+                  className="group relative h-11 w-full overflow-hidden bg-orange-600 text-white hover:bg-orange-700 disabled:bg-white/10 disabled:text-blue-200/50 sm:w-auto sm:px-8"
                 >
                   {submitState === "loading" ? (
                     <>
@@ -546,8 +549,19 @@ export function Newsletter({ subscriberCount = 0 }: { subscriberCount?: number }
                   )}
                 </Button>
 
+                {submitState !== "loading" && (!email || !consent) && (
+                  <p className="text-label text-blue-300/50">
+                    {!email
+                      ? "Add your email address to subscribe."
+                      : "Tick the consent box to subscribe."}
+                  </p>
+                )}
+
                 {/* Trust signals row */}
-                <div className="grid grid-cols-2 gap-2 pt-1 sm:grid-cols-4">
+                {/* Flexible columns, not four equal ones: "Unsubscribe anytime"
+                    is longer than the rest and wrapped onto a second line,
+                    which pushed its row out of line with the others. */}
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-white/10 pt-4">
                   {TRUST_SIGNALS.map((signal, i) => (
                     <div
                       key={i}
