@@ -233,15 +233,15 @@ export const PAGE_IMAGES = {
   },
   insightsArticles: {
     src: "/sections/owner-orb.jpg",
-    alt: "Abstract network orb representing connected written insights (AI-generated image)",
+    alt: "An abstract network orb representing connected written insights (AI-generated image)",
     focus: "50% 50%",
-    shape: "landscape",
+    shape: "story",
   },
   insightsResources: {
     src: "/sections/owner-network.jpg",
-    alt: "Illustrated operations dashboards and connected workflow panels (AI-generated image)",
+    alt: "An illustrated operations dashboard with connected workflow panels (AI-generated image)",
     focus: "50% 50%",
-    shape: "landscape",
+    shape: "story",
   },
   // /journal — the journal hub reuses the writing-desk picture
   journalHero: {
