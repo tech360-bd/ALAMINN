@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { pathPattern } from "../support/regex";
 
 /**
  * What a project address answers, and to whom.
@@ -273,7 +274,7 @@ test("project addresses answer 200 or 404 according to who may see the project",
       );
       await visitorPage.goto("/projects");
       await visitorPage.locator(`a[href="/projects/${SLUG.private}"]`).first().click();
-      await expect(visitorPage).toHaveURL(new RegExp(`/projects/${SLUG.private}$`));
+      await expect(visitorPage).toHaveURL(pathPattern(`/projects/${SLUG.private}`));
       await expect(visitorPage.getByRole("heading", { name: /not found/i })).toBeVisible();
       await expect(visitorPage.getByText(NAME.private)).toHaveCount(0);
       await expect(visitorPage.getByText(SUMMARY)).toHaveCount(0);

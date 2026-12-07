@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { pathPattern } from "../support/regex";
 
 /**
  * Every project card leads to a case study.
@@ -94,9 +95,11 @@ test("the homepage project panel links to the project's case study", async ({ pa
   await expect(link).toBeVisible();
   const href = await link.getAttribute("href");
   expect(href).toMatch(/^\/projects\/.+/);
+  if (!href) throw new Error("the case-study link has no href");
 
   await link.click();
-  await expect(page).toHaveURL(new RegExp(`${href}$`));
+  // The href is data from the page, so it is matched literally.
+  await expect(page).toHaveURL(pathPattern(href));
   await expect(page.locator("h1")).toBeVisible();
 });
 

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { escapeRegExp } from "../support/regex";
 
 /**
  * Homepage layout regressions that the section-image checks do not cover:
@@ -14,7 +15,7 @@ test("the contact stepper keeps every step label on one line", async ({ page }) 
   await contact.scrollIntoViewIfNeeded();
 
   for (const label of ["Inquiry Type", "Contact", "Details", "Consent"]) {
-    const step = contact.locator("span", { hasText: new RegExp(`^${label}$`) });
+    const step = contact.locator("span", { hasText: new RegExp(`^${escapeRegExp(label)}$`) });
     await expect(step, label).toHaveCount(1);
     const box = await step.boundingBox();
     // One line of 10 px text is 15 px high; two lines are 30 px.

@@ -15,6 +15,7 @@ import {
   visibleText,
 } from "@/lib/seo/html-text";
 import { checkKeyword } from "@/lib/seo/keyword-check";
+import { auditHtml } from "@/lib/kits/seo";
 
 describe("decodeEntities", () => {
   it("decodes the entities a page is written with", () => {
@@ -256,5 +257,68 @@ describe("checkKeyword with the extraction", () => {
     expect(() =>
       checkKeyword(page("<p>a &#999999999; b &#xD800; c</p>"), "/about", "a"),
     ).not.toThrow();
+  });
+});
+
+describe("auditHtml (cross-cutting: src/lib/kits/seo.ts)", () => {
+  const url = "https://alaminn.info/page";
+  const page = (head: string) =>
+    `<!doctype html><html><head>${head}</head><body><h1>Page</h1></body></html>`;
+
+  it("decodes the title once, so encoded markup stays text", () => {
+    // Single decoding: "Guide &lt;script&gt;" is 20 characters and passes.
+    // A second pass would turn it into "Guide <script>" (14) and fail.
+    const result = auditHtml(page("<title>Guide &amp;lt;script&amp;gt;</title>"), url, 120);
+    const title = result.checks.find((c) => c.id === "title");
+    expect(title?.status).toBe("pass");
+    expect(title?.detail).toBe("20 characters: Guide &lt;script&gt;");
+  });
+
+  it("decodes the meta description once", () => {
+    const filler = "A description for search visitors that explains this page.";
+    const once = `${filler} &amp; more.`;
+    expect(once).toHaveLength(70);
+    const result = auditHtml(
+      page(`<meta name="description" content="${filler} &amp;amp; more.">`),
+      url,
+      120,
+    );
+    expect(result.checks.find((c) => c.id === "description")?.status).toBe("pass");
+  });
+
+  it("keeps an ordinary title and description as written", () => {
+    const result = auditHtml(
+      page(
+        '<title>Tom &amp; Jerry — a long enough page title</title><meta content="A useful, informative description for search visitors who want to understand our work." name="description">',
+      ),
+      url,
+      120,
+    );
+    expect(result.checks.find((c) => c.id === "title")?.detail).toBe(
+      "38 characters: Tom & Jerry — a long enough page title",
+    );
+    expect(result.checks.find((c) => c.id === "description")?.status).toBe("pass");
+  });
+
+  it("reads a title whatever the case and whitespace of its tags", () => {
+    const result = auditHtml(
+      page("<TITLE >A title that is long enough for the check</TITLE >"),
+      url,
+      120,
+    );
+    expect(result.checks.find((c) => c.id === "title")?.detail).toBe(
+      "41 characters: A title that is long enough for the check",
+    );
+  });
+
+  it("does not take a title out of a script", () => {
+    const result = auditHtml(
+      page('<script>var t = "<title>Fake title long enough</title>";</script>'),
+      url,
+      120,
+    );
+    const title = result.checks.find((c) => c.id === "title");
+    expect(title?.status).toBe("fail");
+    expect(title?.detail).toBe("Missing title tag.");
   });
 });

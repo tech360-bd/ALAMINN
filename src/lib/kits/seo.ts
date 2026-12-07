@@ -1,9 +1,12 @@
+import { decodeEntities, titleText } from "@/lib/seo/html-text";
+
 export type SeoCheck = { id: string; label: string; status: "pass" | "warn" | "fail"; detail: string; weight: number };
 export function auditHtml(html: string, url: string, responseMs: number): { checks: SeoCheck[]; score: number; summary: string } {
-  const decode = (s: string) => s.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
-  const title = decode(html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.trim() || "");
+  // Entities are decoded once, by the shared helper: `&amp;lt;` stays
+  // `&lt;` instead of turning into a tag character on a second pass.
+  const title = titleText(html);
   const descriptionTag = (html.match(/<meta\b[^>]*>/gi) || []).find(t => /\bname\s*=\s*["']description["']/i.test(t));
-  const description = decode(descriptionTag?.match(/\bcontent\s*=\s*["']([^"']*)["']/i)?.[1] || "");
+  const description = decodeEntities(descriptionTag?.match(/\bcontent\s*=\s*["']([^"']*)["']/i)?.[1] || "");
   const viewport = /<meta\b[^>]*name=["']viewport["']/i.test(html);
   const h1s = html.match(/<h1\b[^>]*>/gi) || [];
   const images = html.match(/<img\b[^>]*>/gi) || [];
