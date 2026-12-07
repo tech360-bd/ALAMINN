@@ -150,3 +150,59 @@ PR description, which still says that no patched 7.x exists.
 
 CodeQL itself was not run locally. Its result is taken from the GitHub check
 on the new head (section G).
+
+## G. Git and pull request
+
+| Item | Value |
+| --- | --- |
+| Branch | `arena/17805a57-alaminn` |
+| Base of this work | `bff068f45f70a65b871d31ee2c24f5a11c525679`; the remote branch was at the same commit when the push was made |
+| Push | `git push origin arena/17805a57-alaminn` → `bff068f..6eb42d7` (fast-forward, no force) |
+| Pull request | #134, open, **draft**, base `main`, head `6eb42d7`, not merged, no deployment |
+
+Commits, in order:
+
+| Commit | Subject |
+| --- | --- |
+| `ea94b66` | `fix(rss): respect configured site URL in feed tests` |
+| `b682b41` | `fix(security): remediate CodeQL findings in application and tests` |
+| `93d446f` | `test(security): add regression coverage for CodeQL remediations` |
+| `2543814` | `fix(security): extend the CodeQL remediations to the other instances found in review` |
+| `a54fd55` | `fix(deps): update cross-spawn to 7.1.2 for the patched 7.x release` |
+| `6eb42d7` | `docs(audit): record the PR #134 remediation evidence` |
+
+Each of the first five commits type-checks and passes its own tests when it is
+checked out on its own (checked in a temporary worktree; removed afterwards).
+
+GitHub checks on `6eb42d7`:
+
+| Check | Result |
+| --- | --- |
+| CI run 47742625618 · Typecheck · Lint · Test · Security · Build (job 146377125549) | success — schema validation and SQLite migration replay, typecheck, lint, unit and integration tests, disposable API and security suites, production build, standalone smoke test |
+| CI · Container build and runtime readiness (146377125779) | success |
+| CI · MariaDB migration and persistence (146377125940) | success |
+| CodeQL run 47742625751 · Analyze (JS/TS) (146377125691) | success |
+| CodeQL check 146377927570 | success, 0 annotations; "No new alerts in code changed by this pull request" |
+| Supply Chain run 47742625664 · gitleaks (146377126361) | success |
+| Supply Chain · npm audit (production) (146377126539) | success |
+| Supply Chain · dependency-review (146377125936) | success |
+
+On `bff068f` the same checks were: CI failed at the unit tests, the CodeQL
+check failed with the eight alerts, and npm audit (production) failed. The
+code-scanning alerts API is not readable with the token used here (HTTP 403),
+so the evidence for the alert state is the check run's conclusion and its
+annotations.
+
+## H. Still open
+
+- Owner decisions: remove the stale `cross-spawn` exception entry; correct the
+  PR description, which still says that no patched 7.x exists.
+- Unchanged from the earlier audit: undated impact cards, active chip contrast
+  3.23:1, JSON-LD on the remaining pages, soft-404 answers for missing
+  articles, case studies, journal entries and English-learning courses,
+  wrapping ALO Labs step titles, photograph and AI-likeness permissions, and
+  the two production migrations that exist only in the sandbox
+  (`20261207000000_journal_visibility_and_covers`,
+  `20261208000000_project_case_study_fields`).
+- The PR is a draft; it has not been approved, marked ready, merged or
+  deployed.
