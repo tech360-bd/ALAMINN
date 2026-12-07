@@ -26,7 +26,6 @@ const SECTIONS = [
   "aloLabs",
   "audiencePathways",
   "insights",
-  "latestUpdates",
   "resources",
   "faq",
   "verification",

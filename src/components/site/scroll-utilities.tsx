@@ -79,7 +79,12 @@ export function ScrollUtilities() {
             transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
             onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
             aria-label="Back to top"
-            className="fixed bottom-24 left-5 z-40 inline-flex h-11 w-11 items-center justify-center rounded-full border border-blue-900/10 bg-white text-blue-700 shadow-lg transition-colors hover:bg-blue-50 hover:text-blue-800 sm:bottom-6"
+            /* The Search launcher occupies the same 20px/bottom-24 slot at
+               every width (bottom 24 + 48 = 72 px tall). Anchoring this arrow
+               at sm:bottom-6 put it *inside* the Search button — the arrow
+               covered the "S" and both controls were unclickable. Stack it
+               above the launcher instead. */
+            className="fixed bottom-24 left-5 z-40 inline-flex h-11 w-11 items-center justify-center rounded-full border border-blue-900/10 bg-white text-blue-700 shadow-lg transition-colors hover:bg-blue-50 hover:text-blue-800 sm:bottom-24"
           >
             <ArrowUp className="h-5 w-5" />
           </motion.button>
@@ -95,7 +100,11 @@ export function ScrollUtilities() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.9 }}
             transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-            className="fixed bottom-24 right-5 z-40 sm:bottom-6 sm:right-6"
+            /* Sits above the 56 px support launcher (bottom 24 + 56 = 80 px),
+               which is anchored to the same corner. At sm:bottom-6 this pill
+               rendered underneath the launcher and its right-hand end — the
+               section dot and the end of the label — was covered. */
+            className="fixed bottom-24 right-5 z-40 sm:bottom-24 sm:right-6"
           >
             <button
               onClick={() => {

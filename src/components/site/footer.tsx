@@ -177,12 +177,16 @@ export function Footer() {
               </span>
               <span className="eyebrow">Al Aminn · Alaminn.info</span>
             </motion.div>
-            <motion.h2
+            {/* Not an <h2>: this is the site's brand line, repeated on every
+                page, and it must not compete with the page's real headings.
+                It also used to repeat the contact section's headline word for
+                word, so the homepage showed the same sentence twice. */}
+            <motion.p
               variants={itemUp}
               className="mt-3 font-display text-3xl font-extrabold leading-tight text-white sm:text-4xl"
             >
-              Build the structure your next stage of growth requires.
-            </motion.h2>
+              Al Aminn
+            </motion.p>
             <motion.p
               variants={itemUp}
               className="mt-3 max-w-md text-sm text-blue-200"

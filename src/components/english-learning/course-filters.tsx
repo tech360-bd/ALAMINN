@@ -98,9 +98,9 @@ export function CourseFilters({
 
       {/* General level */}
       <div className="mt-5 space-y-2">
-        <h3 className="text-label font-bold uppercase tracking-widest text-ink-600">
+        <span className="block text-label font-bold uppercase tracking-widest text-ink-600">
           General Level
-        </h3>
+        </span>
         {GENERAL_LEVELS.map((level) => {
           const option = COURSE_LEVELS.find((l) => l.value === level);
           if (!option) return null;
@@ -130,9 +130,9 @@ export function CourseFilters({
 
       {/* Test prep */}
       <div className="mt-5 space-y-2">
-        <h3 className="text-label font-bold uppercase tracking-widest text-ink-600">
+        <span className="block text-label font-bold uppercase tracking-widest text-ink-600">
           Test Prep
-        </h3>
+        </span>
         <div className="flex flex-wrap gap-1.5">
           {TEST_PREP_LEVELS.map((level) => {
             const option = COURSE_LEVELS.find((l) => l.value === level);
@@ -159,9 +159,9 @@ export function CourseFilters({
 
       {/* Max price */}
       <div className="mt-5 space-y-3">
-        <h3 className="text-label font-bold uppercase tracking-widest text-ink-600">
+        <span className="block text-label font-bold uppercase tracking-widest text-ink-600">
           Max Price
-        </h3>
+        </span>
         <Slider
           defaultValue={[maxPrice || maxPriceCap]}
           max={maxPriceCap}

@@ -112,12 +112,6 @@ export const SECTION_IMAGES = {
     alt: "Al Aminn writing in a notebook at a desk with books and a laptop (AI-generated image)",
     shape: "landscape",
   },
-  latestUpdates: {
-    src: "/sections/latest-updates.jpg",
-    alt: "Al Aminn writing an article on a laptop at a desk (AI-generated image)",
-    focus: "0% 50%",
-    shape: "landscape",
-  },
   resources: {
     src: "/sections/resources.jpg",
     alt: "Al Aminn reviewing a printed checklist at a desk (AI-generated image)",

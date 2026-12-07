@@ -16,7 +16,6 @@ import { LinkedInRecommendations } from "@/components/site/sections/linkedin-rec
 import { AloLabs } from "@/components/site/sections/alo-labs";
 import { AudiencePathways } from "@/components/site/sections/audience-pathways";
 import { Insights, type ArticleItem } from "@/components/site/sections/insights";
-import { LatestUpdates } from "@/components/site/sections/latest-updates";
 import { Resources, type ResourceItem } from "@/components/site/sections/resources";
 import { Faq } from "@/components/site/sections/faq";
 import { Verification } from "@/components/site/sections/verification";
@@ -29,7 +28,6 @@ import { CommandCenterBridge } from "@/components/site/command-center-bridge";
 import { ScrollUtilities } from "@/components/site/scroll-utilities";
 import { JsonLd } from "@/components/site/json-ld";
 import { AnalyticsInit } from "@/components/site/analytics-init";
-import type { LatestUpdate } from "@/lib/site-data";
 import { getPublicEndorsements } from "@/lib/endorsements-server";
 
 export const dynamic = "force-dynamic";
@@ -84,24 +82,14 @@ async function getPublicData() {
       getPublicEndorsements(),
     ]);
 
-  // Map DB articles → LatestUpdate shape for the LatestUpdates section.
-  const latestUpdates: LatestUpdate[] = articles.map((a) => ({
-    id: a.id,
-    title: a.title,
-    excerpt: a.summary,
-    category: (a.category as LatestUpdate["category"]) ?? "Operations",
-    date: a.publishedAt
-      ? new Date(a.publishedAt).toISOString().slice(0, 10)
-      : new Date().toISOString().slice(0, 10),
-    readTime: `${a.readingMinutes ?? 5} min read`,
-  }));
-
+  // One article feed, one section. `Insights` already renders all six
+  // articles (featured + two medium + three compact), so a second "latest
+  // updates" grid repeated every card on the same page.
   return {
     projects: projects as ProjectItem[],
     caseStudies: caseStudies as CaseStudyItem[],
     impacts: impacts as ImpactItem[],
     articles: articles as ArticleItem[],
-    latestUpdates,
     resources: resources as ResourceItem[],
     newslettersCount,
     endorsements,
@@ -133,7 +121,6 @@ export default async function Home() {
         <AloLabs />
         <AudiencePathways />
         <Insights items={data.articles} />
-        <LatestUpdates articles={data.latestUpdates} />
         <Resources items={data.resources} />
         <Faq />
         <Verification />

@@ -1552,7 +1552,10 @@
   padding-bottom: 0.5em;
   white-space: nowrap;
   font-family: var(--font-manrope), "Inter", system-ui, sans-serif;
-  font-size: max(11px, 2em);
+  /* An absolute floor, not `max(11px, 2em)`: `2em` resolved against the 3D
+     scene's own tiny font size and landed at 5.8px, so the ecosystem node
+     labels were unreadable on the homepage. */
+  font-size: 12px;
   font-weight: 600;
   line-height: 1.1;
   letter-spacing: -0.01em;

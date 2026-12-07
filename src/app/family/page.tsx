@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import { NativeRatioImage } from "@/components/site/native-ratio";
 import Link from "next/link";
 import { withShareCard } from "@/lib/seo/page-metadata";
 import { PublicPage } from "@/components/site/public-chrome";
@@ -47,7 +48,17 @@ export default async function FamilyPage() {
 
   return (
     <PublicPage>
-      <div className="container mx-auto max-w-7xl px-4 py-16 sm:py-20">
+      {/*
+        The page title sits at the very top here, under the 72px fixed public
+        nav, so the top padding has to clear it — at py-16 (64px) the words
+        "Family" were 8px under the nav bar on phones. This is the one public
+        route whose first element is an <h1>; the others open on a hero that
+        starts with an eyebrow, which is why the same py-16 is fine there.
+      */}
+      <div
+        className="container mx-auto max-w-7xl px-4 py-16 sm:py-20"
+        style={{ paddingTop: "calc(var(--nav-height) + 2.5rem)" }}
+      >
         <div className="grid gap-10 lg:grid-cols-12 lg:items-center lg:gap-12">
           <div className="min-w-0 lg:col-span-7">
             <h1 className="mb-4 font-display text-[clamp(2.5rem,4vw,3.75rem)] font-bold leading-[1.05] tracking-[-0.03em] text-balance">
@@ -64,17 +75,17 @@ export default async function FamilyPage() {
           </div>
           {page.heroImage && (
             <div className="lg:col-span-5">
-              <div className="relative aspect-[4/3] w-full overflow-hidden rounded-3xl border shadow-sm">
-                <Image
-                  src={page.heroImage}
-                  alt={page.heroAlt || page.title}
-                  fill
-                  priority
-                  sizes="(max-width: 1023px) 100vw, 40vw"
-                  className="object-cover"
-                  unoptimized={page.heroImage.startsWith("http")}
-                />
-              </div>
+              {/* The hero picture keeps its own proportions: a 1:1 photo in a
+                  forced 4:3 frame lost a third of the group standing in it. */}
+              <NativeRatioImage
+                src={page.heroImage}
+                alt={page.heroAlt || page.title}
+                priority
+                sizes="(max-width: 1023px) 100vw, 40vw"
+                className="w-full overflow-hidden rounded-3xl border shadow-sm"
+                maxHeight="34rem"
+                unoptimized={page.heroImage.startsWith("http")}
+              />
             </div>
           )}
         </div>
@@ -128,16 +139,14 @@ export default async function FamilyPage() {
               {page.posts.map((post) => (
                 <article key={post.id} className="overflow-hidden rounded-2xl border bg-card">
                   {post.imageUrl && (
-                    <div className="relative aspect-[16/10] w-full">
-                      <Image
-                        src={post.imageUrl}
-                        alt={post.imageAlt || post.title}
-                        fill
-                        sizes="(max-width: 767px) 100vw, 50vw"
-                        className="object-cover"
-                        unoptimized={post.imageUrl.startsWith("http")}
-                      />
-                    </div>
+                    <NativeRatioImage
+                      src={post.imageUrl}
+                      alt={post.imageAlt || post.title}
+                      sizes="(max-width: 767px) 100vw, 50vw"
+                      className="w-full"
+                      maxHeight="22rem"
+                      unoptimized={post.imageUrl.startsWith("http")}
+                    />
                   )}
                   <div className="p-6">
                     <time

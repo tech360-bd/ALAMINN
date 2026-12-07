@@ -20,7 +20,6 @@ const SECTIONS = [
   "alo-labs",
   "audiences",
   "insights",
-  "updates",
   "resources",
   "faq",
   "verification",

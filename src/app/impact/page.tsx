@@ -55,13 +55,24 @@ export default async function ImpactPage() {
                     </div>
                     <Badge variant="outline" className="text-label">{r.category}</Badge>
                   </div>
-                  <h3 className="font-semibold mb-2 text-sm">{r.challenge}</h3>
-                  <p className="text-xs text-muted-foreground mb-3"><strong>Role:</strong> {r.role}</p>
-                  <p className="text-sm mb-2"><strong>Action:</strong> {r.action}</p>
-                  <p className="text-sm text-foreground/80 mb-3"><strong>Outcome:</strong> {r.outcome}</p>
-                  <div className="flex items-center justify-between text-xs text-muted-foreground pt-2 border-t">
+                  <h2 className="type-card-title font-semibold mb-3 text-ink-900 dark:text-white">{r.challenge}</h2>
+                  <p className="text-supporting text-ink-700 dark:text-blue-200 mb-2">
+                    <span className="text-label uppercase tracking-wider text-ink-500 dark:text-blue-300/70">Role</span>{" "}
+                    {r.role}
+                  </p>
+                  <p className="text-supporting text-ink-700 dark:text-blue-200 mb-3">
+                    <span className="text-label uppercase tracking-wider text-ink-500 dark:text-blue-300/70">Action</span>{" "}
+                    {r.action}
+                  </p>
+                  {/* The outcome is the point of the record, so it is the one
+                      accented element — same as the homepage impact cards. */}
+                  <div className="mb-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 dark:border-emerald-800/30 dark:bg-emerald-900/20">
+                    <span className="text-label uppercase tracking-wider text-emerald-700 dark:text-emerald-300">Outcome</span>
+                    <p className="mt-1 text-supporting text-ink-800 dark:text-ink-200">{r.outcome}</p>
+                  </div>
+                  <div className="flex items-center justify-between text-label text-ink-500 dark:text-blue-300/70 pt-2 border-t">
                     <span>{new Date(r.date).toLocaleDateString(undefined, { year: "numeric", month: "short" })}</span>
-                    <span className="capitalize">{r.evidenceStatus}</span>
+                    <span className="capitalize">{r.evidenceStatus.replace(/-/g, " ")}</span>
                   </div>
                 </CardContent>
               </Card>

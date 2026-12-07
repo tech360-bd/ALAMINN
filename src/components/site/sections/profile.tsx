@@ -176,12 +176,11 @@ export function Profile() {
         <div className="lg:col-span-7">
           <SectionHeading
             eyebrow="Executive Profile"
-            title={
-              <>
-                A senior operator building{" "}
-                <span className="text-grad-momentum">structured systems for growth</span>.
-              </>
-            }
+            /* Not the hero's line. The page opens on "a senior operator
+               building structured systems for growth"; repeating it as the
+               profile heading 18 sections later made it read like a stray
+               paragraph rather than the start of the biography. */
+            title="The operator behind the systems"
             description={PROFILE.promise}
           />
 
