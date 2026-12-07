@@ -299,10 +299,18 @@ export function ListPageControls({
         </Sheet>
       </div>
 
-      {/* Desktop layout: sidebar filters + main content */}
-      <div className="mt-5 grid gap-5 lg:grid-cols-[280px_1fr]">
+      {/* Desktop layout: sidebar filters + main content. The sidebar keeps a
+          readable width and the sticky offset follows the fixed navbar plus
+          the control bar, instead of a hard-coded 148px. */}
+      <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(220px,260px)_minmax(0,1fr)]">
         <aside className="hidden lg:block">
-          <div className="sticky top-[148px]">
+          <div
+            className="sticky overflow-y-auto"
+            style={{
+              top: "calc(var(--nav-height) + 1rem)",
+              maxHeight: "calc(100dvh - var(--nav-height) - 2rem)",
+            }}
+          >
             <FilterPanel
               filters={filters}
               values={filterValues}

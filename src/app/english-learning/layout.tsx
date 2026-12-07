@@ -38,7 +38,16 @@ export default function EnglishLearningLayout({
   return (
     <div className="flex min-h-screen flex-col bg-ink-50/30">
       <Navbar />
-      <main id="main-content" className="flex-1">{children}</main>
+      {/* The navbar is fixed. Every English Learning page opens with a
+          breadcrumb band, so the navbar height is reserved once here rather
+          than in each of the twenty pages. */}
+      <main
+        id="main-content"
+        className="flex-1"
+        style={{ paddingTop: "var(--nav-height)" }}
+      >
+        {children}
+      </main>
       <Footer />
     </div>
   );
