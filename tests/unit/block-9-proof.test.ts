@@ -134,6 +134,29 @@ describe("PhotoGallery", () => {
     expect(html).not.toMatch(/style="[^"]*transform/);
   });
 
+  it("tiles the grid without a hole at any width", () => {
+    // One tall feature, five squares and one wide band. Every cell has to be
+    // covered: the row heights are explicit so the feature can span two rows,
+    // and the cards fill their cell instead of setting their own aspect-ratio.
+    const grid = html.match(/class="[^"]*pg-grid[^"]*"/)?.[0] ?? "";
+    expect(grid, "explicit row heights").toMatch(/auto-rows-\[\d+px\]/);
+    expect(html).not.toContain("aspect-square");
+    expect(html).not.toContain("aspect-[16/10]");
+    expect(html).not.toContain("aspect-[3/4]");
+
+    const span = (item: (typeof GALLERY_ITEMS)[number]) => item.span ?? "default";
+    const count = (s: string) => GALLERY_ITEMS.filter((i) => span(i) === s).length;
+    // Two-column phones: the feature runs full width, the five squares take
+    // one column each and the wide band closes with one — an even eight
+    // cells, so the grid ends flush.
+    expect(count("tall") * 2 + count("default") + count("wide")).toBe(8);
+    // Three columns: the feature spans two columns on tablet and one column
+    // by two rows on desktop, either way two cells; the wide band takes two
+    // and the five squares one — nine cells in three full rows.
+    expect(count("tall") * 2 + count("default") + count("wide") * 2).toBe(9);
+    expect(count("tall")).toBe(1);
+  });
+
   it("gives every card a photo plane, a caption plane and a zoom hint", () => {
     for (const cls of ["pg-card__media", "pg-card__caption", "pg-card__hint"]) {
       expect(html.match(new RegExp(cls, "g")), cls).toHaveLength(7);

@@ -105,7 +105,13 @@ export function PhotoGallery() {
         </div>
 
         {/* Masonry grid */}
-        <div className="pg-grid mt-10 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
+        {/* Explicit row heights: with aspect-ratio only, the square cards set
+            the row height and a `row-span-2` feature could not stretch, which
+            left a large hole beside it. Every row is one square tall; the
+            feature takes two of them. Cards must fill their cell, so no card
+            sets its own aspect-ratio — the square shape comes from the row
+            height matching the column width. */}
+        <div className="pg-grid mt-10 grid auto-rows-[220px] grid-cols-2 gap-3 sm:gap-4 sm:auto-rows-[250px] md:grid-cols-3 lg:auto-rows-[340px]">
           {items.map((item, i) => (
             <button
               key={item.src}
@@ -114,9 +120,14 @@ export function PhotoGallery() {
               style={{ animationDelay: `${(i % 4) * 70}ms` }}
               className={cn(
                 "pg-card pg-rise group relative rounded-2xl border border-blue-900/10 bg-white shadow-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/40 focus-visible:ring-offset-2",
-                item.span === "wide" && "col-span-2 row-span-1 aspect-[16/10]",
-                item.span === "tall" && "row-span-2 aspect-[3/4]",
-                (!item.span || item.span === "default") && "aspect-square",
+                // Full width on phones, where it closes the two-column grid
+                // without a gap; a wide closing band from tablet up.
+                item.span === "wide" && "col-span-1 md:col-span-2",
+                // A full-width banner on phones and a two-row feature on
+                // desktop. The phone banner plus five squares is an even eight
+                // cells, so the two-column grid ends flush.
+                item.span === "tall" &&
+                  "col-span-2 row-span-1 lg:col-span-1 lg:row-span-2",
               )}
             >
               {/* The photo plane: image, caption backing and glare. The

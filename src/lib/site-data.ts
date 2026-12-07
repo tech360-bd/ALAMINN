@@ -166,6 +166,7 @@ export const GALLERY_ITEMS: GalleryItem[] = [
     alt: "Al Aminn — professional portrait",
     caption: "Professional portrait",
     category: "Portrait",
+    // The one tall feature. It sets the height of the first two rows.
     span: "tall",
   },
   {
@@ -173,21 +174,21 @@ export const GALLERY_ITEMS: GalleryItem[] = [
     alt: "Al Aminn seated at a university recruitment desk with a laptop and microphone",
     caption: "At a university recruitment desk",
     category: "Workspace",
-    span: "tall",
+    span: "default",
   },
   {
     src: "/gallery/event-colleague-outdoor.jpg",
     alt: "Al Aminn with a colleague at a formal event",
     caption: "With a colleague at a formal event",
     category: "Event",
-    span: "tall",
+    span: "default",
   },
   {
     src: "/gallery/event-colleagues-group.jpg",
     alt: "Al Aminn with colleagues at a formal event",
     caption: "With colleagues at a formal event",
     category: "Event",
-    span: "tall",
+    span: "default",
   },
   {
     src: "/gallery/professional-lifestyle.jpg",
@@ -208,6 +209,7 @@ export const GALLERY_ITEMS: GalleryItem[] = [
     alt: "Project dashboard screenshot",
     caption: "Project dashboard — systems in action",
     category: "Project",
+    // Landscape shot: takes a wide cell on the last row.
     span: "wide",
   },
 ];

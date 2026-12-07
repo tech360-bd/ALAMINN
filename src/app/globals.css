@@ -1889,6 +1889,10 @@ html:not(.js) .ws-fields {
   position: absolute;
   inset-inline: 0;
   bottom: 0;
+  /* No z-index here: on hover the caption is lifted with translateZ(1.25rem)
+     and the browser then paints it in front of the media plane, so the
+     backing reads as sitting behind the text. A z-index would flatten that
+     3D ordering. */
   padding: 0.75rem;
   pointer-events: none;
   transition:
