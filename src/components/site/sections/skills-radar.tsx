@@ -27,9 +27,17 @@ const SKILLS: Skill[] = [
   { label: "CRM & Digital", value: 84, description: "Relationship infrastructure, source attribution, digital transformation." },
 ];
 
+// The drawing grid stays 320 wide, but the box is wider: axis labels are
+// centred on the axis ends and "Sales Strategy" and "CRM & Digital" are
+// wider than the margin a 320 box leaves, so four of six used to be cut off
+// at the edge (or overflow the card on the left).
 const SIZE = 320;
+const VIEW_W = 460;
+const VIEW_H = 350;
 const CENTER = SIZE / 2;
 const MAX_RADIUS = 120;
+/** Labels sit just outside the outer ring, inside the extra margin. */
+const LABEL_RADIUS = 1.16;
 const RINGS = [0.2, 0.4, 0.6, 0.8, 1.0]; // 5 concentric rings
 
 function polarToCartesian(angle: number, radius: number) {
@@ -85,13 +93,14 @@ export function SkillsRadar() {
         {/* SVG radar chart */}
         <div className="relative shrink-0">
           <svg
-            width={SIZE}
-            height={SIZE}
-            viewBox={`0 0 ${SIZE} ${SIZE}`}
-            className="max-w-full"
+            width={VIEW_W}
+            height={VIEW_H}
+            viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
+            className="h-auto max-w-full"
             role="img"
             aria-label="Expertise radar chart showing six core skill areas"
           >
+            <g transform={`translate(${(VIEW_W - SIZE) / 2} ${(VIEW_H - SIZE) / 2})`}>
             <defs>
               <linearGradient id="radar-fill" x1="0%" y1="0%" x2="100%" y2="100%">
                 <stop offset="0%" stopColor="#F26113" stopOpacity="0.35" />
@@ -175,7 +184,7 @@ export function SkillsRadar() {
 
             {/* Axis labels */}
             {SKILLS.map((s, i) => {
-              const p = axisPoint(i, SKILLS.length, 1.18);
+              const p = axisPoint(i, SKILLS.length, LABEL_RADIUS);
               const isActive = hovered === i;
               return (
                 <text
@@ -194,6 +203,7 @@ export function SkillsRadar() {
                 </text>
               );
             })}
+            </g>
           </svg>
         </div>
 
