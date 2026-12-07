@@ -21,7 +21,7 @@ const MODE_META: Record<string, { label: string; tone: string; icon: typeof Plug
   excluded: { label: "Not integrated", tone: "bg-red-50 text-red-700 border-red-200 dark:bg-red-950 dark:text-red-300", icon: Ban },
 };
 
-export default function IntegrationsKit() {
+export default function IntegrationsKit({ headingLevel = "h1" }: { headingLevel?: "h1" | "h2" }) {
   const { data, error, loading, refresh } = useKitResource<Payload>("/api/v1/admin/integrations");
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
@@ -63,7 +63,7 @@ export default function IntegrationsKit() {
 
   if (loading) return <KitLoading />;
   return <div>
-    <KitHeading title="Integration Hub" description="Every external project you shared — verified, licensed, and connected on your terms. Native adapters run here; everything else stays separate and is linked, never copied." badge={`${counts.total} verified`}>
+    <KitHeading level={headingLevel} title="Integration Hub" description="Every external project you shared — verified, licensed, and connected on your terms. Native adapters run here; everything else stays separate and is linked, never copied." badge={`${counts.total} verified`}>
       <Button variant="outline" onClick={() => refresh(true)}><FlaskConical className="size-4" />Refresh</Button>
     </KitHeading>
     {error && <KitError message={error} retry={() => refresh(true)} />}

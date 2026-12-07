@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
 import { ok, fail, checkAdminRateLimit, writeAudit } from "@/lib/admin-api-server";
 import { runFreeAiRouter } from "@/lib/ai/free-router";
+import { serverErrorId } from "@/lib/http/safe-error";
 
 export const dynamic = "force-dynamic";
 
@@ -78,6 +79,6 @@ export async function POST(req: NextRequest) {
       "Draft ready. Review and edit before sending — nothing was sent to the customer."
     );
   } catch (e) {
-    return fail(`Copilot failed: ${(e as Error).message}`.slice(0, 200), ["copilot_failed"], 502);
+    return fail("Copilot failed.", [serverErrorId(e, "v1/admin/inbox/copilot")], 502);
   }
 }

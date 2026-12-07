@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
+import { withShareCard } from "@/lib/seo/page-metadata";
 import Link from "next/link";
 import { PublicPage } from "@/components/site/public-chrome";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Mail, FileText } from "lucide-react";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withShareCard({
   title: "Privacy Policy",
   description:
     "How Al Aminn and Alaminn.info collect, use, and protect personal data submitted through inquiry forms, newsletter signups, and meeting requests.",
-};
+}, "/legal/privacy");
 
 const LAST_UPDATED = "July 11, 2026";
 

@@ -36,6 +36,36 @@ export async function collectLlmsStats(): Promise<LlmsSectionStats> {
   return { universities, courses, scholarships, researchAreas, resources };
 }
 
+/** One-line description of the site, shared by llms.txt and llms-full.txt. */
+export const LLMS_TXT_SUMMARY =
+  "ALAMINN — study-abroad discovery, executive consulting and AI automation platform. Public discovery layer for ALO Education (application/counseling source-of-truth). Live content index for LLM and answer-engine consumption.";
+
+export interface LlmsLink {
+  label: string;
+  path: string;
+  note: string;
+}
+
+/** The pages an answer engine should read first. */
+export const LLMS_CORE_LINKS: readonly LlmsLink[] = [
+  { label: "Higher Study discovery", path: "/higher-study", note: "Course finder, university comparison, scholarships, PhD supervisor matching, research proposal builder" },
+  { label: "ALO Education ecosystem", path: "/ecosystem/alo-education", note: "Application & counseling source-of-truth ecosystem description" },
+  { label: "Course finder", path: "/higher-study/course-finder", note: "Filterable course search across destinations" },
+  { label: "Compare universities", path: "/higher-study/compare/universities", note: "Side-by-side university comparison" },
+  { label: "Scholarships", path: "/higher-study/scholarships", note: "Scholarship search and filtering" },
+  { label: "PhD research", path: "/higher-study/phd-research", note: "Research areas, supervisors and proposal builder" },
+  { label: "Apply", path: "/higher-study/apply", note: "Start an application through the ALO Education referral flow" },
+];
+
+/** Secondary material. */
+export const LLMS_OPTIONAL_LINKS: readonly LlmsLink[] = [
+  { label: "Full content (llms-full.txt)", path: "/llms-full.txt", note: "The public content of the site as one plain-text file: articles, case studies, projects and the published Higher Study and English Learning catalog" },
+  { label: "About", path: "/about", note: "Company background" },
+  { label: "Contact", path: "/contact", note: "Contact and consultation booking" },
+  { label: "Privacy", path: "/legal/privacy", note: "Privacy policy" },
+  { label: "Terms", path: "/legal/terms", note: "Terms of service" },
+];
+
 function line(label: string, path: string, note: string): string {
   return `- [${label}](${getSiteUrl()}${path}): ${note}`;
 }
@@ -66,18 +96,12 @@ export async function generateLlmsTxt(): Promise<{ body: string; stats: LlmsSect
   const parts: string[] = [];
   parts.push(`# ALAMINN`);
   parts.push("");
-  parts.push(`> ALAMINN — study-abroad discovery, executive consulting and AI automation platform. Public discovery layer for ALO Education (application/counseling source-of-truth). Live content index for LLM and answer-engine consumption.`);
+  parts.push(`> ${LLMS_TXT_SUMMARY}`);
   parts.push("");
   parts.push(`Live content at generation time: ${stats.universities} published universities, ${stats.courses} published courses, ${stats.scholarships} published scholarships, ${stats.researchAreas} research areas, ${stats.resources} resources.`);
   parts.push("");
   parts.push("## Core");
-  parts.push(line("Higher Study discovery", "/higher-study", "Course finder, university comparison, scholarships, PhD supervisor matching, research proposal builder"));
-  parts.push(line("ALO Education ecosystem", "/ecosystem/alo-education", "Application & counseling source-of-truth ecosystem description"));
-  parts.push(line("Course finder", "/higher-study/course-finder", "Filterable course search across destinations"));
-  parts.push(line("Compare universities", "/higher-study/compare/universities", "Side-by-side university comparison"));
-  parts.push(line("Scholarships", "/higher-study/scholarships", "Scholarship search and filtering"));
-  parts.push(line("PhD research", "/higher-study/phd-research", "Research areas, supervisors and proposal builder"));
-  parts.push(line("Apply", "/higher-study/apply", "Start an application through the ALO Education referral flow"));
+  for (const link of LLMS_CORE_LINKS) parts.push(line(link.label, link.path, link.note));
   parts.push("");
 
   if (universities.length) {
@@ -109,10 +133,7 @@ export async function generateLlmsTxt(): Promise<{ body: string; stats: LlmsSect
     parts.push("");
   }
   parts.push("## Optional");
-  parts.push(line("About", "/about", "Company background"));
-  parts.push(line("Contact", "/contact", "Contact and consultation booking"));
-  parts.push(line("Privacy", "/legal/privacy", "Privacy policy"));
-  parts.push(line("Terms", "/legal/terms", "Terms of service"));
+  for (const link of LLMS_OPTIONAL_LINKS) parts.push(line(link.label, link.path, link.note));
   parts.push("");
 
   return { body: parts.join("\n"), stats };

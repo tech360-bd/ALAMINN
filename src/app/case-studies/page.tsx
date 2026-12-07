@@ -6,20 +6,33 @@
  * No fabricated metrics — every card shows evidence status + confidentiality.
  */
 import type { Metadata } from "next";
+import { withShareCard } from "@/lib/seo/page-metadata";
 import Link from "next/link";
 import { ArrowRight, Clock, ShieldCheck, Sparkles } from "lucide-react";
 import { db } from "@/lib/db";
+import { PUBLIC_CASE_STUDY_WHERE } from "@/lib/journal/visibility";
+import { JournalCover } from "@/components/site/journal-cover";
 import { safeJsonLdStringify } from "@/lib/json-ld";
 import { PublicPage } from "@/components/site/public-chrome";
+import { PageHero, PageSectionHeader } from "@/components/site/page-hero";
+import { PAGE_IMAGES } from "@/lib/section-images";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 
-export const metadata: Metadata = {
+/**
+ * Rendered on every request: the owner publishes, unpublishes and changes
+ * the visibility of case studies from the admin console, and the list must
+ * follow at once — a case study that stops being public must leave the page
+ * without waiting for a rebuild.
+ */
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = withShareCard({
   title: "Case Studies — Al Aminn",
   description:
-    "Verified, evidence-controlled case studies of operating-system work across education, AI-CRM, sales growth and partnerships. Each entry records the context, challenge, role, intervention, system built and verified outcome.",
+    "Evidence-controlled case studies of operating-system work in education, AI-CRM, sales and partnerships: context, role, system built and outcome.",
   alternates: { canonical: "/case-studies" },
-};
+}, "/case-studies");
 
 const CATEGORY_LABEL: Record<string, string> = {
   "education-operations": "Education Operations",
@@ -33,6 +46,7 @@ const CATEGORY_LABEL: Record<string, string> = {
 export default async function CaseStudiesListingPage() {
   const caseStudies = await db.caseStudy
     .findMany({
+      where: PUBLIC_CASE_STUDY_WHERE,
       orderBy: [{ featured: "desc" }, { createdAt: "desc" }],
       select: {
         id: true,
@@ -44,6 +58,11 @@ export default async function CaseStudiesListingPage() {
         confidentiality: true,
         readTime: true,
         featured: true,
+        coverImage: true,
+        coverAlt: true,
+        coverFocus: true,
+        coverCaption: true,
+        coverRatio: true,
       },
     })
     .catch(() => []);
@@ -72,20 +91,18 @@ export default async function CaseStudiesListingPage() {
       />
 
       <section className="container mx-auto max-w-5xl px-4 py-16 sm:py-20">
-        <header className="mb-12 space-y-4">
-          <Badge variant="secondary" className="gap-1">
-            <ShieldCheck className="h-3 w-3" /> Evidence-controlled
-          </Badge>
-          <h1 className="text-4xl sm:text-5xl font-bold tracking-tight">
-            Case Studies
-          </h1>
-          <p className="max-w-2xl text-lg text-muted-foreground">
-            Each case study documents the context, challenge, role,
-            intervention, the system that was built, and the verified outcome.
-            No fabricated metrics — every entry carries an evidence status and a
-            confidentiality level.
-          </p>
-          <div className="flex flex-wrap gap-2 pt-2 text-sm text-muted-foreground">
+        <PageHero
+          className="mb-12"
+          eyebrow={
+            <Badge variant="secondary" className="gap-1">
+              <ShieldCheck className="h-3 w-3" /> Evidence-controlled
+            </Badge>
+          }
+          title="Case Studies"
+          description="Each case study documents the context, challenge, role, intervention, the system that was built, and the verified outcome. No fabricated metrics — every entry carries an evidence status and a confidentiality level."
+          image={PAGE_IMAGES.caseStudiesHero}
+        >
+          <div className="flex flex-wrap gap-2 text-sm text-muted-foreground">
             <span>Categories:</span>
             {categories.map((c) => (
               <Badge key={c} variant="outline">
@@ -93,7 +110,7 @@ export default async function CaseStudiesListingPage() {
               </Badge>
             ))}
           </div>
-        </header>
+        </PageHero>
 
         {caseStudies.length === 0 ? (
           <div className="rounded-lg border border-dashed p-12 text-center text-muted-foreground">
@@ -103,9 +120,10 @@ export default async function CaseStudiesListingPage() {
           <div className="space-y-12">
             {featured.length > 0 && (
               <div className="space-y-4">
-                <h2 className="flex items-center gap-2 text-xl font-semibold">
-                  <Sparkles className="h-4 w-4 text-primary" /> Featured
-                </h2>
+                <PageSectionHeader
+                  title={<span className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-primary" /> Featured</span>}
+                  image={PAGE_IMAGES.caseStudiesFeatured}
+                />
                 <div className="grid gap-5 sm:grid-cols-2">
                   {featured.map((cs) => (
                     <CaseStudyCard key={cs.id} cs={cs} />
@@ -146,6 +164,11 @@ function CaseStudyCard({
     confidentiality: string;
     readTime: number;
     featured: boolean;
+    coverImage: string | null;
+    coverAlt: string | null;
+    coverFocus: string | null;
+    coverCaption: string | null;
+    coverRatio: string | null;
   };
 }) {
   return (
@@ -153,7 +176,14 @@ function CaseStudyCard({
       href={`/case-studies/${cs.slug}`}
       className="group block focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded-xl"
     >
-      <Card className="h-full transition-all hover:shadow-md hover:border-primary/40 group-hover:-translate-y-0.5">
+      <Card className="h-full overflow-hidden transition-all hover:shadow-md hover:border-primary/40 group-hover:-translate-y-0.5">
+        {cs.coverImage ? (
+          <JournalCover
+            cover={{ url: cs.coverImage, alt: cs.coverAlt || cs.title, focus: cs.coverFocus, caption: cs.coverCaption, ratio: cs.coverRatio }}
+            showCaption={false}
+            className="rounded-none border-0 border-b shadow-none"
+          />
+        ) : null}
         <CardContent className="flex h-full flex-col gap-3 p-5">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="outline">

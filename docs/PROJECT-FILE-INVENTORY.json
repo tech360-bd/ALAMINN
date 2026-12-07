@@ -1138,7 +1138,15 @@
       "type": "public"
     },
     {
-      "path": "public/gallery/dashboard.png",
+      "path": "public/gallery/dashboard.jpg",
+      "type": "public"
+    },
+    {
+      "path": "public/gallery/event-colleague-outdoor.jpg",
+      "type": "public"
+    },
+    {
+      "path": "public/gallery/event-colleagues-group.jpg",
       "type": "public"
     },
     {
@@ -1154,11 +1162,7 @@
       "type": "public"
     },
     {
-      "path": "public/gallery/workspace-desk.jpg",
-      "type": "public"
-    },
-    {
-      "path": "public/gallery/workspace-meeting.jpg",
+      "path": "public/gallery/workspace-university-desk.jpg",
       "type": "public"
     },
     {

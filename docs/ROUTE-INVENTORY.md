@@ -109,7 +109,7 @@ Overview, login, forgot/reset password, ai-assistant, analytics, approvals, arti
 | Higher Study | `/api/v1/higher-study/{universities,courses,scholarships,research,supervisors,subjects,destinations,intakes,resources,events,student-stories,alerts,compare,saved,eligibility-check,consultation,referral,referral/[code],health,admin/*}` |
 | English Learning | `/api/v1/english-learning/*` |
 | WhatsApp | `/api/v1/whatsapp/{webhook,send,status,chat,admin}` (Cloud API signature validation) |
-| Cron (secret-guarded) | `/api/cron/{backup,data-verification,email-queue,health-monitor,notification-queue,phd-deadlines,referral-retry,scholarship-deadlines,session-cleanup,sitemap-generate,temp-cleanup}` |
+| Cron (secret-guarded; schedule: `deploy/cron/alaminn.crontab`) | `/api/cron/{aeo-weekly,agent-workflows,audit-log-prune,automation-queue,backup,data-verification,email-queue,health-monitor,higher-study-monitor,notification-queue,phd-deadlines,referral-retry,scholarship-deadlines,session-cleanup,sitemap-generate,social-publish,temp-cleanup,university-intelligence}` |
 
 ## SEO/PWA infrastructure
 

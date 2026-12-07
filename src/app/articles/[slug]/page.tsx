@@ -1,33 +1,73 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { PublicPage } from "@/components/site/public-chrome";
 import { serializeJsonLd } from "@/lib/json-ld";
+import { SITE_NAME, SITE_URL, DEFAULT_SHARE_IMAGE, absoluteMediaUrl, shareMetadata } from "@/lib/seo/page-metadata";
 import { WebsiteComments } from "@/components/community/website-comments";
+import { CoverImage } from "@/components/site/cover-image";
+import { REACHABLE_ARTICLE_WHERE, kindOf } from "@/lib/journal/visibility";
 import { ArrowLeft, Clock, Calendar, User } from "lucide-react";
 
 type Params = { params: Promise<{ slug: string }> };
 
+const NOINDEX = { index: false, follow: false } as const;
+
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug } = await params;
+  // Published and public or unlisted: a draft, an archived or a private
+  // article is never described here.
   const a = await db.article.findFirst({
-    where: { slug, status: "published" },
-    select: { title: true, summary: true },
+    where: { slug, ...REACHABLE_ARTICLE_WHERE },
+    select: {
+      title: true,
+      summary: true,
+      author: true,
+      publishedAt: true,
+      updatedAt: true,
+      coverMedia: true,
+      visibility: true,
+      journalSection: true,
+    },
   });
-  if (!a) return { title: "Article not found" };
-  return { title: a.title, description: a.summary };
+  if (!a) return { title: "Article not found", robots: NOINDEX };
+  if (kindOf(a.journalSection) !== "article") {
+    // A journal story lives at /journal/[slug]; that is its canonical address.
+    return { title: a.title, alternates: { canonical: `/journal/${slug}` } };
+  }
+  return {
+    title: a.title,
+    description: a.summary,
+    ...shareMetadata({
+      title: a.title,
+      description: a.summary,
+      path: `/articles/${slug}`,
+      image: a.coverMedia,
+      type: "article",
+      publishedTime: a.publishedAt,
+      modifiedTime: a.updatedAt,
+      authors: [a.author],
+    }),
+    // An unlisted article is reachable by its address but never indexed.
+    robots: a.visibility === "public" ? undefined : NOINDEX,
+  };
 }
 
 export default async function ArticleDetailPage({ params }: Params) {
   const { slug } = await params;
-  const article = await db.article.findUnique({ where: { slug } });
-  if (!article || article.status !== "published") notFound();
+  const article = await db.article.findFirst({ where: { slug, ...REACHABLE_ARTICLE_WHERE } });
+  if (!article) notFound();
+  if (kindOf(article.journalSection) !== "article") {
+    redirect(`/journal/${encodeURIComponent(slug)}`);
+  }
 
   // Render body as preformatted markdown (we don't add an MDX runtime here for safety)
   const paragraphs = article.body.split(/\n\n+/);
+  const articleUrl = `${SITE_URL}/articles/${article.slug}`;
+  const image = absoluteMediaUrl(article.coverMedia) ?? DEFAULT_SHARE_IMAGE;
 
   return (
     <PublicPage>
@@ -39,9 +79,21 @@ export default async function ArticleDetailPage({ params }: Params) {
             "@type": "Article",
             headline: article.title,
             description: article.summary,
-            author: { "@type": "Person", name: article.author },
-            datePublished: new Date(article.publishedAt).toISOString(),
-            url: `https://alaminn.info/articles/${article.slug}`,
+            image: [image],
+            author: { "@type": "Person", name: article.author, url: SITE_URL },
+            publisher: {
+              "@type": "Organization",
+              name: SITE_NAME,
+              url: SITE_URL,
+              logo: { "@type": "ImageObject", url: `${SITE_URL}/logo.svg` },
+            },
+            datePublished: article.publishedAt.toISOString(),
+            dateModified: article.updatedAt.toISOString(),
+            mainEntityOfPage: { "@type": "WebPage", "@id": articleUrl },
+            articleSection: article.category.replace(/-/g, " "),
+            keywords: article.tags ?? undefined,
+            inLanguage: "en",
+            url: articleUrl,
           }),
         }}
       />
@@ -61,13 +113,15 @@ export default async function ArticleDetailPage({ params }: Params) {
           <span className="flex items-center gap-1"><Clock className="h-4 w-4" /> {article.readingMinutes} min read</span>
         </div>
 
+        <CoverImage src={article.coverMedia} alt={article.coverAlt || article.title} className="mb-10" />
+
         <div className="prose prose-lg max-w-none space-y-4">
           {paragraphs.map((p, i) => (
             <p key={i} className="text-foreground/85 leading-relaxed whitespace-pre-wrap">{p}</p>
           ))}
         </div>
 
-        <WebsiteComments contentType="article" slug={article.slug} />
+        {article.visibility === "public" && <WebsiteComments contentType="article" slug={article.slug} />}
 
         {article.tags && (
           <div className="mt-10 pt-6 border-t">

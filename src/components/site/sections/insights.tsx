@@ -18,6 +18,9 @@ import {
 } from "lucide-react";
 import { SectionHeading, SectionWrap } from "./section-primitives";
 import { DetailModal, ModalField } from "../detail-modal";
+import { SECTION_IMAGES } from "@/lib/section-images";
+import { GB_LABEL, TONE_DOT, TONE_LABEL, TONE_PILL } from "../gridbox";
+import { cn } from "@/lib/utils";
 
 export type ArticleItem = {
   id: string;
@@ -36,20 +39,6 @@ export type ArticleItem = {
   // absent (e.g. hand-built test items).
   updatedAt?: Date | string | null;
   featured: boolean;
-};
-
-const CATEGORY_COLOR: Record<string, string> = {
-  "executive-leadership": "#0B63CE",
-  "business-operations": "#1677E8",
-  "sales-growth": "#12825C",
-  "international-education": "#3B91F5",
-  "university-partnerships": "#1769D2",
-  "bangladesh-market": "#D98A0A",
-  "ai-automation": "#F26113",
-  "crm-technology": "#0A4A9E",
-  "digital-marketing": "#FF751F",
-  "personal-branding": "#A53800",
-  "professional-development": "#475467",
 };
 
 function fmtDate(d: Date | string) {
@@ -204,7 +193,7 @@ function ArticleReadingProgress({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
                 transition={{ duration: 0.18 }}
-                className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-blue-900/10 bg-white/95 px-2 py-0.5 text-[10px] font-semibold tabular-nums text-ink-700 shadow-sm backdrop-blur-sm dark:border-blue-700/30 dark:bg-ink-900/95 dark:text-blue-100"
+                className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-blue-900/10 bg-white/95 px-2 py-0.5 text-label font-semibold tabular-nums text-ink-700 shadow-sm backdrop-blur-sm dark:border-blue-700/30 dark:bg-ink-900/95 dark:text-blue-100"
               >
                 <span className="h-1.5 w-1.5 rounded-full bg-orange-500" />
                 {pct}% read
@@ -251,6 +240,7 @@ export function Insights({ items }: { items: ArticleItem[] }) {
   return (
     <SectionWrap id="insights" className="bg-blue-50/40 dark:bg-blue-950/20">
       <SectionHeading
+        image={SECTION_IMAGES.insights}
         eyebrow="Thought Leadership"
         title={
           <>
@@ -276,12 +266,12 @@ export function Insights({ items }: { items: ArticleItem[] }) {
             <div className="relative grad-intelligence p-7 text-white">
               <div className="flex items-center gap-2">
                 <span
-                  className="rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider"
+                  className="rounded-full bg-white/15 px-2.5 py-1 text-label font-semibold uppercase tracking-wider"
                   style={{ color: "#FFD2B2" }}
                 >
                   {featured.category.replace(/-/g, " ")}
                 </span>
-                <span className="rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-blue-100">
+                <span className="rounded-full bg-white/10 px-2.5 py-1 text-label font-semibold uppercase tracking-wider text-blue-100">
                   Featured
                 </span>
               </div>
@@ -303,7 +293,7 @@ export function Insights({ items }: { items: ArticleItem[] }) {
               </div>
             </div>
             <div className="flex items-center justify-between p-5">
-              <span className="text-[11px] font-medium text-ink-500">
+              <span className="text-label font-medium text-ink-500">
                 Verification:{" "}
                 <span className="font-semibold text-emerald-600">{featured.verificationStatus}</span>
               </span>
@@ -316,7 +306,7 @@ export function Insights({ items }: { items: ArticleItem[] }) {
         )}
 
         {/* Medium cards */}
-        <div className="grid gap-5 lg:col-span-5">
+        <div className="gb-grid grid gap-4 lg:col-span-5">
           {medium.map((a, i) => (
             <motion.button
               key={a.id}
@@ -326,27 +316,31 @@ export function Insights({ items }: { items: ArticleItem[] }) {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: "-60px" }}
               transition={{ duration: 0.4, delay: i * 0.06 }}
-              className="group flex flex-1 flex-col rounded-3xl border border-ink-200 dark:border-blue-800/30 bg-white dark:bg-ink-900 p-5 text-left shadow-soft dark:shadow-none transition-all hover:-translate-y-1 hover:shadow-card dark:hover:shadow-none card-hover-sweep hover-glow-blue"
+              className="gb-card group rounded-3xl border border-ink-200 dark:border-blue-800/30 bg-white dark:bg-ink-900 p-5 text-left shadow-soft dark:shadow-none transition-all hover:-translate-y-1 hover:shadow-card dark:hover:shadow-none card-hover-sweep hover-glow-blue"
             >
-              <div className="flex items-center gap-2">
+              <div className="gb-head flex items-center gap-2">
                 <span
-                  className="h-2 w-2 rounded-full"
-                  style={{ backgroundColor: CATEGORY_COLOR[a.category] ?? "#0B63CE" }}
+                  className={cn("h-2 w-2 rounded-full", TONE_DOT.solution)}
+                  aria-hidden="true"
                 />
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-ink-500">
+                <span className={cn(GB_LABEL, TONE_LABEL.solution)}>
                   {a.category.replace(/-/g, " ")}
                 </span>
               </div>
-              <h4 className="mt-2 font-display text-base font-bold leading-snug text-ink-900">
+              {/* The stack is one column, so the two text blocks get equal
+                  minimum heights (two lines) to keep the footers level. */}
+              <h4 className="mt-2 min-h-[2.75rem] font-display text-base font-bold leading-snug text-ink-900">
                 {a.title}
               </h4>
-              <p className="mt-2 text-xs leading-relaxed text-ink-600 line-clamp-2">{a.summary}</p>
-              <div className="mt-3 flex items-center justify-between text-[11px] text-ink-400">
+              <p className="mt-2 min-h-[2.5rem] text-xs leading-relaxed text-ink-600 line-clamp-2">
+                {a.summary}
+              </p>
+              <div className="gb-foot mt-3 flex items-center justify-between text-label text-ink-500 dark:text-ink-600">
                 <span className="inline-flex items-center gap-1">
                   <Clock className="h-3 w-3" />
                   {a.readingMinutes} min
                 </span>
-                <ArrowUpRight className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400 arrow-hover-animate" />
+                <ArrowUpRight className="h-3.5 w-3.5 text-blue-700 dark:text-blue-400 arrow-hover-animate" />
               </div>
             </motion.button>
           ))}
@@ -354,7 +348,7 @@ export function Insights({ items }: { items: ArticleItem[] }) {
       </div>
 
       {/* Compact cards row */}
-      <div className="mt-5 grid gap-4 sm:grid-cols-3">
+      <div className="gb-grid mt-5 grid gap-4 sm:grid-cols-3">
         {compact.map((a, i) => (
           <motion.button
             key={a.id}
@@ -364,19 +358,18 @@ export function Insights({ items }: { items: ArticleItem[] }) {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.35, delay: i * 0.05 }}
-            className="group rounded-2xl border border-ink-200 dark:border-blue-800/30 bg-white dark:bg-ink-900 p-4 text-left shadow-soft dark:shadow-none transition-all hover:border-blue-300 dark:hover:border-blue-600/50 hover:-translate-y-0.5 card-hover-sweep hover-glow-blue"
+            className="gb-card gb-card--3 group rounded-2xl border border-ink-200 dark:border-blue-800/30 bg-white dark:bg-ink-900 p-4 text-left shadow-soft dark:shadow-none transition-all hover:border-blue-300 dark:hover:border-blue-600/50 hover:-translate-y-0.5 card-hover-sweep hover-glow-blue"
           >
-            <div
-              className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider"
-              style={{ color: CATEGORY_COLOR[a.category] ?? "#0B63CE" }}
-            >
+            <div className={cn("gb-head flex items-center gap-1.5", GB_LABEL, TONE_LABEL.solution)}>
               <Tag className="h-3 w-3" />
               {a.category.replace(/-/g, " ")}
             </div>
             <h5 className="mt-2 font-display text-sm font-bold leading-snug text-ink-900 line-clamp-2">
               {a.title}
             </h5>
-            <div className="mt-2 text-[11px] text-ink-400">{a.readingMinutes} min read</div>
+            <div className="gb-foot mt-2 text-label text-ink-500 dark:text-ink-600">
+              {a.readingMinutes} min read
+            </div>
           </motion.button>
         ))}
       </div>
@@ -422,17 +415,16 @@ export function Insights({ items }: { items: ArticleItem[] }) {
 
             <div className="flex flex-wrap items-center gap-2">
               <span
-                className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider"
-                style={{
-                  backgroundColor: `${CATEGORY_COLOR[active.category] ?? "#0B63CE"}15`,
-                  color: CATEGORY_COLOR[active.category] ?? "#0B63CE",
-                }}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-label font-semibold uppercase tracking-wider",
+                  TONE_PILL.solution,
+                )}
               >
                 <Tag className="h-3 w-3" />
                 {active.category.replace(/-/g, " ")}
               </span>
               {active.featured && (
-                <span className="rounded-full bg-orange-50 dark:bg-orange-900/30 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-orange-700 dark:text-orange-300">
+                <span className="rounded-full bg-orange-50 dark:bg-orange-900/30 px-2.5 py-1 text-label font-semibold uppercase tracking-wider text-orange-700 dark:text-orange-300">
                   Featured
                 </span>
               )}
@@ -487,18 +479,18 @@ export function Insights({ items }: { items: ArticleItem[] }) {
             {active.body && active.body.trim().length > 0 && (
               <div className="rounded-xl border border-ink-100 dark:border-blue-800/20 bg-ink-50/30 dark:bg-ink-800/30 p-5">
                 <div className="mb-3 flex items-center justify-between">
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-ink-500">
+                  <div className="text-label font-semibold uppercase tracking-wider text-ink-500">
                     Article body
                   </div>
                   <div className="flex items-center gap-3">
                     <span
-                      className="inline-flex items-center gap-1 text-[10px] font-medium text-blue-600 dark:text-blue-300"
+                      className="inline-flex items-center gap-1 text-label font-medium text-blue-600 dark:text-blue-300"
                       title="Rendered from markdown with brand-aligned typography"
                     >
                       <Code2 className="h-3 w-3" />
                       Markdown rendered
                     </span>
-                    <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-600">
+                    <span className="inline-flex items-center gap-1 text-label font-medium text-emerald-600">
                       <CheckCircle2 className="h-3 w-3" />
                       Human-verified
                     </span>
@@ -510,7 +502,7 @@ export function Insights({ items }: { items: ArticleItem[] }) {
 
             {tags(active.tags).length > 0 && (
               <div>
-                <div className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-ink-400">
+                <div className="mb-2 text-label font-semibold uppercase tracking-wider text-ink-400">
                   Related tags
                 </div>
                 <div className="flex flex-wrap gap-1.5">

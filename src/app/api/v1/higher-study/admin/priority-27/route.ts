@@ -28,6 +28,7 @@ import type { NextRequest } from "next/server";
 import { requirePermission } from "@/lib/auth";
 import { ok, fail } from "@/lib/admin-api-server";
 import { db } from "@/lib/db";
+import { serverErrorId } from "@/lib/http/safe-error";
 
 export const dynamic = "force-dynamic";
 
@@ -207,7 +208,7 @@ export async function GET(req: NextRequest) {
   } catch (e) {
     return fail(
       "Failed to load priority-27 dashboard.",
-      [(e as Error).message],
+      [serverErrorId(e, "v1/higher-study/admin/priority-27")],
       500,
     );
   }

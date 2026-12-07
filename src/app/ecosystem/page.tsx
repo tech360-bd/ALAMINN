@@ -1,16 +1,21 @@
 import type { Metadata } from "next";
+import { withShareCard } from "@/lib/seo/page-metadata";
 import Link from "next/link";
 import { db } from "@/lib/db";
+import { PUBLIC_PROJECT_WHERE } from "@/lib/projects/visibility";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { PublicPage } from "@/components/site/public-chrome";
+import { PageHero, PageSectionHeader } from "@/components/site/page-hero";
+import { SectionImage } from "@/components/site/sections/section-primitives";
+import { PAGE_IMAGES, type SectionImageData } from "@/lib/section-images";
 import { ArrowUpRight, Sparkles, Building2 } from "lucide-react";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withShareCard({
   title: "Ecosystem",
   description:
     "A connected ecosystem of platforms: ALO Education, ALO Labs, TECH360, English AI, ICLA Global Academy and Alaminn.info.",
-};
+}, "/ecosystem");
 
 const ECOSYSTEM = [
   {
@@ -45,11 +50,18 @@ const ECOSYSTEM = [
   },
 ];
 
+/** The picture of each platform, in the same 3:4 frame on every card. */
+const PLATFORM_IMAGES: Record<string, SectionImageData> = {
+  "alo-education": PAGE_IMAGES.aloEducation,
+  "alo-labs": PAGE_IMAGES.aloLabs,
+  tech360: PAGE_IMAGES.tech360,
+};
+
 export default async function EcosystemPage() {
   // Pull live project records for additional context
   const projects = await db.project
     .findMany({
-      where: { visibility: "public" },
+      where: PUBLIC_PROJECT_WHERE,
       orderBy: { createdAt: "desc" },
       select: { id: true, name: true, slug: true, category: true, shortDescription: true, status: true, featured: true },
     })
@@ -58,24 +70,24 @@ export default async function EcosystemPage() {
   return (
     <PublicPage>
       <section className="container mx-auto max-w-7xl px-4 py-16 sm:py-20">
-        <div className="max-w-3xl mb-12">
-          <span className="inline-flex items-center gap-2 text-sm text-primary font-medium mb-4">
-            <Sparkles className="h-4 w-4" /> Ecosystem Overview
-          </span>
-          <h1 className="text-4xl sm:text-5xl font-bold tracking-tight mb-4">
-            One ecosystem. Focused platforms. Secure collaboration.
-          </h1>
-          <p className="text-lg text-muted-foreground">
-            Each platform has a focused scope. They collaborate through secure, governed integrations —
-            with approval routing, sensitivity tagging and full audit logging. No agents are duplicated;
-            no data crosses boundaries without consent.
-          </p>
-        </div>
+        <PageHero
+          className="mb-12"
+          eyebrow={<><Sparkles className="h-4 w-4" /> Ecosystem Overview</>}
+          title="One ecosystem. Focused platforms. Secure collaboration."
+          description="Each platform has a focused scope. They collaborate through secure, governed integrations — with approval routing, sensitivity tagging and full audit logging. No agents are duplicated; no data crosses boundaries without consent."
+          image={PAGE_IMAGES.ecosystemHero}
+        />
 
         <div className="grid lg:grid-cols-3 gap-6 mb-12">
           {ECOSYSTEM.map((e) => (
             <Card key={e.slug} className="h-full">
               <CardHeader>
+                <SectionImage
+                  {...PLATFORM_IMAGES[e.slug]}
+                  fill
+                  sizes="(max-width: 1023px) 100vw, 380px"
+                  className="mb-4"
+                />
                 <div className={`h-2 w-12 rounded-full ${e.color} mb-3`} />
                 <CardTitle className="text-xl">{e.name}</CardTitle>
                 <Badge variant="outline" className="w-fit">{e.category}</Badge>
@@ -95,9 +107,11 @@ export default async function EcosystemPage() {
         </div>
 
         <div>
-          <h2 className="text-2xl font-bold mb-6 flex items-center gap-2">
-            <Building2 className="h-6 w-6 text-primary" /> All Projects in the Ecosystem
-          </h2>
+          <PageSectionHeader
+            className="mb-6"
+            title={<span className="flex items-center gap-2"><Building2 className="h-6 w-6 text-primary" /> All Projects in the Ecosystem</span>}
+            image={PAGE_IMAGES.ecosystemProjects}
+          />
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {projects.map((p) => (
               <Link
@@ -111,12 +125,12 @@ export default async function EcosystemPage() {
                   <CardContent className="p-4">
                     <div className="flex items-start justify-between gap-2">
                       <p className="font-medium">{p.name}</p>
-                      {p.featured && <Badge variant="default" className="text-[10px]">Featured</Badge>}
+                      {p.featured && <Badge variant="default" className="text-label">Featured</Badge>}
                     </div>
                     <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{p.shortDescription}</p>
                     <div className="flex gap-2 mt-3">
-                      <Badge variant="outline" className="text-[10px]">{p.category}</Badge>
-                      <Badge variant="secondary" className="text-[10px]">{p.status}</Badge>
+                      <Badge variant="outline" className="text-label">{p.category}</Badge>
+                      <Badge variant="secondary" className="text-label">{p.status}</Badge>
                     </div>
                   </CardContent>
                 </Card>

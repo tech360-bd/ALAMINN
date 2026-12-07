@@ -42,7 +42,7 @@ export default function ProgressPage() {
         <div className="mx-auto max-w-[1320px] px-4 sm:px-6">
           <Badge
             variant="outline"
-            className="border-blue-200 bg-blue-50 text-[11px] font-bold uppercase tracking-widest text-blue-700"
+            className="border-blue-200 bg-blue-50 text-label font-bold uppercase tracking-widest text-blue-700"
           >
             <TrendingUp className="mr-1 h-3 w-3" aria-hidden="true" />
             Anonymous progress
@@ -68,9 +68,9 @@ export default function ProgressPage() {
                 aria-hidden="true"
               />
               <div className="text-sm text-ink-700">
-                <h3 className="font-display font-bold text-ink-900">
+                <h2 className="font-display font-bold text-ink-900">
                   How is my progress stored?
-                </h3>
+                </h2>
                 <p className="mt-1">
                   We generate an anonymous session ID (e.g.{" "}
                   <code className="rounded bg-ink-100 px-1.5 py-0.5 text-xs">

@@ -86,7 +86,7 @@ export default async function PracticeTestDetailPage({ params }: PageProps) {
         <div className="mx-auto max-w-[1320px] px-4 sm:px-6">
           <Badge
             variant="outline"
-            className="border-purple-200 bg-purple-50 text-[11px] font-bold uppercase tracking-wider text-purple-700"
+            className="border-purple-200 bg-purple-50 text-label font-bold uppercase tracking-wider text-purple-700"
           >
             <ClipboardCheck className="mr-1 h-3 w-3" aria-hidden="true" />
             {testType?.label ?? test.testType}
@@ -141,7 +141,7 @@ function Stat({
         {icon}
       </span>
       <div>
-        <span className="text-[10px] font-bold uppercase tracking-wider text-ink-500">
+        <span className="text-label font-bold uppercase tracking-wider text-ink-500">
           {label}:
         </span>{" "}
         <span className="font-bold text-ink-900">{children}</span>

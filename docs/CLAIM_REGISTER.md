@@ -18,14 +18,25 @@ direction per review cycle: `unverified → awaiting_owner_approval → approved
 → evidence_verified`. Any claim that loses its supporting evidence is
 demoted to `unverified` immediately and slated for removal within 30 days.
 
+**Rows that cite components that are no longer rendered (owner review needed).**
+Rows 8–10 cite `executive-intro.tsx`, which was removed as unreachable in
+`99ad7f7`; rows 5–6 cite the hero "Capability Signals" bar, which was removed
+in an earlier homepage restructure. Those claims are no longer published and
+must be withdrawn or re-approved against the current homepage. Rows 3, 5, 7
+and 58 were **rejected by the owner on 2026-12-04** and are no longer
+published; `tests/unit/hero.test.ts` fails if their wording returns to the
+hero, its diagram or the footer. The in-app
+registry (`CLAIM_REGISTRY` in `src/lib/site-data.ts`) is checked by
+`tests/unit/claim-registry.test.ts`; this table is not.
+
 ---
 
 | Field | Value |
 | --- | --- |
-| **Last updated** | 2026-11-16 |
+| **Last updated** | 2026-12-04 |
 | **Reviewer** | Al Aminn (pending sign-off) |
-| **Next mandatory review** | 2026-10-09 (90 days) |
-| **Total claims logged** | 38 |
+| **Next mandatory review** | Overdue — was 2026-10-09; the owner sets the next date |
+| **Total claims logged** | 60 |
 | **Source repo** | `src/components/site/sections/*`, `src/lib/site-data.ts` |
 
 ## Legend — Status values
@@ -47,6 +58,7 @@ demoted to `unverified` immediately and slated for removal within 30 days.
 | `pending` | Owner has not yet reviewed. |
 | `approved` | Owner has signed off on the public wording as written. |
 | `not_required` | The claim is descriptive (focus area, process step) and does not assert a verifiable fact about Al Aminn or any third party. |
+| `rejected` | Owner has rejected the wording. The claim must not be published. |
 
 ---
 
@@ -56,11 +68,11 @@ demoted to `unverified` immediately and slated for removal within 30 days.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Al Aminn is "based in Bangladesh" and works across education, technology, partnerships and business growth | Hero | `hero.tsx` | `PROFILE.trustLine` (`src/lib/site-data.ts`) | Self-declared; consistent with Dhaka address shown in Profile + footer | approved | approved | "Based in Bangladesh. Working across education, technology, partnerships and business growth." | 2026-07-11 | 2027-07-11 | Al Aminn |
 | 2 | Hero headline positioning | Hero | `hero.tsx` | `PROFILE.headline` (`src/lib/site-data.ts`) | Owner-authored positioning statement | pending | awaiting_owner_approval | "Transforming Strategy Into Scalable Operations, Growth and Intelligent Systems" | — | 2027-01-08 | Al Aminn |
-| 3 | "Trusted Executive Platform" trust badge | Hero | `hero.tsx` | `<ShieldCheck />` + "Trusted Executive Platform" inline label | No external trust certification; the badge is a self-description | pending | awaiting_owner_approval | "Trusted Executive Platform" | — | 2026-10-09 | Al Aminn |
+| 3 | "Trusted Executive Platform" trust badge | Hero | `hero.tsx` | `<ShieldCheck />` + "Trusted Executive Platform" inline label | No external trust certification; the badge was a self-description. **Withdrawn by the owner on 2026-12-04** and removed from `hero.tsx` in the Block 1 rebuild | rejected | rejected | — (removed) | 2026-12-04 | — | Al Aminn |
 | 4 | "Evidence-controlled publishing" / "No fabricated metrics" | Hero | `hero.tsx` | Hover tooltip on the ShieldCheck trust micro-row | Governance policy documented in audit §3 + this register | approved | approved | "Evidence-controlled publishing" / "No fabricated metrics" | 2026-07-11 | 2027-07-11 | Al Aminn |
-| 5 | "Capability signals" bar carries a "Verified" badge | Hero | `hero.tsx` | `<BadgeCheck />` + "Verified" pill in the credibility-bar header | The 8 signals are focus areas, not credentials — the "Verified" badge asserts verification of the focus areas themselves, not of credentials | pending | awaiting_owner_approval | "Verified" (badge over Capability signals) | — | 2026-10-09 | Al Aminn |
+| 5 | "Capability signals" bar carries a "Verified" badge | Hero | `hero.tsx` | `<BadgeCheck />` + "Verified" pill in the credibility-bar header | The 8 signals are focus areas, not credentials. **Withdrawn by the owner on 2026-12-04**; the bar had already been removed and the Block 1 rebuild does not reintroduce it | rejected | rejected | — (removed) | 2026-12-04 | — | Al Aminn |
 | 6 | 8 credibility signals are capability labels (operations, sales, education, partnerships, AI, CRM, digital, BD market) | Hero | `hero.tsx` | `CREDIBILITY_SIGNALS` array (`src/lib/site-data.ts`) | Self-declared focus areas; not credential claims | not_required | not_required | "Operations Leadership · Sales Strategy · International Education · University Partnerships · AI Automation · CRM Systems · Digital Transformation · Bangladesh Market Insight" | — | — | Al Aminn |
-| 7 | Operating-model indicator card states "8 nodes / Active signals / AI: Governed" | Hero | `hero.tsx` | Operating-model indicator card next to the constellation | The 8 nodes refer to the 8 expertise modules (UX fact); "AI: Governed" is a policy claim supported by audit §11 | approved | approved | "Nodes: 8 · Signals: Active · AI: Governed" | 2026-07-11 | 2027-07-11 | Al Aminn |
+| 7 | Operating-model indicator card states "8 nodes / Active signals / AI: Governed" | Hero | `hero.tsx` | Operating-model indicator card next to the constellation | **Withdrawn by the owner on 2026-12-04**: "8 nodes", "Signals Active" and "AI Governed" must not be published. The card was removed from `hero.tsx` in the Block 1 rebuild | rejected | rejected | — (removed) | 2026-12-04 | — | Al Aminn |
 | 8 | "Growth Requires More Than Ideas. It Requires an Operating System." | Executive Introduction | `executive-intro.tsx` | SectionHeading title | Owner-authored editorial positioning | approved | approved | "Growth Requires More Than Ideas. It Requires an Operating System." | 2026-07-11 | 2027-07-11 | Al Aminn |
 | 9 | Al Aminn "connects people, process, technology, accountability, communication, data and leadership" | Executive Introduction | `executive-intro.tsx` | SectionHeading description | Self-described integration framework; descriptive, not credential | not_required | not_required | "Al Aminn connects people, process, technology, accountability, communication, data and leadership — turning ambitious goals into measurable, repeatable systems." | — | — | Al Aminn |
 | 10 | 7-stage Vision → Growth flow + People/Process/Technology/Data pillars | Executive Introduction | `executive-intro.tsx` | `GROWTH_FLOW` array + `PILLARS` const | Process model; descriptive, not a credential claim | not_required | not_required | "Vision · Strategy · People + Process + Technology · Execution · Measurement · Improvement · Growth" | — | — | Al Aminn |
@@ -111,6 +123,9 @@ demoted to `unverified` immediately and slated for removal within 30 days.
 | 55 | "We respond within 1 business day" response-time commitment | Contact + Work With Me | `contact-finale.tsx`, `work-with-me.tsx` | Status pill ("We respond within 1 business day") + Work With Me modal note ("Most inquiries receive an acknowledgement within one business day") | Owner-stated SLA; no third-party SLA enforcement | pending | awaiting_owner_approval | "We respond within 1 business day" / "Most inquiries receive an acknowledgement within one business day" | — | 2026-10-09 | Al Aminn |
 | 56 | "Remote-first · Based in Dhaka, Bangladesh (UTC+6)" working model | Contact | `contact-finale.tsx` | Status pill with MapPin icon | Owner-stated working model | approved | approved | "Remote-first · Based in Dhaka, Bangladesh (UTC+6)" | 2026-07-11 | 2027-07-11 | Al Aminn |
 | 57 | "What colleagues and partners say on LinkedIn" / "Recommendations live on LinkedIn" | LinkedIn recommendations | `linkedin-recommendations.tsx` + `/admin/endorsements` | SectionHeading title + empty-state panel | Only recommendations stored in Setting `endorsements.linkedin` with `consented: true` and a valid linkedin.com URL are rendered; the admin editor requires consent before publishing, quotes link back to LinkedIn, and no demo/generated content exists in the codebase. | approved | approved | "What colleagues and partners say on LinkedIn" / "Recommendations live on LinkedIn" | 2026-11-16 | 2027-11-16 | Al Aminn |
+| 58 | "6 AI-governed workflows" | Footer | `footer.tsx` | `YEAR_HIGHLIGHTS` array | No evidence package; the owner withdrew the "AI Governed" wording on 2026-12-04 and the item was removed from the array | rejected | rejected | — (removed) | 2026-12-04 | — | Al Aminn |
+| 59 | "Verified Profile" badge on the identity card; "WhatsApp · Verified" label | Identity strip | `contact-profile-social.tsx` | Badge over the portrait; label on the WhatsApp contact tile | No register entry existed. The owner withdrew the hero's "Verified" badge (row 5) on 2026-12-04 | pending | awaiting_owner_approval | — (removed from the site 2026-12-04) | — | — | Al Aminn |
+| 60 | "Verified hub" pill, "Facebook is the primary verified account" and check badges on the social icons | Footer | `footer.tsx` | Social hub banner and social icon row | No register entry existed; no evidence package for account verification | pending | awaiting_owner_approval | — (removed from the site 2026-12-04) | — | — | Al Aminn |
 
 ---
 
@@ -127,17 +142,17 @@ from the public HTML, before the next production deploy.
 | 44 | Social icons (LinkedIn, Twitter, Facebook) in the profile card | `profile.tsx` → `[Linkedin, Twitter, Facebook].map(...)` | Either (a) wire each icon to Al Aminn's actual public profile URL, or (b) remove the icon row entirely. Decorative icons with no `href` currently imply a public social presence that may not exist. |
 | 45 | "Profile" download button in the profile card | `profile.tsx` → `<button>…Profile</button>` | Either (a) attach an approved PDF and convert to `<a href="…" download>`, or (b) remove the button. The title attribute already states "Download appears only when an approved file exists" but the button is still rendered, which is misleading. |
 
-### `awaiting_owner_approval` (6 claims)
+### `awaiting_owner_approval` (7 claims)
 
 | # | Claim | Location | Action required |
 | --- | --- | --- | --- |
 | 2 | Hero headline positioning | `hero.tsx` → `PROFILE.headline` | Owner sign-off on the exact wording "Transforming Strategy Into Scalable Operations, Growth and Intelligent Systems". |
-| 3 | "Trusted Executive Platform" trust badge | `hero.tsx` | Owner sign-off on the word "Trusted". Recommend softening to "Executive Platform" or "Personal Executive Platform" to avoid implying third-party trust certification. |
-| 5 | "Verified" badge on the credibility bar | `hero.tsx` | Owner sign-off on the word "Verified" applied to capability labels. Recommend removing the badge or relabelling to "Capability signals" only — the 8 labels are focus areas, not credentials. |
 | 37 | "HMAC SHA-256 signed webhooks" | `alo-labs.tsx` | Owner sign-off on the cryptographic scheme wording. The webhook signing is a planned security control; consider softening to "Webhook signatures (planned)" until the scheme is deployed. |
 | 41 | Professional positioning composite job title | `profile.tsx` + `hero.tsx` + JSON-LD Person schema | Owner sign-off on the 4-part composite job title. Recommend owner review whether "Sales Strategist" and "AI-Powered Systems Builder" are the strongest wording. |
 | 51 | Article `verificationStatus: "verified"` per published article | `insights.tsx` → `Article.verificationStatus` | Owner sign-off on the editorial verification process for each published article. Until then, the "verified" label asserts an editorial review that has not been formally documented per-article. |
 | 55 | "We respond within 1 business day" response-time commitment | `contact-finale.tsx`, `work-with-me.tsx` | Owner sign-off on the 1-business-day SLA. Recommend capturing the SLA in the Privacy/Terms modals (Task 10-B legal content) so the commitment is contractually backed. |
+| 59 | "Verified Profile" badge; "WhatsApp · Verified" label | `contact-profile-social.tsx` | Owner decision. The wording is not published until approved; the owner withdrew the hero's "Verified" badge on 2026-12-04. Approve the row to restore it, or leave it removed. |
+| 60 | "Verified hub" pill; "Facebook is the primary verified account"; check badges on social icons | `footer.tsx` | Owner decision. The wording is not published until approved. Approve the row (with evidence that the Facebook page is verified) to restore it, or leave the neutral "Primary hub" wording. |
 
 ### Summary
 

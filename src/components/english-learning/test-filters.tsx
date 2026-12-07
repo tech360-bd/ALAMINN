@@ -59,7 +59,7 @@ export function TestFilters({ className }: TestFiltersProps) {
           <button
             type="button"
             onClick={clearAll}
-            className="text-[11px] font-semibold text-blue-700 hover:underline"
+            className="text-label font-semibold text-blue-700 hover:underline"
           >
             Clear all
           </button>
@@ -71,7 +71,7 @@ export function TestFilters({ className }: TestFiltersProps) {
         if (types.length === 0) return null;
         return (
           <div key={group} className="mt-5 space-y-2">
-            <h3 className="text-[11px] font-bold uppercase tracking-widest text-ink-600">
+            <h3 className="text-label font-bold uppercase tracking-widest text-ink-600">
               {group}
             </h3>
             <div className="flex flex-wrap gap-1.5">
@@ -86,7 +86,7 @@ export function TestFilters({ className }: TestFiltersProps) {
                     })
                   }
                   className={cn(
-                    "rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors",
+                    "rounded-full border px-2.5 py-1 text-label font-semibold transition-colors",
                     selectedTestType === t.value
                       ? "border-purple-300 bg-purple-50 text-purple-700"
                       : "border-ink-200 bg-white text-ink-600 hover:bg-ink-50",

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader, ErrorState, EmptyState } from "@/components/admin/page-primitives";
+import { WorkspaceFrame } from "@/components/admin/workspace-frame";
 import { adminFetch } from "@/components/admin/lib";
 import { BarChart3 } from "lucide-react";
 
@@ -15,7 +16,7 @@ type Analytics = {
   topEvents: { event: string; count: number }[];
 };
 
-export default function AdminAnalyticsPage() {
+function AdminAnalyticsBody() {
   const [data, setData] = useState<Analytics | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -33,13 +34,13 @@ export default function AdminAnalyticsPage() {
     })();
   }, []);
 
-  if (loading) return <div><PageHeader title="Analytics" /><Skeleton className="h-96" /></div>;
+  if (loading) return <div><PageHeader as="h2" title="Analytics" /><Skeleton className="h-96" /></div>;
   if (error) return <ErrorState message={error} />;
   if (!data) return <EmptyState message="No analytics data." />;
 
   return (
     <div>
-      <PageHeader
+      <PageHeader as="h2"
         title="Analytics"
         subtitle={`Privacy-friendly, first-party analytics · last ${data.windowDays} days`}
       />
@@ -104,5 +105,13 @@ export default function AdminAnalyticsPage() {
         </Card>
       </div>
     </div>
+  );
+}
+
+export default function AdminAnalyticsPage() {
+  return (
+    <WorkspaceFrame id="analytics">
+      <AdminAnalyticsBody />
+    </WorkspaceFrame>
   );
 }

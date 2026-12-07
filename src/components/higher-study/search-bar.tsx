@@ -237,7 +237,7 @@ export function SearchBar({
                       {s.label}
                     </span>
                     {s.badge && (
-                      <span className="shrink-0 rounded-md bg-ink-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-ink-600">
+                      <span className="shrink-0 rounded-md bg-ink-100 px-1.5 py-0.5 text-label font-bold uppercase tracking-wider text-ink-600">
                         {s.badge}
                       </span>
                     )}

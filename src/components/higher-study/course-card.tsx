@@ -71,7 +71,7 @@ export function CourseCard({
     >
       {/* Featured ribbon */}
       {course.featured && (
-        <div className="absolute right-0 top-0 rounded-bl-xl bg-orange-600 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white shadow-orange">
+        <div className="absolute right-0 top-0 rounded-bl-xl bg-orange-600 px-2.5 py-1 text-label font-bold uppercase tracking-wider text-white shadow-orange">
           Featured
         </div>
       )}
@@ -81,7 +81,7 @@ export function CourseCard({
         <div className="min-w-0 flex-1">
           <Badge
             variant="outline"
-            className="mb-1.5 gap-1 border-blue-200 bg-blue-50 text-[11px] font-semibold text-blue-700"
+            className="mb-1.5 gap-1 border-blue-200 bg-blue-50 text-label font-semibold text-blue-700"
           >
             <GraduationCap className="h-3 w-3" aria-hidden="true" />
             {studyLevelLabel}
@@ -143,7 +143,7 @@ export function CourseCard({
           <MetaCell icon={<DollarSign className="h-3 w-3" />} label="Tuition">
             <span className="font-semibold text-emerald-700">{tuition}</span>
             {course.scholarshipAvailable && (
-              <span className="ml-1 text-[10px] font-semibold text-emerald-600">
+              <span className="ml-1 text-label font-semibold text-emerald-600">
                 + scholarship
               </span>
             )}
@@ -215,7 +215,7 @@ function MetaCell({
 }) {
   return (
     <div className="rounded-lg border border-ink-100 bg-ink-50/60 px-2.5 py-1.5">
-      <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-ink-500">
+      <div className="flex items-center gap-1 text-label font-bold uppercase tracking-wider text-ink-500">
         <span className="text-ink-400" aria-hidden="true">
           {icon}
         </span>

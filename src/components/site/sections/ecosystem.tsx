@@ -1,9 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowUpRight,
+  BookOpen,
   Circle,
   ExternalLink,
   Filter,
@@ -18,6 +20,10 @@ import { SectionHeading, SectionWrap } from "./section-primitives";
 import { ECOSYSTEM } from "@/lib/site-data";
 import { cn } from "@/lib/utils";
 import { DetailModal, ModalField } from "../detail-modal";
+import { SECTION_IMAGES } from "@/lib/section-images";
+import { BitBox } from "../gridbox";
+import { projectCover, type ProjectRecord } from "@/lib/projects/content";
+import { ProjectPicture } from "../project/project-picture";
 
 const STATUS_COLOR: Record<string, string> = {
   active: "#12825C",
@@ -38,6 +44,12 @@ export type ProjectItem = {
   featured: boolean;
   approvedRole: string | null;
   businessProblem: string | null;
+  /** The project's own cover, when it has one. */
+  coverMedia?: string | null;
+  coverAlt?: string | null;
+  coverFocus?: string | null;
+  coverCaption?: string | null;
+  coverRatio?: string | null;
 };
 
 /** Display-friendly version of a category slug, e.g. "professional-brand" → "professional brand". */
@@ -68,14 +80,14 @@ function FilterChip({
       className={cn(
         "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors",
         isActive
-          ? "bg-orange-600 text-white shadow-orange dark:shadow-none"
+          ? "bg-orange-chip text-white shadow-orange dark:shadow-none"
           : "border border-ink-200 bg-white text-ink-700 hover:border-orange-300 hover:text-orange-700 dark:border-blue-800/30 dark:bg-ink-900 dark:text-blue-300 dark:hover:border-orange-500/50 dark:hover:text-orange-300"
       )}
     >
       <span>{label}</span>
       <span
         className={cn(
-          "inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold tabular-nums",
+          "inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-label font-bold tabular-nums",
           isActive
             ? "bg-white/25 text-white"
             : "bg-ink-100 text-ink-600 dark:bg-blue-900/40 dark:text-blue-200"
@@ -140,6 +152,7 @@ export function Ecosystem({ projects }: { projects: ProjectItem[] }) {
   return (
     <SectionWrap id="projects" className="bg-white dark:bg-ink-900/50">
       <SectionHeading
+        image={SECTION_IMAGES.ecosystem}
         eyebrow="Project Ecosystem"
         title={
           <>
@@ -200,7 +213,7 @@ export function Ecosystem({ projects }: { projects: ProjectItem[] }) {
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.85 }}
                 transition={{ duration: 0.2 }}
-                className="inline-flex items-center gap-1 rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-orange-700 dark:bg-orange-900/30 dark:text-orange-300"
+                className="inline-flex items-center gap-1 rounded-full bg-orange-100 px-2 py-0.5 text-label font-semibold uppercase tracking-wider text-orange-700 dark:bg-orange-900/30 dark:text-orange-300"
               >
                 <Filter className="h-2.5 w-2.5" />
                 Filtered
@@ -227,7 +240,7 @@ export function Ecosystem({ projects }: { projects: ProjectItem[] }) {
                   <div className="absolute inset-0 rounded-full grad-intelligence blur-md opacity-60" />
                   <div className="relative flex h-20 w-20 items-center justify-center rounded-full grad-intelligence text-white shadow-blue">
                     <div className="text-center">
-                      <div className="font-display text-[11px] font-extrabold">Al Aminn</div>
+                      <div className="font-display text-label font-extrabold">Al Aminn</div>
                       <div className="text-[8px] uppercase tracking-widest text-blue-200">Center</div>
                     </div>
                   </div>
@@ -311,11 +324,22 @@ export function Ecosystem({ projects }: { projects: ProjectItem[] }) {
               transition={{ duration: 0.3 }}
               className="rounded-3xl border border-ink-200 dark:border-blue-800/30 bg-white dark:bg-ink-900 p-6 shadow-card dark:shadow-none sm:p-8 hover:shadow-lg dark:hover:shadow-xl transition-shadow"
             >
+              {(() => {
+                const cover = projectCover(activeProject as unknown as ProjectRecord);
+                return cover ? (
+                  <ProjectPicture
+                    picture={cover}
+                    showCaption={false}
+                    className="mb-6 rounded-2xl"
+                  />
+                ) : null;
+              })()}
+
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <div className="flex items-center gap-2">
                     <span
-                      className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider"
+                      className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-label font-semibold uppercase tracking-wider"
                       style={{
                         backgroundColor: `${STATUS_COLOR[activeProject.status] ?? "#98A2B3"}15`,
                         color: STATUS_COLOR[activeProject.status] ?? "#98A2B3",
@@ -324,7 +348,7 @@ export function Ecosystem({ projects }: { projects: ProjectItem[] }) {
                       <Circle className="h-2 w-2 fill-current" />
                       {activeProject.status.replace("-", " ")}
                     </span>
-                    <span className="rounded-full bg-blue-50 dark:bg-blue-900/30 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-300">
+                    <span className="rounded-full bg-blue-50 dark:bg-blue-900/30 px-2.5 py-1 text-label font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-300">
                       {activeProject.category.replace("-", " ")}
                     </span>
                   </div>
@@ -353,39 +377,48 @@ export function Ecosystem({ projects }: { projects: ProjectItem[] }) {
               </p>
 
               <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                <div className="rounded-xl bg-blue-50/60 dark:bg-blue-900/20 p-4">
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">
-                    Al Aminn's approved role
-                  </div>
-                  <div className="mt-1 text-sm font-medium text-ink-800 dark:text-ink-200">
-                    {activeProject.approvedRole ?? "—"}
-                  </div>
-                </div>
-                <div className="rounded-xl bg-orange-50/50 dark:bg-orange-900/20 p-4">
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-orange-700 dark:text-orange-300">
-                    Problem being solved
-                  </div>
-                  <div className="mt-1 text-sm font-medium text-ink-800 dark:text-ink-200">
-                    {activeProject.businessProblem ?? "—"}
-                  </div>
-                </div>
+                <BitBox
+                  tone="solution"
+                  label="Al Aminn's approved role"
+                  className="p-4"
+                  valueClassName="font-medium text-ink-800 dark:text-ink-200"
+                >
+                  {activeProject.approvedRole ?? "—"}
+                </BitBox>
+                <BitBox
+                  tone="challenge"
+                  label="Problem being solved"
+                  className="p-4"
+                  valueClassName="font-medium text-ink-800 dark:text-ink-200"
+                >
+                  {activeProject.businessProblem ?? "—"}
+                </BitBox>
               </div>
 
               {/* mini status legend + open brief */}
               <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-ink-100 dark:border-blue-800/20 pt-4">
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-ink-500 dark:text-ink-400">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-label text-ink-500 dark:text-ink-400">
                   <span className="inline-flex items-center gap-1.5">
                     <Layers className="h-3.5 w-3.5" />
                     Showing {visibleCount} of {totalCount} platforms
                   </span>
                 </div>
-                <button
-                  onClick={() => setModalProject(activeProject)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 dark:border-blue-700/40 bg-blue-50 dark:bg-blue-900/30 px-3 py-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300 transition-colors hover:bg-blue-100 dark:hover:bg-blue-900/50 hover:shadow-sm btn-sheen"
-                >
-                  <Maximize2 className="h-3.5 w-3.5" />
-                  View full brief
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    onClick={() => setModalProject(activeProject)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 dark:border-blue-700/40 bg-blue-50 dark:bg-blue-900/30 px-3 py-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300 transition-colors hover:bg-blue-100 dark:hover:bg-blue-900/50 hover:shadow-sm btn-sheen"
+                  >
+                    <Maximize2 className="h-3.5 w-3.5" />
+                    View full brief
+                  </button>
+                  <Link
+                    href={`/projects/${activeProject.slug}`}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-orange-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-orange-700 hover:shadow-sm"
+                  >
+                    <BookOpen className="h-3.5 w-3.5" />
+                    Read the case study
+                  </Link>
+                </div>
               </div>
             </motion.div>
           </div>
@@ -429,14 +462,25 @@ export function Ecosystem({ projects }: { projects: ProjectItem[] }) {
             ) : (
               <span className="text-xs text-ink-500">No public URL approved for this project.</span>
             )}
-            <a
-              href="#contact"
-              onClick={() => setModalProject(null)}
-              className="inline-flex h-10 items-center gap-2 rounded-xl bg-orange-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-orange-700"
-            >
-              <ArrowUpRight className="h-4 w-4" />
-              Discuss this project
-            </a>
+            <div className="flex flex-wrap items-center gap-2">
+              {modalProject && (
+                <Link
+                  href={`/projects/${modalProject.slug}`}
+                  className="inline-flex h-10 items-center gap-2 rounded-xl border border-blue-200 dark:border-blue-700/40 bg-blue-50 dark:bg-blue-900/30 px-4 text-sm font-semibold text-blue-700 dark:text-blue-300 transition-colors hover:bg-blue-100 dark:hover:bg-blue-900/50"
+                >
+                  <BookOpen className="h-4 w-4" />
+                  Read the case study
+                </Link>
+              )}
+              <a
+                href="#contact"
+                onClick={() => setModalProject(null)}
+                className="inline-flex h-10 items-center gap-2 rounded-xl bg-orange-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-orange-700"
+              >
+                <ArrowUpRight className="h-4 w-4" />
+                Discuss this project
+              </a>
+            </div>
           </div>
         }
       >
@@ -444,7 +488,7 @@ export function Ecosystem({ projects }: { projects: ProjectItem[] }) {
           <div className="space-y-5">
             <div className="flex flex-wrap items-center gap-2">
               <span
-                className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider"
+                className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-label font-semibold uppercase tracking-wider"
                 style={{
                   backgroundColor: `${STATUS_COLOR[modalProject.status] ?? "#98A2B3"}15`,
                   color: STATUS_COLOR[modalProject.status] ?? "#98A2B3",
@@ -453,12 +497,12 @@ export function Ecosystem({ projects }: { projects: ProjectItem[] }) {
                 <Circle className="h-2 w-2 fill-current" />
                 {modalProject.status.replace("-", " ")}
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 dark:bg-blue-900/30 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-300">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 dark:bg-blue-900/30 px-2.5 py-1 text-label font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-300">
                 <FolderKanban className="h-3 w-3" />
                 {modalProject.category.replace("-", " ")}
               </span>
               {modalProject.featured && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-50 dark:bg-orange-900/30 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-orange-700 dark:text-orange-300">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-50 dark:bg-orange-900/30 px-2.5 py-1 text-label font-semibold uppercase tracking-wider text-orange-700 dark:text-orange-300">
                   Featured
                 </span>
               )}

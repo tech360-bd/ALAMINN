@@ -30,7 +30,7 @@ async function main() {
       // never demoted or promoted by re-running the seed (update is empty).
       role: "SUPER_ADMIN",
       status: "active",
-      passwordHash: hashPassword(adminPassword),
+      passwordHash: await hashPassword(adminPassword),
     },
   });
   console.log(`  ✓ Admin user ensured: ${adminEmail}`);

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
 import { hasPermission } from "@/lib/rbac";
+import { PUBLIC_ARTICLE_WHERE } from "@/lib/journal/visibility";
 
 export const dynamic = "force-dynamic";
 
@@ -81,7 +82,7 @@ export async function GET(req: NextRequest) {
           where: { status: { in: ["awaiting_approval", "awaiting-approval"] } },
         })
       : Promise.resolve(0),
-    canViewArticles ? db.article.count({ where: { status: "published" } }) : Promise.resolve(0),
+    canViewArticles ? db.article.count({ where: { ...PUBLIC_ARTICLE_WHERE } }) : Promise.resolve(0),
     canViewAiTasks
       ? db.task.count({
           where: {

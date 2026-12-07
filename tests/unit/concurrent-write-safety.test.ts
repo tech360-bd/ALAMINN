@@ -5,8 +5,8 @@
  *
  * Runs only against disposable databases in tmpdir — never production.
  */
-import { describe, it, expect, afterEach, beforeEach } from 'vitest';
-import { mkdtempSync, rmSync, rm, writeFile } from 'node:fs';
+import { describe, it, expect, afterEach } from 'vitest';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -29,7 +29,7 @@ describe('concurrent write safety (disposable SQLite)', () => {
 
   afterEach(async () => {
     for (const d of dirs) {
-      try { rmSync(d, { recursive: true, force: true }); } catch {};
+      try { rmSync(d, { recursive: true, force: true }); } catch { /* best-effort cleanup */ }
     }
     dirs = [];
   });
@@ -114,7 +114,7 @@ describe('concurrent write safety (disposable SQLite)', () => {
       throw new Error('simulated failure');
     } catch {
       threw = true;
-      try { workerDb.exec('ROLLBACK;'); } catch {}
+      try { workerDb.exec('ROLLBACK;'); } catch { /* the transaction may already be rolled back */ }
     }
     expect(threw).toBe(true);
 

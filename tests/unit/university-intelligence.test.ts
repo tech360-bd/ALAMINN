@@ -115,6 +115,17 @@ describe("robots.txt gate — restrictions are never bypassed (§2, §5)", () =>
     expect(decideByRules("/assets/v1.0/extra", rules).allowed).toBe(true);
     expect(decideByRules("/same", rules).allowed).toBe(true);
   });
+  it("evaluates a hostile wildcard rule in linear time, so a crawled host cannot stall the collector", () => {
+    // Compiled to a regex, `.*` repeated 60 times needs 5,000^60 steps here.
+    const hostile = "/" + "a*".repeat(60) + "b";
+    const path = "/" + "a".repeat(5_000) + "c";
+
+    const started = performance.now();
+    const decision = decideByRules(path, [{ path: hostile, allow: false }]);
+
+    expect(decision).toEqual({ allowed: true, matched: false });
+    expect(performance.now() - started).toBeLessThan(250);
+  });
   it("falls back to the `*` group when no exact agent group exists", () => {
     const { rules } = parseRobots("User-agent: *\nDisallow: /admin/\n");
     expect(rules).toHaveLength(1);

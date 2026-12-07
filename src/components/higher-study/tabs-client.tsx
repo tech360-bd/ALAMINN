@@ -86,7 +86,7 @@ export function TabsClient({
           >
             {item.label}
             {typeof item.count === "number" && (
-              <span className="ml-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-blue-600 px-1 text-[10px] font-bold text-white">
+              <span className="ml-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-blue-600 px-1 text-label font-bold text-white">
                 {item.count}
               </span>
             )}

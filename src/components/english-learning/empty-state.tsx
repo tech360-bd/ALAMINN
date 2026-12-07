@@ -53,14 +53,17 @@ export function EmptyState({
           aria-hidden="true"
         />
       </div>
-      <h3
+      {/* A status message, not a section heading — see the same change in
+          components/higher-study/empty-state.tsx. These render directly under
+          the page <h1>, so an <h3> here made the outline skip a level. */}
+      <p
         className={cn(
           "font-display font-bold text-ink-900",
           size === "default" ? "mt-4 text-lg" : "mt-3 text-base",
         )}
       >
         {title}
-      </h3>
+      </p>
       {description && (
         <p
           className={cn(

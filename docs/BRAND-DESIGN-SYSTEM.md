@@ -1,25 +1,44 @@
 # BRAND DESIGN SYSTEM — ALAMINN.INFO
 
-Reference of the design system **as implemented** (verified in source, 2026-09-30). Improve consistently; do not introduce an unrelated theme.
+Reference of the design system **as implemented** in `src/app/globals.css`.
+Improve consistently; do not introduce an unrelated theme. The token layers
+below are checked by `tests/unit/design-tokens.test.ts`.
 
 ## Brand identity
 
 - **Owner:** Al Aminn — positioning: *"Executive Operations Leader, Sales Strategist, Education-Business Growth Specialist and AI-Powered Systems Builder"* (`src/lib/site-data.ts → PROFILE`).
 - **Voice:** professional, confident, evidence-governed. Qualitative claims only; no fabricated metrics. The copy system marks verified vs. operating context ("Verified operating context", "No fabricated metrics").
 - **Brand families:** ALO Education, ALO Labs, ICLA Global Academy (in content), BDTech360/Tech360 (`/ecosystem/*`) — connected but distinct.
+- **Palette:** deep navy, refined blue, restrained orange, neutral ink surfaces. The orange is an accent for actions and momentum; blue carries structure and trust; navy is the dark surface.
 
-## Colour tokens
+## Token layers
 
-Core palette (defined as CSS custom properties in `src/app/globals.css`, Tailwind 4 `@theme`):
+1. **Brand ramps** (`@theme inline`, theme-invariant): `blue-50…950`,
+   `orange-50…950`, `ink-50…950`, and `success` / `warning` / `danger` /
+   `info` with `-soft` variants. They generate the Tailwind utilities
+   (`text-ink-900`, `bg-blue-50/60`, …).
+2. **Semantic tokens** (`:root` and `.dark`): `background`, `foreground`,
+   `card`, `popover`, `primary`, `secondary`, `muted`, `accent`,
+   `destructive`, `border`, `input`, `ring`, `chart-1…5`, `sidebar*`. These
+   switch with the theme. New components should prefer them.
+3. **Dark ramp** (`.dark`): `--dark-surface-*`, `--dark-border-*`,
+   `--dark-text-*`, `--dark-shadow-*`. The brand ramps cannot switch with the
+   theme, because the same step is also used for solid fills that must keep
+   their hue on dark surfaces. The *Dark-mode adaptation* block re-maps the
+   ramp utilities that are used as text, borders, rings and soft fills onto
+   these tokens, with `color-mix()` for alpha variants. A dark value is
+   changed in one place; no colour literal is allowed in that block.
+4. **Type scale** (`:root`): `--type-display`, `--type-page-title`,
+   `--type-section`, `--type-subsection`, `--type-card-title`, `--type-body`,
+   `--type-secondary`, `--type-label`, `--type-meta`, `--type-kpi`,
+   `--type-code`, each with a `.type-*` utility.
+5. **Signature gradients, shadows and motion** (`:root`): `--grad-*`,
+   `--shadow-*`, `--motion-*`, `--ease-*`.
 
-| Token | Light | Dark | Use |
-|---|---|---|---|
-| `--primary` | `#F26113` (brand orange) | adjusted | Primary actions, accents |
-| `--brand-blue` / links | `#0B63CE` | adjusted | Secondary accents, links |
-| `--background` / `--foreground` | near-white / near-black | inverted | Surfaces |
-| Card, muted, border, ring | derived neutrals | derived | Components |
-
-Dark + light themes via `next-themes` (`ThemeProvider` in `src/app/layout.tsx`). All interactive elements must keep accessible contrast in BOTH themes.
+Dark + light themes via `next-themes` (`ThemeProvider` in
+`src/app/layout.tsx`, `attribute="class"`). All interactive elements must keep
+accessible contrast in BOTH themes. A theme is chosen by the class alone; no
+rule may depend on `prefers-color-scheme`.
 
 ## Typography
 
@@ -31,13 +50,16 @@ Self-hosted since 2026-09-30 (`src/fonts/`, OFL licenses included; wired via `ne
 | Inter (100–900 variable) | `--font-inter` | Body text |
 | DM Serif Display (400) | `--font-dm-serif` | Editorial serif accents |
 
-Utility classes: `.font-display`, `.font-body`, `.font-serif` (`globals.css`). Never load Google Fonts at runtime.
+Utility classes: `.font-display`, `.font-body`, `.font-serif` (`globals.css`).
+Code and tabular data use `.font-mono` / `.type-code`, which resolve to the
+system monospace stack; no monospace web font is loaded. Never load Google
+Fonts at runtime.
 
 ## Component conventions
 
 - **UI primitives:** shadcn/ui (`src/components/ui/*` — buttons, cards, dialogs, forms, tables, toasts via Radix + CVA).
-- **Site sections:** `src/components/site/sections/*` (32 composable sections: hero, editorial-hero, expertise, ecosystem, social-hub, newsletter, contact-finale, photo-gallery, journey-timeline, linkedin-recommendations, verification, …) + `section-primitives.tsx` for shared layout rhythm.
-- **Motion:** `framer-motion`, subtle transitions, `prefers-reduced-motion` respected.
+- **Site sections:** `src/components/site/sections/*` (24 composable sections) + `section-primitives.tsx` for shared layout rhythm. Check `src/app/page.tsx` for the current homepage order.
+- **Motion:** `framer-motion`, subtle transitions, `prefers-reduced-motion` respected by a global rule that collapses durations. Animated scenes need a static fallback and a way to pause.
 - **Buttons:** consistent CVA variants; primary = orange, secondary = outline; CTAs use real routes (never `#` dead links).
 - **Images:** `next/image` with AVIF/WebP (`public/brand/portrait.{avif,webp,jpg,png}`), blur placeholders generated by `npm run images:blur`.
 
@@ -45,10 +67,25 @@ Utility classes: `.font-display`, `.font-body`, `.font-serif` (`globals.css`). N
 
 - Mobile-first; consistent spacing scale; `container` pattern with stable gutters.
 - Higher Study platform uses its own compact header (`src/components/higher-study/`) — logo returns to `/`.
-- Accessibility: semantic landmarks, keyboard-navigable nav/drawers, focus-visible rings, labelled forms.
+- Accessibility: semantic landmarks, keyboard-navigable nav/drawers, focus-visible rings, labelled forms, skip link on every page.
 
 ## Content rules
 
 1. English/Bangla copy allowed; keep proper names and official university names untranslated.
 2. Every statistic shown publicly must trace to the database or a verified source.
 3. Portraits/imagery: only approved photographs from `public/brand/` and `public/gallery/`.
+
+## Known defects to fix in the redesign
+
+- `text-blue-200` / `text-blue-300` used to switch to Tailwind's default blues
+  when the operating system preferred dark and the dark theme was selected.
+  That block was removed; both themes now use the brand ramp.
+
+## Fixed in the redesign
+
+- 2026-12-04, homepage Block 1: `--grad-ambient` has a dark value, so the
+  hero, "What I build, end to end" and the photo gallery no longer stay light
+  when the dark theme is selected.
+- 2026-12-04, homepage Block 1: `--type-display` is
+  `clamp(2rem, 3.9vw, 3.375rem)`. The old floor of `2.25rem` left the
+  headline seven lines tall on a 390 px screen.

@@ -1,0 +1,5 @@
+{
+  "schemaVersion": 1,
+  "policy": "Only Critical and High advisories in the production dependency tree (npm audit --omit=dev) may be excepted. Every exception must name an owner, state the risk, carry an expiry date and list removal criteria. An exception without `approvedBy` is treated as NOT approved and fails the audit.",
+  "exceptions": []
+}

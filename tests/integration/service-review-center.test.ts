@@ -32,7 +32,11 @@ import {
   assertIntegrationAllowedToEnable,
   syncExistingServiceInventory,
 } from "@/lib/service-reviews/service";
-import { router as emailWorkerRouter } from "../../mini-services/email-worker/index";
+import {
+  MAX_RAW_EMAIL_INPUT_LENGTH,
+  router as emailWorkerRouter,
+  validateBoundedEmailAddress,
+} from "../../mini-services/email-worker/index";
 
 describe("Section 5 & Section 2 — Service Review Approval-Gate Hardening & Email-Worker Path Protection", () => {
   afterAll(async () => {
@@ -566,8 +570,31 @@ describe("Section 5 & Section 2 — Service Review Approval-Gate Hardening & Ema
   it("protects email-worker /queue and /send endpoints independently against pathological inputs", async () => {
     const internalKey = "d".repeat(64);
     const redosVector = "!@!." + "!.".repeat(50_000);
+    expect(redosVector.length).toBeGreaterThan(MAX_RAW_EMAIL_INPUT_LENGTH);
 
-    const t0 = performance.now();
+    // Deterministic proof that the length guard runs before any per-character
+    // scan: an oversized input must be rejected with zero character reads.
+    // A wall-clock bound was previously used here, but it measured CI
+    // contention rather than the guard (it failed at 215 ms on a loaded
+    // runner while the guard itself is O(1)).
+    const charCodeAtSpy = vi.spyOn(String.prototype, "charCodeAt");
+    let guardResult: ReturnType<typeof validateBoundedEmailAddress>;
+    let scannedCharacters: number;
+    try {
+      guardResult = validateBoundedEmailAddress(redosVector);
+    } finally {
+      scannedCharacters = charCodeAtSpy.mock.calls.length;
+      charCodeAtSpy.mockRestore();
+    }
+    expect(guardResult).toEqual({ valid: false, reason: "exceeds_max_length" });
+    expect(scannedCharacters).toBe(0);
+
+    // Correctness for legitimate input is unchanged by the guard.
+    expect(validateBoundedEmailAddress("student.applicant+2026@sub.university.edu")).toEqual({
+      valid: true,
+      email: "student.applicant+2026@sub.university.edu",
+    });
+
     const queueBadRes = await emailWorkerRouter(
       new Request("http://127.0.0.1:3002/queue", {
         method: "POST",
@@ -588,11 +615,9 @@ describe("Section 5 & Section 2 — Service Review Approval-Gate Hardening & Ema
         body: JSON.stringify({ to: redosVector, subject: "Test", text: "Hi" }),
       }),
     );
-    const elapsed = performance.now() - t0;
 
     expect(queueBadRes.status).toBe(422);
     expect(sendBadRes.status).toBe(422);
-    expect(elapsed).toBeLessThan(200);
 
     const malformedPathRes = await emailWorkerRouter(
       new Request("http://127.0.0.1:3002/retry/%E0%A4%A", {

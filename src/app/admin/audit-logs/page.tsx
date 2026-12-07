@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader, ErrorState, EmptyState } from "@/components/admin/page-primitives";
+import { WorkspaceFrame } from "@/components/admin/workspace-frame";
 import { adminFetch, fmtDate } from "@/components/admin/lib";
 import { Search } from "lucide-react";
 
@@ -17,7 +18,7 @@ type AuditLog = {
 
 type ApiResponse = AuditLog[];
 
-export default function AdminAuditLogsPage() {
+function AdminAuditLogsBody() {
   const [logs, setLogs] = useState<AuditLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -41,7 +42,7 @@ export default function AdminAuditLogsPage() {
 
   return (
     <div>
-      <PageHeader
+      <PageHeader as="h2"
         title="Audit Logs"
         subtitle="Immutable record of every administrative action"
       />
@@ -93,5 +94,13 @@ export default function AdminAuditLogsPage() {
         </Card>
       )}
     </div>
+  );
+}
+
+export default function AdminAuditLogsPage() {
+  return (
+    <WorkspaceFrame id="system">
+      <AdminAuditLogsBody />
+    </WorkspaceFrame>
   );
 }

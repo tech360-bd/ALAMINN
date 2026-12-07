@@ -193,7 +193,7 @@ export function ProgressDashboard() {
       <Card className="p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="text-[10px] font-bold uppercase tracking-widest text-ink-500">
+            <div className="text-label font-bold uppercase tracking-widest text-ink-500">
               Your anonymous session ID
             </div>
             <code className="mt-0.5 block text-xs font-mono text-ink-800">
@@ -281,7 +281,7 @@ export function ProgressDashboard() {
                   <div className="flex items-center gap-2">
                     <Badge
                       variant="outline"
-                      className="border-blue-200 bg-blue-50 text-[10px] font-bold uppercase tracking-wider text-blue-700"
+                      className="border-blue-200 bg-blue-50 text-label font-bold uppercase tracking-wider text-blue-700"
                     >
                       {e.course.level}
                     </Badge>
@@ -295,7 +295,7 @@ export function ProgressDashboard() {
                       {e.course.title}
                     </Link>
                   </h3>
-                  <div className="mt-1 text-[11px] text-ink-500">
+                  <div className="mt-1 text-label text-ink-500">
                     Enrolled {new Date(e.createdAt).toLocaleDateString()}
                     {e.lastAccessedAt &&
                       ` · Last accessed ${new Date(e.lastAccessedAt).toLocaleDateString()}`}
@@ -315,7 +315,7 @@ export function ProgressDashboard() {
               </div>
 
               <div className="mt-4">
-                <div className="mb-1 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-ink-500">
+                <div className="mb-1 flex items-center justify-between text-label font-semibold uppercase tracking-wider text-ink-500">
                   <span>Course progress</span>
                   <span>{e.progressPercent}%</span>
                 </div>
@@ -324,7 +324,7 @@ export function ProgressDashboard() {
 
               {e.progress.length > 0 && (
                 <div className="mt-4 space-y-1.5">
-                  <div className="text-[10px] font-bold uppercase tracking-widest text-ink-500">
+                  <div className="text-label font-bold uppercase tracking-widest text-ink-500">
                     Recent activity
                   </div>
                   {e.progress.slice(0, 5).map((p) => (
@@ -350,7 +350,7 @@ export function ProgressDashboard() {
                           <Badge
                             variant="outline"
                             className={cn(
-                              "text-[10px] font-bold",
+                              "text-label font-bold",
                               (p.scorePercent ?? 0) >= 70
                                 ? "border-emerald-200 bg-emerald-50 text-emerald-700"
                                 : "border-amber-200 bg-amber-50 text-amber-700",
@@ -362,7 +362,7 @@ export function ProgressDashboard() {
                         <Badge
                           variant="outline"
                           className={cn(
-                            "text-[10px] font-bold",
+                            "text-label font-bold",
                             p.status === "completed"
                               ? "border-emerald-200 bg-emerald-50 text-emerald-700"
                               : "border-blue-200 bg-blue-50 text-blue-700",
@@ -400,7 +400,7 @@ function StatCard({
       <div className="mt-1.5 font-display text-xl font-extrabold text-ink-900">
         {value}
       </div>
-      <div className="text-[10px] font-semibold uppercase tracking-wider text-ink-500">
+      <div className="text-label font-semibold uppercase tracking-wider text-ink-500">
         {label}
       </div>
     </Card>
@@ -430,7 +430,7 @@ function StatusBadge({ status }: { status: string }) {
   return (
     <Badge
       variant="outline"
-      className={cn("text-[10px] font-bold uppercase tracking-wider", cfg.cls)}
+      className={cn("text-label font-bold uppercase tracking-wider", cfg.cls)}
     >
       {cfg.label}
     </Badge>

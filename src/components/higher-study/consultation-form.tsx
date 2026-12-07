@@ -176,7 +176,7 @@ export function ConsultationForm() {
 
             <div className="mt-5 grid gap-3 sm:grid-cols-3">
               <div className="rounded-xl border border-ink-200 bg-white p-3">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-500">
+                <p className="text-label font-semibold uppercase tracking-wider text-ink-500">
                   Reference
                 </p>
                 <div className="mt-1 flex items-center gap-2">
@@ -196,7 +196,7 @@ export function ConsultationForm() {
                 </div>
               </div>
               <div className="rounded-xl border border-ink-200 bg-white p-3">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-500">
+                <p className="text-label font-semibold uppercase tracking-wider text-ink-500">
                   Requested date
                 </p>
                 <p className="mt-1 font-display text-sm font-bold text-ink-900">
@@ -209,7 +209,7 @@ export function ConsultationForm() {
                 </p>
               </div>
               <div className="rounded-xl border border-ink-200 bg-white p-3">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-500">
+                <p className="text-label font-semibold uppercase tracking-wider text-ink-500">
                   Requested time
                 </p>
                 <p className="mt-1 font-display text-sm font-bold text-ink-900">

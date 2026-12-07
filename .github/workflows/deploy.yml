@@ -389,7 +389,7 @@ jobs:
           mkdir -p .next/standalone/prisma
           cp prisma/schema*.prisma .next/standalone/prisma/
           cp -r prisma/migrations .next/standalone/prisma/
-          cp prisma.release.config.mjs scripts/release-backup.mjs scripts/database-catalog.mjs .next/standalone/
+          cp prisma.release.config.mjs scripts/release-backup.mjs scripts/backup-retention.mjs scripts/database-catalog.mjs .next/standalone/
 
       - name: Pack release tarball
         id: pack
@@ -552,7 +552,7 @@ jobs:
             mkdir -p "\$RELEASE_DIR"
             tar -xzf "\$TARBALL" -C "\$RELEASE_DIR"
             rm -f "\$TARBALL"
-            for f in server.js .next/static public prisma/schema.prisma RELEASE-INFO prisma.release.config.mjs release-backup.mjs database-catalog.mjs; do
+            for f in server.js .next/static public prisma/schema.prisma RELEASE-INFO prisma.release.config.mjs release-backup.mjs backup-retention.mjs database-catalog.mjs; do
               if [ ! -e "\$RELEASE_DIR/\$f" ]; then
                 echo "::error::Release missing required file: \$f"
                 exit 1

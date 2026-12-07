@@ -84,7 +84,7 @@ export default async function TutorsPage({ searchParams }: PageProps) {
         <div className="mx-auto max-w-[1320px] px-4 sm:px-6">
           <Badge
             variant="outline"
-            className="border-emerald-200 bg-emerald-50 text-[11px] font-bold uppercase tracking-widest text-emerald-700"
+            className="border-emerald-200 bg-emerald-50 text-label font-bold uppercase tracking-widest text-emerald-700"
           >
             <UserSearch className="mr-1 h-3 w-3" aria-hidden="true" />
             Tutor directory

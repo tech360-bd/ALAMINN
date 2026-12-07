@@ -5,13 +5,14 @@ import { db } from "@/lib/db";
 import { hashPassword } from "@/lib/auth/password";
 import { getSessionUser } from "@/lib/auth/session";
 import { STAFF_ROLES, can } from "@/lib/auth/rbac";
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/auth/password-policy";
 
 export const dynamic = "force-dynamic";
 
 const createSchema = z.object({
   email: z.string().email().max(200),
   name: z.string().min(2).max(100),
-  password: z.string().min(10).max(200),
+  password: z.string().min(PASSWORD_MIN_LENGTH).max(PASSWORD_MAX_LENGTH),
   role: z.enum(["ADMIN", "EDITOR", "AGENT", "VIEWER"]),
 });
 

@@ -81,7 +81,7 @@ export function HomeNewsletterSubscribe({
     >
       <div className="grid gap-6 lg:grid-cols-2 lg:items-center">
         <div>
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-orange-50 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-widest text-orange-700">
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-orange-50 px-2.5 py-0.5 text-label font-bold uppercase tracking-widest text-orange-700">
             <Bell className="h-3 w-3" aria-hidden="true" />
             Stay informed
           </div>
@@ -169,7 +169,7 @@ export function HomeNewsletterSubscribe({
               )}
               <p
                 id="hs-newsletter-caption"
-                className="text-[11px] leading-relaxed text-ink-500"
+                className="text-label leading-relaxed text-ink-500"
               >
                 By subscribing, you consent to receiving bi-weekly Higher
                 Study digests from Alaminn.info. You can unsubscribe at any

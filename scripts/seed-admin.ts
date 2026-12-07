@@ -35,7 +35,7 @@ async function main() {
   }
 
   console.log(`Seeding admin account: ${email} (${role})`);
-  const passwordHash = hashPassword(password);
+  const passwordHash = await hashPassword(password);
 
   const existing = await db.user.findUnique({ where: { email } });
   let user;

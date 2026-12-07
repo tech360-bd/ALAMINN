@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
 import { ok, fail, readJson, writeAudit } from "@/lib/admin-api-server";
+import { serverErrorId } from "@/lib/http/safe-error";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +35,7 @@ export async function PUT(req: NextRequest, ctx: RouteCtx) {
     await writeAudit(guard.session, "note.update", "Note", id);
     return ok(updated, "Note updated.");
   } catch (e) {
-    return fail("Failed to update note.", [(e as Error).message], 500);
+    return fail("Failed to update note.", [serverErrorId(e, "v1/admin/notes/[id]")], 500);
   }
 }
 
@@ -47,6 +48,6 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx) {
     await writeAudit(guard.session, "note.delete", "Note", id);
     return NextResponse.json({ success: true, message: "Note deleted.", data: null, meta: {}, errors: [] });
   } catch (e) {
-    return fail("Failed to delete note.", [(e as Error).message], 500);
+    return fail("Failed to delete note.", [serverErrorId(e, "v1/admin/notes/[id]")], 500);
   }
 }

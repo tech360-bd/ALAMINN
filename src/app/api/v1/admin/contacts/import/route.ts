@@ -5,6 +5,7 @@ import { requirePermission } from "@/lib/auth";
 import { ok, fail, writeAudit, checkAdminRateLimit } from "@/lib/admin-api-server";
 import { runContactImport, importOptionsSchema, type ContactImportDb } from "@/lib/crm/csv-import";
 import { fireAutomationEvent, contactEventFields } from "@/lib/automation/engine";
+import { serverErrorId } from "@/lib/http/safe-error";
 
 export const dynamic = "force-dynamic";
 
@@ -42,6 +43,6 @@ export async function POST(req: NextRequest) {
     }
     return ok(summary, `Import finished: ${summary.createdRows} created, ${summary.updatedRows} updated, ${summary.duplicateRows} duplicates skipped, ${summary.skippedRows} invalid.`);
   } catch (e) {
-    return fail((e as Error).message || "Import failed.", ["import_failed"], 400);
+    return fail("Import failed.", [serverErrorId(e, "v1/admin/contacts/import")], 400);
   }
 }

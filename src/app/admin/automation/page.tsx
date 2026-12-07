@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { WorkspaceFrame } from "@/components/admin/workspace-frame";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -26,7 +27,7 @@ function parseJson<T>(raw: string | null | undefined, fallback: T): T {
 type ConditionRow = { field: string; op: string; value: string };
 type ActionRow = { type: string; params: string };
 
-export default function AdminAutomationPage() {
+function AdminAutomationBody() {
   const [tab, setTab] = useState<"rules" | "sequences" | "runs">("rules");
   const [loading, setLoading] = useState(true);
   const [rules, setRules] = useState<Rule[]>([]);
@@ -151,13 +152,13 @@ export default function AdminAutomationPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-semibold"><Zap className="h-6 w-6" /> Automation</h1>
+          <h2 className="type-section flex items-center gap-2"><Zap className="h-6 w-6" aria-hidden="true" /> Automation</h2>
           <p className="text-sm text-muted-foreground">Trigger rules and follow-up email sequences. Every run is logged with its real outcomes.</p>
         </div>
         <Button variant="outline" size="sm" onClick={() => void load()}><RefreshCw className="h-4 w-4 mr-1" /> Refresh</Button>
       </div>
 
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         {(["rules", "sequences", "runs"] as const).map((t) => (
           <Button key={t} variant={tab === t ? "default" : "outline"} size="sm" onClick={() => setTab(t)}>
             {t === "rules" ? "Trigger Rules" : t === "sequences" ? "Email Sequences" : "Run Logs"}
@@ -177,7 +178,7 @@ export default function AdminAutomationPage() {
                   </div>
                   <div className="flex items-center gap-1">
                     <Badge variant={rule.status === "active" ? "default" : "secondary"}>{rule.status}</Badge>
-                    <Button size="icon" variant="ghost" onClick={() => void remove("rules", rule.id)}><Trash2 className="h-4 w-4" /></Button>
+                    <Button size="icon" variant="ghost" aria-label={`Delete rule ${rule.name}`} onClick={() => void remove("rules", rule.id)}><Trash2 className="h-4 w-4" aria-hidden="true" /></Button>
                   </div>
                 </div>
                 <div className="text-xs text-muted-foreground space-y-1">
@@ -210,7 +211,7 @@ export default function AdminAutomationPage() {
                     {OPS.map((o) => <option key={o} value={o}>{o}</option>)}
                   </select>
                   <Input className="h-7 text-xs" value={c.value} onChange={(e) => setRuleForm({ ...ruleForm, conditions: ruleForm.conditions.map((x, j) => j === i ? { ...x, value: e.target.value } : x) })} />
-                  <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setRuleForm({ ...ruleForm, conditions: ruleForm.conditions.filter((_, j) => j !== i) })}><Trash2 className="h-3 w-3" /></Button>
+                  <Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Remove condition ${i + 1}`} onClick={() => setRuleForm({ ...ruleForm, conditions: ruleForm.conditions.filter((_, j) => j !== i) })}><Trash2 className="h-3 w-3" aria-hidden="true" /></Button>
                 </div>
               ))}
               <Button type="button" variant="outline" size="sm" onClick={() => setRuleForm({ ...ruleForm, conditions: [...ruleForm.conditions, { field: "contact.leadScore", op: "gte", value: "80" }] })}><Plus className="h-3 w-3 mr-1" /> Condition</Button>
@@ -223,7 +224,7 @@ export default function AdminAutomationPage() {
                     <select className="rounded border p-1 text-xs flex-1" value={a.type} onChange={(e) => setRuleForm({ ...ruleForm, actions: ruleForm.actions.map((x, j) => j === i ? { ...x, type: e.target.value } : x) })}>
                       {ACTIONS.map((t) => <option key={t} value={t}>{t}</option>)}
                     </select>
-                    <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setRuleForm({ ...ruleForm, actions: ruleForm.actions.filter((_, j) => j !== i) })}><Trash2 className="h-3 w-3" /></Button>
+                    <Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Remove action ${i + 1}`} onClick={() => setRuleForm({ ...ruleForm, actions: ruleForm.actions.filter((_, j) => j !== i) })}><Trash2 className="h-3 w-3" aria-hidden="true" /></Button>
                   </div>
                   <Textarea className="text-xs" rows={2} placeholder={"tag=hot-lead\nroles=SUPER_ADMIN,CRM_MANAGER"} value={a.params} onChange={(e) => setRuleForm({ ...ruleForm, actions: ruleForm.actions.map((x, j) => j === i ? { ...x, params: e.target.value } : x) })} />
                 </div>
@@ -247,7 +248,7 @@ export default function AdminAutomationPage() {
                     </div>
                     <div className="flex items-center gap-1">
                       <Badge variant={s.status === "active" ? "default" : "secondary"}>{s.status}</Badge>
-                      <Button size="icon" variant="ghost" onClick={() => void remove("sequences", s.id)}><Trash2 className="h-4 w-4" /></Button>
+                      <Button size="icon" variant="ghost" aria-label={`Delete sequence ${s.name}`} onClick={() => void remove("sequences", s.id)}><Trash2 className="h-4 w-4" aria-hidden="true" /></Button>
                     </div>
                   </div>
                   <ol className="list-decimal pl-4 text-xs text-muted-foreground">
@@ -284,7 +285,7 @@ export default function AdminAutomationPage() {
                 <div className="flex gap-1">
                   <Input className="h-7 text-xs w-24" placeholder="+hours" value={st.delayHours} onChange={(e) => setSeqForm({ ...seqForm, steps: seqForm.steps.map((x, j) => j === i ? { ...x, delayHours: e.target.value } : x) })} />
                   <Input className="h-7 text-xs" placeholder="Step subject — {{first_name}} supported" value={st.subject} onChange={(e) => setSeqForm({ ...seqForm, steps: seqForm.steps.map((x, j) => j === i ? { ...x, subject: e.target.value } : x) })} />
-                  <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setSeqForm({ ...seqForm, steps: seqForm.steps.filter((_, j) => j !== i) })}><Trash2 className="h-3 w-3" /></Button>
+                  <Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Remove step ${i + 1}`} onClick={() => setSeqForm({ ...seqForm, steps: seqForm.steps.filter((_, j) => j !== i) })}><Trash2 className="h-3 w-3" aria-hidden="true" /></Button>
                 </div>
                 <Textarea className="text-xs" rows={3} placeholder="Step body text" value={st.bodyText} onChange={(e) => setSeqForm({ ...seqForm, steps: seqForm.steps.map((x, j) => j === i ? { ...x, bodyText: e.target.value } : x) })} />
               </div>
@@ -310,5 +311,13 @@ export default function AdminAutomationPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function AdminAutomationPage() {
+  return (
+    <WorkspaceFrame id="automation">
+      <AdminAutomationBody />
+    </WorkspaceFrame>
   );
 }

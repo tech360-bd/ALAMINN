@@ -228,9 +228,9 @@ export function EligibilityQuiz() {
           <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-purple-100 text-purple-700">
             <ListChecks className="h-7 w-7" aria-hidden="true" />
           </div>
-          <h1 className="mt-4 font-display text-3xl font-extrabold text-ink-900">
+          <h2 className="mt-4 font-display text-3xl font-extrabold text-ink-900">
             English Level Check
-          </h1>
+          </h2>
           <p className="mt-2 text-sm text-ink-600">
             10 questions · 5 minutes · instant recommendation. No email or
             signup required.
@@ -238,19 +238,19 @@ export function EligibilityQuiz() {
           <div className="mt-6 grid grid-cols-3 gap-3 text-center text-xs">
             <div className="rounded-xl border border-ink-100 bg-ink-50/60 p-3">
               <div className="font-display text-lg font-bold text-ink-900">10</div>
-              <div className="text-[10px] uppercase tracking-wider text-ink-500">
+              <div className="text-label uppercase tracking-wider text-ink-500">
                 Questions
               </div>
             </div>
             <div className="rounded-xl border border-ink-100 bg-ink-50/60 p-3">
               <div className="font-display text-lg font-bold text-ink-900">~5</div>
-              <div className="text-[10px] uppercase tracking-wider text-ink-500">
+              <div className="text-label uppercase tracking-wider text-ink-500">
                 Minutes
               </div>
             </div>
             <div className="rounded-xl border border-ink-100 bg-ink-50/60 p-3">
               <div className="font-display text-lg font-bold text-ink-900">9</div>
-              <div className="text-[10px] uppercase tracking-wider text-ink-500">
+              <div className="text-label uppercase tracking-wider text-ink-500">
                 Levels
               </div>
             </div>
@@ -290,9 +290,9 @@ export function EligibilityQuiz() {
       <div className="mx-auto max-w-2xl px-4 py-12 sm:px-6">
         <Card className="p-8 text-center">
           <Trophy className="mx-auto h-12 w-12 text-amber-500" aria-hidden="true" />
-          <h1 className="mt-3 font-display text-3xl font-extrabold text-ink-900">
+          <h2 className="mt-3 font-display text-3xl font-extrabold text-ink-900">
             Your level: {levelInfo?.label ?? result.level}
-          </h1>
+          </h2>
           <p className="mt-1 text-3xl font-extrabold text-purple-600">
             {scorePercent}%
           </p>
@@ -303,7 +303,7 @@ export function EligibilityQuiz() {
               <div className="font-display text-lg font-bold text-emerald-700">
                 {correctByLevel.beginner}/3
               </div>
-              <div className="text-[10px] uppercase tracking-wider text-ink-500">
+              <div className="text-label uppercase tracking-wider text-ink-500">
                 Beginner
               </div>
             </div>
@@ -311,7 +311,7 @@ export function EligibilityQuiz() {
               <div className="font-display text-lg font-bold text-blue-700">
                 {correctByLevel.intermediate}/4
               </div>
-              <div className="text-[10px] uppercase tracking-wider text-ink-500">
+              <div className="text-label uppercase tracking-wider text-ink-500">
                 Intermediate
               </div>
             </div>
@@ -319,7 +319,7 @@ export function EligibilityQuiz() {
               <div className="font-display text-lg font-bold text-purple-700">
                 {correctByLevel.advanced}/3
               </div>
-              <div className="text-[10px] uppercase tracking-wider text-ink-500">
+              <div className="text-label uppercase tracking-wider text-ink-500">
                 Advanced
               </div>
             </div>
@@ -360,13 +360,13 @@ export function EligibilityQuiz() {
       <div className="mb-4 flex items-center justify-between">
         <Badge
           variant="outline"
-          className="border-purple-200 bg-purple-50 text-[11px] font-bold uppercase tracking-wider text-purple-700"
+          className="border-purple-200 bg-purple-50 text-label font-bold uppercase tracking-wider text-purple-700"
         >
           Question {currentIdx + 1} of {QUESTIONS.length}
         </Badge>
         <Badge
           variant="outline"
-          className="border-ink-200 bg-ink-50 text-[11px] font-bold uppercase tracking-wider text-ink-600"
+          className="border-ink-200 bg-ink-50 text-label font-bold uppercase tracking-wider text-ink-600"
         >
           {q.skill} · {q.level}
         </Badge>

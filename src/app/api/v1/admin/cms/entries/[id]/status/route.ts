@@ -6,11 +6,17 @@ import { requirePermission } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { writeAudit } from "@/lib/admin-api-server";
 import { canTransition } from "@/lib/cms/state";
+import { VISIBILITIES } from "@/lib/journal/visibility";
 
 export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ id: string }> };
 
-const StatusSchema = z.object({ status: z.enum(["review", "approved", "published", "archived", "draft"]) });
+const StatusSchema = z.object({
+  status: z.enum(["review", "approved", "published", "archived", "draft"]),
+  // Only read when publishing: a published entry is Public unless the
+  // request chooses Unlisted or Private.
+  visibility: z.enum(VISIBILITIES).optional(),
+});
 
 export async function POST(req: NextRequest, ctx: Ctx) {
   const { id } = await ctx.params;
@@ -39,12 +45,13 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     );
   }
 
+  const publishedVisibility = parsed.data.visibility ?? "public";
   const updated = await db.cmsEntry.update({
     where: { id },
     data: {
       status: parsed.data.status,
       ...(parsed.data.status === "published"
-        ? { publishedAt: new Date(), reviewerId: guard.session.userId }
+        ? { publishedAt: new Date(), reviewerId: guard.session.userId, visibility: publishedVisibility }
         : {}),
       ...(parsed.data.status === "approved" ? { reviewerId: guard.session.userId } : {}),
     },
@@ -52,6 +59,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   await writeAudit(guard.session, "cms_status_changed", "CmsEntry", id, {
     from: entry.status,
     to: updated.status,
+    ...(parsed.data.status === "published" ? { visibility: updated.visibility } : {}),
   });
   return NextResponse.json({ success: true, message: `Status changed to ${updated.status}.`, data: { entry: updated }, meta: {}, errors: [] });
 }

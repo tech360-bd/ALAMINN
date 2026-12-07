@@ -1,3 +1,7 @@
+/* `nojs` is listed first so that its `!important` rules outrank the
+   `!important` reset Tailwind's `base` layer applies to `[hidden]`. */
+@layer nojs, theme, base, components, utilities;
+
 @import "tailwindcss";
 @import "tw-animate-css";
 
@@ -8,7 +12,6 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-inter);
   --font-display: var(--font-manrope);
-  --font-mono: var(--font-geist-mono);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -67,6 +70,10 @@
   --color-orange-800: #A53800;
   --color-orange-900: #702500;
   --color-orange-950: #481700;
+  /* Selected chips: white 12px labels need 4.5:1, and the brand ramps top
+     out at 4.28:1 (orange-700) and 3.23:1 (orange-600). This step keeps the
+     same hue family and clears AA at 5.2:1. */
+  --color-orange-chip: #BE4409;
 
   --color-ink-50: #F8FAFC;
   --color-ink-100: #F2F4F7;
@@ -92,6 +99,8 @@
 
 :root {
   --radius: 0.75rem;
+  --nav-height: 72px;
+  --nav-z: 50;
   --background: #FFFFFF;
   --foreground: #101828;
   --card: #FFFFFF;
@@ -128,7 +137,11 @@
 
   /* Signature gradients */
   --grad-intelligence: linear-gradient(135deg, #06162F 0%, #0B63CE 55%, #1677E8 100%);
-  --grad-momentum: linear-gradient(135deg, #D84A06 0%, #FF751F 55%, #FFB27E 100%);
+  /* Kept inside the range where every stop clears 3:1 on white, because this
+     token is clipped to text in 12 headings (`.text-grad-momentum`). #FF751F
+     is 2.69:1 and #FFB27E is 1.76:1; both left the lightest third of every
+     gradient heading unreadable. #F26113 is 3.23:1. */
+  --grad-momentum: linear-gradient(135deg, #D84A06 0%, #E85C0C 55%, #F26113 100%);
   --grad-connected: linear-gradient(120deg, #0B63CE 0%, #1677E8 48%, #F26113 100%);
   --grad-ambient: radial-gradient(circle at 15% 20%, rgba(22,119,232,.12), transparent 34%), radial-gradient(circle at 85% 18%, rgba(255,117,31,.13), transparent 30%), linear-gradient(180deg, #FFFFFF 0%, #F6FAFF 100%);
 
@@ -148,9 +161,69 @@
   --ease-standard: cubic-bezier(.2, .8, .2, 1);
   --ease-enter: cubic-bezier(.16, 1, .3, 1);
   --ease-exit: cubic-bezier(.7, 0, .84, 0);
+
+  /* Type scale — one size per role. Leading, tracking and weight are set by
+     the matching .type-* utility. Clamped so headlines stay legible from
+     360 px to 1920 px without a separate mobile scale. Bengali body text
+     falls back to system Bengali fonts via the font stacks in layout.tsx. */
+  --type-display: clamp(3.25rem, 5.2vw, 4.25rem);   /* hero 52-68px */
+  --type-page-title: clamp(2.375rem, 3.6vw, 3rem);   /* section 38-48px */
+  --type-section: clamp(1.625rem, 2.2vw, 2rem);      /* subsection 26-32px */
+  --type-subsection: clamp(1.25rem, 1.7vw, 1.5rem);  /* card-heading 20-24px */
+  --type-card-title: clamp(1.125rem, 1.5vw, 1.375rem); /* card title 18-22px */
+  --type-body: clamp(1rem, 1.3vw, 1.125rem);         /* body 16-18px */
+  --type-secondary: clamp(0.875rem, 1.1vw, 0.9375rem); /* supporting 14-15px */
+  --type-label: clamp(0.8125rem, 1vw, 0.875rem);     /* label 13-14px */
+  --type-meta: clamp(0.6875rem, 0.85vw, 0.75rem);    /* eyebrow 11-12px */
+  --type-kpi: clamp(2rem, 2.8vw, 2.5rem);            /* metric 32-40px */
+  --type-code: 0.8125rem;
+
+  /* Spacing scale — 4/8/12/16/24/32/48/64/80/96/120. Tailwind spacing
+     utilities read these via --spacing-*. */
+  --spacing-1: 0.25rem;   /* 4px */
+  --spacing-2: 0.5rem;    /* 8px */
+  --spacing-3: 0.75rem;   /* 12px */
+  --spacing-4: 1rem;      /* 16px */
+  --spacing-6: 1.5rem;    /* 24px */
+  --spacing-8: 2rem;      /* 32px */
+  --spacing-12: 3rem;     /* 48px */
+  --spacing-16: 4rem;     /* 64px */
+  --spacing-20: 5rem;     /* 80px */
+  --spacing-24: 6rem;     /* 96px */
+  --spacing-30: 7.5rem;   /* 120px */
+
+  /* Container widths — 1200-1320px default, 1360px editorial. */
+  --container: 1200px;
+  --container-sm: 640px;
+  --container-md: 768px;
+  --container-lg: 1024px;
+  --container-xl: 1280px;
+  --container-editorial: 1360px;
+
+  /* Surfaces — layered, accessible backgrounds that never compete with
+     imagery or headings. WCAG AA contrast maintained against ink-900 text. */
+  --color-surface: #FFFFFF;
+  --color-surface-muted: #F2F4F7;
+  --color-surface-strong: #07111F;
+  --color-surface-glass: rgba(255, 255, 255, 0.7);
+  --color-surface-glass-dark: rgba(6, 22, 47, 0.66);
+
+  /* Borders & interactive states */
+  --color-border-strong: rgba(16, 24, 40, 0.18);
+  --color-border-focus: var(--ring);
+  --color-interactive-hover: #F2F4F7;
+  --color-interactive-active: #E4E7EC;
+  --color-interactive-disabled: #F2F4F7;
+  --color-interactive-disabled-foreground: #98A2B3;
+
+  /* Focus ring — always visible, never color alone for status. */
+  --focus-ring: 0 0 0 3px rgba(11, 99, 206, 0.35);
 }
 
 .dark {
+  /* The ambient gradient carries its own base fill, so it needs a dark value.
+     Without it the hero, My Work and the photo gallery stay light on dark. */
+  --grad-ambient: radial-gradient(circle at 15% 20%, rgba(59,145,245,.16), transparent 34%), radial-gradient(circle at 85% 18%, rgba(255,117,31,.12), transparent 30%), linear-gradient(180deg, #06162F 0%, #082044 100%);
   --background: #06162F;
   --foreground: #F3F8FF;
   --card: #082044;
@@ -174,6 +247,44 @@
   --sidebar-primary: #FF751F;
   --sidebar-accent: #082044;
   --sidebar-border: rgba(229, 241, 255, 0.08);
+
+  /* Dark ramp. The brand ramps in @theme are theme-invariant because the
+     same step is also used for solid fills that keep their hue on dark
+     surfaces. These tokens are the dark values for the steps that are used
+     as text, borders, rings and soft fills; the adaptation rules further
+     down read them, so a dark value is changed in one place. */
+  --dark-surface-raised: #082044;
+  --dark-surface-glass: #06162F;
+  --dark-surface-ink: #94A3B8;
+  --dark-surface-blue: #0B63CE;
+  --dark-surface-orange: #F26113;
+  --dark-surface-emerald: #12825C;
+  --dark-surface-amber: #D98A0A;
+  --dark-surface-indigo: #4F46E5;
+
+  --dark-border-ink: #E5F1FF;
+  --dark-border-blue: #3B91F5;
+  --dark-border-orange: #FF914D;
+  --dark-border-emerald: #12825C;
+  --dark-border-amber: #D98A0A;
+  --dark-border-indigo: #4F46E5;
+
+  --dark-text-strong: #F3F8FF;
+  --dark-text-primary: #E5F1FF;
+  --dark-text-secondary: #B7D9FF;
+  --dark-text-muted: #98A2B3;
+  --dark-text-accent: #75B5FF;
+  --dark-text-blue: #3B91F5;
+  --dark-text-orange: #FFB27E;
+  --dark-text-orange-strong: #FF914D;
+  --dark-text-emerald: #6EE7B7;
+  --dark-text-amber: #FCD34D;
+  --dark-text-indigo: #A5B4FC;
+
+  /* Elevation on dark surfaces: the soft shadow is dropped, the card shadow
+     becomes a darker, tighter one. */
+  --dark-shadow-soft: none;
+  --dark-shadow-card: 0 4px 24px rgba(0, 0, 0, 0.3);
 }
 
 @layer base {
@@ -210,6 +321,50 @@
 
   .tabular { font-variant-numeric: tabular-nums; }
 
+  /* Type scale */
+  .type-display {
+    font-family: var(--font-manrope), "Inter", system-ui, sans-serif;
+    font-size: var(--type-display);
+    line-height: 1.04;
+    letter-spacing: -0.03em;
+    font-weight: 800;
+  }
+  .type-page-title {
+    font-family: var(--font-manrope), "Inter", system-ui, sans-serif;
+    font-size: var(--type-page-title);
+    line-height: 1.1;
+    letter-spacing: -0.025em;
+    font-weight: 700;
+  }
+  .type-section {
+    font-family: var(--font-manrope), "Inter", system-ui, sans-serif;
+    font-size: var(--type-section);
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    font-weight: 700;
+  }
+  .type-subsection {
+    font-family: var(--font-manrope), "Inter", system-ui, sans-serif;
+    font-size: var(--type-subsection);
+    line-height: 1.25;
+    letter-spacing: -0.012em;
+    font-weight: 600;
+  }
+  .type-card-title { font-size: var(--type-card-title); line-height: 1.35; letter-spacing: -0.006em; font-weight: 600; }
+  .type-body { font-size: var(--type-body); line-height: 1.65; }
+  .type-secondary { font-size: var(--type-secondary); line-height: 1.6; }
+  .type-label { font-size: var(--type-label); line-height: 1.4; font-weight: 600; }
+  .type-meta { font-size: var(--type-meta); line-height: 1.35; letter-spacing: 0.04em; }
+  .type-kpi {
+    font-family: var(--font-manrope), "Inter", system-ui, sans-serif;
+    font-size: var(--type-kpi);
+    line-height: 1;
+    letter-spacing: -0.03em;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .type-code { font-family: var(--font-mono); font-size: var(--type-code); line-height: 1.6; }
+
   .grad-intelligence { background-image: var(--grad-intelligence); }
   .grad-momentum { background-image: var(--grad-momentum); }
   .grad-connected { background-image: var(--grad-connected); }
@@ -229,6 +384,50 @@
     background: rgba(6, 22, 47, 0.66);
     backdrop-filter: saturate(180%) blur(14px);
     -webkit-backdrop-filter: saturate(180%) blur(14px);
+  }
+
+  /* Layered surfaces — never compete with imagery or headings. */
+  .surface {
+    background: var(--color-surface);
+  }
+  .surface-muted {
+    background: var(--color-surface-muted);
+  }
+  .surface-strong {
+    background: var(--color-surface-strong);
+  }
+  .surface-glass {
+    background: var(--color-surface-glass);
+  }
+
+  /* Borders */
+  .border-strong {
+    border-color: var(--color-border-strong);
+  }
+  .border-focus {
+    border-color: var(--color-border-focus);
+  }
+
+  /* Interactive states — never colour alone for status; always paired with
+     an icon, a label change or a border. */
+  .interact-hover:hover {
+    background: var(--color-interactive-hover);
+  }
+  .interact-hover:active {
+    background: var(--color-interactive-active);
+  }
+  .interact-disabled,
+  .interact-disabled:hover {
+    background: var(--color-interactive-disabled);
+    color: var(--color-interactive-disabled-foreground);
+    pointer-events: none;
+  }
+
+  /* Visible focus ring on every interactive control. */
+  .focus-outline:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+    border-radius: var(--radius-md);
   }
 
   .text-grad-intelligence {
@@ -255,9 +454,12 @@
 
   .eyebrow {
     text-transform: uppercase;
-    letter-spacing: 0.18em;
+    letter-spacing: 0.14em;
     font-weight: 600;
-    font-size: 0.72rem;
+    /* Was a fixed 0.72rem (11.52px), below the 12px floor and unreadable on
+       phones. It now follows the eyebrow token (11-12px, clamped). */
+    font-size: var(--type-meta);
+    line-height: 1.35;
   }
 
   /* Momentum marker */
@@ -298,16 +500,6 @@
     }
   }
 
-  /* Signal line animation */
-  @keyframes signal-flow {
-    0% { stroke-dashoffset: 200; }
-    100% { stroke-dashoffset: 0; }
-  }
-  .signal-line {
-    stroke-dasharray: 6 10;
-    animation: signal-flow 4s linear infinite;
-  }
-
   @keyframes pulse-node {
     0%, 100% { opacity: 0.55; transform: scale(1); }
     50% { opacity: 1; transform: scale(1.18); }
@@ -327,30 +519,6 @@
     background: linear-gradient(90deg, transparent, rgba(255,255,255,0.5), transparent);
     background-size: 200% 100%;
     animation: shimmer 2.4s linear infinite;
-  }
-
-  /* Typing cursor blink */
-  @keyframes cursor-blink {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0; }
-  }
-  .cursor-blink {
-    display: inline-block;
-    width: 2px;
-    height: 0.85em;
-    margin-left: 2px;
-    background: currentColor;
-    vertical-align: text-bottom;
-    animation: cursor-blink 1s step-end infinite;
-  }
-
-  /* Gentle float / bob animation */
-  @keyframes gentle-bob {
-    0%, 100% { transform: translateY(0); }
-    50% { transform: translateY(-6px); }
-  }
-  .animate-bob {
-    animation: gentle-bob 3s ease-in-out infinite;
   }
 
   /* Dot pulse (hover scale pulse for indicators) */
@@ -628,14 +796,6 @@
   border-color: rgba(59, 145, 245, 0.18);
 }
 
-/* Dark mode refinements — improve contrast for secondary text */
-@media (prefers-color-scheme: dark) {
-  .dark .text-ink-500 { color: rgb(148 163 184); }
-  .dark .text-ink-400 { color: rgb(148 163 184); }
-  .dark .text-blue-300 { color: rgb(147 197 253); }
-  .dark .text-blue-200 { color: rgb(191 219 254); }
-}
-
 /* Smooth focus ring for keyboard navigation */
 *:focus-visible {
   outline: 2px solid rgb(242 97 19);
@@ -665,94 +825,115 @@
   background: rgb(100 116 139);
 }
 
-/* === Comprehensive Dark Mode Component Overrides === */
+/* === Dark-mode adaptation for the brand ramps ===
+   Re-maps the brand-ramp utilities that are used as text, borders, rings and
+   soft fills onto the dark ramp tokens declared in .dark. Alpha variants are
+   expressed with color-mix() over the same token, so one token controls a
+   whole family. Rules that repeated the light value, or that no component
+   used, were removed. */
 .dark .bg-white { background-color: var(--card); }
-.dark .bg-blue-50 { background-color: rgba(11, 99, 206, 0.15); }
-.dark .bg-blue-50\/40 { background-color: rgba(11, 99, 206, 0.08); }
-.dark .bg-blue-50\/50 { background-color: rgba(11, 99, 206, 0.10); }
-.dark .bg-blue-50\/60 { background-color: rgba(11, 99, 206, 0.12); }
-.dark .bg-ink-50 { background-color: rgba(148, 163, 184, 0.08); }
-.dark .bg-ink-50\/60 { background-color: rgba(148, 163, 184, 0.05); }
-.dark .bg-ink-50\/30 { background-color: rgba(148, 163, 184, 0.03); }
-.dark .bg-orange-50 { background-color: rgba(242, 97, 19, 0.12); }
-.dark .bg-orange-50\/50 { background-color: rgba(242, 97, 19, 0.08); }
-.dark .bg-orange-50\/60 { background-color: rgba(242, 97, 19, 0.10); }
-.dark .bg-emerald-50 { background-color: rgba(18, 130, 92, 0.12); }
-.dark .bg-amber-50 { background-color: rgba(217, 138, 10, 0.12); }
-.dark .bg-indigo-50 { background-color: rgba(79, 70, 229, 0.12); }
-.dark .bg-white\/70 { background-color: rgba(8, 32, 68, 0.70); }
-.dark .bg-white\/80 { background-color: rgba(8, 32, 68, 0.80); }
-.dark .bg-white\/5 { background-color: rgba(8, 32, 68, 0.05); }
-.dark .border-ink-200 { border-color: rgba(229, 241, 255, 0.10); }
-.dark .border-ink-100 { border-color: rgba(229, 241, 255, 0.06); }
-.dark .border-blue-200 { border-color: rgba(59, 145, 245, 0.20); }
-.dark .border-blue-100 { border-color: rgba(59, 145, 245, 0.12); }
-.dark .border-blue-900\/10 { border-color: rgba(59, 145, 245, 0.15); }
-.dark .border-orange-200 { border-color: rgba(255, 145, 77, 0.20); }
-.dark .border-orange-100 { border-color: rgba(255, 145, 77, 0.12); }
-.dark .border-orange-300 { border-color: rgba(255, 145, 77, 0.30); }
-.dark .border-blue-300 { border-color: rgba(59, 145, 245, 0.30); }
-.dark .text-ink-950 { color: #F3F8FF; }
-.dark .text-ink-900 { color: #E5F1FF; }
-.dark .text-ink-800 { color: #B7D9FF; }
-.dark .text-ink-700 { color: #98A2B3; }
-.dark .text-ink-600 { color: #98A2B3; }
-.dark .text-ink-500 { color: #75B5FF; }
-.dark .text-ink-400 { color: #75B5FF; }
-.dark .text-blue-700 { color: #75B5FF; }
-.dark .text-blue-600 { color: #3B91F5; }
-.dark .text-orange-700 { color: #FFB27E; }
-.dark .text-orange-600 { color: #FF914D; }
-.dark .text-emerald-600 { color: #6EE7B7; }
-.dark .text-emerald-700 { color: #6EE7B7; }
-.dark .text-amber-700 { color: #FCD34D; }
-.dark .text-indigo-700 { color: #A5B4FC; }
-.dark .glass { background: rgba(6, 22, 47, 0.66); backdrop-filter: saturate(180%) blur(14px); }
+.dark .bg-white\/5 { background-color: color-mix(in srgb, var(--dark-surface-raised) 5%, transparent); }
+.dark .bg-white\/10 { background-color: color-mix(in srgb, var(--dark-surface-raised) 10%, transparent); }
+.dark .bg-white\/15 { background-color: color-mix(in srgb, var(--dark-surface-raised) 15%, transparent); }
+.dark .bg-white\/70 { background-color: color-mix(in srgb, var(--dark-surface-raised) 70%, transparent); }
+.dark .bg-white\/80 { background-color: color-mix(in srgb, var(--dark-surface-raised) 80%, transparent); }
+.dark .bg-white\/90 { background-color: color-mix(in srgb, var(--dark-surface-raised) 90%, transparent); }
+
+.dark .bg-ink-50 { background-color: color-mix(in srgb, var(--dark-surface-ink) 8%, transparent); }
+.dark .bg-ink-50\/30 { background-color: color-mix(in srgb, var(--dark-surface-ink) 3%, transparent); }
+.dark .bg-ink-50\/40 { background-color: color-mix(in srgb, var(--dark-surface-ink) 3%, transparent); }
+.dark .bg-ink-50\/60 { background-color: color-mix(in srgb, var(--dark-surface-ink) 5%, transparent); }
+.dark .bg-ink-100 { background-color: color-mix(in srgb, var(--dark-surface-ink) 6%, transparent); }
+
+.dark .bg-blue-50 { background-color: color-mix(in srgb, var(--dark-surface-blue) 15%, transparent); }
+.dark .bg-blue-50\/40 { background-color: color-mix(in srgb, var(--dark-surface-blue) 8%, transparent); }
+.dark .bg-blue-50\/50 { background-color: color-mix(in srgb, var(--dark-surface-blue) 10%, transparent); }
+.dark .bg-blue-50\/60 { background-color: color-mix(in srgb, var(--dark-surface-blue) 12%, transparent); }
+.dark .bg-blue-100 { background-color: color-mix(in srgb, var(--dark-surface-blue) 18%, transparent); }
+
+.dark .bg-orange-50 { background-color: color-mix(in srgb, var(--dark-surface-orange) 12%, transparent); }
+.dark .bg-orange-50\/40 { background-color: color-mix(in srgb, var(--dark-surface-orange) 8%, transparent); }
+.dark .bg-orange-50\/50 { background-color: color-mix(in srgb, var(--dark-surface-orange) 8%, transparent); }
+.dark .bg-orange-50\/60 { background-color: color-mix(in srgb, var(--dark-surface-orange) 10%, transparent); }
+.dark .bg-orange-100 { background-color: color-mix(in srgb, var(--dark-surface-orange) 15%, transparent); }
+
+.dark .bg-emerald-50 { background-color: color-mix(in srgb, var(--dark-surface-emerald) 12%, transparent); }
+.dark .bg-emerald-50\/60 { background-color: color-mix(in srgb, var(--dark-surface-emerald) 10%, transparent); }
+.dark .bg-emerald-100 { background-color: color-mix(in srgb, var(--dark-surface-emerald) 15%, transparent); }
+.dark .bg-amber-50 { background-color: color-mix(in srgb, var(--dark-surface-amber) 12%, transparent); }
+.dark .bg-amber-100 { background-color: color-mix(in srgb, var(--dark-surface-amber) 15%, transparent); }
+.dark .bg-indigo-50 { background-color: color-mix(in srgb, var(--dark-surface-indigo) 12%, transparent); }
+.dark .bg-indigo-100 { background-color: color-mix(in srgb, var(--dark-surface-indigo) 15%, transparent); }
+
+.dark .border-ink-100 { border-color: color-mix(in srgb, var(--dark-border-ink) 6%, transparent); }
+.dark .border-ink-200 { border-color: color-mix(in srgb, var(--dark-border-ink) 10%, transparent); }
+.dark .border-blue-100 { border-color: color-mix(in srgb, var(--dark-border-blue) 12%, transparent); }
+.dark .border-blue-200 { border-color: color-mix(in srgb, var(--dark-border-blue) 20%, transparent); }
+.dark .border-blue-300 { border-color: color-mix(in srgb, var(--dark-border-blue) 30%, transparent); }
+.dark .border-blue-900\/10 { border-color: color-mix(in srgb, var(--dark-border-blue) 15%, transparent); }
+.dark .border-orange-100 { border-color: color-mix(in srgb, var(--dark-border-orange) 12%, transparent); }
+.dark .border-orange-200 { border-color: color-mix(in srgb, var(--dark-border-orange) 20%, transparent); }
+.dark .border-orange-300 { border-color: color-mix(in srgb, var(--dark-border-orange) 30%, transparent); }
+.dark .border-emerald-100 { border-color: color-mix(in srgb, var(--dark-border-emerald) 15%, transparent); }
+.dark .border-emerald-200 { border-color: color-mix(in srgb, var(--dark-border-emerald) 25%, transparent); }
+.dark .border-amber-100 { border-color: color-mix(in srgb, var(--dark-border-amber) 15%, transparent); }
+.dark .border-amber-200 { border-color: color-mix(in srgb, var(--dark-border-amber) 25%, transparent); }
+.dark .border-indigo-100 { border-color: color-mix(in srgb, var(--dark-border-indigo) 15%, transparent); }
+.dark .border-indigo-200 { border-color: color-mix(in srgb, var(--dark-border-indigo) 25%, transparent); }
+
+.dark .text-ink-950 { color: var(--dark-text-strong); }
+.dark .text-ink-900 { color: var(--dark-text-primary); }
+.dark .text-ink-800 { color: var(--dark-text-secondary); }
+.dark .text-ink-700 { color: var(--dark-text-muted); }
+.dark .text-ink-600 { color: var(--dark-text-muted); }
+.dark .text-ink-500 { color: var(--dark-text-accent); }
+.dark .text-ink-400 { color: var(--dark-text-accent); }
+.dark .text-blue-700 { color: var(--dark-text-accent); }
+.dark .text-blue-600 { color: var(--dark-text-blue); }
+.dark .text-blue-500 { color: var(--dark-text-blue); }
+.dark .text-orange-700 { color: var(--dark-text-orange); }
+.dark .text-orange-600 { color: var(--dark-text-orange-strong); }
+.dark .text-orange-500 { color: var(--dark-text-orange-strong); }
+.dark .text-orange-400 { color: var(--dark-text-orange); }
+.dark .text-emerald-700 { color: var(--dark-text-emerald); }
+.dark .text-emerald-600 { color: var(--dark-text-emerald); }
+.dark .text-emerald-500 { color: var(--dark-text-emerald); }
+.dark .text-amber-700 { color: var(--dark-text-amber); }
+.dark .text-indigo-700 { color: var(--dark-text-indigo); }
+
+/* The light "intelligence" gradient starts on the page's own navy, so on a
+   dark surface the first words of a gradient heading are the same colour as
+   the background behind them. The dark ramp runs from the light secondary
+   text to the blue accent instead; its darkest stop is still 5.8:1 on the
+   dark background. */
+.dark .text-grad-intelligence {
+  background-image: linear-gradient(135deg, var(--dark-text-secondary) 0%, var(--dark-text-accent) 50%, var(--dark-text-blue) 100%);
+}
+
+.dark .ring-ink-100 { --tw-ring-color: color-mix(in srgb, var(--dark-border-ink) 8%, transparent); }
+.dark .ring-ink-200 { --tw-ring-color: color-mix(in srgb, var(--dark-border-ink) 10%, transparent); }
+.dark .ring-blue-200 { --tw-ring-color: color-mix(in srgb, var(--dark-border-blue) 20%, transparent); }
+.dark .ring-blue-300 { --tw-ring-color: color-mix(in srgb, var(--dark-border-blue) 35%, transparent); }
+.dark .ring-orange-100 { --tw-ring-color: color-mix(in srgb, var(--dark-border-orange) 15%, transparent); }
+.dark .ring-orange-200 { --tw-ring-color: color-mix(in srgb, var(--dark-border-orange) 20%, transparent); }
+.dark .ring-orange-300 { --tw-ring-color: color-mix(in srgb, var(--dark-border-orange) 35%, transparent); }
+.dark .ring-emerald-100 { --tw-ring-color: color-mix(in srgb, var(--dark-border-emerald) 18%, transparent); }
+.dark .ring-emerald-200 { --tw-ring-color: color-mix(in srgb, var(--dark-border-emerald) 30%, transparent); }
+.dark .ring-amber-100 { --tw-ring-color: color-mix(in srgb, var(--dark-border-amber) 18%, transparent); }
+.dark .ring-amber-200 { --tw-ring-color: color-mix(in srgb, var(--dark-border-amber) 30%, transparent); }
+.dark .ring-indigo-100 { --tw-ring-color: color-mix(in srgb, var(--dark-border-indigo) 18%, transparent); }
+.dark .ring-indigo-200 { --tw-ring-color: color-mix(in srgb, var(--dark-border-indigo) 30%, transparent); }
+
+.dark .shadow-soft { box-shadow: var(--dark-shadow-soft); }
+.dark .shadow-card { box-shadow: var(--dark-shadow-card); }
+.dark .glass {
+  background: color-mix(in srgb, var(--dark-surface-glass) 66%, transparent);
+  backdrop-filter: saturate(180%) blur(14px);
+}
 .dark .gradient-border { background: var(--card); }
 .dark .gradient-border::before { opacity: 0.3; }
-.dark .prose-article p { color: #B7D9FF; }
-.dark .prose-article p:first-of-type::first-letter { color: #F3F8FF; }
-.dark .ring-ink-200 { --tw-ring-color: rgba(229, 241, 255, 0.10); }
-.dark .ring-blue-200 { --tw-ring-color: rgba(59, 145, 245, 0.20); }
-.dark .ring-orange-200 { --tw-ring-color: rgba(255, 145, 77, 0.20); }
-.dark .ring-emerald-200 { --tw-ring-color: rgba(18, 130, 92, 0.30); }
-.dark .ring-amber-200 { --tw-ring-color: rgba(217, 138, 10, 0.30); }
-.dark .ring-indigo-200 { --tw-ring-color: rgba(79, 70, 229, 0.30); }
-.dark .ring-orange-100 { --tw-ring-color: rgba(255, 145, 77, 0.15); }
-.dark .shadow-soft { box-shadow: none; }
-.dark .shadow-card { box-shadow: 0 4px 24px rgba(0, 0, 0, 0.3); }
-.dark .bg-ink-100 { background-color: rgba(148, 163, 184, 0.06); }
-.dark .bg-ink-50\/40 { background-color: rgba(148, 163, 184, 0.03); }
-.dark .bg-orange-50\/30 { background-color: rgba(242, 97, 19, 0.06); }
-.dark .bg-orange-50\/40 { background-color: rgba(242, 97, 19, 0.08); }
-.dark .bg-emerald-50\/60 { background-color: rgba(18, 130, 92, 0.10); }
-.dark .bg-amber-50\/60 { background-color: rgba(217, 138, 10, 0.10); }
-.dark .bg-blue-100 { background-color: rgba(11, 99, 206, 0.18); }
-.dark .bg-orange-100 { background-color: rgba(242, 97, 19, 0.15); }
-.dark .bg-emerald-100 { background-color: rgba(18, 130, 92, 0.15); }
-.dark .bg-amber-100 { background-color: rgba(217, 138, 10, 0.15); }
-.dark .bg-indigo-100 { background-color: rgba(79, 70, 229, 0.15); }
-.dark .bg-white\/90 { background-color: rgba(8, 32, 68, 0.90); }
-.dark .bg-white\/15 { background-color: rgba(8, 32, 68, 0.15); }
-.dark .bg-white\/10 { background-color: rgba(8, 32, 68, 0.10); }
-.dark .border-emerald-200 { border-color: rgba(18, 130, 92, 0.25); }
-.dark .border-amber-200 { border-color: rgba(217, 138, 10, 0.25); }
-.dark .border-emerald-100 { border-color: rgba(18, 130, 92, 0.15); }
-.dark .border-amber-100 { border-color: rgba(217, 138, 10, 0.15); }
-.dark .ring-blue-300 { --tw-ring-color: rgba(59, 145, 245, 0.35); }
-.dark .ring-orange-300 { --tw-ring-color: rgba(255, 145, 77, 0.35); }
-.dark .ring-ink-100 { --tw-ring-color: rgba(229, 241, 255, 0.08); }
-.dark .ring-emerald-100 { --tw-ring-color: rgba(18, 130, 92, 0.18); }
-.dark .ring-amber-100 { --tw-ring-color: rgba(217, 138, 10, 0.18); }
-.dark .text-ink-300 { color: #D0D5DD; }
-.dark .text-ink-200 { color: #E4E7EC; }
-.dark .text-ink-100 { color: #F2F4F7; }
-.dark .text-emerald-500 { color: #6EE7B7; }
-.dark .text-blue-400 { color: #3B91F5; }
-.dark .text-blue-500 { color: #3B91F5; }
-.dark .text-orange-500 { color: #FF914D; }
-.dark .text-orange-400 { color: #FFB27E; }
-.dark .ring-orange-100 { --tw-ring-color: rgba(255, 145, 77, 0.15); }
+.dark .prose-article p { color: var(--dark-text-secondary); }
+.dark .prose-article p:first-of-type::first-letter { color: var(--dark-text-strong); }
 
 /* Premium button hover sheen */
 .btn-sheen {
@@ -881,7 +1062,6 @@
 .hover-glow-blue:hover { box-shadow: 0 0 0 1px rgba(11,99,206,0.12), 0 8px 30px rgba(11,99,206,0.10); }
 .hover-glow-orange { transition: box-shadow 0.3s ease, transform 0.2s ease; }
 .hover-glow-orange:hover { box-shadow: 0 0 0 1px rgba(242,97,19,0.12), 0 8px 30px rgba(242,97,19,0.10); }
-.hover-glow-blue:hover { box-shadow: 0 0 0 1px rgba(11,99,206,0.12), 0 8px 30px rgba(11,99,206,0.10); }
 
 /* Dark mode glow variants */
 .dark .hover-glow-blue:hover { box-shadow: 0 0 0 1px rgba(59,145,245,0.18), 0 8px 30px rgba(59,145,245,0.12); }
@@ -945,8 +1125,58 @@
 }
 
 /* ============================================================
-   HERO POLISH — Premium Depth, Texture & Micro-interactions
+   HERO — ambient depth, entrance, CTA motion and the CSS-3D
+   operating model. Everything here is plain CSS: the hero is
+   complete in the server HTML and needs no JavaScript to render.
    ============================================================ */
+
+/* --- Entrance: one-shot, opacity + transform only ---------------
+   The headline is never animated, so its first paint is the
+   largest paint. */
+@keyframes hero-rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.hero-rise {
+  animation: hero-rise 700ms var(--ease-enter) both;
+}
+
+/* --- Ambient orbs: slow drift, compositor-only ------------------ */
+@keyframes hero-drift-a {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(-2.5rem, 1.5rem, 0); }
+}
+@keyframes hero-drift-b {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(2.5rem, -1.5rem, 0); }
+}
+.hero-orb {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 50%;
+}
+.hero-orb--orange {
+  top: -10rem;
+  right: -8rem;
+  width: 34rem;
+  height: 34rem;
+  background: radial-gradient(circle, rgba(242, 97, 19, 0.16), transparent 62%);
+  animation: hero-drift-a 26s ease-in-out infinite;
+}
+.hero-orb--blue {
+  top: 10rem;
+  left: -10rem;
+  width: 34rem;
+  height: 34rem;
+  background: radial-gradient(circle, rgba(11, 99, 206, 0.18), transparent 62%);
+  animation: hero-drift-b 32s ease-in-out infinite;
+}
+.dark .hero-orb--orange {
+  background: radial-gradient(circle, rgba(255, 117, 31, 0.14), transparent 62%);
+}
+.dark .hero-orb--blue {
+  background: radial-gradient(circle, rgba(59, 145, 245, 0.16), transparent 62%);
+}
 
 /* --- Subtle film-grain noise texture overlay ---
    SVG fractalNoise rendered to a tileable background, layered
@@ -977,8 +1207,7 @@
     radial-gradient(ellipse 70% 50% at 0% 80%, rgba(255, 117, 31, 0.05), transparent 60%);
 }
 
-/* --- Enhanced grid with perspective/fade effect ---
-   Grid fades out at top and bottom, creating a horizon feel. */
+/* --- Grid with a horizon fade --- */
 .grid-bg-perspective {
   background-image:
     linear-gradient(rgba(11, 99, 206, 0.08) 1px, transparent 1px),
@@ -993,57 +1222,42 @@
     linear-gradient(90deg, rgba(59, 145, 245, 0.10) 1px, transparent 1px);
 }
 
-/* --- Glassmorphism panel behind headline area ---
-   Subtle frosted glass with inner highlight + faint border. */
-.glass-panel {
-  background: rgba(255, 255, 255, 0.50);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.65);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.85),
-    0 12px 48px -12px rgba(11, 99, 206, 0.10);
-}
-.dark .glass-panel {
-  background: rgba(8, 32, 68, 0.45);
-  border-color: rgba(229, 241, 255, 0.10);
-  box-shadow:
-    inset 0 1px 0 rgba(229, 241, 255, 0.08),
-    0 12px 48px -12px rgba(0, 0, 0, 0.40);
-}
-
-/* --- Premium pill badge with gradient border ---
-   Border-box trick: gradient stroke + solid fill. */
-.premium-pill {
-  position: relative;
-  background:
-    linear-gradient(#ffffff, #ffffff) padding-box,
-    linear-gradient(135deg, #F26113 0%, #0B63CE 100%) border-box;
-  border: 1px solid transparent;
-}
-.dark .premium-pill {
-  background:
-    linear-gradient(rgba(8, 32, 68, 0.92), rgba(8, 32, 68, 0.92)) padding-box,
-    linear-gradient(135deg, #FF751F 0%, #3B91F5 100%) border-box;
-}
-
-/* --- Animated shimmer gradient for "Intelligent" word ---
-   Mirrored color stops create a flowing highlight sweep. */
-.text-grad-intelligent {
-  background: linear-gradient(110deg,
-    #D84A06 0%, #FF751F 28%, #FFB27E 48%,
-    #FFE9D9 52%, #FFB27E 56%,
-    #FF751F 72%, #D84A06 100%);
-  background-size: 220% 100%;
+/* --- Headline accents -------------------------------------------
+   "Scalable Operations": blue to orange.
+   "Intelligent": one orange with a highlight that sweeps through.
+   Both keep at least 4.5:1 against their background when the
+   sweep is at rest; the highlight is only ever in transit. */
+.hero-text-connected {
+  background-image: linear-gradient(120deg, #0B63CE 0%, #1677E8 48%, #F26113 100%);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
   color: transparent;
-  animation: text-shimmer-pan 4.5s linear infinite;
+}
+.dark .hero-text-connected {
+  background-image: linear-gradient(120deg, #75B5FF 0%, #3B91F5 48%, #FF914D 100%);
+}
+.hero-text-intelligent {
+  /* The shimmer used to sweep through #FFB27E, which is 1.76:1 on white —
+     the word "Intelligent" dropped below the 3:1 large-text minimum for a
+     third of every six-second cycle. #E85C0C is the lightest stop that still
+     clears 3:1 with headroom (3.64:1), so the sweep stays visible and legible. */
+  background-image: linear-gradient(110deg, #D84A06 0%, #D84A06 33.33%, #E85C0C 50%, #D84A06 66.67%, #D84A06 100%);
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  filter: drop-shadow(0 0.06em 0.3em rgba(242, 97, 19, 0.26));
+  animation: text-shimmer-pan 6s linear infinite;
+}
+.dark .hero-text-intelligent {
+  background-image: linear-gradient(110deg, #FF914D 0%, #FF914D 33.33%, #FFF7F1 50%, #FF914D 66.67%, #FF914D 100%);
+  filter: drop-shadow(0 0.06em 0.4em rgba(255, 117, 31, 0.34));
 }
 @keyframes text-shimmer-pan {
   0% { background-position: 0% 50%; }
-  100% { background-position: 220% 50%; }
+  100% { background-position: 100% 50%; }
 }
 
 /* --- Slow, elegant shimmer sweep for primary CTA --- */
@@ -1087,25 +1301,6 @@
   }
 }
 
-/* --- Floating geometric shapes (slow, elegant drift) --- */
-@keyframes float-geo-1 {
-  0%, 100% { transform: translate(0, 0) rotate(12deg); }
-  33% { transform: translate(22px, -28px) rotate(22deg); }
-  66% { transform: translate(-18px, 16px) rotate(6deg); }
-}
-@keyframes float-geo-2 {
-  0%, 100% { transform: translate(0, 0) rotate(0deg); }
-  50% { transform: translate(-28px, 22px) rotate(-12deg); }
-}
-@keyframes float-geo-3 {
-  0%, 100% { transform: translate(0, 0) rotate(0deg); }
-  40% { transform: translate(18px, -22px) rotate(8deg); }
-  80% { transform: translate(-22px, 12px) rotate(-6deg); }
-}
-.animate-float-geo-1 { animation: float-geo-1 18s ease-in-out infinite; }
-.animate-float-geo-2 { animation: float-geo-2 22s ease-in-out infinite; }
-.animate-float-geo-3 { animation: float-geo-3 26s ease-in-out infinite; }
-
 /* --- Scroll indicator bounce --- */
 @keyframes scroll-bounce {
   0%, 100% { transform: translateY(0); opacity: 0.55; }
@@ -1115,843 +1310,1182 @@
   animation: scroll-bounce 1.9s ease-in-out infinite;
 }
 
-/* --- Soft glow halo behind Operating Constellation --- */
-.constellation-halo {
-  background: radial-gradient(circle,
-    rgba(11, 99, 206, 0.20) 0%,
-    rgba(11, 99, 206, 0.07) 35%,
-    transparent 65%);
-}
-.dark .constellation-halo {
-  background: radial-gradient(circle,
-    rgba(59, 145, 245, 0.24) 0%,
-    rgba(59, 145, 245, 0.09) 35%,
-    transparent 65%);
+/* --- Pause control ----------------------------------------------
+   "Pause motion" and leaving the viewport both set data-motion on
+   the hero section; every looping animation in the hero stops. */
+[data-motion="paused"] :is(
+  .om-anim,
+  .hero-orb,
+  .hero-text-intelligent,
+  .animate-cta-glow-pulse,
+  .animate-cta-shimmer-slow,
+  .animate-scroll-bounce
+) {
+  animation-play-state: paused !important;
 }
 
-/* --- Credibility bar gradient top border (blue → orange) --- */
-.bar-gradient-top {
+/* ============================================================
+   OPERATING MODEL — CSS-only 3D scene
+   ------------------------------------------------------------
+   The stage is a flat 72em square tilted in 3D. Everything on it
+   is positioned in em, and the stage font-size is 1.3889cqi, so the
+   whole scene scales with its container and stays sharp at any
+   width. No canvas, no WebGL, no JavaScript needed to render it.
+   ============================================================ */
+.om-scene {
   position: relative;
+  container-type: inline-size;
+  aspect-ratio: 100 / 66;
+  /* light theme */
+  --om-plate-top: #FFFFFF;
+  --om-plate-top-edge: #E5F1FF;
+  --om-plate-side: #B7D9FF;
+  --om-plate-edge: #0B63CE;
+  --om-plate-border: rgba(11, 99, 206, 0.20);
+  --om-shadow: rgba(6, 22, 47, 0.26);
+  --om-ring: rgba(11, 99, 206, 0.30);
+  --om-ring-soft: rgba(11, 99, 206, 0.14);
+  --om-link: rgba(11, 99, 206, 0.55);
+  --om-link-fade: rgba(11, 99, 206, 0.06);
+  --om-stem: rgba(11, 99, 206, 0.50);
+  --om-node-halo: rgba(11, 99, 206, 0.22);
+  --om-node-side: #0A4A9E;
+  --om-core-glow: rgba(11, 99, 206, 0.26);
+  --om-label: #1D2939;
+  --om-label-halo: rgba(255, 255, 255, 0.92);
 }
-.bar-gradient-top::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 2px;
-  background: linear-gradient(90deg, #0B63CE 0%, #1677E8 38%, #F26113 100%);
-  border-radius: 1rem 1rem 0 0;
-  opacity: 0.95;
-  z-index: 1;
-}
-
-/* --- Verified badge pill for credibility bar --- */
-.verified-badge {
-  background: linear-gradient(135deg, rgba(18, 130, 92, 0.10), rgba(11, 99, 206, 0.10));
-  border: 1px solid rgba(18, 130, 92, 0.28);
-}
-.dark .verified-badge {
-  background: linear-gradient(135deg, rgba(110, 231, 183, 0.12), rgba(59, 145, 245, 0.12));
-  border-color: rgba(110, 231, 183, 0.32);
-}
-
-/* ════════════════════════════════════════════════════════════════════
-   PREMIUM EDITORIAL DESIGN SYSTEM — ALAMINN v6
-   Augments the existing design tokens with editorial-grade typography,
-   asymmetric layouts, premium motion, and immersive destination storytelling.
-   All existing tokens/utilities preserved.
-   ════════════════════════════════════════════════════════════════════ */
-
-:root {
-  /* Editorial type scale (large, confident, hierarchical) */
-  --type-display: clamp(3.5rem, 8vw, 7.5rem);
-  --type-display-leading: 0.92;
-  --type-display-tracking: -0.04em;
-  --type-display-weight: 800;
-
-  --type-h1: clamp(2.5rem, 5.5vw, 4.5rem);
-  --type-h1-leading: 1.02;
-  --type-h1-tracking: -0.035em;
-  --type-h1-weight: 700;
-
-  --type-h2: clamp(2rem, 4vw, 3.25rem);
-  --type-h2-leading: 1.08;
-  --type-h2-tracking: -0.025em;
-  --type-h2-weight: 700;
-
-  --type-h3: clamp(1.5rem, 2.6vw, 2.125rem);
-  --type-h3-leading: 1.18;
-  --type-h3-tracking: -0.018em;
-  --type-h3-weight: 600;
-
-  --type-lead: clamp(1.125rem, 1.4vw, 1.375rem);
-  --type-lead-leading: 1.55;
-  --type-lead-tracking: -0.005em;
-
-  --type-body: 1rem;
-  --type-body-leading: 1.65;
-  --type-body-tracking: -0.003em;
-
-  --type-small: 0.875rem;
-  --type-small-leading: 1.5;
-
-  --type-caption: 0.8125rem;
-  --type-caption-leading: 1.4;
-
-  --type-meta: 0.75rem;
-  --type-meta-leading: 1.3;
-  --type-meta-tracking: 0.06em;
-
-  /* Editorial spacing scale — generous, magazine-like */
-  --space-section: clamp(5rem, 12vh, 10rem);
-  --space-block: clamp(2.5rem, 6vh, 5rem);
-  --space-gutter: clamp(1.5rem, 4vw, 3rem);
-
-  /* Editorial radii — sharp for panels, soft for chips */
-  --radius-sharp: 0px;
-  --radius-panel: 4px;
-  --radius-tile: 8px;
-  --radius-card: 14px;
-  --radius-chip: 999px;
-
-  /* Premium surfaces */
-  --surface-paper: #FBFAF7;
-  --surface-ink: #0B0F1A;
-  --surface-mist: #F5F7FA;
-  --surface-stone: #EDE9E0;
-
-  /* Editorial accent palette — warm sophisticated neutrals */
-  --accent-clay: #C4634A;
-  --accent-saffron: #E8A33D;
-  --accent-jade: #2F7A5C;
-  --accent-oxblood: #6B2D2D;
-  --accent-midnight: #0E1B3A;
-  --accent-bronze: #8E6B3D;
-
-  /* Premium motion (slower, more cinematic) */
-  --motion-cinematic: 1200ms;
-  --motion-reveal: 800ms;
-  --motion-hover-lift: 320ms;
-  --ease-cinematic: cubic-bezier(.16, 1, .3, 1);
-  --ease-reveal: cubic-bezier(.22, 1, .36, 1);
+.dark .om-scene {
+  --om-plate-top: #0A3268;
+  --om-plate-top-edge: #06162F;
+  --om-plate-side: #0A3268;
+  --om-plate-edge: #030D1F;
+  --om-plate-border: rgba(117, 181, 255, 0.24);
+  --om-shadow: rgba(0, 0, 0, 0.55);
+  --om-ring: rgba(117, 181, 255, 0.34);
+  --om-ring-soft: rgba(117, 181, 255, 0.16);
+  --om-link: rgba(117, 181, 255, 0.60);
+  --om-link-fade: rgba(117, 181, 255, 0.08);
+  --om-stem: rgba(117, 181, 255, 0.55);
+  --om-node-halo: rgba(59, 145, 245, 0.30);
+  --om-node-side: #082044;
+  --om-core-glow: rgba(59, 145, 245, 0.32);
+  --om-label: #E5F1FF;
+  --om-label-halo: rgba(6, 22, 47, 0.92);
 }
 
-/* ════════════════════════════════════════════════════════════════════
-   EDITORIAL TYPOGRAPHY UTILITIES
-   ════════════════════════════════════════════════════════════════════ */
-@layer utilities {
-  .type-display {
-    font-family: var(--font-manrope), "Inter", system-ui, sans-serif;
-    font-size: var(--type-display);
-    line-height: var(--type-display-leading);
-    letter-spacing: var(--type-display-tracking);
-    font-weight: var(--type-display-weight);
-  }
-  .type-h1 {
-    font-family: var(--font-manrope), "Inter", system-ui, sans-serif;
-    font-size: var(--type-h1);
-    line-height: var(--type-h1-leading);
-    letter-spacing: var(--type-h1-tracking);
-    font-weight: var(--type-h1-weight);
-  }
-  .type-h2 {
-    font-family: var(--font-manrope), "Inter", system-ui, sans-serif;
-    font-size: var(--type-h2);
-    line-height: var(--type-h2-leading);
-    letter-spacing: var(--type-h2-tracking);
-    font-weight: var(--type-h2-weight);
-  }
-  .type-h3 {
-    font-family: var(--font-manrope), "Inter", system-ui, sans-serif;
-    font-size: var(--type-h3);
-    line-height: var(--type-h3-leading);
-    letter-spacing: var(--type-h3-tracking);
-    font-weight: var(--type-h3-weight);
-  }
-  .type-lead {
-    font-family: var(--font-inter), system-ui, sans-serif;
-    font-size: var(--type-lead);
-    line-height: var(--type-lead-leading);
-    letter-spacing: var(--type-lead-tracking);
-    font-weight: 400;
-  }
-  .type-body {
-    font-family: var(--font-inter), system-ui, sans-serif;
-    font-size: var(--type-body);
-    line-height: var(--type-body-leading);
-    letter-spacing: var(--type-body-tracking);
-  }
-  .type-small {
-    font-family: var(--font-inter), system-ui, sans-serif;
-    font-size: var(--type-small);
-    line-height: var(--type-small-leading);
-  }
-  .type-caption {
-    font-family: var(--font-inter), system-ui, sans-serif;
-    font-size: var(--type-caption);
-    line-height: var(--type-caption-leading);
-  }
-  .type-meta {
-    font-family: var(--font-inter), system-ui, sans-serif;
-    font-size: var(--type-meta);
-    line-height: var(--type-meta-leading);
-    letter-spacing: var(--type-meta-tracking);
-    text-transform: uppercase;
-    font-weight: 600;
-  }
-
-  /* Editorial numbered chapters — large "01" "02" markers */
-  .chapter-number {
-    font-family: var(--font-manrope), "Inter", system-ui, sans-serif;
-    font-size: clamp(3rem, 6vw, 5.5rem);
-    font-weight: 800;
-    line-height: 0.9;
-    letter-spacing: -0.05em;
-    color: var(--ink-200);
-    -webkit-text-stroke: 1.5px var(--ink-900);
-    -webkit-text-fill-color: transparent;
-  }
-  .dark .chapter-number {
-    color: var(--ink-800);
-    -webkit-text-stroke: 1.5px var(--ink-200);
-  }
-
-  /* Editorial eyebrow — refined for premium feel */
-  .eyebrow-editorial {
-    font-family: var(--font-inter), system-ui, sans-serif;
-    font-size: 0.6875rem;
-    line-height: 1.3;
-    letter-spacing: 0.22em;
-    text-transform: uppercase;
-    font-weight: 600;
-    color: var(--ink-500);
-  }
-  .eyebrow-editorial::before {
-    content: '';
-    display: inline-block;
-    width: 24px;
-    height: 1px;
-    background: currentColor;
-    vertical-align: middle;
-    margin-right: 10px;
-    transform: translateY(-2px);
-  }
-
-  /* Editorial separator lines */
-  .hr-editorial {
-    border: 0;
-    height: 1px;
-    background: var(--border);
-    margin: clamp(2rem, 5vh, 4rem) 0;
-  }
-  .hr-editorial-thick {
-    border: 0;
-    height: 2px;
-    background: var(--ink-900);
-    margin: clamp(2rem, 5vh, 4rem) 0;
-  }
-
-  /* Premium surface utilities */
-  .surface-paper { background: var(--surface-paper); }
-  .surface-ink { background: var(--surface-ink); color: var(--ink-50); }
-  .surface-mist { background: var(--surface-mist); }
-  .surface-stone { background: var(--surface-stone); }
-
-  /* Editorial text treatments */
-  .text-ink-on-paper { color: var(--ink-900); }
-  .text-muted-on-paper { color: var(--ink-500); }
-  .text-on-ink { color: var(--ink-100); }
-  .text-muted-on-ink { color: var(--ink-400); }
-
-  /* Premium hover lift effect */
-  .hover-lift {
-    transition:
-      transform var(--motion-hover-lift) var(--ease-cinematic),
-      box-shadow var(--motion-hover-lift) var(--ease-cinematic);
-    will-change: transform;
-  }
-  .hover-lift:hover {
-    transform: translateY(-4px);
-  }
-
-  /* Editorial image frame — magazine-style with offset border */
-  .image-frame-editorial {
-    position: relative;
-    display: block;
-  }
-  .image-frame-editorial::before {
-    content: '';
-    position: absolute;
-    inset: 12px -12px -12px 12px;
-    border: 1.5px solid var(--ink-900);
-    z-index: 0;
-    pointer-events: none;
-  }
-  .dark .image-frame-editorial::before {
-    border-color: var(--ink-100);
-  }
-
-  /* Editorial index dot (small marker beside headings) */
-  .index-dot {
-    display: inline-block;
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--primary);
-    vertical-align: middle;
-    margin-right: 10px;
-    transform: translateY(-2px);
-  }
-
-  /* Destination tile — magazine split layout */
-  .destination-tile {
-    position: relative;
-    overflow: hidden;
-    isolation: isolate;
-  }
-  .destination-tile::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(180deg, transparent 30%, rgba(11, 15, 26, 0.85) 100%);
-    z-index: 1;
-    pointer-events: none;
-  }
-
-  /* Asymmetric editorial grid */
-  .editorial-grid-asymmetric {
-    display: grid;
-    grid-template-columns: 1fr 2fr 1fr;
-    gap: clamp(1.5rem, 3vw, 2.5rem);
-    align-items: start;
-  }
-  @media (max-width: 768px) {
-    .editorial-grid-asymmetric {
-      grid-template-columns: 1fr;
-    }
-  }
-
-  /* Editorial split (50/50 with offset) */
-  .editorial-split {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: clamp(2rem, 5vw, 4rem);
-    align-items: center;
-  }
-  @media (max-width: 768px) {
-    .editorial-split {
-      grid-template-columns: 1fr;
-    }
-  }
-
-  /* Magazine-style content overlap */
-  .editorial-overlap {
-    margin-top: -8rem;
-    position: relative;
-    z-index: 2;
-  }
-  @media (max-width: 768px) {
-    .editorial-overlap {
-      margin-top: -3rem;
-    }
-  }
-
-  /* Cinematic reveal animations (used with framer-motion) */
-  .reveal-mask {
-    overflow: hidden;
-    display: block;
-  }
-  .reveal-line {
-    display: block;
-    transform: translateY(110%);
-    transition: transform var(--motion-reveal) var(--ease-reveal);
-  }
-  .reveal-line.is-visible {
-    transform: translateY(0);
-  }
-
-  /* Editorial vertical text (for side metadata) */
-  .text-vertical {
-    writing-mode: vertical-rl;
-    text-orientation: mixed;
-    transform: rotate(180deg);
-  }
-
-  /* Premium focus ring (accessibility) */
-  .focus-ring-premium:focus-visible {
-    outline: 2px solid var(--primary);
-    outline-offset: 3px;
-    border-radius: 2px;
-  }
-
-  /* Scroll-snap container for destination carousel */
-  .snap-x-editorial {
-    scroll-snap-type: x mandatory;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-  }
-  .snap-x-editorial::-webkit-scrollbar { display: none; }
-  .snap-start-editorial { scroll-snap-align: start; }
-
-  /* Reduced-motion respect */
-  @media (prefers-reduced-motion: reduce) {
-    .hover-lift,
-    .reveal-line,
-    .destination-tile {
-      transition: none !important;
-      animation: none !important;
-      transform: none !important;
-    }
-  }
-}
-
-/* ════════════════════════════════════════════════════════════════════
-   PREMIUM HERO LAYER — for the new editorial hero
-   ════════════════════════════════════════════════════════════════════ */
-.hero-editorial {
-  position: relative;
-  min-height: 100vh;
-  min-height: 100svh;
-  overflow: hidden;
-  background: var(--surface-ink);
-  color: var(--ink-50);
-}
-
-.hero-editorial-image {
+.om-view {
   position: absolute;
   inset: 0;
-  z-index: 0;
+  perspective: 1300px;
+  perspective: 260cqi;
+  perspective-origin: 50% 46%;
 }
-.hero-editorial-image::after {
-  content: '';
+.om-stage {
   position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    180deg,
-    rgba(11, 15, 26, 0.45) 0%,
-    rgba(11, 15, 26, 0.65) 50%,
-    rgba(11, 15, 26, 0.92) 100%
+  left: 50%;
+  top: calc(50% - 1em);
+  width: 72em;
+  height: 72em;
+  margin: -36em 0 0 -36em;
+  font-size: 6px;
+  font-size: clamp(4px, 1.3889cqi, 7.2px);
+  transform-style: preserve-3d;
+  transform:
+    rotateX(calc(58deg + var(--om-tilt-x, 0deg)))
+    rotateZ(calc(-32deg + var(--om-tilt-y, 0deg)));
+  transition: transform 600ms var(--ease-standard);
+}
+
+/* Platform: stacked plates give the disc its thickness. */
+.om-plate,
+.om-plate-shadow,
+.om-ring,
+.om-core-shadow {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border-radius: 50%;
+}
+.om-plate {
+  width: 62em;
+  height: 62em;
+  margin: -31em 0 0 -31em;
+  background: color-mix(
+    in srgb,
+    var(--om-plate-edge) calc(var(--om-depth, 0) * 10%),
+    var(--om-plate-side)
   );
-  z-index: 1;
+}
+.om-plate--top {
+  background: radial-gradient(
+    circle at 50% 46%,
+    var(--om-plate-top) 0%,
+    var(--om-plate-top) 52%,
+    var(--om-plate-top-edge) 100%
+  );
+  box-shadow: inset 0 0 0 1px var(--om-plate-border);
+}
+.om-plate-shadow {
+  width: 70em;
+  height: 70em;
+  margin: -35em 0 0 -35em;
+  transform: translateZ(-4em);
+  background: radial-gradient(circle, var(--om-shadow) 0%, transparent 68%);
 }
 
-.hero-editorial-content {
-  position: relative;
-  z-index: 2;
+/* Floor markings. */
+.om-ring--orbit {
+  width: 48em;
+  height: 48em;
+  margin: -24em 0 0 -24em;
+  transform: translateZ(0.15em);
 }
-
-.hero-destination-chip {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  padding: 0.5rem 0.875rem;
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--ink-300);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: var(--radius-chip);
-  background: rgba(255, 255, 255, 0.04);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  cursor: pointer;
-  transition: all 220ms var(--ease-cinematic);
-}
-.hero-destination-chip:hover {
-  color: var(--ink-50);
-  border-color: rgba(255, 255, 255, 0.28);
-  background: rgba(255, 255, 255, 0.08);
-}
-.hero-destination-chip[aria-pressed="true"] {
-  color: var(--surface-ink);
-  background: var(--ink-50);
-  border-color: var(--ink-50);
-}
-
-/* Premium CTA buttons */
-.btn-editorial {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.625rem;
-  padding: 0.875rem 1.5rem;
-  font-family: var(--font-inter), system-ui, sans-serif;
-  font-size: 0.9375rem;
-  font-weight: 600;
-  letter-spacing: -0.005em;
-  border-radius: var(--radius-chip);
-  transition: all 220ms var(--ease-cinematic);
-  will-change: transform;
-}
-.btn-editorial-primary {
-  background: var(--ink-50);
-  color: var(--surface-ink);
-  border: 1px solid var(--ink-50);
-}
-.btn-editorial-primary:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 12px 32px rgba(255, 255, 255, 0.20);
-}
-.btn-editorial-ghost {
-  background: transparent;
-  color: var(--ink-50);
-  border: 1px solid rgba(255, 255, 255, 0.24);
-}
-.btn-editorial-ghost:hover {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.40);
-}
-
-/* ════════════════════════════════════════════════════════════════════
-   DESTINATION STORY — editorial split layout
-   ════════════════════════════════════════════════════════════════════ */
-.destination-story {
-  position: relative;
-  display: grid;
-  grid-template-columns: 5fr 7fr;
-  gap: clamp(2rem, 5vw, 5rem);
-  align-items: center;
-  padding: clamp(3rem, 8vh, 6rem) 0;
-  border-top: 1px solid var(--border);
-}
-@media (max-width: 1024px) {
-  .destination-story {
-    grid-template-columns: 1fr;
-    gap: 2.5rem;
-  }
-}
-.destination-story:nth-child(even) {
-  grid-template-columns: 7fr 5fr;
-}
-.destination-story:nth-child(even) .destination-story-image-wrap {
-  order: 2;
-}
-@media (max-width: 1024px) {
-  .destination-story:nth-child(even) {
-    grid-template-columns: 1fr;
-  }
-  .destination-story:nth-child(even) .destination-story-image-wrap {
-    order: 0;
-  }
-}
-
-.destination-story-image-wrap {
-  position: relative;
-  aspect-ratio: 4 / 5;
-  overflow: hidden;
-  border-radius: var(--radius-card);
-}
-.destination-story-image-wrap img {
+.om-ring--orbit > span {
+  display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  transition: transform 800ms var(--ease-cinematic);
+  border-radius: 50%;
+  border: max(1px, 0.2em) dashed var(--om-ring);
+  animation: om-orbit 120s linear infinite;
 }
-.destination-story:hover .destination-story-image-wrap img {
-  transform: scale(1.04);
+.om-ring--inner {
+  width: 27em;
+  height: 27em;
+  margin: -13.5em 0 0 -13.5em;
+  transform: translateZ(0.15em);
+  border: 1px solid var(--om-ring-soft);
+}
+.om-core-shadow {
+  width: 18em;
+  height: 18em;
+  margin: -9em 0 0 -9em;
+  background: radial-gradient(circle, var(--om-core-glow) 0%, transparent 64%);
+  animation: om-halo 6s ease-in-out infinite;
+}
+@keyframes om-orbit {
+  to { transform: rotate(360deg); }
+}
+@keyframes om-halo {
+  0%, 100% { transform: translateZ(0.16em) scale(1); opacity: 0.7; }
+  50% { transform: translateZ(0.16em) scale(1.1); opacity: 1; }
 }
 
-.destination-meta-list {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 1rem 2rem;
-  margin-top: 1.5rem;
-  padding-top: 1.5rem;
-  border-top: 1px solid var(--border);
+/* Links: one line per domain, from the core to the node. */
+.om-link {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 24em;
+  height: max(1px, 0.2em);
+  margin-top: calc(max(1px, 0.2em) / -2);
+  transform-origin: 0 50%;
+  background: linear-gradient(90deg, var(--om-link-fade) 0%, var(--om-link) 100%);
 }
-.destination-meta-list dt {
-  font-size: 0.6875rem;
+.om-link__pulse {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 0.9em;
+  height: 0.9em;
+  margin: -0.45em 0 0 -0.45em;
+  border-radius: 50%;
+  background: #FF751F;
+  box-shadow: 0 0 1em rgba(255, 117, 31, 0.75);
+  /* Hidden unless the animation is running, so a reduced-motion
+     visitor never sees a pulse parked at the centre. */
+  opacity: 0;
+  animation: om-pulse 4.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+@keyframes om-pulse {
+  0% { transform: translateX(7em) scale(0.5); opacity: 0; }
+  12% { opacity: 1; }
+  82% { opacity: 1; }
+  100% { transform: translateX(22.5em) scale(1); opacity: 0; }
+}
+
+/* Domains: a short pillar, a stem and a label that faces the viewer. */
+.om-node,
+.om-core {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-style: preserve-3d;
+}
+.om-node > span,
+.om-core > span {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.om-node__base {
+  width: 6em;
+  height: 6em;
+  margin: -3em 0 0 -3em;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--om-node-halo) 0%, transparent 68%);
+}
+.om-node__side,
+.om-node__top {
+  width: 3.6em;
+  height: 3.6em;
+  margin: -1.8em 0 0 -1.8em;
+  border-radius: 50%;
+}
+.om-node__side {
+  background: var(--om-node-side);
+}
+.om-node__top {
+  background: linear-gradient(135deg, #3B91F5 0%, #0B63CE 100%);
+  box-shadow: inset 0 0 0 max(1px, 0.14em) rgba(255, 255, 255, 0.55);
+}
+.om-node__stem,
+.om-core__stem {
+  width: max(1px, 0.18em);
+  margin-left: calc(max(1px, 0.18em) / -2);
+  transform-origin: 50% 0;
+  /* After rotateX(90deg) the element's bottom edge is its top in space. */
+  background: linear-gradient(to bottom, transparent 0%, var(--om-stem) 100%);
+}
+.om-node__label {
+  width: 0;
+  height: 0;
+}
+.om-node__text {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -100%);
+  padding-bottom: 0.5em;
+  white-space: nowrap;
+  font-family: var(--font-manrope), "Inter", system-ui, sans-serif;
+  /* An absolute floor, not `max(11px, 2em)`: `2em` resolved against the 3D
+     scene's own tiny font size and landed at 5.8px, so the ecosystem node
+     labels were unreadable on the homepage. */
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--ink-500);
-  margin-bottom: 0.25rem;
-}
-.destination-meta-list dd {
-  font-size: 0.9375rem;
-  font-weight: 500;
-  color: var(--ink-900);
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  color: var(--om-label);
+  text-shadow: 0 0 0.35em var(--om-label-halo), 0 0 0.7em var(--om-label-halo);
 }
 
-/* ════════════════════════════════════════════════════════════════════
-   JOURNEY TIMELINE — horizontal editorial
-   ════════════════════════════════════════════════════════════════════ */
-.journey-timeline {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(8, 1fr);
-  gap: 1rem;
-  padding-top: 3rem;
+/* Core: a floating orb that faces the viewer. */
+.om-core__stem {
+  height: 4.2em;
+  transform: translateZ(0.16em) rotateX(90deg);
 }
-@media (max-width: 1024px) {
-  .journey-timeline {
-    grid-template-columns: repeat(4, 1fr);
-    gap: 1.5rem;
-  }
+.om-core__lift {
+  transform-style: preserve-3d;
+  transform: translateZ(4.6em);
+  animation: om-bob 6s ease-in-out infinite;
 }
-@media (max-width: 640px) {
-  .journey-timeline {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
-.journey-step {
-  position: relative;
-  text-align: left;
-}
-.journey-step-marker {
-  position: relative;
+.om-core__orb {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
+  width: 12em;
+  height: 12em;
+  margin: -6em 0 0 -6em;
   border-radius: 50%;
-  background: var(--surface-paper);
-  border: 1.5px solid var(--ink-900);
-  font-family: var(--font-manrope), sans-serif;
-  font-size: 0.875rem;
+  text-align: center;
+  transform: rotateZ(32deg) rotateX(-58deg);
+  background: radial-gradient(circle at 32% 28%, #75B5FF 0%, #1677E8 34%, #0B63CE 62%, #06162F 100%);
+  box-shadow:
+    inset 0 0 0 max(1px, 0.16em) rgba(255, 255, 255, 0.35),
+    0 0 0 0.5em rgba(255, 117, 31, 0.16),
+    0 0 0 calc(0.5em + max(1px, 0.14em)) rgba(255, 117, 31, 0.55);
+}
+.om-core__name {
+  font-family: var(--font-manrope), "Inter", system-ui, sans-serif;
+  font-size: max(10px, 1.9em);
   font-weight: 700;
-  color: var(--ink-900);
-  transition: all 220ms var(--ease-cinematic);
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  color: #FFFFFF;
 }
-.journey-step:hover .journey-step-marker {
-  background: var(--ink-900);
-  color: var(--ink-50);
-  transform: scale(1.06);
+.om-core__tag {
+  margin-top: 0.35em;
+  /* 1.05em resolved to 7px inside the 3D scene's tiny font size, which is
+     below the 12px floor the rest of the diagram text uses. */
+  font-size: max(10px, 1.05em);
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #B7D9FF;
+}
+@keyframes om-bob {
+  0%, 100% { transform: translateZ(4.6em); }
+  50% { transform: translateZ(5.8em); }
 }
 
-.journey-line {
+/* ─── Content reveal ──────────────────────────────────────────────────
+   Runs on load without JavaScript, so content is never waiting for a
+   script; reduced motion shows it at once. */
+/* `backwards`, not `both`: a forwards fill would keep the keyframe's
+   transform on the element and block any hover transform. */
+.rise-in {
+  animation: hero-rise 700ms var(--ease-enter) backwards;
+}
+
+/* ─── Depth grid: the cards sit on a plane and rise when pointed at ─── */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .depth-grid {
+    perspective: 1600px;
+  }
+  .depth-grid .x-card {
+    transition:
+      transform 420ms var(--ease-standard),
+      box-shadow 420ms var(--ease-standard),
+      border-color 300ms ease,
+      background-color 300ms ease;
+  }
+  .depth-grid .x-card:hover {
+    transform: translate3d(0, -0.5rem, 1.75rem);
+    box-shadow: 0 1.5rem 2.75rem -1rem rgba(6, 22, 47, 0.22);
+    border-color: var(--color-blue-300);
+  }
+  .dark .depth-grid .x-card:hover {
+    border-color: var(--color-blue-600);
+  }
+  .depth-grid .x-card:hover .x-card__icon {
+    background-image: var(--grad-momentum);
+    background-color: transparent;
+    color: #fff;
+    box-shadow: var(--shadow-orange);
+  }
+}
+
+/* Card titles in a multi-column grid scale with the card: the card-title
+   size when the card is wide, one step down when four columns leave the
+   longest titles no room on one line. */
+.x-card {
+  container-type: inline-size;
+}
+.depth-grid .x-card__title {
+  font-size: clamp(1rem, 0.55rem + 1.6cqi, 1.0625rem);
+}
+
+/* ─── Identity card: a base card with a raised portrait plane ───────── */
+.id-card {
+  perspective: 1400px;
+}
+.id-card__body {
+  transform-style: preserve-3d;
+  transition: transform 600ms var(--ease-standard);
+}
+.id-card__media {
+  transition:
+    transform 600ms var(--ease-standard),
+    box-shadow 600ms var(--ease-standard);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .id-card:hover .id-card__body {
+    transform: rotateY(-5deg) rotateX(3deg);
+  }
+  .id-card:hover .id-card__media {
+    transform: translateZ(1.75rem);
+    box-shadow: 0 1.5rem 2.5rem -1rem rgba(6, 22, 47, 0.35);
+  }
+}
+
+/* ─── Work System: eight stages on a path ─────────────────────────────── */
+.ws {
+  --ws-line: var(--color-ink-200);
+  --ws-line-done: #0B63CE;
+  --ws-line-current: #F26113;
+}
+.dark .ws {
+  --ws-line: rgba(59, 145, 245, 0.28);
+}
+.ws-node,
+.ws-panel {
+  order: var(--ws-order, 0);
+}
+.ws-panel[hidden] {
+  display: none;
+}
+
+/* The path is drawn in legs: one from each stage number to the next. On the
+   stacked layout the leg runs down; from 768px it runs across the row. The
+   number sits above the leg it starts. The row ends after four stages until
+   the track has room for eight. */
+.ws-node__badge {
+  position: relative;
+  z-index: 1;
+}
+.ws-node::before,
+.ws-panel::before {
+  content: "";
   position: absolute;
-  top: 22px;
-  left: calc(50% + 22px);
-  right: calc(-50% + 22px);
-  height: 1px;
-  background: var(--border);
-  z-index: 0;
+  background-color: var(--ws-line);
 }
-@media (max-width: 1024px) {
-  .journey-line { display: none; }
+.ws-node::before {
+  left: 29px;
+  top: 50%;
+  width: 2px;
+  height: 100%;
+}
+.ws-node:last-of-type::before {
+  display: none;
+}
+.ws-panel::before {
+  left: -27px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+}
+.ws-node.leg-done::before {
+  background-color: var(--ws-line-done);
+}
+.ws-node.leg-current::before {
+  background-color: var(--ws-line-current);
+}
+@media (min-width: 768px) {
+  .ws-node::before {
+    left: 50%;
+    top: 21px;
+    width: calc(100% + 0.75rem);
+    height: 2px;
+  }
+  .ws-node:nth-of-type(4n)::before {
+    display: none;
+  }
+  .ws-panel::before {
+    display: none;
+  }
+}
+@media (min-width: 1280px) {
+  .ws-node:nth-of-type(4n)::before {
+    display: block;
+  }
+  .ws-node:nth-of-type(8n)::before {
+    display: none;
+  }
 }
 
-/* ════════════════════════════════════════════════════════════════════
-   STATISTICS STORY — editorial big numbers
-   ════════════════════════════════════════════════════════════════════ */
-.stat-editorial {
+/* Depth: the open stage's tile and number rise toward the viewer. */
+@media (min-width: 768px) and (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .ws-node {
+    perspective: 900px;
+  }
+  .ws-node__card,
+  .ws-node__badge {
+    transition:
+      transform 420ms var(--ease-standard),
+      box-shadow 420ms var(--ease-standard),
+      border-color 300ms ease,
+      background-color 300ms ease;
+  }
+  .ws-node:hover .ws-node__card {
+    transform: translate3d(0, -0.25rem, 0.75rem);
+  }
+  .ws-node.is-active .ws-node__card {
+    transform: translate3d(0, -0.5rem, 1.5rem);
+    box-shadow: 0 1.25rem 2.5rem -1rem rgba(6, 22, 47, 0.3);
+  }
+  .ws-node.is-active .ws-node__badge {
+    transform: translate3d(0, -0.25rem, 1rem);
+  }
+}
+
+/* The open panel settles in; its cards follow one after another. */
+.ws-panel.is-active .ws-panel__grid {
+  animation: hero-rise 380ms var(--ease-enter) backwards;
+}
+.ws-panel.is-active .ws-field {
+  animation: hero-rise 420ms var(--ease-enter) backwards;
+  animation-delay: calc(90ms + var(--ws-i, 0) * 60ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ws-panel.is-active .ws-panel__grid,
+  .ws-panel.is-active .ws-field {
+    animation: none;
+  }
+}
+
+/* The shared intelligence gradient starts at the ink navy, which vanishes
+   on the dark background. This section's accent uses the light blue ramp. */
+.dark .ws-accent {
+  background-image: linear-gradient(135deg, #75B5FF 0%, #3B91F5 55%, #1677E8 100%);
+}
+
+/* Without JavaScript every panel is open, so the section is a plain list. */
+html:not(.js) .ws {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-  padding: 2rem 0;
-  border-top: 1px solid var(--border);
+  max-width: 48rem;
 }
-.stat-editorial-number {
-  font-family: var(--font-manrope), sans-serif;
-  font-size: clamp(3rem, 6vw, 5rem);
-  font-weight: 800;
-  line-height: 0.95;
-  letter-spacing: -0.04em;
-  color: var(--ink-900);
-  font-variant-numeric: tabular-nums;
+html:not(.js) .ws-track,
+html:not(.js) .ws-panels {
+  display: contents;
 }
-.dark .stat-editorial-number {
-  color: var(--ink-50);
+html:not(.js) .ws-node::before,
+html:not(.js) .ws-panel::before {
+  display: none;
 }
-.stat-editorial-label {
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--ink-500);
+html:not(.js) .ws-panel {
+  margin-left: 0;
 }
-.stat-editorial-context {
-  font-size: 0.9375rem;
-  line-height: 1.5;
-  color: var(--ink-600);
-  max-width: 24rem;
-  margin-top: 0.5rem;
+html:not(.js) .ws-panel__grid {
+  display: block;
+}
+html:not(.js) .ws-fields {
+  margin: 0.75rem 0 0;
 }
 
-/* ════════════════════════════════════════════════════════════════════
-   FIND YOUR PATH — interactive quiz card
-   ════════════════════════════════════════════════════════════════════ */
-.path-quiz {
-  position: relative;
-  padding: clamp(3rem, 8vh, 6rem) clamp(2rem, 5vw, 4rem);
-  background: var(--surface-paper);
-  border-radius: var(--radius-card);
-  border: 1px solid var(--border);
-}
-.path-quiz-question {
-  font-family: var(--font-manrope), sans-serif;
-  font-size: clamp(1.5rem, 2.4vw, 2rem);
-  font-weight: 600;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
-  color: var(--ink-900);
-  margin-bottom: 1.5rem;
-}
-.path-quiz-options {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 0.75rem;
-}
-.path-quiz-option {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 0.625rem;
-  padding: 1rem 1.25rem;
-  font-size: 0.9375rem;
-  font-weight: 500;
-  color: var(--ink-700);
-  background: var(--surface-mist);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-tile);
-  cursor: pointer;
-  transition: all 220ms var(--ease-cinematic);
-  text-align: left;
-}
-.path-quiz-option:hover {
-  background: var(--surface-stone);
-  border-color: var(--ink-300);
-  transform: translateY(-1px);
-}
-.path-quiz-option[aria-pressed="true"] {
-  background: var(--ink-900);
-  color: var(--ink-50);
-  border-color: var(--ink-900);
-}
+/* ─── Block 9 · Proof: one depth language for the gallery and the
+   recommendations. The resting state is flat and complete; depth is a
+   desktop hover enhancement. Touch and reduced-motion users get the same
+   cards with the caption readable and no transforms. ─────────────────── */
 
-/* ════════════════════════════════════════════════════════════════════
-   PREMIUM NAV — mega-menu trigger
-   ════════════════════════════════════════════════════════════════════ */
-.nav-premium {
-  position: sticky;
-  top: 0;
-  z-index: 50;
-  backdrop-filter: saturate(180%) blur(16px);
-  -webkit-backdrop-filter: saturate(180%) blur(16px);
-  background: rgba(255, 255, 255, 0.82);
-  border-bottom: 1px solid var(--border);
+/* Gallery. The grid is one perspective and every card becomes a 3D context
+   while the effect is allowed, so the card must not clip its own layers —
+   the photo plane clips itself. */
+.pg-grid {
+  --pg-shade: 7 17 31;
 }
-.dark .nav-premium {
-  background: rgba(6, 22, 47, 0.78);
+.pg-card {
+  transition:
+    transform 520ms var(--ease-standard),
+    box-shadow 520ms var(--ease-standard);
 }
-.nav-premium-link {
+.pg-card__media {
+  /* The card now sizes itself from the photo, so the media plane is the
+     card's content box rather than an overlay filling a fixed cell. */
   position: relative;
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: var(--ink-700);
-  padding: 0.5rem 0.875rem;
-  transition: color 180ms var(--ease-cinematic);
+  display: block;
+  overflow: hidden;
+  border-radius: inherit;
+  /* One plane, one stacking order: photo, caption backing, glare. The
+     isolation keeps that order inside the plane; without it the backing
+     would join the card's stacking context and could paint over the
+     caption. */
+  isolation: isolate;
 }
-.nav-premium-link:hover {
-  color: var(--ink-900);
+.pg-card__img {
+  z-index: 0;
+  transition: transform 500ms var(--ease-standard);
 }
-.nav-premium-link::after {
-  content: '';
+/* Caption backing and glare are pseudo-elements: nothing extra in the DOM. */
+.pg-card__media::before,
+.pg-card__media::after {
+  content: "";
   position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.pg-card__media::before {
+  /* Painted above the photo and below the glare. Opaque enough for white
+     text over the brightest photo. */
+  z-index: 1;
+  background: linear-gradient(
+    to top,
+    rgb(var(--pg-shade) / 0.92) 0%,
+    rgb(var(--pg-shade) / 0.76) 30%,
+    rgb(var(--pg-shade) / 0.32) 64%,
+    rgb(var(--pg-shade) / 0) 100%
+  );
+  transition: opacity 320ms ease;
+}
+.pg-card__media::after {
+  z-index: 2;
+  background: linear-gradient(
+    112deg,
+    rgb(255 255 255 / 0) 34%,
+    rgb(255 255 255 / 0.22) 50%,
+    rgb(255 255 255 / 0) 66%
+  );
+  opacity: 0;
+  transform: translateX(-28%);
+  transition:
+    opacity 420ms ease,
+    transform 700ms var(--ease-standard);
+}
+.pg-card__caption {
+  position: absolute;
+  inset-inline: 0;
   bottom: 0;
-  left: 0.875rem;
-  right: 0.875rem;
-  height: 1px;
-  background: var(--primary);
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform 220ms var(--ease-cinematic);
+  /* No z-index here: on hover the caption is lifted with translateZ(1.25rem)
+     and the browser then paints it in front of the media plane, so the
+     backing reads as sitting behind the text. A z-index would flatten that
+     3D ordering. */
+  padding: 0.75rem;
+  pointer-events: none;
+  transition:
+    opacity 320ms ease,
+    transform 520ms var(--ease-standard);
 }
-.nav-premium-link:hover::after {
-  transform: scaleX(1);
-}
-
-.mega-menu {
+/* Floor shadow: a blurred plane behind the card. */
+.pg-card::before {
+  content: "";
   position: absolute;
-  top: 100%;
-  left: 50%;
-  transform: translateX(-50%) translateY(-8px);
-  min-width: 640px;
-  padding: 2rem;
-  background: var(--surface-paper);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-lg);
+  inset: 0.75rem;
+  border-radius: inherit;
+  background: rgb(var(--pg-shade) / 0.4);
+  filter: blur(1.25rem);
+  transform: translateZ(-2.5rem);
   opacity: 0;
   pointer-events: none;
-  transition: all 220ms var(--ease-cinematic);
-  z-index: 60;
+  transition: opacity 520ms var(--ease-standard);
 }
-.group:hover .mega-menu,
-.mega-menu:hover {
+/* Without hover (touch, pen) the caption, its backing and the zoom hint
+   are always shown, so nothing on a phone depends on hovering. */
+.pg-card__caption,
+.pg-card__media::before {
   opacity: 1;
-  pointer-events: auto;
-  transform: translateX(-50%) translateY(0);
+}
+.pg-card__hint {
+  opacity: 0.9;
+}
+@media (hover: hover) {
+  .pg-card__caption,
+  .pg-card__media::before,
+  .pg-card__hint {
+    opacity: 0;
+  }
+  .pg-card:hover .pg-card__caption,
+  .pg-card:focus-visible .pg-card__caption,
+  .pg-card:hover .pg-card__media::before,
+  .pg-card:focus-visible .pg-card__media::before,
+  .pg-card:hover .pg-card__hint,
+  .pg-card:focus-visible .pg-card__hint {
+    opacity: 1;
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .pg-grid {
+    perspective: 1600px;
+  }
+  /* The 3D context exists only while the effect is allowed: at rest, on
+     touch and for reduced motion the card is a plain 2D stacking context. */
+  .pg-card {
+    transform-style: preserve-3d;
+    backface-visibility: hidden;
+  }
+  .pg-card__media,
+  .pg-card__caption {
+    backface-visibility: hidden;
+  }
+  /* The hover shadow is composed with Tailwind's ring variables, so a card
+     that is both hovered and focused keeps its focus ring. Keyboard focus
+     itself stays flat and only reveals the caption. */
+  .pg-card:hover {
+    transform: translate3d(0, -0.5rem, 2rem) rotateX(-2.5deg) rotateY(-4.5deg);
+    box-shadow:
+      var(--tw-inset-shadow, 0 0 #0000),
+      var(--tw-inset-ring-shadow, 0 0 #0000),
+      var(--tw-ring-offset-shadow, 0 0 #0000),
+      var(--tw-ring-shadow, 0 0 #0000),
+      0 1.75rem 3rem -1.25rem rgb(var(--pg-shade) / 0.45);
+  }
+  .dark .pg-card:hover {
+    box-shadow:
+      var(--tw-inset-shadow, 0 0 #0000),
+      var(--tw-inset-ring-shadow, 0 0 #0000),
+      var(--tw-ring-offset-shadow, 0 0 #0000),
+      var(--tw-ring-shadow, 0 0 #0000),
+      0 1.75rem 3rem -1.25rem rgb(0 0 0 / 0.6);
+  }
+  .dark .pg-card::before {
+    background: rgb(0 0 0 / 0.55);
+  }
+  .pg-card:hover .pg-card__caption {
+    transform: translateZ(1.25rem);
+  }
+  .pg-card:hover .pg-card__img {
+    transform: scale(1.05);
+  }
+  .pg-card:hover .pg-card__media::after {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  .pg-card:hover::before {
+    opacity: 1;
+  }
+}
+/* The reveal runs without JavaScript; reduced motion shows the cards at
+   once. `backwards`, not `both`: a forwards fill would keep the keyframe's
+   transform on the card and block the hover transform. */
+.pg-rise {
+  animation: hero-rise 700ms var(--ease-enter) backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pg-rise {
+    animation: none;
+  }
 }
 
-/* Mobile full-screen nav */
-.mobile-nav-fullscreen {
-  position: fixed;
-  inset: 0;
-  z-index: 100;
-  background: var(--surface-ink);
-  color: var(--ink-50);
+/* Recommendations. The same language: the card lifts and turns, the quote
+   mark and the avatar rise off its plane. */
+.rec-card,
+.rec-panel {
+  transition:
+    transform 520ms var(--ease-standard),
+    box-shadow 520ms var(--ease-standard),
+    border-color 300ms ease;
+}
+.rec-card__mark,
+.rec-card__avatar,
+.rec-panel__icon {
+  transition: transform 520ms var(--ease-standard);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .rec-grid {
+    perspective: 1600px;
+  }
+  .rec-card,
+  .rec-panel {
+    transform-style: preserve-3d;
+    backface-visibility: hidden;
+  }
+  .rec-card:hover {
+    transform: translate3d(0, -0.375rem, 1.5rem) rotateX(-2deg) rotateY(-3.5deg);
+    box-shadow:
+      var(--tw-inset-shadow, 0 0 #0000),
+      var(--tw-inset-ring-shadow, 0 0 #0000),
+      var(--tw-ring-offset-shadow, 0 0 #0000),
+      var(--tw-ring-shadow, 0 0 #0000),
+      0 1.5rem 2.75rem -1.25rem rgb(6 22 47 / 0.3);
+  }
+  .dark .rec-card:hover {
+    box-shadow:
+      var(--tw-inset-shadow, 0 0 #0000),
+      var(--tw-inset-ring-shadow, 0 0 #0000),
+      var(--tw-ring-offset-shadow, 0 0 #0000),
+      var(--tw-ring-shadow, 0 0 #0000),
+      0 1.5rem 2.75rem -1.25rem rgb(0 0 0 / 0.55);
+  }
+  .rec-card:hover .rec-card__mark {
+    transform: translateZ(2rem);
+  }
+  .rec-card:hover .rec-card__avatar {
+    transform: translateZ(1.25rem);
+  }
+  .rec-panel {
+    perspective: 1000px;
+  }
+  .rec-panel:hover {
+    transform: translate3d(0, -0.25rem, 0);
+    box-shadow:
+      var(--tw-inset-shadow, 0 0 #0000),
+      var(--tw-inset-ring-shadow, 0 0 #0000),
+      var(--tw-ring-offset-shadow, 0 0 #0000),
+      var(--tw-ring-shadow, 0 0 #0000),
+      0 1.25rem 2.5rem -1.25rem rgb(6 22 47 / 0.25);
+  }
+  .dark .rec-panel:hover {
+    box-shadow:
+      var(--tw-inset-shadow, 0 0 #0000),
+      var(--tw-inset-ring-shadow, 0 0 #0000),
+      var(--tw-ring-offset-shadow, 0 0 #0000),
+      var(--tw-ring-shadow, 0 0 #0000),
+      0 1.25rem 2.5rem -1.25rem rgb(0 0 0 / 0.5);
+  }
+  .rec-panel:hover .rec-panel__icon {
+    transform: translateZ(1.5rem);
+  }
+}
+
+/* ─── Gridbox alignment ────────────────────────────────────────────────
+   Every card in a gridbox is a column whose footer sits at the bottom, so
+   the action row of a row of cards lines up. Where the browser supports
+   subgrid the card also shares its rows with the grid, so the icon row,
+   title, boxes and footer of every card in a row start at the same height.
+   The colour code of the boxes lives in src/components/site/gridbox.tsx. */
+.gb-card {
   display: flex;
   flex-direction: column;
-  padding: 2rem 1.5rem;
-  overflow-y: auto;
 }
-.mobile-nav-fullscreen a {
-  font-family: var(--font-manrope), sans-serif;
-  font-size: clamp(2rem, 7vw, 3rem);
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  color: var(--ink-50);
-  padding: 0.875rem 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+.gb-card > .gb-foot {
+  margin-top: auto;
+}
+@supports (grid-template-rows: subgrid) {
+  /* A card that spans several rows would otherwise inherit the grid's row
+     gap between its own rows, so the gap moves to the card's margin. */
+  .gb-grid {
+    row-gap: 0;
+  }
+  .gb-grid > .gb-card {
+    margin-bottom: 1rem;
+  }
+  /* The rows are already the same height in every card of a row, so the
+     footer starts at the top of its row instead of being pushed to the
+     bottom of it. `revert-layer` hands the margin back to the footer's own
+     spacing class (`mt-4`, `mt-5`); a browser without `revert-layer` keeps
+     the auto margin, which only matters when footers differ in height. */
+  .gb-grid > .gb-card > .gb-foot {
+    margin-top: revert-layer;
+  }
+  /* `.x-card` is a size container, and a size container cannot be a
+     subgrid: the browser drops `grid-template-rows: subgrid` on it. The
+     expertise cards are never wider than 520px, where the title's container
+     query already resolves to its minimum step, so that step is pinned. */
+  .depth-grid.gb-grid > .x-card {
+    container-type: normal;
+  }
+  .depth-grid.gb-grid .x-card__title {
+    font-size: 1rem;
+  }
+  .gb-grid > .gb-card--2,
+  .gb-grid > .gb-card--3,
+  .gb-grid > .gb-card--4,
+  .gb-grid > .gb-card--5,
+  .gb-grid > .gb-card--6,
+  .gb-grid > .gb-card--7,
+  .gb-grid > .gb-card--9,
+  .gb-grid > .gb-card--10 {
+    display: grid;
+    grid-template-rows: subgrid;
+  }
+  .gb-grid > .gb-card--2 {
+    grid-row: span 2;
+  }
+  .gb-grid > .gb-card--3 {
+    grid-row: span 3;
+  }
+  .gb-grid > .gb-card--4 {
+    grid-row: span 4;
+  }
+  .gb-grid > .gb-card--5 {
+    grid-row: span 5;
+  }
+  .gb-grid > .gb-card--6 {
+    grid-row: span 6;
+  }
+  .gb-grid > .gb-card--7 {
+    grid-row: span 7;
+  }
+  /* Nine rows: a card whose every field is its own row, so the field labels
+     line up across the cards. Ten rows: the same card with a cover picture. */
+  .gb-grid > .gb-card--9 {
+    grid-row: span 9;
+  }
+  .gb-grid > .gb-card--10 {
+    grid-row: span 10;
+  }
 }
 
-/* ════════════════════════════════════════════════════════════════════
-   AI ADVISOR — premium floating section
-   ════════════════════════════════════════════════════════════════════ */
-.ai-advisor-card {
+/* ─── Image frames ─────────────────────────────────────────────────────
+   One picture, one standard frame. `.imgf` is a rounded card that keeps the
+   picture's own proportions — the aspect and the standard width come from
+   the picture's entry in src/lib/section-images.ts — and lifts a little
+   when pointed at. `.imgf-disc` is the circular portrait: a raised disc
+   inside a ring, with the depth that makes a portrait look finished. Both
+   are complete at rest; the tilt is a hover enhancement, so touch and
+   reduced-motion users get the same picture without movement. ───────── */
+.imgf {
   position: relative;
-  padding: clamp(2.5rem, 6vh, 4rem);
-  background: linear-gradient(135deg, var(--surface-ink) 0%, #161E36 100%);
-  color: var(--ink-50);
-  border-radius: var(--radius-card);
   overflow: hidden;
+  border-radius: 1.5rem;
+  border: 1px solid var(--color-ink-200);
+  background-color: var(--color-ink-900);
+  box-shadow: var(--shadow-sm);
 }
-.ai-advisor-card::before {
-  content: '';
+.imgf--dark {
+  border-color: rgb(255 255 255 / 0.1);
+}
+.imgf::after {
+  content: "";
   position: absolute;
-  top: -50%;
-  right: -20%;
-  width: 60%;
-  height: 200%;
-  background: radial-gradient(circle, rgba(242, 97, 19, 0.15), transparent 60%);
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
   pointer-events: none;
 }
 
-.ai-suggestion-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.5rem 0.875rem;
-  font-size: 0.8125rem;
-  color: var(--ink-200);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: var(--radius-chip);
-  background: rgba(255, 255, 255, 0.04);
-  cursor: pointer;
-  transition: all 220ms var(--ease-cinematic);
+.imgf-disc {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  margin-inline: auto;
+  perspective: 1200px;
+  isolation: isolate;
+  /* Belt and braces: the halo is inset now, but a future decorative layer
+     must never be able to widen the page. `clip` contains it without
+     creating a scroll container the way `hidden` would. */
+  overflow: clip;
 }
-.ai-suggestion-chip:hover {
-  color: var(--ink-50);
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.24);
+.imgf-disc__halo {
+  position: absolute;
+  /* The halo used to bleed 7% outside the disc, which produced a 6px
+     horizontal scrollbar at 1024px. It now sits just inside the disc. */
+  inset: 0;
+  border-radius: 9999px;
+  background: conic-gradient(
+    from 200deg,
+    var(--color-orange-500),
+    var(--color-blue-500),
+    var(--color-blue-300),
+    var(--color-blue-600),
+    var(--color-orange-500)
+  );
+  opacity: 0.4;
+  filter: blur(1.25rem);
+}
+.imgf-disc__frame {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  padding: 4%;
+  background: linear-gradient(
+    145deg,
+    #ffffff 0%,
+    var(--color-ink-100) 42%,
+    var(--color-blue-100) 100%
+  );
+  box-shadow:
+    0 1.75rem 3rem -1.25rem rgb(6 22 47 / 0.5),
+    0 0 0 1px rgb(6 22 47 / 0.08),
+    inset 0 1px 0 rgb(255 255 255 / 0.9);
+  transform-style: preserve-3d;
+  transition:
+    transform 600ms var(--ease-standard),
+    box-shadow 600ms var(--ease-standard);
+}
+.imgf-disc__photo {
+  position: absolute;
+  inset: 5.5%;
+  border-radius: 9999px;
+  overflow: hidden;
+  background-color: var(--color-ink-900);
+  box-shadow:
+    0 0 0 1px rgb(6 22 47 / 0.3),
+    inset 0 1.25rem 2rem rgb(255 255 255 / 0.14),
+    inset 0 -1.5rem 2.5rem rgb(6 22 47 / 0.5);
+}
+.imgf-disc__gloss {
+  position: absolute;
+  inset: 5.5%;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: linear-gradient(
+    135deg,
+    rgb(255 255 255 / 0.4) 0%,
+    rgb(255 255 255 / 0) 36%,
+    rgb(255 255 255 / 0) 68%,
+    rgb(11 99 206 / 0.22) 100%
+  );
+}
+.imgf-disc--dark .imgf-disc__frame {
+  background: linear-gradient(
+    145deg,
+    rgb(255 255 255 / 0.22) 0%,
+    rgb(255 255 255 / 0.06) 45%,
+    rgb(11 99 206 / 0.3) 100%
+  );
+  box-shadow:
+    0 1.75rem 3rem -1.25rem rgb(0 0 0 / 0.7),
+    0 0 0 1px rgb(255 255 255 / 0.14);
+}
+.imgf-disc--dark .imgf-disc__halo {
+  opacity: 0.6;
 }
 
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .imgf {
+    transition:
+      transform 500ms var(--ease-standard),
+      box-shadow 500ms var(--ease-standard);
+  }
+  .imgf:hover {
+    transform: translate3d(0, -0.375rem, 0);
+    box-shadow: 0 1.5rem 2.75rem -1.25rem rgb(6 22 47 / 0.35);
+  }
+  .imgf-disc:hover .imgf-disc__frame {
+    transform: rotateY(-10deg) rotateX(6deg);
+  }
+}
+
+/* ─── Without JavaScript ───────────────────────────────────────────────
+   Next.js streams a route's content into a hidden container and swaps it
+   in with an inline script. Without JavaScript that swap never happens and
+   the loading fallback stays on screen for ever. The inline script in the
+   root layout adds `.js` to <html> before anything is painted, so these
+   rules apply only when scripting is off: show the streamed content, drop
+   the fallback, and drop the floating controls, which need JavaScript. */
+@layer nojs {
+  html:not(.js) [id^="S:"] {
+    display: block !important;
+  }
+  html:not(.js) .route-fallback,
+  html:not(.js) [data-site-chrome] {
+    display: none !important;
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Design-system text roles — replace inline text-[10px] /
+   text-[11px] tokens so no body text falls below the eyebrow
+   floor (11px) and supporting text stays 14-15px. Never use
+   tiny type to cram more into a card.
+   ───────────────────────────────────────────────────────────── */
+.text-eyebrow {
+  font-size: var(--type-meta);
+  line-height: 1.35;
+  letter-spacing: 0.04em;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+.text-supporting {
+  font-size: var(--type-secondary);
+  line-height: 1.6;
+}
+.text-label {
+  font-size: var(--type-label);
+  line-height: 1.4;
+  font-weight: 600;
+}
+.text-body {
+  font-size: var(--type-body);
+  line-height: 1.65;
+}
+
+/* Section heading roles — section 38-48px, subsection 26-32px. */
+.text-section-title {
+  font-size: var(--type-page-title);
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  font-weight: 700;
+  font-family: var(--font-manrope), "Inter", system-ui, sans-serif;
+}
+.text-section-sub {
+  font-size: var(--type-section);
+  line-height: 1.25;
+  letter-spacing: -0.012em;
+  font-weight: 600;
+  font-family: var(--font-manrope), "Inter", system-ui, sans-serif;
+}
+
+/* Always-visible focus ring helper for custom controls. */
+.alis-focus:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+  border-radius: var(--radius-md);
+}
+
+/* Keep Bengali (and other complex scripts) from clipping: generous
+   line height and no forced letter-spacing on body text. */
+p, li, .type-body, .text-supporting, .text-label {
+  line-height: 1.7;
+}
+
+/* ─── Stack deck: tall cards stepped one at a time ────────────────────────
+   Eight cards side by side in a grid competed for the same glance and each
+   had to be clicked to be read. The deck puts them in one column inside a
+   scroll container that snaps card by card, with a 3D lift on the active
+   card. It is a plain scroll container, so it works with no JavaScript at
+   all; the pointer is only used to keep the "1 / 8" counter honest. */
+.sd {
+  --sd-gap: 0.75rem;
+}
+.sd__track {
+  /* Deliberately a fixed height: the container scrolls, the page does not
+     grow by eight cards. `scroll-snap` makes one wheel notch land on one
+     card. Both overflow axes are declared together — a bare
+     `overflow-y: auto` is cancelled by Tailwind's `overflow-x: clip`. */
+  /* 30rem fitted about one and a half cards, so the next card was always
+     sliced in half at the bottom edge. 34rem shows one card whole plus the
+     top of the next as a deliberate cue to scroll. */
+  height: min(34rem, calc(100dvh - var(--nav-height, 72px) - 4rem));
+  /* Was capped at 56rem inside a 1320px container, which left a 400px empty
+     column beside the deck at 1440 while the cards stayed narrow and tall. */
+  max-width: 100%;
+  overflow: clip auto;
+  overscroll-behavior-y: contain;
+  scroll-snap-type: y mandatory;
+  scroll-padding-block: 0.25rem;
+  border-radius: 1.5rem;
+  outline: none;
+}
+.sd__track:focus-visible {
+  outline: 2px solid var(--color-orange-600);
+  outline-offset: 3px;
+}
+.sd__deck {
+  display: grid;
+  gap: var(--sd-gap);
+  padding: 0.25rem;
+  perspective: 1600px;
+}
+.sd__card {
+  /* Cards are their content's height: with `stretch` (the grid default) every
+     card grew to the tallest one, which left a void under the copy of every
+     short card. */
+  align-self: start;
+  scroll-snap-align: center;
+  display: flex;
+  gap: 0.875rem;
+  padding: 1.25rem 1.375rem;
+  border-radius: 1.125rem;
+  border: 1px solid var(--color-ink-200);
+  background: #fff;
+  box-shadow: 0 1rem 2rem -1.5rem rgba(6, 22, 47, 0.3);
+  transform-origin: 50% 50%;
+  transition:
+    transform 420ms var(--ease-standard),
+    box-shadow 420ms var(--ease-standard),
+    border-color 280ms ease;
+}
+.dark .sd__card {
+  background: var(--color-ink-900);
+  border-color: rgba(59, 145, 245, 0.22);
+  box-shadow: none;
+}
+/* The active card comes forward; its neighbours sit back. `data-state` is
+   written by JS, so without JS every card simply rests flat and readable. */
+.sd__card[data-state="current"] {
+  transform: translate3d(0, 0, 2.5rem);
+  border-color: var(--color-blue-300);
+  box-shadow: 0 1.5rem 2.75rem -1.25rem rgba(6, 22, 47, 0.28);
+}
+.dark .sd__card[data-state="current"] {
+  border-color: var(--color-blue-600);
+}
+.sd__card[data-state="past"],
+.sd__card[data-state="next"] {
+  transform: translate3d(0, 0, 0) scale(0.985);
+}
+.sd__badge {
+  display: inline-flex;
+  height: 2.25rem;
+  width: 2.25rem;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.625rem;
+  background-image: var(--grad-momentum);
+  color: #fff;
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+/* The card heading carries the accent; the body stays ink. */
+.sd__title {
+  margin-top: 0.15rem;
+  font-size: clamp(1.125rem, 0.6rem + 1.1cqi, 1.375rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  background-image: var(--grad-intelligence);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  width: fit-content;
+}
+.dark .sd__title {
+  background-image: var(--grad-connected);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sd__track {
+    scroll-snap-type: none;
+  }
+  .sd__card,
+  .sd__card[data-state="current"],
+  .sd__card[data-state="past"],
+  .sd__card[data-state="next"] {
+    transition: none;
+    transform: none;
+  }
+}

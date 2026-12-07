@@ -21,12 +21,14 @@ import { db } from "@/lib/db";
 import type { Session } from "@/lib/auth";
 import { hasPermission } from "@/lib/rbac";
 import { writeAudit } from "@/lib/admin-api-server";
+import { PUBLIC_ARTICLE_WHERE, PUBLIC_CASE_STUDY_WHERE } from "@/lib/journal/visibility";
 import {
   DASHBOARD_AGENT_BY_ID,
   type AgentToolName,
   type DashboardAgentDefinition,
 } from "./dashboard-agents";
 import { resolveAllProviderConfigs } from "./free-providers";
+import { APPROVED_AI_TASK_WORKFLOWS, parseAiTaskCreateInput } from "./task-input";
 
 export interface OpenAiToolSchema {
   type: "function";
@@ -98,10 +100,11 @@ const TOOL_SCHEMAS: Record<AgentToolName, OpenAiToolSchema> = {
         properties: {
           workflow: {
             type: "string",
-            description: "Workflow slug (e.g. executive-linkedin-post, seo-article-draft, newsletter-draft, case-study-draft, partnership-proposal, operations-audit).",
+            description: "Workflow slug from the approved catalog.",
+            enum: [...APPROVED_AI_TASK_WORKFLOWS],
           },
-          objective: { type: "string", description: "Concise objective title." },
-          prompt: { type: "string", description: "Detailed executive instructions." },
+          objective: { type: "string", description: "Concise objective title (at most 500 characters)." },
+          prompt: { type: "string", description: "Detailed executive instructions (at most 16,000 characters)." },
         },
         required: ["workflow", "objective", "prompt"],
       },
@@ -303,7 +306,7 @@ export async function buildDashboardSnapshot(
             }),
           0
         ),
-        canArt ? safeDb(() => db.article.count({ where: { status: "published" } }), 0) : Promise.resolve(null),
+        canArt ? safeDb(() => db.article.count({ where: { ...PUBLIC_ARTICLE_WHERE } }), 0) : Promise.resolve(null),
         canApp ? safeDb(() => db.aiTask.count({ where: { status: "awaiting-approval" } }), 0) : Promise.resolve(null),
         canNews ? safeDb(() => db.newsletterSubscriber.count({ where: { status: "confirmed" } }), 0) : Promise.resolve(null),
         canOpp
@@ -420,13 +423,16 @@ export async function buildDashboardSnapshot(
     }
 
     case "content-articles": {
-      const [published, draft, review, recent] = await Promise.all([
-        safeDb(() => db.article.count({ where: { status: "published" } }), 0),
+      // Only Public rows are handed to the model. Unlisted and private
+      // records are reported as a number, never as titles or text.
+      const [published, draft, review, notPublic, recent] = await Promise.all([
+        safeDb(() => db.article.count({ where: { ...PUBLIC_ARTICLE_WHERE } }), 0),
         safeDb(() => db.article.count({ where: { status: "draft" } }), 0),
         safeDb(() => db.article.count({ where: { status: "review" } }), 0),
-        safeDb(() => db.article.findMany({ take: 8, orderBy: { updatedAt: "desc" }, select: { title: true, slug: true, category: true, status: true, featured: true, readingMinutes: true } }), []),
+        safeDb(() => db.article.count({ where: { visibility: { not: "public" } } }), 0),
+        safeDb(() => db.article.findMany({ where: { visibility: "public" }, take: 8, orderBy: { updatedAt: "desc" }, select: { title: true, slug: true, category: true, status: true, visibility: true, journalSection: true, featured: true, readingMinutes: true } }), []),
       ]);
-      return { counts: { published, draft, review }, recentArticles: recent };
+      return { counts: { published, draft, review, notPublic }, recentArticles: recent };
     }
 
     case "content-projects": {
@@ -440,12 +446,13 @@ export async function buildDashboardSnapshot(
     }
 
     case "content-case-studies": {
-      const [total, featured, recent] = await Promise.all([
+      const [total, featured, published, recent] = await Promise.all([
         safeDb(() => db.caseStudy.count(), 0),
         safeDb(() => db.caseStudy.count({ where: { featured: true } }), 0),
-        safeDb(() => db.caseStudy.findMany({ take: 8, orderBy: { updatedAt: "desc" }, select: { title: true, slug: true, category: true, evidenceStatus: true, confidentiality: true, featured: true } }), []),
+        safeDb(() => db.caseStudy.count({ where: { ...PUBLIC_CASE_STUDY_WHERE } }), 0),
+        safeDb(() => db.caseStudy.findMany({ where: { visibility: "public" }, take: 8, orderBy: { updatedAt: "desc" }, select: { title: true, slug: true, category: true, evidenceStatus: true, confidentiality: true, visibility: true, featured: true } }), []),
       ]);
-      return { counts: { total, featured }, caseStudies: recent };
+      return { counts: { total, featured, published }, caseStudies: recent };
     }
 
     case "content-media": {
@@ -845,13 +852,13 @@ async function searchDashboardRecords(
   if (agent.group === "Content") {
     const [articles, projects, caseStudies] = await Promise.all([
       hasPermission(session.role, "articles.view")
-        ? safeDb(() => db.article.findMany({ where: { OR: [{ title: { contains: q } }, { category: { contains: q } }] }, take, select: { title: true, slug: true, category: true, status: true } }), [])
+        ? safeDb(() => db.article.findMany({ where: { visibility: "public", OR: [{ title: { contains: q } }, { category: { contains: q } }] }, take, select: { title: true, slug: true, category: true, status: true, visibility: true } }), [])
         : Promise.resolve([]),
       hasPermission(session.role, "projects.view")
         ? safeDb(() => db.project.findMany({ where: { name: { contains: q } }, take, select: { name: true, category: true, status: true } }), [])
         : Promise.resolve([]),
       hasPermission(session.role, "case_studies.view")
-        ? safeDb(() => db.caseStudy.findMany({ where: { title: { contains: q } }, take, select: { title: true, category: true } }), [])
+        ? safeDb(() => db.caseStudy.findMany({ where: { visibility: "public", title: { contains: q } }, take, select: { title: true, category: true, visibility: true } }), [])
         : Promise.resolve([]),
     ]);
     return { articles, projects, caseStudies };
@@ -864,7 +871,7 @@ async function searchDashboardRecords(
 
   const [articles, tasks, audits] = await Promise.all([
     canArticles
-      ? safeDb(() => db.article.findMany({ where: { title: { contains: q } }, take, select: { title: true, status: true } }), [])
+      ? safeDb(() => db.article.findMany({ where: { visibility: "public", title: { contains: q } }, take, select: { title: true, status: true, visibility: true } }), [])
       : Promise.resolve([]),
     safeDb(
       () =>
@@ -1210,9 +1217,27 @@ export async function executeAgentTool(
             },
           };
         }
-        const workflow = String(rawArgs.workflow || "operations-audit");
-        const objective = String(rawArgs.objective || "Dashboard AI Task");
-        const prompt = String(rawArgs.prompt || objective);
+        const parsed = parseAiTaskCreateInput({
+          workflow: rawArgs.workflow ?? "operations-audit",
+          objective: rawArgs.objective ?? "Dashboard AI Task",
+          prompt: rawArgs.prompt,
+          sensitivity: "internal",
+          approvalRequired: true,
+          executeNow: true,
+        }, { promptFallsBackToObjective: true });
+        if (!parsed.ok) {
+          return {
+            output: { error: `Invalid governed AI task request: ${parsed.errors.join(", ")}.` },
+            trace: {
+              tool: toolName,
+              args: rawArgs,
+              ok: false,
+              summary: `Denied: ${parsed.errors.join(", ")}`,
+              durationMs: Date.now() - started,
+            },
+          };
+        }
+        const { workflow, objective, prompt } = parsed.value;
         const { enqueueAgentWorkflowJob } = await import("@/lib/agent/workflow-queue");
         const { task, job } = await db.$transaction(async (tx) => {
           const createdTask = await tx.aiTask.create({

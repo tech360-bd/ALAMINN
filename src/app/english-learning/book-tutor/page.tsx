@@ -67,7 +67,7 @@ export default async function BookTutorPage({ searchParams }: PageProps) {
         <div className="mx-auto max-w-3xl px-4 sm:px-6">
           <Badge
             variant="outline"
-            className="border-emerald-200 bg-emerald-50 text-[11px] font-bold uppercase tracking-widest text-emerald-700"
+            className="border-emerald-200 bg-emerald-50 text-label font-bold uppercase tracking-widest text-emerald-700"
           >
             <CalendarPlus className="mr-1 h-3 w-3" aria-hidden="true" />
             Book a tutor
@@ -89,13 +89,13 @@ export default async function BookTutorPage({ searchParams }: PageProps) {
             <Card className="border-emerald-200 bg-emerald-50/40 p-5">
               <Badge
                 variant="outline"
-                className="border-emerald-200 bg-emerald-50 text-[10px] font-bold uppercase tracking-widest text-emerald-700"
+                className="border-emerald-200 bg-emerald-50 text-label font-bold uppercase tracking-widest text-emerald-700"
               >
                 Selected tutor
               </Badge>
-              <h3 className="mt-2 font-display text-lg font-bold text-ink-900">
+              <h2 className="mt-2 font-display text-lg font-bold text-ink-900">
                 {selectedTutor.name}
-              </h3>
+              </h2>
               {selectedTutor.bio && (
                 <p className="mt-1 text-sm text-ink-700 line-clamp-3">
                   {selectedTutor.bio}
@@ -114,9 +114,9 @@ export default async function BookTutorPage({ searchParams }: PageProps) {
           )}
 
           <Card className="p-5">
-            <h3 className="font-display text-base font-bold text-ink-900">
+            <h2 className="font-display text-base font-bold text-ink-900">
               Pick your target test/level
-            </h3>
+            </h2>
             <p className="mt-1 text-xs text-ink-600">
               Choose a level below — we&apos;ll start a tutor-booking referral
               with that context.
@@ -125,13 +125,13 @@ export default async function BookTutorPage({ searchParams }: PageProps) {
               {COURSE_LEVELS.map((lvl) => (
                 <div
                   key={lvl.value}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-ink-100 p-3"
+                  className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-ink-100 p-3"
                 >
                   <div>
                     <div className="text-sm font-bold text-ink-900">
                       {lvl.label}
                     </div>
-                    <div className="text-[11px] text-ink-500">
+                    <div className="text-label text-ink-500">
                       {lvl.description}
                     </div>
                   </div>
@@ -149,9 +149,9 @@ export default async function BookTutorPage({ searchParams }: PageProps) {
 
           <div>
             <div className="flex items-center justify-between">
-              <h3 className="font-display text-base font-bold text-ink-900">
+              <h2 className="font-display text-base font-bold text-ink-900">
                 Or pick from available tutors
-              </h3>
+              </h2>
               <Button
                 asChild
                 variant="outline"
@@ -181,14 +181,14 @@ export default async function BookTutorPage({ searchParams }: PageProps) {
           <Card className="border-blue-200 bg-gradient-to-br from-blue-50 via-white to-purple-50 p-5">
             <Badge
               variant="outline"
-              className="border-blue-200 bg-blue-50 text-[10px] font-bold uppercase tracking-widest text-blue-700"
+              className="border-blue-200 bg-blue-50 text-label font-bold uppercase tracking-widest text-blue-700"
             >
               <ArrowLeftRight className="mr-1 h-3 w-3" aria-hidden="true" />
               Cross-link
             </Badge>
-            <h3 className="mt-2 font-display text-base font-bold text-ink-900">
+            <h2 className="mt-2 font-display text-base font-bold text-ink-900">
               Need university application help too?
-            </h3>
+            </h2>
             <p className="mt-1 text-xs text-ink-600">
               Explore universities, courses, scholarships and PhD opportunities
               on the Higher Study platform.

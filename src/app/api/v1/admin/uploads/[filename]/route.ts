@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { readFile } from "node:fs/promises";
 import { extname, resolve, sep } from "node:path";
 import { requirePermission } from "@/lib/auth";
-import { resolveUploadStorageDir } from "../route";
+import { resolveUploadStorageDir } from "@/lib/upload-storage";
 
 export const dynamic = "force-dynamic";
 

@@ -19,29 +19,23 @@ import { db } from "@/lib/db";
 import { jsonResponse, safeString, hashIp, getDeviceCategory } from "@/lib/higher-study/api-helpers";
 import { COUNTRIES_MAP } from "@/lib/higher-study/constants";
 import type { Prisma } from "@prisma/client";
-import { clientIp } from "@/lib/auth/ratelimit";
+import { rateLimitKey } from "@/lib/auth/ratelimit";
+import { createRateLimiter } from "@/lib/security/rate-limit";
 
 // ── Rate limit (in-memory, per IP hash) ─────────────────────────────
-const rateMap = new Map<string, { count: number; reset: number }>();
 const RATE_LIMIT = 10;
 const RATE_WINDOW = 60_000;
+const limiter = createRateLimiter({ limit: RATE_LIMIT, windowMs: RATE_WINDOW, maxKeys: 5000 });
 
 function rateLimited(key: string): boolean {
-  const now = Date.now();
-  const entry = rateMap.get(key);
-  if (!entry || now > entry.reset) {
-    rateMap.set(key, { count: 1, reset: now + RATE_WINDOW });
-    return false;
-  }
-  entry.count += 1;
-  return entry.count > RATE_LIMIT;
+  return !limiter.consume(key).allowed;
 }
 
 // ── Helpers ─────────────────────────────────────────────────────────
 
 function ipHashFromReq(req: NextRequest): string {
   const ip =
-    clientIp(req);
+    rateLimitKey(req);
   return hashIp(ip, process.env.HIGHER_STUDY_REFERRAL_SECRET ?? "alaminn-hs");
 }
 

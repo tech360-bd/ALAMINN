@@ -2,8 +2,15 @@ import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
 import { ok } from "@/lib/admin-api-server";
-import { computeReadinessAudit, type ReadinessInputs } from "@/lib/aeo/readiness";
+import {
+  computeReadinessAudit,
+  type ReadinessInputs,
+} from "@/lib/aeo/readiness";
 import { generateLlmsTxt } from "@/lib/aeo/llms-txt";
+import { generateLlmsFullTxt } from "@/lib/aeo/llms-full";
+import { JSON_LD_PAGE_TEMPLATES } from "@/lib/aeo/json-ld-coverage";
+import { PUBLIC_ARTICLE_WHERE } from "@/lib/journal/visibility";
+import sitemap from "@/app/sitemap";
 
 export const dynamic = "force-dynamic";
 
@@ -30,25 +37,53 @@ export async function GET(req: NextRequest) {
     articlesPublished,
     faqCount,
     llms,
-    resourceCount,
+    llmsFull,
+    sitemapRoutes,
   ] = await Promise.all([
-    db.higherStudyUniversity.count({ where: { publicationStatus: "published" } }),
+    db.higherStudyUniversity.count({
+      where: { publicationStatus: "published" },
+    }),
     db.higherStudyCourse.count({ where: { publicationStatus: "published" } }),
-    db.higherStudyScholarship.count({ where: { publicationStatus: "published" } }),
-    db.higherStudyUniversity.count({ where: { publicationStatus: "published", updatedAt: { lt: thirtyDaysAgo } } }),
-    db.higherStudyCourse.count({ where: { publicationStatus: "published", updatedAt: { lt: thirtyDaysAgo } } }),
-    db.higherStudyScholarship.count({ where: { publicationStatus: "published", updatedAt: { lt: thirtyDaysAgo } } }),
-    db.higherStudyUniversity.count({ where: { publicationStatus: "published", overview: { not: null } } }),
-    db.higherStudyCourse.count({ where: { publicationStatus: "published", overview: { not: null } } }),
-    db.article.count({ where: { status: "published" } }),
-    db.higherStudyResource.count({ where: { category: "faq", publicationStatus: "published" } }).catch(() => 0),
+    db.higherStudyScholarship.count({
+      where: { publicationStatus: "published" },
+    }),
+    db.higherStudyUniversity.count({
+      where: {
+        publicationStatus: "published",
+        updatedAt: { lt: thirtyDaysAgo },
+      },
+    }),
+    db.higherStudyCourse.count({
+      where: {
+        publicationStatus: "published",
+        updatedAt: { lt: thirtyDaysAgo },
+      },
+    }),
+    db.higherStudyScholarship.count({
+      where: {
+        publicationStatus: "published",
+        updatedAt: { lt: thirtyDaysAgo },
+      },
+    }),
+    db.higherStudyUniversity.count({
+      where: { publicationStatus: "published", overview: { not: null } },
+    }),
+    db.higherStudyCourse.count({
+      where: { publicationStatus: "published", overview: { not: null } },
+    }),
+    db.article.count({ where: { ...PUBLIC_ARTICLE_WHERE } }),
+    db.higherStudyResource
+      .count({ where: { category: "faq", publicationStatus: "published" } })
+      .catch(() => 0),
     generateLlmsTxt().catch(() => null),
-    db.higherStudyResource.count({ where: { publicationStatus: "published" } }).catch(() => 0),
+    generateLlmsFullTxt().catch(() => null),
+    sitemap().catch(() => []),
   ]);
 
   // FAQ-shaped content: resources with FAQ kind + articles are the citable Q&A surface.
   const faqBlocks = faqCount + 0;
-  const sitemapRouteCount = 167 + publishedUniversities + publishedCourses + publishedScholarships + resourceCount;
+  // Counted from the sitemap the site actually serves, not from a constant.
+  const sitemapRouteCount = sitemapRoutes.length;
 
   const inputs: ReadinessInputs = {
     publishedUniversities,
@@ -60,13 +95,22 @@ export async function GET(req: NextRequest) {
     articlesPublished,
     faqBlocks,
     llmsTxtPresent: !!llms,
+    llmsFullTxtPresent: !!llmsFull,
     sitemapRouteCount,
-    jsonLdPages: 6, // Organization, WebSite, CollegeOrUniversity, Course, Scholarship (DefinedTerm), FAQPage builders
+    jsonLdPages: JSON_LD_PAGE_TEMPLATES,
   };
 
   const audit = computeReadinessAudit(inputs);
   return ok(
-    { ...audit, liveStats: { ...inputs, llmsTxtSize: llms ? llms.body.length : 0 } },
-    audit.summary
+    {
+      ...audit,
+      liveStats: {
+        ...inputs,
+        llmsTxtSize: llms ? llms.body.length : 0,
+        llmsFullTxtSize: llmsFull ? llmsFull.body.length : 0,
+        llmsFullTxtTruncated: llmsFull ? llmsFull.truncated : false,
+      },
+    },
+    audit.summary,
   );
 }

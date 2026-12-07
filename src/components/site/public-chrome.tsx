@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { motion } from "framer-motion";
 import { Menu, X, MessageCircle, Calendar } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -33,38 +34,64 @@ export function PublicNav() {
   };
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b bg-background/95 backdrop-blur">
-      <div className="container mx-auto max-w-7xl flex h-16 items-center justify-between px-4">
+    <header
+      className={cn(
+        "fixed inset-x-0 top-0 z-[var(--nav-z)] h-[var(--nav-height)] flex-shrink-0",
+        "border-b border-ink-200/60 bg-white/95 backdrop-blur-md shadow-soft",
+        "transition-all duration-300"
+      )}
+    >
+      <div className="mx-auto max-w-[1320px] px-4 sm:px-6 flex items-center justify-between h-full">
         {/* Logo → "/" */}
-        <Link href="/" className="flex items-center gap-2 font-bold text-lg shrink-0">
-          <span className="relative inline-flex h-8 w-8 items-center justify-center rounded-lg grad-intelligence shadow-blue">
-            <span className="h-1.5 w-1.5 rounded-full bg-orange-500" />
+        <Link href="/" className="flex items-center gap-3 shrink-0">
+          <span className="relative inline-flex h-9 w-9 items-center justify-center rounded-xl grad-intelligence shadow-blue">
+            <span className="absolute inset-0 rounded-xl ring-1 ring-white/20" />
+            <span className="relative z-10 font-display text-[15px] font-extrabold leading-none tracking-tight text-white">
+              A
+            </span>
+            <span className="absolute -bottom-0.5 -right-0.5 z-10 h-2 w-2 rounded-full bg-orange-500 ring-2 ring-white" />
           </span>
-          <span className="font-display">Al Aminn</span>
+          <div className="leading-tight block">
+            <div className="font-display text-[17px] font-extrabold tracking-tight text-ink-900">
+              Al Aminn
+            </div>
+            <div className="text-label font-medium uppercase tracking-[0.16em] text-ink-500">
+              Alaminn.info
+            </div>
+          </div>
         </Link>
 
         {/* Desktop nav — 6 links */}
-        <nav className="hidden lg:flex items-center gap-0.5">
-          {NAV_LINKS.map((l) => (
-            <Link
-              key={l.href}
-              href={l.href}
-              className={cn(
-                "px-3 py-2 text-sm font-medium rounded-md transition-colors",
-                isActive(l.href)
-                  ? "bg-primary/10 text-primary"
-                  : "text-muted-foreground hover:text-foreground hover:bg-muted"
-              )}
-            >
-              {l.label}
-            </Link>
-          ))}
+        <nav className="hidden items-center gap-1 lg:flex h-full">
+          {NAV_LINKS.map((l) => {
+            const active = isActive(l.href);
+            return (
+              <Link
+                key={l.label}
+                href={l.href}
+                className={cn(
+                  "relative flex h-full items-center gap-1 rounded-lg px-3 py-2 text-sm font-medium transition-colors focus-outline",
+                  active
+                    ? "text-blue-700 bg-blue-50"
+                    : "text-ink-700 hover:bg-blue-50 hover:text-blue-700"
+                )}
+              >
+                {l.label}
+                {active && (
+                  <motion.span
+                    layoutId="nav-active-pill"
+                    className="absolute -bottom-px left-1/2 -translate-x-1/2 h-[2px] w-[calc(100%-1rem)] rounded-full grad-momentum"
+                    transition={{ type: "spring", stiffness: 350, damping: 30 }}
+                  />
+                )}
+              </Link>
+            );
+          })}
         </nav>
-
-        <div className="flex items-center gap-2">
+        <div className="hidden items-center gap-2 lg:flex">
           <Button
             size="sm"
-            className="hidden sm:inline-flex gap-1.5"
+            className="h-10 gap-1.5 rounded-xl bg-orange-600 px-4 text-sm font-semibold text-white shadow-orange focus-outline hover:bg-orange-700 hover:shadow-lg transition-all"
             onClick={() => {
               if (typeof window !== "undefined") {
                 window.dispatchEvent(new CustomEvent("alaminn:open-schedule-meeting"));
@@ -72,18 +99,16 @@ export function PublicNav() {
             }}
           >
             <Calendar className="h-4 w-4" />
-            Schedule
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="lg:hidden"
-            onClick={() => setOpen((o) => !o)}
-            aria-label="Toggle menu"
-          >
-            {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            Schedule a Meeting
           </Button>
         </div>
+        <button
+          className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-ink-200 bg-white/70 text-ink-800 lg:hidden focus-outline"
+          onClick={() => setOpen((o) => !o)}
+          aria-label="Toggle menu"
+        >
+          {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+        </button>
       </div>
 
       {/* Mobile nav */}
@@ -151,6 +176,7 @@ export function PublicFooter() {
           <h4 className="font-semibold mb-3 text-sm">Explore</h4>
           <ul className="space-y-1 text-sm text-muted-foreground">
             <li><Link href="/insights" className="hover:text-foreground">Insights</Link></li>
+            <li><Link href="/journal" className="hover:text-foreground">Journal</Link></li>
             <li><Link href="/higher-study" className="hover:text-foreground">Higher Study</Link></li>
             <li><Link href="/media" className="hover:text-foreground">Media</Link></li>
           </ul>

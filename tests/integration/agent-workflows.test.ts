@@ -5,7 +5,6 @@ import { NextRequest } from "next/server";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
 const { isolatedDbPath } = vi.hoisted(() => {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { execFileSync } = require("node:child_process") as typeof import("node:child_process");
   const file = execFileSync(process.execPath, ["tests/fixtures/init-sqlite.mjs"], {
     encoding: "utf8",
@@ -31,12 +30,14 @@ vi.mock("@/lib/ai/free-router", () => ({
 vi.mock("@/lib/email", () => ({ sendTransactional: vi.fn(async () => null) }));
 
 import { db } from "@/lib/db";
+import { logger } from "@/lib/logger";
 import { AUTH_COOKIE, createToken } from "@/lib/auth/jwt";
 import { runFreeAiRouter } from "@/lib/ai/free-router";
-import { processAgentWorkflowQueue } from "@/lib/agent/workflow-queue";
+import { cancelWorkflowJobForTaskState, processAgentWorkflowQueue } from "@/lib/agent/workflow-queue";
 import { GET as runWorkflowCron } from "@/app/api/cron/agent-workflows/route";
 import { POST as createWorkflow } from "@/app/api/v1/admin/ai-chat/workflows/route";
 import { POST as createAdminAiTask } from "@/app/api/v1/admin/ai-tasks/route";
+import { POST as createQuickAiTask } from "@/app/api/v1/ai/tasks/route";
 import { POST as createHigherStudyProposal } from "@/app/api/v1/higher-study/proposal/route";
 import { POST as createSopDraft } from "@/app/api/v1/higher-study/sop/route";
 import { DELETE as deleteConversation } from "@/app/api/v1/admin/ai-chat/conversations/[id]/route";
@@ -446,6 +447,97 @@ describe("canonical Agent workflows and exact approval decisions", () => {
     expect((await db.aiTask.findUnique({ where: { id: ambiguousTask.id } }))?.result).toMatch(/provider outcome is unknown/i);
   });
 
+  it("rejects AI task fields that cannot fit their columns before anything is written", async () => {
+    const suffix = randomUUID().replaceAll("-", "");
+    const ownerId = `task-input-owner-${suffix}`;
+    const sessionId = `session-${ownerId}`;
+    userIds.push(ownerId);
+    await db.user.create({ data: { id: ownerId, email: `${ownerId}@example.invalid`, name: ownerId, role: "OWNER" } });
+    await db.adminSession.create({ data: { id: sessionId, userId: ownerId, expiresAt: new Date(Date.now() + 60 * 60_000) } });
+    const cookie = `${AUTH_COOKIE}=${await createToken(ownerId, "OWNER", { sessionId, email: `${ownerId}@example.invalid`, name: ownerId })}`;
+    const jsonRequest = (url: string, body: unknown, method = "POST") => new NextRequest(url, {
+      method,
+      headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const taskCountBefore = await db.aiTask.count();
+    const longObjective = "o".repeat(501);
+    const valid = { workflow: "executive-summary", objective: "Queue the operations summary", prompt: "Use the supplied test brief only." };
+
+    const rejected: Array<[string, unknown, string[]]> = [
+      ["admin objective over 500 characters", { ...valid, objective: longObjective }, ["objective_too_long"]],
+      ["admin prompt over 16,000 characters", { ...valid, prompt: "p".repeat(16_001) }, ["prompt_too_long"]],
+      ["admin workflow outside the catalog", { ...valid, workflow: "not-a-workflow" }, ["workflow_invalid"]],
+      ["admin missing prompt", { workflow: valid.workflow, objective: valid.objective }, ["prompt_required"]],
+      ["admin unparsable deadline", { ...valid, deadline: "not-a-date" }, ["deadline_invalid"]],
+      ["admin mistyped objective", { ...valid, objective: 42 }, ["objective_invalid"]],
+    ];
+    for (const [label, body, errors] of rejected) {
+      const response = await createAdminAiTask(jsonRequest("http://localhost/api/v1/admin/ai-tasks", body));
+      expect(response.status, label).toBe(422);
+      expect((await response.json()).errors, label).toEqual(errors);
+    }
+
+    const quickRejected: Array<[string, unknown, string[]]> = [
+      ["quick objective over 500 characters", { workflow: "content-draft", objective: longObjective }, ["objective_too_long"]],
+      ["quick workflow outside the catalog", { workflow: "not-a-workflow", objective: valid.objective }, ["workflow_invalid"]],
+      ["quick empty objective", { workflow: "content-draft", objective: "   " }, ["objective_required"]],
+    ];
+    for (const [label, body, errors] of quickRejected) {
+      const response = await createQuickAiTask(jsonRequest("http://localhost/api/v1/ai/tasks", body));
+      expect(response.status, label).toBe(422);
+      expect((await response.json()).errors, label).toEqual(errors);
+    }
+    expect(await db.aiTask.count()).toBe(taskCountBefore);
+    expect(await db.agentWorkflowJob.count({ where: { task: { requesterId: ownerId } } })).toBe(0);
+
+    // The Admin AI Assistant slugs stay accepted and store only normalised values.
+    const accepted = await createAdminAiTask(jsonRequest("http://localhost/api/v1/admin/ai-tasks", {
+      ...valid,
+      objective: "  Queue the operations summary  ",
+      sensitivity: "top-secret",
+      outputFormat: "pdf",
+      executeNow: false,
+    }));
+    expect(accepted.status).toBe(201);
+    const created = (await accepted.json()).data as { id: string; status: string };
+    taskIds.push(created.id);
+    expect(await db.aiTask.findUnique({ where: { id: created.id } })).toMatchObject({
+      workflow: "executive-summary",
+      objective: "Queue the operations summary",
+      prompt: "Use the supplied test brief only.",
+      sensitivity: "internal",
+      outputFormat: "markdown",
+      approvalRequired: true,
+      status: "draft",
+    });
+
+    const taskUrl = `http://localhost/api/v1/admin/ai-tasks/${created.id}`;
+    const patchRejected: Array<[string, unknown, string[]]> = [
+      ["update objective over 500 characters", { objective: longObjective }, ["objective_too_long"]],
+      ["update blank prompt", { prompt: "   " }, ["prompt_required"]],
+      ["update mistyped objective", { objective: 42 }, ["objective_invalid"]],
+      ["update prompt over 16,000 characters", { prompt: "p".repeat(16_001) }, ["prompt_too_long"]],
+    ];
+    for (const [label, body, errors] of patchRejected) {
+      const response = await updateAiTask(jsonRequest(taskUrl, body, "PUT"), { params: Promise.resolve({ id: created.id }) });
+      expect(response.status, label).toBe(422);
+      expect((await response.json()).errors, label).toEqual(errors);
+    }
+    expect(await db.aiTask.findUnique({ where: { id: created.id } })).toMatchObject({
+      objective: "Queue the operations summary",
+      prompt: "Use the supplied test brief only.",
+      status: "draft",
+    });
+
+    const patched = await updateAiTask(jsonRequest(taskUrl, { objective: "  Queue the revised summary  " }, "PUT"), {
+      params: Promise.resolve({ id: created.id }),
+    });
+    expect(patched.status).toBe(200);
+    expect(await db.aiTask.findUnique({ where: { id: created.id } })).toMatchObject({ objective: "Queue the revised summary" });
+    expect(await db.aiTask.count()).toBe(taskCountBefore + 1);
+  });
+
   it("connects admin, proposal, and SOP submission APIs to the same durable review queue", async () => {
     vi.mocked(runFreeAiRouter).mockClear();
     const suffix = randomUUID().replaceAll("-", "");
@@ -513,6 +605,199 @@ describe("canonical Agent workflows and exact approval decisions", () => {
     expect(runFreeAiRouter).toHaveBeenCalledTimes(3);
     for (const id of [adminTask.id, proposalTaskId, sopTaskId]) {
       expect(await db.aiTask.findUnique({ where: { id } })).toMatchObject({ status: "awaiting-approval", approvalRequired: true });
+    }
+  });
+
+  it("claims a requeued job against its own attempt budget and notifies the requester after the result commits", async () => {
+    vi.mocked(runFreeAiRouter).mockClear();
+    const suffix = randomUUID().replaceAll("-", "");
+    const requesterId = `budget-owner-${suffix}`;
+    userIds.push(requesterId);
+    await db.user.create({ data: { id: requesterId, email: `${requesterId}@example.invalid`, name: requesterId, role: "OWNER" } });
+
+    const objective = "Respect a per-job attempt budget";
+    const task = await db.aiTask.create({
+      data: {
+        requesterId,
+        workflow: "executive-linkedin-post",
+        objective,
+        prompt: "Use only this test brief.",
+        approvalRequired: true,
+        status: "queued",
+      },
+    });
+    taskIds.push(task.id);
+    // Requeued before generation on its third attempt; the budget allows two more.
+    const jobId = `budget-${suffix}`;
+    await db.agentWorkflowJob.create({
+      data: { id: jobId, taskId: task.id, status: "queued", attempts: 3, maxAttempts: 5, requestedProvider: "auto" },
+    });
+
+    const result = await processAgentWorkflowQueue({ limit: 1 });
+
+    expect(result).toMatchObject({ claimed: 1, completed: 1, failed: 0, cancelled: 0, lostLease: 0 });
+    expect(runFreeAiRouter).toHaveBeenCalledTimes(1);
+    expect(await db.agentWorkflowJob.findUnique({ where: { id: jobId } })).toMatchObject({ status: "completed", attempts: 4 });
+    expect(await db.aiTask.findUnique({ where: { id: task.id } })).toMatchObject({ status: "awaiting-approval" });
+    expect(await db.notification.findFirst({ where: { userId: requesterId, type: "ai_task" } })).toMatchObject({
+      title: `AI draft ready for approval: ${objective}`,
+      link: "/admin/approvals",
+    });
+  });
+
+  it("closes a job as a state conflict, never a provider failure, when the task changes during generation", async () => {
+    vi.mocked(runFreeAiRouter).mockClear();
+    const suffix = randomUUID().replaceAll("-", "");
+    const requesterId = `conflict-owner-${suffix}`;
+    userIds.push(requesterId);
+    await db.user.create({ data: { id: requesterId, email: `${requesterId}@example.invalid`, name: requesterId, role: "OWNER" } });
+
+    const task = await db.aiTask.create({
+      data: {
+        requesterId,
+        workflow: "executive-linkedin-post",
+        objective: "Operator cancels while the provider is running",
+        prompt: "Use only this test brief.",
+        approvalRequired: true,
+        status: "queued",
+      },
+    });
+    taskIds.push(task.id);
+    const jobId = `conflict-${suffix}`;
+    await db.agentWorkflowJob.create({
+      data: { id: jobId, taskId: task.id, status: "queued", attempts: 0, maxAttempts: 3, requestedProvider: "auto" },
+    });
+    vi.mocked(runFreeAiRouter).mockImplementationOnce(async () => {
+      await db.aiTask.updateMany({ where: { id: task.id }, data: { status: "cancelled" } });
+      return {
+        content: "Drafted output from the test provider.",
+        providerUsed: "unorouter",
+        providerName: "Test provider",
+        modelUsed: "test-model",
+        tierUsed: "fast",
+        cached: false,
+        latencyMs: 7,
+        fallbackTrail: [],
+        toolTraces: [],
+        generatedImages: [],
+      };
+    });
+
+    const result = await processAgentWorkflowQueue({ limit: 1 });
+
+    expect(result).toMatchObject({ claimed: 1, completed: 0, failed: 0, cancelled: 1, lostLease: 0 });
+    expect(await db.agentWorkflowJob.findUnique({ where: { id: jobId } })).toMatchObject({
+      status: "failed",
+      errorCode: "task_state_changed",
+      leaseToken: null,
+      leaseUntil: null,
+    });
+    // The operator's state is preserved and no provider failure is reported.
+    expect(await db.aiTask.findUnique({ where: { id: task.id } })).toMatchObject({ status: "cancelled", result: null });
+    expect(await db.auditLog.findFirst({ where: { action: "agent.workflow_cancelled", resourceId: jobId } })).not.toBeNull();
+    expect(await db.auditLog.findFirst({ where: { action: "agent.workflow_failed", resourceId: jobId } })).toBeNull();
+  });
+
+  it("leaves a job owned by another lease untouched when a task state conflict is closed", async () => {
+    const suffix = randomUUID().replaceAll("-", "");
+    const requesterId = `lease-owner-${suffix}`;
+    userIds.push(requesterId);
+    await db.user.create({ data: { id: requesterId, email: `${requesterId}@example.invalid`, name: requesterId, role: "OWNER" } });
+    const task = await db.aiTask.create({
+      data: {
+        requesterId,
+        workflow: "executive-linkedin-post",
+        objective: "Another worker owns this lease",
+        prompt: "Use only this test brief.",
+        approvalRequired: true,
+        status: "cancelled",
+      },
+    });
+    taskIds.push(task.id);
+    const jobId = `lease-${suffix}`;
+    await db.agentWorkflowJob.create({
+      data: {
+        id: jobId,
+        taskId: task.id,
+        status: "running",
+        attempts: 1,
+        maxAttempts: 3,
+        requestedProvider: "auto",
+        leaseToken: `current-lease-${suffix}`,
+        leaseUntil: new Date(Date.now() + 60_000),
+      },
+    });
+
+    const closed = await cancelWorkflowJobForTaskState(
+      { id: jobId, taskId: task.id, leaseToken: `stale-lease-${suffix}` },
+      "task_not_queued",
+    );
+
+    expect(closed).toBe(false);
+    expect(await db.agentWorkflowJob.findUnique({ where: { id: jobId } })).toMatchObject({
+      status: "running",
+      leaseToken: `current-lease-${suffix}`,
+      errorCode: null,
+    });
+
+    const owned = await cancelWorkflowJobForTaskState(
+      { id: jobId, taskId: task.id, leaseToken: `current-lease-${suffix}` },
+      "task_not_queued",
+    );
+
+    expect(owned).toBe(true);
+    expect(await db.agentWorkflowJob.findUnique({ where: { id: jobId } })).toMatchObject({
+      status: "failed",
+      errorCode: "task_not_queued",
+      leaseToken: null,
+      leaseUntil: null,
+    });
+    expect(await db.aiTask.findUnique({ where: { id: task.id } })).toMatchObject({ status: "cancelled" });
+  });
+
+  it("keeps a committed result when the requester notification cannot be stored, and logs the failure", async () => {
+    vi.mocked(runFreeAiRouter).mockClear();
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => {});
+    await db.$executeRawUnsafe(
+      "CREATE TRIGGER reject_ai_task_notification BEFORE INSERT ON Notification WHEN NEW.type = 'ai_task' " +
+        "BEGIN SELECT RAISE(ABORT, 'notification storage unavailable'); END",
+    );
+    try {
+      const suffix = randomUUID().replaceAll("-", "");
+      const requesterId = `notify-owner-${suffix}`;
+      userIds.push(requesterId);
+      await db.user.create({ data: { id: requesterId, email: `${requesterId}@example.invalid`, name: requesterId, role: "OWNER" } });
+      const task = await db.aiTask.create({
+        data: {
+          requesterId,
+          workflow: "executive-linkedin-post",
+          objective: "Result must survive a notification failure",
+          prompt: "Use only this test brief.",
+          approvalRequired: true,
+          status: "queued",
+        },
+      });
+      taskIds.push(task.id);
+      const jobId = `notify-${suffix}`;
+      await db.agentWorkflowJob.create({
+        data: { id: jobId, taskId: task.id, status: "queued", attempts: 0, maxAttempts: 3, requestedProvider: "auto" },
+      });
+
+      const result = await processAgentWorkflowQueue({ limit: 1 });
+
+      expect(result).toMatchObject({ claimed: 1, completed: 1, failed: 0 });
+      expect(await db.agentWorkflowJob.findUnique({ where: { id: jobId } })).toMatchObject({ status: "completed" });
+      const stored = await db.aiTask.findUnique({ where: { id: task.id } });
+      expect(stored).toMatchObject({ status: "awaiting-approval" });
+      expect(stored?.result).toContain("Drafted output from the test provider.");
+      expect(await db.notification.count({ where: { userId: requesterId } })).toBe(0);
+      expect(warn).toHaveBeenCalledWith(
+        "agent workflow notification could not be created",
+        expect.objectContaining({ jobId, taskId: task.id }),
+      );
+    } finally {
+      await db.$executeRawUnsafe("DROP TRIGGER IF EXISTS reject_ai_task_notification");
+      warn.mockRestore();
     }
   });
 });

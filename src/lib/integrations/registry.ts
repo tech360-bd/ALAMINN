@@ -251,6 +251,65 @@ export const INTEGRATIONS: IntegrationDefinition[] = [
     integrationNote: "Apache-2.0; self-host and connect to generate decks from a brief. Separate service.",
     fields: [{ key: "baseUrl", label: "Presenton base URL", required: true }, { key: "apiKey", label: "API key", secret: true }] },
 
+  // ── SEO & Growth: AI visibility (GEO / AEO) ─────────────────────────
+  // License, language and last push were read from the GitHub API on 2026-12-05.
+  // New providers stay non-connectable until a Service Review approves them
+  // (the connectable set is frozen in src/lib/service-reviews/baseline-manifest.ts).
+  { id: "optifeed-radar", name: "Optifeed Radar", url: "https://github.com/optifeed/optifeed-radar", category: "SEO & Growth", mode: "desktop", license: "MIT", language: "TypeScript",
+    summary: "AI visibility checker (GEO/AEO): a zero-key audit of AI-crawler access, llms.txt, schema.org, meta and sitemap, plus buyer-prompt checks against ChatGPT, Perplexity, Gemini and Claude with your own keys. CLI, MCP server and agent skill.",
+    integrationNote: "MIT; run locally with npx on a workstation or CI. Nothing is vendored and there is no hosted backend. The audit needs no keys; engine checks use your own provider keys. Small project, last push 2026-08-13." },
+  { id: "elmo", name: "Elmo", url: "https://github.com/elmohq/elmo", category: "SEO & Growth", mode: "reference", license: "MIT", language: "TypeScript",
+    summary: "Self-hosted AI visibility platform (AEO/GEO/LLMO): tracks how ChatGPT, Claude, Perplexity, Gemini and Google AI Overviews mention, cite and describe your brand, with share of voice, sentiment and opportunities.",
+    integrationNote: "MIT; self-host (Docker Compose, PostgreSQL) with an OpenRouter key for its judge model. Listed as a reference: it becomes connectable only after a Service Review approval. Elmo Cloud is a separate paid option." },
+  { id: "limelit-open", name: "Limelit Open", url: "https://github.com/limelit-co/open", category: "SEO & Growth", mode: "reference", license: "Apache-2.0", language: "Go",
+    summary: "Self-hosted AI visibility tracking in one Go binary with SQLite and a built-in MCP server: prompt-by-engine grid, rankings, citations by source type and visibility by question type.",
+    integrationNote: "Apache-2.0; self-host the single Go binary (or its Docker image) with your own engine keys. Listed as a reference: it becomes connectable only after a Service Review approval. The hosted Limelit product is a separate commercial service." },
+  { id: "geo-aeo-tracker", name: "GEO/AEO Tracker", url: "https://github.com/danishashko/geo-aeo-tracker", category: "SEO & Growth", mode: "reference", license: "MIT", language: "TypeScript",
+    summary: "Local-first AI visibility tracker for ChatGPT, Perplexity, Gemini and Google AI Mode: scores mentions, position, frequency, citations and sentiment from a dashboard, CLI or MCP server.",
+    integrationNote: "MIT; local-first tracker, but the engine answers are collected through Bright Data's paid AI Scraper API, so budget per call. Listed as a reference: it becomes connectable only after a Service Review approval." },
+
+  // ── SEO & Growth: crawlers, auditors and rank tracking ──────────────
+  { id: "lighthouse", name: "Google Lighthouse", url: "https://github.com/GoogleChrome/lighthouse", category: "SEO & Growth", mode: "desktop", license: "Apache-2.0", language: "JavaScript",
+    summary: "Google's auditor for performance, accessibility, best practices and SEO, from Chrome DevTools, the CLI or CI.",
+    integrationNote: "Apache-2.0; run from a workstation or CI against the public site, nothing is vendored. The native SEO kit stays the on-page audit path; Lighthouse adds lab performance and Core Web Vitals." },
+  { id: "seonaut", name: "SEOnaut", url: "https://github.com/StJudeWasHere/seonaut", category: "SEO & Growth", mode: "reference", license: "MIT", language: "Go",
+    summary: "Self-hosted SEO crawler and auditor with a web UI: broken links, redirects, missing and duplicate titles and descriptions, indexing problems by severity, with crawl history.",
+    integrationNote: "MIT; self-host with Docker Compose (MySQL). Listed as a reference: it becomes connectable only after a Service Review approval. No code is copied." },
+  { id: "siteone-crawler", name: "SiteOne Crawler", url: "https://github.com/janreges/siteone-crawler", category: "SEO & Growth", mode: "desktop", license: "MIT", language: "Rust",
+    summary: "Single-binary website crawler for SEO, security headers, accessibility and performance; writes an HTML report and can generate sitemaps.",
+    integrationNote: "MIT; run the binary on a workstation or CI, nothing is vendored. Useful as a pre-release crawl of the public pages." },
+  { id: "serpbear", name: "SerpBear", url: "https://github.com/towfiqi/serpbear", category: "SEO & Growth", mode: "reference", license: "MIT", language: "TypeScript",
+    summary: "Self-hosted keyword rank tracker with history, unlimited domains and keywords, alerts and Google Search Console integration.",
+    integrationNote: "MIT; self-host with Docker. It needs its own SERP source (your proxies or a scraping API), which is where the cost and fragility sit. Listed as a reference: it becomes connectable only after a Service Review approval." },
+  { id: "crawlseo", name: "CrawlSEO", url: "https://github.com/crawlseo/crawlseo", category: "SEO & Growth", mode: "reference", license: "MIT", language: "TypeScript",
+    summary: "Self-hosted SEO monitoring: Google Search Console data, a site crawler and Core Web Vitals in one dashboard; the data stays in your own database.",
+    integrationNote: "MIT; self-host with a Google Search Console connection for the search data. Listed as a reference: it becomes connectable only after a Service Review approval." },
+
+  // ── SEO & Growth: App Store Optimization (no native app exists yet) ─
+  { id: "asobeast", name: "AsoBeast", url: "https://github.com/AsoBeast/asobeast", category: "SEO & Growth", mode: "reference", license: "AGPL-3.0", language: "TypeScript",
+    summary: "Self-hostable ASO tool for App Store and Google Play: keyword research, daily rank tracking, competitors, reviews and listing changes, with a REST API and an MCP server.",
+    integrationNote: "AGPL; self-host separately, no AGPL code is copied in. Listed as a reference: it becomes connectable only after a Service Review approval, and it is only relevant once a native app exists." },
+  { id: "respectaso", name: "RespectASO", url: "https://github.com/respectlytics/respectaso", category: "SEO & Growth", mode: "desktop", license: "AGPL-3.0", language: "Python",
+    summary: "App Store keyword research for macOS: popularity, difficulty, competitors, download estimates and rank tracking from the public iTunes Search API, with no account or key.",
+    integrationNote: "AGPL; runs as a separate macOS app on a workstation and is never embedded or vendored. Only relevant once an iOS app exists." },
+  { id: "open-aso", name: "Open ASO", url: "https://github.com/amintt2/open-aso", category: "SEO & Growth", mode: "reference", license: "MIT", language: "TypeScript",
+    summary: "App Store Optimization workspace: keywords, rankings, competitors, App Store Connect metadata, price localization, Apple Ads and analytics, with an MCP server.",
+    integrationNote: "MIT; self-host (Next.js, Postgres). Very new project (created 2026-10, one star); evaluate before relying on it. Listed as a reference: it becomes connectable only after a Service Review approval. Only relevant once an app exists." },
+  { id: "app-store-scraper", name: "app-store-scraper", url: "https://github.com/facundoolano/app-store-scraper", category: "SEO & Growth", mode: "reference", license: "MIT", language: "JavaScript",
+    summary: "Node library for App Store search, app details, ratings and reviews.",
+    integrationNote: "MIT reference for a future ASO worker. It reads public store pages; respect Apple's terms and rate limits. Last push 2025-07." },
+  { id: "google-play-scraper", name: "google-play-scraper", url: "https://github.com/facundoolano/google-play-scraper", category: "SEO & Growth", mode: "reference", license: "MIT", language: "JavaScript",
+    summary: "Node library for Google Play search, app details, ratings and reviews.",
+    integrationNote: "MIT reference for a future ASO worker. It reads public store pages; respect Google's terms and rate limits." },
+
+  // ── SEO & Growth: catalogs ──────────────────────────────────────────
+  { id: "awesome-open-source-seo", name: "Awesome Open Source SEO", url: "https://github.com/ZensInk/awesome-open-source-seo", category: "SEO & Growth", mode: "reference", license: "CC0-1.0", language: "Python",
+    summary: "Curated list of open-source SEO tools: crawlers, SERP data, GEO/AI search and CLI toolkits.",
+    integrationNote: "CC0 list; use it to shortlist candidates. Every entry still needs its own license and activity check before adoption." },
+  { id: "awesome-ai-search-visibility", name: "Awesome AI Search Visibility", url: "https://github.com/sasateguh/awesome-ai-search-visibility", category: "SEO & Growth", mode: "reference", license: "CC0-1.0", language: "Markdown",
+    summary: "Weekly-updated, ranked list of open-source tools and research for generative engine optimization and AI search visibility.",
+    integrationNote: "CC0 list; use it to track new GEO tools. Every entry still needs its own license and activity check before adoption." },
+
   // ── Voice & VoIP ─────────────────────────────────────────────────
   { id: "linphone", name: "Linphone iPhone", url: "https://github.com/BelledonneCommunications/linphone-iphone", category: "Voice & VoIP", mode: "desktop", license: "GPL-3.0", language: "Swift",
     summary: "SIP VoIP/video softphone for iOS.",

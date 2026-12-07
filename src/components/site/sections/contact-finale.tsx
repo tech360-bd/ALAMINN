@@ -24,6 +24,15 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
 import { INQUIRY_TYPES } from "@/lib/site-data";
 import { captureUtmParams, type UtmParams } from "@/lib/utm";
+import { SECTION_IMAGES } from "@/lib/section-images";
+import { SectionImage } from "./section-primitives";
+import {
+  GB_LABEL,
+  GB_META_DARK,
+  TONE_BOX_DARK,
+  TONE_LABEL_DARK,
+  TONE_PILL_DARK,
+} from "../gridbox";
 
 type FormState = {
   type: string;
@@ -178,7 +187,13 @@ export function ContactFinale() {
 
       <div className="relative mx-auto max-w-[1320px]">
         <div className="mx-auto max-w-2xl text-center">
-          <div className="inline-flex items-center gap-2 rounded-full border border-orange-400/30 bg-orange-500/10 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-orange-300">
+          <SectionImage
+            {...SECTION_IMAGES.contactFinale}
+            dark
+            sizes="112px"
+            className="mx-auto mb-5 w-28"
+          />
+          <div className="inline-flex items-center gap-2 rounded-full border border-orange-400/30 bg-orange-500/10 px-3 py-1.5 text-label font-semibold uppercase tracking-[0.18em] text-orange-300">
             <span className="h-1.5 w-1.5 rounded-full bg-orange-500 node-active" />
             Conversion Finale
           </div>
@@ -195,9 +210,12 @@ export function ContactFinale() {
           <div className="overflow-hidden rounded-3xl border border-white/10 bg-white/[0.04] backdrop-blur-sm">
             {/* Progress bar */}
             <div className="border-b border-white/10 p-5 sm:p-6">
-              <div className="flex items-center justify-between">
+              {/* One grid row: the step columns take their natural width and
+                  the connectors share what is left, so a label can never be
+                  squeezed into two lines. */}
+              <div className="flex items-start justify-between gap-1 sm:gap-2">
                 {STEPS.map((label, i) => (
-                  <div key={label} className="flex flex-1 items-center">
+                  <div key={label} className="flex min-w-0 flex-1 items-start">
                     <div className="flex flex-col items-center">
                       <div
                         className={cn(
@@ -211,15 +229,16 @@ export function ContactFinale() {
                       </div>
                       <span
                         className={cn(
-                          "mt-1.5 text-[10px] font-semibold uppercase tracking-wider",
-                          i === step ? "text-orange-300" : "text-blue-200"
+                          "mt-1.5 whitespace-nowrap leading-tight",
+                          GB_LABEL,
+                          i === step ? TONE_LABEL_DARK.challenge : TONE_LABEL_DARK.meta,
                         )}
                       >
                         {label}
                       </span>
                     </div>
                     {i < STEPS.length - 1 && (
-                      <div className="mx-2 h-0.5 flex-1 rounded-full bg-white/10">
+                      <div className="mx-1 mt-[18px] h-0.5 flex-1 rounded-full bg-white/10 sm:mx-2">
                         <div
                           className="h-full rounded-full bg-gradient-to-r from-orange-500 to-blue-500 transition-all duration-500"
                           style={{ width: i < step ? "100%" : "0%" }}
@@ -259,8 +278,8 @@ export function ContactFinale() {
                       Thank you. Your inquiry has been logged and routed securely.
                     </p>
 
-                    <div className="mx-auto mt-6 max-w-sm rounded-2xl border border-white/10 bg-white/5 p-5">
-                      <div className="text-[10px] font-semibold uppercase tracking-wider text-blue-200">
+                    <div className={cn("mx-auto mt-6 max-w-sm rounded-2xl border p-5", TONE_BOX_DARK.meta)}>
+                      <div className={cn(GB_LABEL, TONE_LABEL_DARK.meta)}>
                         Inquiry reference
                       </div>
                       <div className="mt-1 flex items-center justify-center gap-2">
@@ -275,7 +294,7 @@ export function ContactFinale() {
                           {copied ? <Check className="h-4 w-4 text-emerald-300" /> : <Copy className="h-4 w-4" />}
                         </button>
                       </div>
-                      <div className="mt-4 space-y-1.5 text-left text-xs text-blue-100">
+                      <div className="mt-4 space-y-1.5 text-left">
                         <Row label="Expected next step" value="Acknowledgement within one business day" />
                         <Row label="Communication method" value={form.preferredChannel} />
                         <Row label="Email confirmation" value="Sent to provided address" />
@@ -312,17 +331,23 @@ export function ContactFinale() {
                           title="What kind of conversation?"
                           desc="Select the inquiry type that best matches your goal."
                         />
-                        <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                        <div className="gb-grid mt-5 grid grid-cols-2 gap-4 sm:grid-cols-3">
                           {INQUIRY_TYPES.map((t) => (
                             <button
                               key={t.id}
                               type="button"
                               onClick={() => set("type", t.id)}
                               className={cn(
-                                "rounded-xl border px-3 py-3 text-left text-xs font-semibold transition-all duration-200",
+                                "gb-card rounded-2xl border px-3 py-3 text-left text-xs font-semibold transition-all duration-200",
                                 form.type === t.id
-                                  ? "border-orange-400 bg-orange-500/15 text-orange-200 shadow-orange"
-                                  : "border-white/10 bg-white/5 text-blue-100 hover:border-blue-400/40 hover:bg-white/10 hover:shadow-[0_0_12px_rgba(59,145,245,0.15)]"
+                                  ? cn(
+                                      TONE_BOX_DARK.challenge,
+                                      "border-orange-400 text-orange-200 shadow-orange",
+                                    )
+                                  : cn(
+                                      TONE_BOX_DARK.meta,
+                                      "text-blue-100 hover:border-blue-400/40 hover:bg-white/10 hover:shadow-[0_0_12px_rgba(59,145,245,0.15)]",
+                                    ),
                               )}
                             >
                               <span className="flex items-center gap-1.5">
@@ -421,10 +446,10 @@ export function ContactFinale() {
                                   type="button"
                                   onClick={() => set("preferredChannel", ch)}
                                   className={cn(
-                                    "rounded-lg border px-3 py-2 text-xs font-semibold capitalize transition-all",
+                                    "rounded-full border px-3.5 py-2 text-xs font-semibold capitalize transition-all",
                                     form.preferredChannel === ch
-                                      ? "border-orange-400 bg-orange-500/15 text-orange-200"
-                                      : "border-white/10 bg-white/5 text-blue-100 hover:bg-white/10"
+                                      ? cn(TONE_PILL_DARK.challenge, "border-orange-400")
+                                      : cn(TONE_PILL_DARK.meta, "hover:bg-white/10"),
                                   )}
                                 >
                                   {ch}
@@ -546,7 +571,7 @@ export function ContactFinale() {
                             />
                           )}
                         </div>
-                        <div className="mt-5 rounded-xl border border-white/10 bg-white/5 p-4">
+                        <div className={cn("mt-5 rounded-2xl border p-4", TONE_BOX_DARK.outcome)}>
                           <div className="flex items-start gap-2.5">
                             <ShieldCheck className="h-5 w-5 shrink-0 text-emerald-300" />
                             <p className="text-xs leading-relaxed text-blue-100">
@@ -559,9 +584,9 @@ export function ContactFinale() {
 
                         {/* Referral source indicator — only shown when UTM/ref was captured */}
                         {Object.keys(utm).length > 0 && (
-                          <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-orange-400/25 bg-orange-500/10 px-4 py-2.5">
+                          <div className={cn("mt-3 flex flex-wrap items-center gap-2 rounded-2xl border px-4 py-2.5", TONE_BOX_DARK.challenge)}>
                             <Tag className="h-3.5 w-3.5 shrink-0 text-orange-300" />
-                            <span className="text-[11px] font-semibold uppercase tracking-wider text-orange-300">
+                            <span className={cn(GB_LABEL, TONE_LABEL_DARK.challenge)}>
                               Referral tracked
                             </span>
                             <span className="text-xs text-blue-100">
@@ -732,10 +757,8 @@ function ConsentRow({
   return (
     <label
       className={cn(
-        "flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors",
-        checked
-          ? "border-orange-400/40 bg-orange-500/10"
-          : "border-white/10 bg-white/5 hover:bg-white/10"
+        "flex cursor-pointer items-start gap-3 rounded-2xl border p-4 transition-colors",
+        checked ? TONE_BOX_DARK.challenge : cn(TONE_BOX_DARK.meta, "hover:bg-white/10"),
       )}
     >
       <Checkbox
@@ -746,7 +769,9 @@ function ConsentRow({
       <div className="flex-1">
         <div className="text-sm font-semibold text-white">
           {title}
-          {required && <span className="ml-1.5 text-[10px] font-bold uppercase tracking-wider text-orange-300">Required</span>}
+          {required && (
+            <span className={cn("ml-1.5", GB_LABEL, TONE_LABEL_DARK.challenge)}>Required</span>
+          )}
         </div>
         <div className="mt-0.5 text-xs text-blue-200">{desc}</div>
       </div>
@@ -756,9 +781,9 @@ function ConsentRow({
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-center justify-between gap-3">
-      <span className="text-blue-200">{label}</span>
-      <span className="font-medium capitalize text-white">{value}</span>
+    <div className="flex items-baseline justify-between gap-3">
+      <span className={GB_META_DARK}>{label}</span>
+      <span className="text-right text-xs font-medium capitalize text-white">{value}</span>
     </div>
   );
 }

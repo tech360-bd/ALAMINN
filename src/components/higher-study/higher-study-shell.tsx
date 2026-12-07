@@ -31,8 +31,10 @@ export function HigherStudyShell({ children, className: _className }: HigherStud
     <div className="flex min-h-screen flex-col bg-background">
       <HigherStudyNavbar />
 
-      {/* Spacer so content doesn't hide behind the fixed navbar (h-16) */}
-      <div className="h-16" aria-hidden="true" />
+      {/* Spacer so content doesn't hide behind the fixed navbar. It reads the
+          same token as the header, so it can never drift again (it was a
+          fixed h-16/64px against a 72px bar). */}
+      <div aria-hidden="true" style={{ height: "var(--nav-height)" }} />
 
       <main id="main-content" className="flex-1">{children}</main>
 

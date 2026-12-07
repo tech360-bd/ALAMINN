@@ -6,6 +6,7 @@ import { checkAdminRateLimit, ok, fail, readJson, writeAudit } from "@/lib/admin
 import { AgentPermissionError, runDashboardAgentChat } from "@/lib/ai/free-router";
 import { DASHBOARD_AGENT_BY_ID, resolveDashboardAgent } from "@/lib/ai/dashboard-agents";
 import type { FreeProviderId, ModelSpeedTier } from "@/lib/ai/free-providers";
+import { serverErrorId } from "@/lib/http/safe-error";
 
 export const dynamic = "force-dynamic";
 
@@ -101,7 +102,7 @@ export async function POST(req: NextRequest) {
     }
     return fail(
       "Dashboard AI Agent failed to process message.",
-      [e instanceof Error ? e.message : String(e)],
+      [serverErrorId(e, "v1/admin/ai-agent/chat")],
       500
     );
   }

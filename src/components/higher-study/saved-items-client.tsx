@@ -217,7 +217,7 @@ export function SavedItemsClient() {
                 <h2 className="font-display text-base font-extrabold text-ink-900">
                   {ENTITY_LABELS[et]}
                 </h2>
-                <Badge className="bg-ink-100 text-[10px] font-bold uppercase tracking-wider text-ink-700">
+                <Badge className="bg-ink-100 text-label font-bold uppercase tracking-wider text-ink-700">
                   {items.length}
                 </Badge>
               </div>

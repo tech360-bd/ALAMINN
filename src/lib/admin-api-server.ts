@@ -13,6 +13,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { DEFAULT_JSON_BODY_LIMIT_BYTES, readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import type { Session } from "@/lib/auth";
+import { hitSharedWindow } from "@/lib/security/rate-limit";
 
 export type ApiMeta = Record<string, unknown>;
 
@@ -119,35 +120,11 @@ export function isSensitiveSettingKey(key: string): boolean {
 }
 
 // ─── Bounded sliding-window in-memory rate limiter for Admin AI endpoints ────
-interface AdminRateBucket {
-  count: number;
-  resetAt: number;
-}
-const adminRateBuckets = new Map<string, AdminRateBucket>();
-const MAX_RATE_BUCKETS = 4096;
-
 export function checkAdminRateLimit(
   bucketKey: string,
   maxRequests: number,
   windowMs = 60_000
 ): { allowed: boolean; retryAfterSec: number } {
-  const now = Date.now();
-  if (adminRateBuckets.size > MAX_RATE_BUCKETS) {
-    for (const [k, v] of adminRateBuckets.entries()) {
-      if (v.resetAt <= now) adminRateBuckets.delete(k);
-    }
-  }
-  const existing = adminRateBuckets.get(bucketKey);
-  if (!existing || existing.resetAt <= now) {
-    adminRateBuckets.set(bucketKey, { count: 1, resetAt: now + windowMs });
-    return { allowed: true, retryAfterSec: 0 };
-  }
-  if (existing.count >= maxRequests) {
-    return {
-      allowed: false,
-      retryAfterSec: Math.max(1, Math.ceil((existing.resetAt - now) / 1000)),
-    };
-  }
-  existing.count += 1;
-  return { allowed: true, retryAfterSec: 0 };
+  const result = hitSharedWindow(bucketKey, maxRequests, windowMs);
+  return { allowed: result.allowed, retryAfterSec: result.retryAfterSec };
 }

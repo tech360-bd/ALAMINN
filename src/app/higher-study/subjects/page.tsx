@@ -26,7 +26,7 @@ import { Badge } from "@/components/ui/badge";
 export const metadata: Metadata = buildHigherStudyMetadata({
   title: "Subject Areas — Higher Study",
   description:
-    "Browse higher-study programmes by subject area — STEM, Business, Humanities, Medicine, Law, Arts, Social Sciences. Find courses, universities, scholarships and supervisors in your field.",
+    "Browse higher-study programmes by subject: STEM, Business, Humanities, Medicine, Law, Arts and Social Sciences. Find courses, universities and scholarships.",
   path: "/higher-study/subjects",
   keywords: [
     "study subjects",

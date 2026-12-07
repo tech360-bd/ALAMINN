@@ -1,14 +1,17 @@
 import type { Metadata } from "next";
+import { withShareCard } from "@/lib/seo/page-metadata";
 import { db } from "@/lib/db";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { PublicPage } from "@/components/site/public-chrome";
+import { PageHero } from "@/components/site/page-hero";
+import { PAGE_IMAGES } from "@/lib/section-images";
 import { Award, Target, Users, Bot, Database, Building2, Layers, TrendingUp } from "lucide-react";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withShareCard({
   title: "Impact & Achievements",
   description: "Evidence-controlled records of operational transformations, sales systems, automation and CRM implementations.",
-};
+}, "/impact");
 
 const CATEGORY_ICONS: Record<string, typeof Award> = {
   "operational-transformation": Target,
@@ -32,18 +35,13 @@ export default async function ImpactPage() {
   return (
     <PublicPage>
       <section className="container mx-auto max-w-7xl px-4 py-16 sm:py-20">
-        <div className="max-w-3xl mb-12">
-          <span className="inline-flex items-center gap-2 text-sm text-primary font-medium mb-4">
-            <Award className="h-4 w-4" /> Impact & Achievements
-          </span>
-          <h1 className="text-4xl sm:text-5xl font-bold tracking-tight mb-4">
-            Outcomes, not activity.
-          </h1>
-          <p className="text-lg text-muted-foreground">
-            Each record below describes a real challenge, the role I played, the action taken and the
-            measurable outcome. Evidence is controlled — sensitive details are anonymised or summarised.
-          </p>
-        </div>
+        <PageHero
+          className="mb-12"
+          eyebrow={<><Award className="h-4 w-4" /> Impact &amp; Achievements</>}
+          title="Outcomes, not activity."
+          description="Each record below describes a real challenge, the role I played, the action taken and the measurable outcome. Evidence is controlled — sensitive details are anonymised or summarised."
+          image={PAGE_IMAGES.impactHero}
+        />
 
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {records.map((r) => {
@@ -55,15 +53,26 @@ export default async function ImpactPage() {
                     <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
                       <Icon className="h-5 w-5 text-primary" />
                     </div>
-                    <Badge variant="outline" className="text-[10px]">{r.category}</Badge>
+                    <Badge variant="outline" className="text-label">{r.category}</Badge>
                   </div>
-                  <h3 className="font-semibold mb-2 text-sm">{r.challenge}</h3>
-                  <p className="text-xs text-muted-foreground mb-3"><strong>Role:</strong> {r.role}</p>
-                  <p className="text-sm mb-2"><strong>Action:</strong> {r.action}</p>
-                  <p className="text-sm text-foreground/80 mb-3"><strong>Outcome:</strong> {r.outcome}</p>
-                  <div className="flex items-center justify-between text-xs text-muted-foreground pt-2 border-t">
+                  <h2 className="type-card-title font-semibold mb-3 text-ink-900 dark:text-white">{r.challenge}</h2>
+                  <p className="text-supporting text-ink-700 dark:text-blue-200 mb-2">
+                    <span className="text-label uppercase tracking-wider text-ink-500 dark:text-blue-300/70">Role</span>{" "}
+                    {r.role}
+                  </p>
+                  <p className="text-supporting text-ink-700 dark:text-blue-200 mb-3">
+                    <span className="text-label uppercase tracking-wider text-ink-500 dark:text-blue-300/70">Action</span>{" "}
+                    {r.action}
+                  </p>
+                  {/* The outcome is the point of the record, so it is the one
+                      accented element — same as the homepage impact cards. */}
+                  <div className="mb-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 dark:border-emerald-800/30 dark:bg-emerald-900/20">
+                    <span className="text-label uppercase tracking-wider text-emerald-700 dark:text-emerald-300">Outcome</span>
+                    <p className="mt-1 text-supporting text-ink-800 dark:text-ink-200">{r.outcome}</p>
+                  </div>
+                  <div className="flex items-center justify-between text-label text-ink-500 dark:text-blue-300/70 pt-2 border-t">
                     <span>{new Date(r.date).toLocaleDateString(undefined, { year: "numeric", month: "short" })}</span>
-                    <span className="capitalize">{r.evidenceStatus}</span>
+                    <span className="capitalize">{r.evidenceStatus.replace(/-/g, " ")}</span>
                   </div>
                 </CardContent>
               </Card>

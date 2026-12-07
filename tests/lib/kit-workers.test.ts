@@ -1,7 +1,18 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 const m = vi.hoisted(() => ({ db: { emailDelivery: { updateMany: vi.fn(), findMany: vi.fn(), update: vi.fn(), count: vi.fn() }, emailCampaign: { updateMany: vi.fn(), findMany: vi.fn(), update: vi.fn() }, newsletterSubscriber: { findUnique: vi.fn() } }, sendEmail: vi.fn(), emailConfigured: true }));
 vi.mock("@/lib/db", () => ({ db: m.db }));
-vi.mock("@/lib/env", () => ({ env: () => ({ emailConfigured: m.emailConfigured, siteUrl: "https://alaminn.info" }) }));
+vi.mock("@/lib/env", () => ({
+  env: () => ({
+    emailConfigured: m.emailConfigured,
+    siteUrl: "https://alaminn.info",
+    passwordScryptN: 2 ** 15,
+    passwordScryptR: 8,
+    passwordScryptP: 1,
+    passwordScryptMaxN: 2 ** 18,
+    passwordMaxConcurrency: 4,
+    passwordQueueTimeoutMs: 10_000,
+  }),
+}));
 vi.mock("@/lib/email/transport", () => ({ sendEmail: m.sendEmail }));
 import { processEmailQueue } from "@/lib/kits/email";
 const campaign = { id: "c1", subject: "Update", content: JSON.stringify({ subject: "Update", preheader: "", bodyText: "Hello", ctaLabel: "", ctaUrl: "", accent: "blue" }), status: "queued", scheduledAt: null };

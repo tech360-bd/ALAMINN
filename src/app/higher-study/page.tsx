@@ -55,6 +55,8 @@ import { ApplyCta } from "@/components/higher-study/apply-cta";
 import { HigherStudyHomeHeroSearch } from "@/components/higher-study/home-hero-search";
 import { HomeNewsletterSubscribe } from "@/components/higher-study/home-newsletter-subscribe";
 import { db } from "@/lib/db";
+import { SectionImage } from "@/components/site/sections/section-primitives";
+import { PAGE_IMAGES } from "@/lib/section-images";
 import {
   buildHigherStudyMetadata,
   buildOrganizationJsonLd,
@@ -84,9 +86,9 @@ import type { Prisma } from "@prisma/client";
 // ─── Metadata ────────────────────────────────────────────────────────
 
 export const metadata: Metadata = buildHigherStudyMetadata({
-  title: "Higher Study — Universities, Courses, Scholarships & PhD Opportunities",
+  title: "Higher Study — Universities, Courses & Scholarships",
   description:
-    "Verified higher-study intelligence across 30 destinations. Browse universities, courses, scholarships, PhD opportunities and supervisors — with consent-tracked referral handoff to ALO Education for application processing.",
+    "Verified higher-study intelligence across 30 destinations: universities, courses, scholarships and PhD opportunities, with referral handoff to ALO Education.",
   path: "/higher-study",
   keywords: [
     "higher study",
@@ -251,6 +253,14 @@ export default function HigherStudyHomePage() {
                 </Link>
               </Button>
             </div>
+
+            <SectionImage
+              {...PAGE_IMAGES.higherStudy}
+              dark
+              priority
+              sizes="(max-width: 1023px) 100vw, 768px"
+              className="mt-10"
+            />
           </div>
 
           {/* Stats strip */}
@@ -268,7 +278,7 @@ export default function HigherStudyHomePage() {
                 <div className="font-display text-3xl font-extrabold text-orange-400 transition-transform duration-300 group-hover:scale-105">
                   {stat.value}
                 </div>
-                <div className="mt-1 text-[11px] uppercase tracking-wider text-blue-200">
+                <div className="mt-1 text-label uppercase tracking-wider text-blue-200">
                   {stat.label}
                 </div>
               </div>
@@ -397,7 +407,7 @@ export default function HigherStudyHomePage() {
                       </h3>
                       <Badge
                         variant="outline"
-                        className="border-ink-200 bg-ink-50 text-[11px] font-semibold text-ink-600 transition-colors group-hover:border-blue-200 group-hover:bg-blue-50 group-hover:text-blue-700"
+                        className="border-ink-200 bg-ink-50 text-label font-semibold text-ink-600 transition-colors group-hover:border-blue-200 group-hover:bg-blue-50 group-hover:text-blue-700"
                       >
                         {countries.length} countries
                       </Badge>
@@ -1338,7 +1348,7 @@ function SearchSurfaceCard({
         {badge && (
           <Badge
             variant="outline"
-            className="border-orange-200 bg-orange-50 text-[10px] font-semibold uppercase tracking-wider text-orange-700 transition-colors group-hover:border-orange-300 group-hover:bg-orange-100"
+            className="border-orange-200 bg-orange-50 text-label font-semibold uppercase tracking-wider text-orange-700 transition-colors group-hover:border-orange-300 group-hover:bg-orange-100"
           >
             {badge}
           </Badge>
@@ -1391,7 +1401,7 @@ function CompareCtaCard({
         {title}
       </h3>
       <p className="text-sm leading-relaxed text-ink-600">{description}</p>
-      <div className="mt-2 flex items-center gap-2">
+      <div className="mt-2 flex flex-wrap items-center gap-2">
         <Button
           asChild
           className="h-10 gap-1.5 rounded-xl bg-orange-600 px-4 text-sm font-semibold text-white shadow-orange hover:bg-orange-700"
@@ -1820,7 +1830,7 @@ async function PopularSubjects() {
             />
           </div>
           {subject.category && (
-            <span className="text-[10px] font-bold uppercase tracking-widest text-blue-600">
+            <span className="text-label font-bold uppercase tracking-widest text-blue-600">
               {subject.category}
             </span>
           )}
@@ -1868,7 +1878,7 @@ async function UpcomingIntakes() {
             </h3>
             <Badge
               variant="outline"
-              className="border-emerald-200 bg-emerald-50 text-[11px] font-semibold text-emerald-700"
+              className="border-emerald-200 bg-emerald-50 text-label font-semibold text-emerald-700"
             >
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
               Open
@@ -2122,7 +2132,7 @@ async function UpcomingEvents() {
           <div className="flex items-center justify-between gap-2">
             <Badge
               variant="outline"
-              className="border-orange-200 bg-orange-50 text-[11px] font-semibold text-orange-700"
+              className="border-orange-200 bg-orange-50 text-label font-semibold text-orange-700"
             >
               <Calendar className="h-3 w-3" aria-hidden="true" />
               {new Date(event.eventDate).toLocaleDateString("en-US", {

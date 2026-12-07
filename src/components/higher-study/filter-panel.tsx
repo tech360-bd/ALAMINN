@@ -111,11 +111,14 @@ export function FilterPanel({
       <div className="mb-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <SlidersHorizontal className="h-4 w-4 text-ink-500" aria-hidden="true" />
-          <h3 className="font-display text-sm font-extrabold text-ink-900">
+          {/* A label for the filter panel, not a document section: as an
+              <h3> it sat between the page <h1> and the results <h3>, which
+              broke the heading outline on every higher-study list page. */}
+          <span className="font-display text-sm font-extrabold text-ink-900">
             Filters
-          </h3>
+          </span>
           {activeCount > 0 && (
-            <Badge className="bg-orange-600 text-[10px] font-bold uppercase tracking-wider text-white">
+            <Badge className="bg-orange-600 text-label font-bold uppercase tracking-wider text-white">
               {activeCount}
             </Badge>
           )}
@@ -147,6 +150,7 @@ export function FilterPanel({
             className="border-b border-ink-100 last:border-b-0"
           >
             <AccordionTrigger
+              headingLevel={2}
               className={cn(
                 "py-3 text-sm font-semibold text-ink-800 hover:no-underline",
                 compact && "py-2 text-xs",
@@ -326,7 +330,7 @@ function MultiSelectControl({
             return (
               <Badge
                 key={s}
-                className="gap-1 bg-blue-600 text-[10px] font-semibold text-white"
+                className="gap-1 bg-blue-600 text-label font-semibold text-white"
               >
                 {opt?.label ?? s}
                 <button

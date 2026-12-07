@@ -7,6 +7,7 @@ import { fireAutomationEvent, contactEventFields } from "@/lib/automation/engine
 import { emitWebhookEvent } from "@/lib/api-platform/webhooks";
 import { readBoundedBytes } from "@/lib/http/bounded-body";
 import type { ApiKeyScope } from "@/lib/api-platform/keys";
+import { serverErrorId } from "@/lib/http/safe-error";
 
 export const dynamic = "force-dynamic";
 
@@ -27,8 +28,11 @@ const leadSchema = z.object({
 const listSchema = z.object({
   email: z.string().trim().email().max(254).optional(),
   q: z.string().trim().max(200).optional(),
-  page: z.number().int().min(1).max(1000).default(1),
-  pageSize: z.number().int().min(1).max(50).default(20),
+  // Query parameters arrive as strings (or are absent), so they are coerced
+  // before the numeric rules run. Previously z.number() rejected every
+  // ?page= / ?pageSize= value with 400.
+  page: z.coerce.number().int().min(1).max(1000).default(1),
+  pageSize: z.coerce.number().int().min(1).max(50).default(20),
 });
 
 /**
@@ -125,7 +129,9 @@ export async function POST(req: NextRequest) {
         return fail(
           "A matching contact already exists. Pass dedupe=update to refresh it by email, or dedupe=force to create a new record anyway.",
           409,
-          { matches: duplicates.map((d) => ({ id: d.id, email: d.email, matchOn: d.matchOn })) }
+          // Ids and match reasons only: a phone match must not disclose the
+          // email address already stored for that person.
+          { matches: duplicates.map((d) => ({ id: d.id, matchOn: d.matchOn })) }
         );
       }
       if (lead.dedupe === "update" && emailMatch) {
@@ -201,6 +207,6 @@ export async function POST(req: NextRequest) {
       { status: 201, headers: { "cache-control": "no-store" } }
     );
   } catch (e) {
-    return fail(`Lead write failed: ${(e as Error).message}`.slice(0, 200), 500);
+    return fail("Lead write failed.", 500, { errorId: serverErrorId(e, "v1/ecosystem/leads") });
   }
 }

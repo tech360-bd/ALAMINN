@@ -160,7 +160,7 @@ export function ReferralCta({
             <Send className="h-4 w-4" aria-hidden="true" />
             <span>{label}</span>
             {showViaLabel && (
-              <span className="ml-1 hidden text-[10px] font-medium uppercase tracking-widest opacity-80 sm:inline">
+              <span className="ml-1 hidden text-label font-medium uppercase tracking-widest opacity-80 sm:inline">
                 via ALO Education
               </span>
             )}

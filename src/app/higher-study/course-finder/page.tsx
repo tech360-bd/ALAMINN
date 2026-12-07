@@ -55,7 +55,7 @@ import type { Prisma } from "@prisma/client";
 export const metadata: Metadata = buildHigherStudyMetadata({
   title: "Course Finder — Higher Study | Alaminn.info",
   description:
-    "Search across 33 study levels (foundation, bachelor's, master's, MBA, PhD and more) with advanced filters: subject, specialisation, study mode, tuition range, scholarship availability, English requirement, placement, research component and verified status.",
+    "Search courses by subject, study level, study mode, tuition range, scholarship availability and English requirement across every destination.",
   path: "/higher-study/course-finder",
   keywords: [
     "course finder",

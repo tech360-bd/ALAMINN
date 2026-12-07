@@ -32,7 +32,7 @@ export default function EligibilityCheckPage() {
         <div className="mx-auto max-w-3xl px-4 sm:px-6 text-center">
           <Badge
             variant="outline"
-            className="border-purple-200 bg-purple-50 text-[11px] font-bold uppercase tracking-widest text-purple-700"
+            className="border-purple-200 bg-purple-50 text-label font-bold uppercase tracking-widest text-purple-700"
           >
             <ListChecks className="mr-1 h-3 w-3" aria-hidden="true" />
             Free level check

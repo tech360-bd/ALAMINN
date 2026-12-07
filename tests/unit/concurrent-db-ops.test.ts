@@ -5,8 +5,8 @@
  *
  * Runs only against disposable databases in tmpdir — never production.
  */
-import { describe, it, expect, afterEach, beforeEach } from 'vitest';
-import { mkdtempSync, rmSync, rm } from 'node:fs';
+import { describe, it, expect, afterEach } from 'vitest';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -29,7 +29,7 @@ describe('concurrent database operations (disposable SQLite)', () => {
 
   afterEach(async () => {
     for (const d of dirs) {
-      try { rmSync(d, { recursive: true, force: true }); } catch {};
+      try { rmSync(d, { recursive: true, force: true }); } catch { /* best-effort cleanup */ }
     }
     dirs = [];
   });
@@ -48,7 +48,7 @@ describe('concurrent database operations (disposable SQLite)', () => {
     const writeErrors: string[] = [];
 
     // Concurrent readers
-    const readers = Array.from({ length: 5 }, (_, i) =>
+    const readers = Array.from({ length: 5 }, () =>
       new Promise<void>((resolve) => {
         const rdb = openDb(file);
         try {
@@ -57,7 +57,7 @@ describe('concurrent database operations (disposable SQLite)', () => {
             readResults.push(row.n);
           }
           resolve();
-        } catch (e) {
+        } catch {
           resolve();
         } finally {
           rdb.close();
@@ -112,9 +112,6 @@ describe('concurrent database operations (disposable SQLite)', () => {
             const a = tdb
               .prepare('SELECT balance FROM ledger WHERE account = ?')
               .get('acc-a') as { balance: number };
-            const b = tdb
-              .prepare('SELECT balance FROM ledger WHERE account = ?')
-              .get('acc-b') as { balance: number };
             if (a.balance >= 10) {
               tdb
                 .prepare('UPDATE ledger SET balance = balance - 10 WHERE account = ?')
@@ -131,8 +128,8 @@ describe('concurrent database operations (disposable SQLite)', () => {
               tdb.exec('ROLLBACK;');
               resolve({ ok: true }); // Insufficient funds is a valid outcome
             }
-          } catch (e) {
-            try { tdb.exec('ROLLBACK;'); } catch {}
+          } catch {
+            try { tdb.exec('ROLLBACK;'); } catch { /* the transaction may already be rolled back */ }
             resolve({ ok: false });
           } finally {
             tdb.close();

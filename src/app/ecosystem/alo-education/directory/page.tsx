@@ -54,7 +54,7 @@ export default function Page() {
               <h1 className="font-bold text-base leading-tight">
                 ALO Education <span style={{ color: "#E8501A" }}>University & Course Intelligence</span>
               </h1>
-              <p className="text-[11px] text-muted-foreground">Live, verified, continuously monitored university & course directory — powered by alaminn.info</p>
+              <p className="text-label text-muted-foreground">Live, verified, continuously monitored university & course directory — powered by alaminn.info</p>
             </div>
           </div>
           <div className="ml-auto flex flex-wrap items-center gap-3 text-xs">
@@ -94,7 +94,7 @@ export default function Page() {
 
       {/* honesty strip */}
       <div className="bg-[#FFF8EF] border-b">
-        <div className="max-w-7xl mx-auto px-4 py-1.5 flex items-center gap-2 text-[11px] text-amber-900">
+        <div className="max-w-7xl mx-auto px-4 py-1.5 flex items-center gap-2 text-label text-amber-900">
           <Info className="h-3.5 w-3.5 shrink-0" aria-hidden />
           Every record shows its source and last-checked date. Missing information is shown as unknown — never filled in. Conflicting values ({conflictsCount}) are preserved and sent to human review, not silently resolved.
         </div>

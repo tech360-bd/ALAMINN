@@ -329,12 +329,12 @@ export default async function ResourceDetailPage({ params }: PageProps) {
         badges={
           <>
             {resource.featured && <FeaturedBadge />}
-            <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold text-blue-700">
+            <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-label font-semibold text-blue-700">
               <FileText className="h-3 w-3" aria-hidden="true" />
               {categoryLabel}
             </span>
             {resource.readingTimeMinutes && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-ink-200 bg-ink-50 px-2.5 py-0.5 text-[11px] font-medium text-ink-700">
+              <span className="inline-flex items-center gap-1 rounded-full border border-ink-200 bg-ink-50 px-2.5 py-0.5 text-label font-medium text-ink-700">
                 <Clock className="h-3 w-3" aria-hidden="true" />
                 {resource.readingTimeMinutes} min read
               </span>
@@ -514,7 +514,7 @@ export default async function ResourceDetailPage({ params }: PageProps) {
               <div className="space-y-6">
                 {relatedUniversities.length > 0 && (
                   <div>
-                    <div className="mb-2 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-ink-500">
+                    <div className="mb-2 flex items-center gap-1.5 text-label font-bold uppercase tracking-wider text-ink-500">
                       <Building2 className="h-3 w-3" aria-hidden="true" />
                       Universities
                     </div>
@@ -527,7 +527,7 @@ export default async function ResourceDetailPage({ params }: PageProps) {
                 )}
                 {relatedCourses.length > 0 && (
                   <div>
-                    <div className="mb-2 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-ink-500">
+                    <div className="mb-2 flex items-center gap-1.5 text-label font-bold uppercase tracking-wider text-ink-500">
                       <GraduationCap className="h-3 w-3" aria-hidden="true" />
                       Courses
                     </div>
@@ -540,7 +540,7 @@ export default async function ResourceDetailPage({ params }: PageProps) {
                 )}
                 {relatedScholarships.length > 0 && (
                   <div>
-                    <div className="mb-2 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-ink-500">
+                    <div className="mb-2 flex items-center gap-1.5 text-label font-bold uppercase tracking-wider text-ink-500">
                       <Award className="h-3 w-3" aria-hidden="true" />
                       Scholarships
                     </div>

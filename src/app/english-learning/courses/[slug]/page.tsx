@@ -192,7 +192,7 @@ export default async function CourseDetailPage({ params }: PageProps) {
               <div className="flex flex-wrap items-center gap-2">
                 <Badge
                   variant="outline"
-                  className="border-blue-200 bg-blue-50 text-[11px] font-bold uppercase tracking-wider text-blue-700"
+                  className="border-blue-200 bg-blue-50 text-label font-bold uppercase tracking-wider text-blue-700"
                 >
                   <GraduationCap className="mr-1 h-3 w-3" aria-hidden="true" />
                   {levelLabel}
@@ -200,14 +200,14 @@ export default async function CourseDetailPage({ params }: PageProps) {
                 {course.isFeatured && (
                   <Badge
                     variant="outline"
-                    className="border-orange-200 bg-orange-50 text-[11px] font-bold uppercase tracking-wider text-orange-700"
+                    className="border-orange-200 bg-orange-50 text-label font-bold uppercase tracking-wider text-orange-700"
                   >
                     Featured
                   </Badge>
                 )}
                 <Badge
                   variant="outline"
-                  className="border-emerald-200 bg-emerald-50 text-[11px] font-bold uppercase tracking-wider text-emerald-700"
+                  className="border-emerald-200 bg-emerald-50 text-label font-bold uppercase tracking-wider text-emerald-700"
                 >
                   <ShieldCheck className="mr-1 h-3 w-3" aria-hidden="true" />
                   Verified
@@ -287,7 +287,7 @@ export default async function CourseDetailPage({ params }: PageProps) {
                     href={course.officialSourceUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="block text-center text-[11px] font-semibold text-blue-700 hover:underline"
+                    className="block text-center text-label font-semibold text-blue-700 hover:underline"
                   >
                     View official source →
                   </a>
@@ -442,7 +442,7 @@ export default async function CourseDetailPage({ params }: PageProps) {
               <Card className="border-blue-200 bg-gradient-to-br from-blue-50 via-white to-purple-50 p-5">
                 <Badge
                   variant="outline"
-                  className="border-blue-200 bg-blue-50 text-[10px] font-bold uppercase tracking-widest text-blue-700"
+                  className="border-blue-200 bg-blue-50 text-label font-bold uppercase tracking-widest text-blue-700"
                 >
                   <ArrowLeftRight className="mr-1 h-3 w-3" aria-hidden="true" />
                   Cross-link
@@ -516,7 +516,7 @@ function MetaCell({
 }) {
   return (
     <div className="rounded-xl border border-ink-200 bg-white p-3">
-      <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-ink-500">
+      <div className="flex items-center gap-1 text-label font-bold uppercase tracking-wider text-ink-500">
         <span className="text-ink-400" aria-hidden="true">
           {icon}
         </span>

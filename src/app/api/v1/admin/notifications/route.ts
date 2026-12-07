@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
 import { ok, fail, pagination, readJson, writeAudit } from "@/lib/admin-api-server";
+import { serverErrorId } from "@/lib/http/safe-error";
 
 export const dynamic = "force-dynamic";
 
@@ -55,6 +56,6 @@ export async function POST(req: NextRequest) {
     await writeAudit(guard.session, "notification.create", "Notification", note.id, { type });
     return ok(note, "Notification created.", {}, 201);
   } catch (e) {
-    return fail("Failed to create notification.", [(e as Error).message], 500);
+    return fail("Failed to create notification.", [serverErrorId(e, "v1/admin/notifications")], 500);
   }
 }

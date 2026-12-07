@@ -247,7 +247,10 @@ export type Permission =
   | "community.settings.manage"
   | "website_comments.view"
   | "website_comments.moderate"
-  | "website_comments.settings.manage";
+  | "website_comments.settings.manage"
+  // Owner-editable family page (OWNER and SUPER_ADMIN only)
+  | "family.view"
+  | "family.update";
 
 const MATRIX: Partial<Record<UserRole, Permission[]>> = {
   COMMUNITY_MEMBER: [],
@@ -616,6 +619,8 @@ const PERMISSION_REGISTRY = {
   "website_comments.view": true,
   "website_comments.moderate": true,
   "website_comments.settings.manage": true,
+  "family.view": true,
+  "family.update": true,
 } as const satisfies Record<Permission, true>;
 
 export const ALL_PERMISSIONS: Permission[] = Object.keys(PERMISSION_REGISTRY) as Permission[];

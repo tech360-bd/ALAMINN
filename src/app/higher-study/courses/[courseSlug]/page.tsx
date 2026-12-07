@@ -192,7 +192,7 @@ function renderModules(modules: CourseModule[]) {
                   {title}
                 </span>
                 {m.code && (
-                  <span className="rounded-md bg-white px-1.5 py-0.5 text-[10px] font-mono text-ink-600 ring-1 ring-ink-200">
+                  <span className="rounded-md bg-white px-1.5 py-0.5 text-label font-mono text-ink-600 ring-1 ring-ink-200">
                     {m.code}
                   </span>
                 )}
@@ -200,15 +200,15 @@ function renderModules(modules: CourseModule[]) {
                   <span
                     className={
                       m.compulsory
-                        ? "inline-flex items-center gap-0.5 rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700"
-                        : "inline-flex items-center gap-0.5 rounded-md bg-ink-50 px-1.5 py-0.5 text-[10px] font-medium text-ink-600"
+                        ? "inline-flex items-center gap-0.5 rounded-md bg-blue-50 px-1.5 py-0.5 text-label font-semibold text-blue-700"
+                        : "inline-flex items-center gap-0.5 rounded-md bg-ink-50 px-1.5 py-0.5 text-label font-medium text-ink-600"
                     }
                   >
                     {m.compulsory ? "Core" : "Optional"}
                   </span>
                 )}
               </div>
-              <div className="flex items-center gap-2 text-[11px] text-ink-500">
+              <div className="flex items-center gap-2 text-label text-ink-500">
                 {m.credits && <span>{m.credits} credits</span>}
                 {m.semester && <span>· {m.semester}</span>}
               </div>
@@ -339,18 +339,18 @@ export default async function CourseDetailPage({ params }: PageProps) {
         badges={
           <>
             {course.featured && <FeaturedBadge />}
-            <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold text-blue-700">
+            <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-label font-semibold text-blue-700">
               <GraduationCap className="h-3 w-3" aria-hidden="true" />
               {studyLevelLabel}
             </span>
             {course.qualification && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-ink-200 bg-ink-50 px-2.5 py-0.5 text-[11px] font-medium text-ink-700">
+              <span className="inline-flex items-center gap-1 rounded-full border border-ink-200 bg-ink-50 px-2.5 py-0.5 text-label font-medium text-ink-700">
                 <Award className="h-3 w-3" aria-hidden="true" />
                 {course.qualification}
               </span>
             )}
             {course.scholarshipAvailable && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-label font-semibold text-emerald-700">
                 <Award className="h-3 w-3" aria-hidden="true" />
                 Scholarships available
               </span>
@@ -500,7 +500,7 @@ export default async function CourseDetailPage({ params }: PageProps) {
                         {university.officialName}
                       </div>
                       {country && (
-                        <div className="text-[11px] text-ink-500">
+                        <div className="text-label text-ink-500">
                           {country.flagEmoji} {country.name}
                         </div>
                       )}
@@ -552,20 +552,20 @@ export default async function CourseDetailPage({ params }: PageProps) {
             >
               {tuition && (
                 <div className="mb-3 rounded-xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-white p-4">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-ink-500">
+                  <div className="text-label font-bold uppercase tracking-wider text-ink-500">
                     Tuition fee
                   </div>
                   <div className="mt-1 font-display text-xl font-extrabold text-emerald-700">
                     {tuition}
                   </div>
-                  <div className="mt-1 text-[11px] text-ink-500">
+                  <div className="mt-1 text-label text-ink-500">
                     Per academic year · {course.tuitionCurrency}
                   </div>
                 </div>
               )}
               {course.otherCosts && (
                 <div className="border-t border-ink-100 pt-3">
-                  <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-ink-500">
+                  <div className="mb-1 text-label font-bold uppercase tracking-wider text-ink-500">
                     Other costs
                   </div>
                   <ProseParagraphs content={course.otherCosts} />
@@ -611,7 +611,7 @@ export default async function CourseDetailPage({ params }: PageProps) {
             >
               {course.academicEntryRequirements && (
                 <div className="mb-4">
-                  <div className="mb-2 text-[10px] font-bold uppercase tracking-wider text-ink-500">
+                  <div className="mb-2 text-label font-bold uppercase tracking-wider text-ink-500">
                     General requirements
                   </div>
                   <ProseParagraphs content={course.academicEntryRequirements} />
@@ -619,7 +619,7 @@ export default async function CourseDetailPage({ params }: PageProps) {
               )}
               {course.countrySpecificRequirements && (
                 <div className="border-t border-ink-100 pt-3">
-                  <div className="mb-2 text-[10px] font-bold uppercase tracking-wider text-ink-500">
+                  <div className="mb-2 text-label font-bold uppercase tracking-wider text-ink-500">
                     Country-specific requirements
                   </div>
                   <ProseParagraphs content={course.countrySpecificRequirements} />

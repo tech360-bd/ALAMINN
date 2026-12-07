@@ -7,7 +7,15 @@ import { cn } from "@/lib/utils";
 
 /**
  * Compact three-state theme toggle: light · system · dark.
- * Mounted as a floating pill at bottom-center on `sm+` screens.
+ * Rendered in the header's action cluster, next to the primary CTA.
+ *
+ * It used to float at bottom-centre, where it covered page copy — up to nine
+ * text nodes in a single section, including card headings. A theme picker has
+ * no business floating over content on a public site.
+ *
+ * It renders nothing until the client has hydrated: with JavaScript off the
+ * buttons cannot change anything, so showing them would be a control that
+ * does nothing. The skeleton keeps the same footprint while hydrating.
  *
  * Hydration-safe: subscribes to next-themes via an external store
  * (the html element's class attribute) so the server and client
@@ -73,6 +81,17 @@ export function ThemeToggle() {
   const active = isMounted
     ? (localOverride ?? (theme as "light" | "system" | "dark") ?? "system")
     : null;
+
+  // Without JavaScript these buttons cannot do anything, so they are not
+  // rendered at all. The hero's no-JS test asserts exactly this.
+  if (!isMounted) {
+    return (
+      <div
+        aria-hidden="true"
+        className="h-10 w-[110px] rounded-full border border-ink-200/60 bg-white/40 dark:border-white/10 dark:bg-ink-900/40"
+      />
+    );
+  }
 
   return (
     <div

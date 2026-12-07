@@ -89,34 +89,16 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      - name: Start dev server for API tests
-        run: |
-          node node_modules/next/dist/bin/next dev -p 3000 --hostname 0.0.0.0 > /tmp/dev-server.log 2>&1 &
-          echo "$!" > /tmp/alaminn-next.pid
-          for i in $(seq 1 60); do
-            if ! kill -0 "$(cat /tmp/alaminn-next.pid)" 2>/dev/null; then break; fi
-            if node --input-type=module -e 'import {verifyDisposableTarget} from "./tests/fixtures/disposable-target.mjs"; await verifyDisposableTarget(process.env.TEST_BASE_URL)' > /dev/null 2>&1; then
-              echo "Dev server ready (attempt $i)"; exit 0
-            fi
-            sleep 1
-          done
-          echo "Dev server failed to start"; tail -50 /tmp/dev-server.log; exit 1
-
       - name: Unit + integration tests
-        run: npm run test
+        run: npm run test:unit
 
-      - name: Security suite (22 tests)
-        env:
-          SECURITY_TEST_BASE: http://localhost:3000
-        run: npm run security:test
-
-      - name: Stop dev server
-        if: always()
-        run: |
-          if [ -s /tmp/alaminn-next.pid ]; then
-            PID=$(cat /tmp/alaminn-next.pid)
-            if kill -0 "$PID" 2>/dev/null; then kill "$PID"; fi
-          fi
+      # The API suite and the security suite each run against their own
+      # disposable database and their own application process on a loopback
+      # port (tests/fixtures/run-api.mjs): a fresh server between the two, no
+      # shared rate-limiter or session state, and no connection to the
+      # database used by the build and the standalone smoke test below.
+      - name: Disposable API suite and security suite (isolated instances)
+        run: npm run test:disposable
 
       - name: Production build
         env:
@@ -163,7 +145,6 @@ jobs:
           name: ci-diagnostics
           path: |
             /tmp/alaminn-security-*/report.md
-            /tmp/dev-server.log
             /tmp/standalone.log
           if-no-files-found: ignore
 

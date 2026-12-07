@@ -7,13 +7,14 @@ import { hashPassword } from "@/lib/auth/password";
 import { hashResetCode, newResetCode } from "@/lib/auth/session";
 import { clientIp, rateLimit } from "@/lib/auth/ratelimit";
 import { isEmailConfigured, sendEmail } from "@/lib/email/transport";
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/auth/password-policy";
 
 export const dynamic = "force-dynamic";
 
 const emailSchema = z.string().trim().email().max(191).transform((email) => email.toLowerCase());
 const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("request"), email: emailSchema }),
-  z.object({ action: z.literal("confirm"), email: emailSchema, code: z.string().regex(/^\d{6}$/), newPassword: z.string().min(10).max(200) }),
+  z.object({ action: z.literal("confirm"), email: emailSchema, code: z.string().regex(/^\d{6}$/), newPassword: z.string().min(PASSWORD_MIN_LENGTH).max(PASSWORD_MAX_LENGTH) }),
 ]);
 const TTL = 15 * 60_000;
 const generic = { ok: true, message: "If the account is eligible, a code will be sent to the registered inbox." };

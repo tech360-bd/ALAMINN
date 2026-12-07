@@ -84,7 +84,7 @@ export default async function ResourceDetailPage({ params }: PageProps) {
         <div className="mx-auto max-w-3xl px-4 sm:px-6">
           <Badge
             variant="outline"
-            className="border-cyan-200 bg-cyan-50 text-[11px] font-bold uppercase tracking-wider text-cyan-700"
+            className="border-cyan-200 bg-cyan-50 text-label font-bold uppercase tracking-wider text-cyan-700"
           >
             {typeLabel}
           </Badge>
@@ -170,7 +170,7 @@ export default async function ResourceDetailPage({ params }: PageProps) {
           <Card className="mt-6 border-blue-200 bg-gradient-to-br from-blue-50 via-white to-purple-50 p-5">
             <Badge
               variant="outline"
-              className="border-blue-200 bg-blue-50 text-[10px] font-bold uppercase tracking-widest text-blue-700"
+              className="border-blue-200 bg-blue-50 text-label font-bold uppercase tracking-widest text-blue-700"
             >
               <ArrowLeftRight className="mr-1 h-3 w-3" aria-hidden="true" />
               Cross-link

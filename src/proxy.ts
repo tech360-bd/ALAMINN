@@ -30,6 +30,21 @@
  *   JSON 401. Every other path is public at the proxy layer (the route
  *   handler still enforces any additional auth it needs).
  *
+ * CSRF gate:
+ *   Any state-changing request (not GET/HEAD/OPTIONS) that carries a session
+ *   cookie must prove it is same-origin via Sec-Fetch-Site, Origin or Referer
+ *   (see @/lib/security/csrf). This covers every cookie-authenticated mutation
+ *   in one place instead of per route. Requests without a session cookie
+ *   (API keys, bearer tokens, webhooks) are unaffected.
+ *
+ * Project routes (narrow gate):
+ *   /projects/<slug> answers a real HTTP 404 when the project is missing,
+ *   unpublished or private. The page itself can only show its own not-found
+ *   view, which leaves the status at 200: the root loading boundary streams
+ *   the page shell before the page runs. This gate rewrites such a request
+ *   to an address that has no route, which the router answers with the
+ *   not-found page and status 404. Every other path is untouched.
+ *
  * Everything else is PASS-THROUGH: header injection + counter increment.
  *
  * Matched paths: all routes EXCEPT static assets and Next.js internals
@@ -50,6 +65,12 @@ import { authenticateStaffToken } from "@/lib/auth/staff-token-session";
 import { db } from "@/lib/db";
 import { rolesForPath } from "@/lib/auth/rbac";
 import { normalizeProxyIpHeaders } from "@/lib/auth/ratelimit";
+import { checkCsrf } from "@/lib/security/csrf";
+import {
+  isPublicProject,
+  sessionMayPreviewProjects,
+  PROJECT_PREVIEW_PARAM,
+} from "@/lib/projects/visibility";
 
 /**
  * ALO Education staff dashboards + UCI/UMC APIs — coarse edge role gate.
@@ -188,6 +209,71 @@ async function adminGate(req: NextRequest): Promise<NextResponse | null> {
   return null;
 }
 
+/** A project page address: /projects/<slug>, with or without a trailing slash. */
+const PROJECT_DETAIL_PATH = /^\/projects\/([^/]+)\/?$/;
+
+/**
+ * No route answers this address, so the router answers it with the
+ * not-found page and status 404. It is never linked and never shown in the
+ * address bar of a document request (a rewrite keeps the original address).
+ */
+const PROJECT_NOT_FOUND_PATH = "/_project-not-found";
+
+/**
+ * /projects/<slug> — a project a visitor may not see answers HTTP 404.
+ *
+ * Returns a rewrite to the not-found address, or null to let the request
+ * continue to the project page.
+ *
+ * Next.js hands this proxy the address of a client-side navigation without
+ * the marks that say it is a data request, so a data request and a document
+ * request are answered the same way: the not-found page with status 404.
+ * The router shows its not-found page when a data answer is a 404.
+ *
+ * An editor signed in with `projects.view` who asked for the preview
+ * address keeps the page.
+ */
+async function projectGate(req: NextRequest): Promise<NextResponse | null> {
+  if (req.method !== "GET" && req.method !== "HEAD") return null;
+  const match = PROJECT_DETAIL_PATH.exec(req.nextUrl.pathname);
+  if (!match) return null;
+  // Project pictures live under /projects/ (for example
+  // /projects/tech360-cover.jpg). A project slug never contains a dot, so a
+  // dotted segment is a file — unless a browser is asking for a page there.
+  if (match[1].includes(".") && !req.headers.get("accept")?.includes("text/html")) {
+    return null;
+  }
+
+  let slug: string;
+  try {
+    slug = decodeURIComponent(match[1]);
+  } catch {
+    return projectNotFound(req);
+  }
+
+  // A database failure is not "not found": let it surface as a 500, the
+  // same as any other page that cannot read its record.
+  const project = await db.project.findUnique({
+    where: { slug },
+    select: { visibility: true, confidentiality: true },
+  });
+  if (isPublicProject(project)) return null;
+
+  // An editor may preview a project that exists but is not public. A
+  // project that does not exist is a 404 for everyone.
+  if (project && req.nextUrl.searchParams.get(PROJECT_PREVIEW_PARAM) === "1") {
+    const session = await getSessionFromRequest(req);
+    if (sessionMayPreviewProjects(session)) return null;
+  }
+  return projectNotFound(req);
+}
+
+function projectNotFound(req: NextRequest): NextResponse {
+  return NextResponse.rewrite(new URL(PROJECT_NOT_FOUND_PATH, req.url), {
+    headers: { "X-Robots-Tag": "noindex, nofollow" },
+  });
+}
+
 // Note: proxy.ts always runs on the Node.js runtime in Next.js 16,
 // so `export const runtime = "nodejs"` is not needed (and not allowed).
 
@@ -250,6 +336,25 @@ function applySecurityHeaders(response: NextResponse): NextResponse {
 }
 
 export async function proxy(req: NextRequest) {
+  // ── CSRF gate (cookie-authenticated mutations) ─────────────────────
+  // Runs before any database work so a forged request is cheap to reject.
+  const csrf = checkCsrf(req);
+  if (!csrf.ok) {
+    return applySecurityHeaders(
+      NextResponse.json(
+        {
+          success: false,
+          error: "csrf_rejected",
+          message: "Cross-origin request rejected.",
+          data: null,
+          meta: {},
+          errors: ["csrf_rejected", csrf.reason],
+        },
+        { status: 403, headers: { "cache-control": "no-store" } },
+      ),
+    );
+  }
+
   // ── Command Center JWT gate (/admin, /api/v1/*/admin/*) ─────────────
   const adminDenied = await adminGate(req);
   if (adminDenied) {
@@ -277,6 +382,13 @@ export async function proxy(req: NextRequest) {
   // the caller-controlled prefix that Nginx appends to its header.
   const requestHeaders = normalizeProxyIpHeaders(req.headers);
   requestHeaders.set("x-request-id", requestId);
+
+  // ── Project routes: a project a visitor may not see answers 404 ─────
+  const projectMissing = await projectGate(req);
+  if (projectMissing) {
+    projectMissing.headers.set("x-request-id", requestId);
+    return applySecurityHeaders(projectMissing);
+  }
 
   const response = NextResponse.next({
     request: { headers: requestHeaders },

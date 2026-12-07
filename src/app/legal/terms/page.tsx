@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
+import { withShareCard } from "@/lib/seo/page-metadata";
 import Link from "next/link";
 import { PublicPage } from "@/components/site/public-chrome";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Mail, FileText } from "lucide-react";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withShareCard({
   title: "Terms of Service",
   description:
-    "The terms that govern your use of Alaminn.info — acceptance of terms, services, permitted and prohibited use, intellectual property, disclaimers and limitation of liability.",
-};
+    "The terms that govern your use of Alaminn.info: permitted use, intellectual property, disclaimers and limitation of liability.",
+}, "/legal/terms");
 
 const LAST_UPDATED = "July 11, 2026";
 

@@ -92,7 +92,7 @@ export default async function ResourcesPage({ searchParams }: PageProps) {
         <div className="mx-auto max-w-[1320px] px-4 sm:px-6">
           <Badge
             variant="outline"
-            className="border-cyan-200 bg-cyan-50 text-[11px] font-bold uppercase tracking-widest text-cyan-700"
+            className="border-cyan-200 bg-cyan-50 text-label font-bold uppercase tracking-widest text-cyan-700"
           >
             <BookOpen className="mr-1 h-3 w-3" aria-hidden="true" />
             Resource library
@@ -150,6 +150,9 @@ export default async function ResourcesPage({ searchParams }: PageProps) {
               <p className="mb-4 text-xs text-ink-500">
                 Showing {items.length} of {total} resources
               </p>
+              {/* The cards below are <h3>; without this the outline jumps
+                  from the page <h1> straight to a card title. */}
+              <h2 className="sr-only">Resource library</h2>
               <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
                 {items.map((r) => (
                   <ResourceCard key={r.id} resource={r as never} />

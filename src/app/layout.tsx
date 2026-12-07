@@ -5,7 +5,6 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as SonnerToaster } from "sonner";
 import { ThemeProvider } from "next-themes";
 import { RegisterSW } from "@/components/site/pwa/register-sw";
-import { safeJsonLdStringify } from "@/lib/json-ld";
 
 // ─── Self-hosted fonts (OFL-licensed, committed in src/fonts) ──────
 // Switched from `next/font/google` to `next/font/local` so builds are
@@ -50,7 +49,7 @@ export const metadata: Metadata = {
     template: "%s · Al Aminn",
   },
   description:
-    "Al Aminn transforms strategy into scalable operations, growth and intelligent systems. Working across business operations, sales, international education, university partnerships, AI automation, CRM and digital transformation.",
+    "Al Aminn transforms strategy into scalable operations, growth and intelligent systems — across sales, education, AI automation and CRM.",
   keywords: [
     "Al Aminn",
     "Alaminn",
@@ -113,76 +112,15 @@ export const metadata: Metadata = {
     googleBot: { index: true, follow: true, "max-image-preview": "large" },
   },
   alternates: {
-    canonical: "/",
+    // "./" resolves against the current pathname, so every page that does not
+    // set its own canonical gets a self-referencing one. A root-relative "/"
+    // made every page canonicalise to the homepage.
+    canonical: "./",
+    types: {
+      "application/rss+xml": "/feed.xml",
+    },
   },
   category: "business",
-};
-
-const jsonLd = {
-  "@context": "https://schema.org",
-  "@graph": [
-    {
-      "@type": "Person",
-      "@id": "https://alaminn.info/#person",
-      name: "Al Aminn",
-      jobTitle:
-        "Executive Operations Leader, Sales Strategist, Education-Business Growth Specialist & AI-Powered Systems Builder",
-      url: "https://alaminn.info",
-      image: "https://alaminn.info/brand/portrait.jpg",
-      sameAs: [
-        "https://www.facebook.com/share/1axbZeACyf/",
-      ],
-      knowsAbout: [
-        "Operations Leadership",
-        "Sales Strategy",
-        "International Education",
-        "University Partnerships",
-        "AI Automation",
-        "CRM Systems",
-        "Digital Transformation",
-        "Bangladesh Market Insight",
-      ],
-      worksFor: {
-        "@type": "Organization",
-        name: "Alaminn.info",
-      },
-      address: {
-        "@type": "PostalAddress",
-        addressCountry: "BD",
-        addressLocality: "Dhaka",
-      },
-    },
-    {
-      "@type": "WebSite",
-      "@id": "https://alaminn.info/#website",
-      name: "Alaminn.info",
-      url: "https://alaminn.info",
-      inLanguage: "en",
-      publisher: { "@id": "https://alaminn.info/#person" },
-    },
-    {
-      "@type": "ProfilePage",
-      url: "https://alaminn.info",
-      mainEntity: { "@id": "https://alaminn.info/#person" },
-    },
-    {
-      "@type": "BreadcrumbList",
-      itemListElement: [
-        {
-          "@type": "ListItem",
-          position: 1,
-          name: "Home",
-          item: "https://alaminn.info",
-        },
-        {
-          "@type": "ListItem",
-          position: 2,
-          name: "Al Aminn — Executive Operations, Growth & AI Systems",
-          item: "https://alaminn.info",
-        },
-      ],
-    },
-  ],
 };
 
 // Viewport — required for mobile (theme color, viewport-fit for safe areas)
@@ -207,16 +145,19 @@ export default function RootLayout({
       <body
         className={`${inter.variable} ${manrope.variable} ${dmSerif.variable} relative font-body antialiased bg-background text-foreground`}
       >
+        {/* Marks the document as scripted before anything is painted, so the
+            no-JavaScript rules in globals.css can reveal the streamed page. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: "document.documentElement.classList.add('js')",
+          }}
+        />
         <ThemeProvider
           attribute="class"
           defaultTheme="light"
           enableSystem
           disableTransitionOnChange
         >
-          <script
-            type="application/ld+json"
-            dangerouslySetInnerHTML={{ __html: safeJsonLdStringify(jsonLd) }}
-          />
           {children}
           <Toaster />
           <SonnerToaster richColors position="top-right" />

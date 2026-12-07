@@ -14,6 +14,7 @@ import {
   toolWebInstantSearch,
   toolWikipediaLookup,
 } from "@/lib/ai/free-tools";
+import { serverErrorId } from "@/lib/http/safe-error";
 
 export const dynamic = "force-dynamic";
 
@@ -61,7 +62,7 @@ export async function POST(req: NextRequest) {
       });
       return ok({ ...res, latencyMs: Date.now() - started }, "Speech transcribed.");
     } catch (e) {
-      return fail(e instanceof Error ? e.message : "Speech-to-text failed.", [], 400);
+      return fail("Speech-to-text failed.", [serverErrorId(e, "v1/admin/ai-agent/tools")], 502);
     }
   }
 

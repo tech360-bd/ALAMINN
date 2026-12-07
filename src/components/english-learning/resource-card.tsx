@@ -45,7 +45,7 @@ export function ResourceCard({ resource, className }: ResourceCardProps) {
       )}
     >
       {resource.isFeatured && (
-        <div className="absolute right-0 top-0 rounded-bl-xl bg-orange-600 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white shadow-orange">
+        <div className="absolute right-0 top-0 rounded-bl-xl bg-orange-600 px-2.5 py-1 text-label font-bold uppercase tracking-wider text-white shadow-orange">
           Featured
         </div>
       )}
@@ -57,7 +57,7 @@ export function ResourceCard({ resource, className }: ResourceCardProps) {
         <div className="min-w-0 flex-1">
           <Badge
             variant="outline"
-            className="mb-1.5 gap-1 border-cyan-200 bg-cyan-50 text-[11px] font-semibold text-cyan-700"
+            className="mb-1.5 gap-1 border-cyan-200 bg-cyan-50 text-label font-semibold text-cyan-700"
           >
             {typeLabel}
           </Badge>
@@ -74,7 +74,7 @@ export function ResourceCard({ resource, className }: ResourceCardProps) {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 text-[11px] text-ink-500">
+      <div className="flex flex-wrap items-center gap-3 text-label text-ink-500">
         {resource.authorName && (
           <span className="inline-flex items-center gap-1">
             <User className="h-3 w-3" aria-hidden="true" />

@@ -273,7 +273,7 @@ export function ListPageControls({
               <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
               Filters
               {computedActive > 0 && (
-                <Badge className="bg-orange-600 text-[10px] font-bold uppercase tracking-wider text-white">
+                <Badge className="bg-orange-600 text-label font-bold uppercase tracking-wider text-white">
                   {computedActive}
                 </Badge>
               )}
@@ -299,10 +299,18 @@ export function ListPageControls({
         </Sheet>
       </div>
 
-      {/* Desktop layout: sidebar filters + main content */}
-      <div className="mt-5 grid gap-5 lg:grid-cols-[280px_1fr]">
+      {/* Desktop layout: sidebar filters + main content. The sidebar keeps a
+          readable width and the sticky offset follows the fixed navbar plus
+          the control bar, instead of a hard-coded 148px. */}
+      <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(220px,260px)_minmax(0,1fr)]">
         <aside className="hidden lg:block">
-          <div className="sticky top-[148px]">
+          <div
+            className="sticky overflow-y-auto"
+            style={{
+              top: "calc(var(--nav-height) + 1rem)",
+              maxHeight: "calc(100dvh - var(--nav-height) - 2rem)",
+            }}
+          >
             <FilterPanel
               filters={filters}
               values={filterValues}
@@ -411,7 +419,7 @@ function ListOfActiveChips({
       {chips.map((c, idx) => (
         <Badge
           key={`${c.label}-${idx}`}
-          className="gap-1 bg-blue-50 px-2 py-1 text-[11px] font-semibold text-blue-700 ring-1 ring-blue-200"
+          className="gap-1 bg-blue-50 px-2 py-1 text-label font-semibold text-blue-700 ring-1 ring-blue-200"
         >
           <span className="truncate max-w-[160px]">{c.label}</span>
           <button

@@ -48,8 +48,8 @@ const FOOTER_NAV = {
 };
 
 // Footer icon resolver — maps the string icon key from the centralized
-// SOCIAL_LINKS config to the brand SVG component. Facebook and WhatsApp are
-// verified real accounts; other platforms route through Facebook.
+// SOCIAL_LINKS config to the brand SVG component. Facebook is the primary
+// account; other platforms route through it.
 const FOOTER_SOCIAL_LINKS = SOCIAL_LINKS.map((s) => ({
   label: s.label,
   href: s.href,
@@ -65,11 +65,9 @@ const SOCIAL_PROOF_STATS = [
   { value: "8-stage", label: "Growth process" },
 ];
 
-const YEAR_HIGHLIGHTS = [
-  "6 AI-governed workflows",
-  "8-stage operating system",
-  "7 ecosystem platforms",
-];
+// "6 AI-governed workflows" was withdrawn by the owner on 2026-12-04
+// (docs/CLAIM_REGISTER.md: no unapproved "AI Governed" claim).
+const YEAR_HIGHLIGHTS = ["8-stage operating system", "7 ecosystem platforms"];
 
 // Framer Motion variants for staggered CTA strip reveal
 const containerStagger = {
@@ -179,12 +177,16 @@ export function Footer() {
               </span>
               <span className="eyebrow">Al Aminn · Alaminn.info</span>
             </motion.div>
-            <motion.h2
+            {/* Not an <h2>: this is the site's brand line, repeated on every
+                page, and it must not compete with the page's real headings.
+                It also used to repeat the contact section's headline word for
+                word, so the homepage showed the same sentence twice. */}
+            <motion.p
               variants={itemUp}
               className="mt-3 font-display text-3xl font-extrabold leading-tight text-white sm:text-4xl"
             >
-              Build the structure your next stage of growth requires.
-            </motion.h2>
+              Al Aminn
+            </motion.p>
             <motion.p
               variants={itemUp}
               className="mt-3 max-w-md text-sm text-blue-200"
@@ -224,7 +226,7 @@ export function Footer() {
                 <form onSubmit={handleSubscribe} noValidate>
                   <label
                     htmlFor="footer-newsletter-email"
-                    className="mb-1.5 block text-[11px] font-semibold uppercase tracking-widest text-blue-300"
+                    className="mb-1.5 block text-label font-semibold uppercase tracking-widest text-blue-300"
                   >
                     Join the bi-weekly brief
                   </label>
@@ -275,7 +277,7 @@ export function Footer() {
                   )}
                   <p
                     id="footer-newsletter-caption"
-                    className="mt-1.5 text-[10px] text-blue-300/70"
+                    className="mt-1.5 text-label text-blue-300/70"
                   >
                     Bi-weekly · No spam · Unsubscribe anytime
                   </p>
@@ -298,7 +300,7 @@ export function Footer() {
                   <div className="font-display text-3xl font-extrabold leading-none text-orange-400">
                     {s.value}
                   </div>
-                  <div className="mt-1.5 text-[11px] uppercase tracking-wider text-blue-300">
+                  <div className="mt-1.5 text-label uppercase tracking-wider text-blue-300">
                     {s.label}
                   </div>
                 </div>
@@ -347,7 +349,7 @@ export function Footer() {
               >
                 hello@alaminn.info
               </a>
-              <div className="mt-0.5 text-[10px] text-blue-400/50">Response within 24 hours</div>
+              <div className="mt-0.5 text-label text-blue-400/50">Response within 24 hours</div>
             </div>
           </div>
           <div className="flex items-start gap-3">
@@ -366,7 +368,7 @@ export function Footer() {
               >
                 {WHATSAPP_NUMBER}
               </a>
-              <div className="mt-0.5 text-[10px] text-blue-400/50">Direct chat — fastest response</div>
+              <div className="mt-0.5 text-label text-blue-400/50">Direct chat — fastest response</div>
             </div>
           </div>
           <div className="flex items-start gap-3">
@@ -376,7 +378,7 @@ export function Footer() {
             <div>
               <div className="text-xs uppercase tracking-widest text-blue-300">Based in</div>
               <div className="text-sm font-medium text-white">Dhaka, Bangladesh</div>
-              <div className="mt-0.5 text-[10px] text-blue-400/50">Working across time zones (UTC+6)</div>
+              <div className="mt-0.5 text-label text-blue-400/50">Working across time zones (UTC+6)</div>
             </div>
           </div>
           <div className="flex items-start gap-3">
@@ -386,7 +388,7 @@ export function Footer() {
             <div>
               <div className="text-xs uppercase tracking-widest text-blue-300">Governance</div>
               <div className="text-sm font-medium text-white">Evidence-controlled · AI approval-gated</div>
-              <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-emerald-400/80">
+              <div className="mt-0.5 flex items-center gap-1.5 text-label text-emerald-400/80">
                 <span className="relative flex h-1.5 w-1.5">
                   <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 animate-ping" />
                   <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-400 node-active" />
@@ -403,7 +405,7 @@ export function Footer() {
                 <CalendarRange className="h-5 w-5" />
               </span>
               <div>
-                <div className="text-[10px] uppercase tracking-widest text-blue-300">Year in review</div>
+                <div className="text-label uppercase tracking-widest text-blue-300">Year in review</div>
                 <div className="font-display text-sm font-bold text-white">2026 Highlights</div>
               </div>
             </div>
@@ -411,7 +413,7 @@ export function Footer() {
               {YEAR_HIGHLIGHTS.map((h) => (
                 <li
                   key={h}
-                  className="flex items-start gap-2 text-[11px] leading-snug text-blue-200"
+                  className="flex items-start gap-2 text-label leading-snug text-blue-200"
                 >
                   <span className="mt-1 inline-block h-1 w-1 shrink-0 rounded-full bg-orange-400" />
                   {h}
@@ -420,7 +422,7 @@ export function Footer() {
             </ul>
             <Link
               href="#case-studies"
-              className="hover-underline mt-3 inline-flex items-center gap-1 text-[11px] font-semibold text-orange-300 transition-colors hover:text-orange-200"
+              className="hover-underline mt-3 inline-flex items-center gap-1 text-label font-semibold text-orange-300 transition-colors hover:text-orange-200"
             >
               Read summary
               <ArrowRight className="h-3 w-3" />
@@ -428,27 +430,24 @@ export function Footer() {
           </div>
         </div>
 
-        {/* Verified social hub banner — Facebook primary, all platforms routed */}
+        {/* Social hub banner — Facebook primary, all platforms routed */}
         <div className="border-b border-white/10 py-7">
           <div className="flex flex-col gap-5 rounded-2xl border border-white/10 bg-gradient-to-r from-[#1877F2]/10 via-white/[0.02] to-orange-600/10 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
             <div className="flex items-start gap-4">
               <span className="relative inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#1877F2] text-white shadow-lg shadow-[#1877F2]/30">
                 <FacebookIcon className="h-6 w-6" />
-                <span className="absolute -right-1 -top-1 inline-flex h-4 w-4 items-center justify-center rounded-full bg-emerald-500 ring-2 ring-ink-950">
-                  <CheckCircle2 className="h-3 w-3 text-white" />
-                </span>
               </span>
               <div>
                 <div className="flex items-center gap-2">
                   <div className="font-display text-base font-extrabold text-white">
                     Find Al Aminn on social media
                   </div>
-                  <span className="rounded-full border border-emerald-400/40 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-300">
-                    Verified hub
+                  <span className="rounded-full border border-emerald-400/40 bg-emerald-500/10 px-2 py-0.5 text-label font-semibold uppercase tracking-wider text-emerald-300">
+                    Primary hub
                   </span>
                 </div>
                 <p className="mt-1 max-w-xl text-xs leading-relaxed text-blue-200">
-                  Facebook is the primary verified account. LinkedIn, Instagram, X and YouTube
+                  Facebook is the primary account. LinkedIn, Instagram, X and YouTube
                   route through it so every icon leads to a real, working profile.
                 </p>
               </div>
@@ -488,7 +487,7 @@ export function Footer() {
                 © {new Date().getFullYear()} Al Aminn · Alaminn.info. All rights reserved.
               </div>
             </div>
-            {/* Social links row — real, verified hub (Facebook primary) */}
+            {/* Social links row — Facebook is the primary hub */}
             <div className="flex items-center gap-1.5">
               {FOOTER_SOCIAL_LINKS.map(({ label, href, handle, icon: Icon, brandColor, primary }) => (
                 <a
@@ -496,8 +495,8 @@ export function Footer() {
                   href={href}
                   target={href.startsWith("http") ? "_blank" : undefined}
                   rel={href.startsWith("http") ? "noopener noreferrer" : undefined}
-                  aria-label={`${label} — ${handle}${primary ? " (verified)" : ""}`}
-                  title={`${label} — ${handle}${primary ? " (verified)" : ""}`}
+                  aria-label={`${label} — ${handle}`}
+                  title={`${label} — ${handle}`}
                   className="group relative inline-flex h-9 w-9 items-center justify-center rounded-lg bg-white/5 text-blue-200 transition-all hover:scale-110"
                   onMouseEnter={(e) => {
                     const el = e.currentTarget;
@@ -513,11 +512,10 @@ export function Footer() {
                   <Icon className="h-4 w-4" />
                   {primary && (
                     <span
-                      className="absolute -right-0.5 -top-0.5 inline-flex h-3 w-3 items-center justify-center rounded-full bg-emerald-500 ring-2 ring-ink-950"
-                      title="Verified primary hub"
-                    >
-                      <CheckCircle2 className="h-2.5 w-2.5 text-white" />
-                    </span>
+                      className="absolute -right-0.5 -top-0.5 inline-flex h-3 w-3 rounded-full bg-orange-500 ring-2 ring-ink-950"
+                      title="Primary hub"
+                      aria-hidden="true"
+                    />
                   )}
                 </a>
               ))}

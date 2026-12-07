@@ -1,7 +1,7 @@
 import type { ArticleItem } from "@/components/site/sections/insights";
 import type { ProjectItem } from "@/components/site/sections/ecosystem";
 import type { ResourceItem } from "@/components/site/sections/resources";
-import { PROFILE, NAV_LINKS, ECOSYSTEM } from "@/lib/site-data";
+import { PROFILE, NAV_LINKS, ECOSYSTEM, FACEBOOK_URL } from "@/lib/site-data";
 
 // Re-export types from section components so consumers can pass typed data
 export type { ArticleItem } from "@/components/site/sections/insights";
@@ -44,7 +44,9 @@ function organizationSchema() {
       name: entity.name,
       description: entity.problem,
     })),
-    sameAs: [] as string[],
+    // Only the verified Facebook profile is listed; the other social links in
+    // SOCIAL_LINKS are contact links, not profile pages.
+    sameAs: [FACEBOOK_URL],
   };
 }
 
@@ -60,7 +62,7 @@ function personSchema() {
       "@type": "Organization",
       name: "Alaminn.info",
     },
-    image: `${BASE_URL}/al-aminn-profile.jpg`,
+    image: `${BASE_URL}/brand/portrait.jpg`,
     email: "hello@alaminn.info",
     description: PROFILE.supporting,
     address: {
@@ -79,7 +81,7 @@ function personSchema() {
       "Digital Transformation",
       "Bangladesh Market",
     ],
-    sameAs: [] as string[],
+    sameAs: [FACEBOOK_URL],
   };
 }
 
@@ -125,7 +127,7 @@ function profilePageSchema() {
     "@context": "https://schema.org",
     "@type": "ProfilePage",
     name: `${PROFILE.name} — ${PROFILE.platform}`,
-    url: `${BASE_URL}#about`,
+    url: BASE_URL,
     description: PROFILE.supporting,
     mainEntity: {
       "@type": "Person",
@@ -184,11 +186,12 @@ function articleSchemas(articles: ArticleItem[]) {
       datePublished,
       dateModified,
       articleSection: article.category.replace(/-/g, " "),
+      // The canonical article page, not the homepage anchor the card sits on.
       mainEntityOfPage: {
         "@type": "WebPage",
-        "@id": `${BASE_URL}#insights-${article.slug}`,
+        "@id": `${BASE_URL}/articles/${article.slug}`,
       },
-      url: `${BASE_URL}#insights-${article.slug}`,
+      url: `${BASE_URL}/articles/${article.slug}`,
       // Personal site → publisher is the Person, not an Organization.
       publisher: {
         "@type": "Person",

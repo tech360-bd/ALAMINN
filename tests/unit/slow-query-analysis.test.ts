@@ -5,7 +5,7 @@
  *
  * Runs only against disposable databases in tmpdir — never production.
  */
-import { describe, it, expect, afterEach, beforeEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -29,7 +29,7 @@ function explainPlan(db: DatabaseSync, sql: string) {
 }
 
 function cleanup(dir: string, db: DatabaseSync) {
-  try { rmSync(dir, { recursive: true, force: true }); } catch {}
+  try { rmSync(dir, { recursive: true, force: true }); } catch { /* best-effort cleanup */ }
   db.close();
 }
 

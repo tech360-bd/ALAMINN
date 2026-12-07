@@ -67,7 +67,7 @@ type LiveContentResult =
 const PALETTE_ITEMS: PaletteItem[] = [
   // Sections
   { id: "nav-home", label: "Home", hint: "Hero · Operating Constellation", group: "Navigate", icon: Home, href: "#home" },
-  { id: "nav-about", label: "Executive Introduction", hint: "Growth requires an operating system", group: "Navigate", icon: User, href: "#about" },
+  { id: "nav-about", label: "About & Expertise", hint: "Profile · operating model · leadership principles", group: "Navigate", icon: User, href: "/about" },
   { id: "nav-expertise", label: "Expertise Command Grid", hint: "8 systems · 8 challenges", group: "Navigate", icon: Briefcase, href: "#expertise" },
   { id: "nav-work-system", label: "The Work System", hint: "8-stage Understand → Scale process", group: "Navigate", icon: Workflow, href: "#work-system" },
   { id: "nav-impact", label: "Selected Impact", hint: "Evidence-controlled outcomes", group: "Navigate", icon: Target, href: "#impact" },
@@ -377,7 +377,7 @@ function SearchPaletteContent({
                 spellCheck={false}
               />
               {liveLoading && <Loader2 className="h-4 w-4 animate-spin text-blue-500" />}
-              <kbd className="hidden items-center gap-1 rounded-md border border-ink-200 bg-ink-50 px-1.5 py-0.5 text-[10px] font-semibold text-ink-500 sm:inline-flex">
+              <kbd className="hidden items-center gap-1 rounded-md border border-ink-200 bg-ink-50 px-1.5 py-0.5 text-label font-semibold text-ink-500 sm:inline-flex">
                 ESC
               </kbd>
             </div>
@@ -393,7 +393,7 @@ function SearchPaletteContent({
                   {/* Static groups */}
                   {grouped.map(({ group, items }) => (
                     <div key={group} className="mb-2">
-                      <div className="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-ink-400">
+                      <div className="px-3 pb-1 pt-2 text-label font-semibold uppercase tracking-[0.18em] text-ink-400">
                         {group}
                       </div>
                       {items.map((item) => {
@@ -440,7 +440,7 @@ function SearchPaletteContent({
                   {/* Live Content group */}
                   {showLiveContent && (
                     <div className="mb-2">
-                      <div className="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-ink-400">
+                      <div className="px-3 pb-1 pt-2 text-label font-semibold uppercase tracking-[0.18em] text-ink-400">
                         Content
                       </div>
 
@@ -492,7 +492,7 @@ function SearchPaletteContent({
                                   {a.title}
                                 </span>
                                 <span className="flex items-center gap-2 text-xs text-ink-500">
-                                  <span className="inline-flex items-center gap-1 rounded bg-ink-100 px-1.5 py-0.5 text-[9px] font-semibold text-ink-600">
+                                  <span className="inline-flex items-center gap-1 rounded bg-ink-100 px-1.5 py-0.5 text-label font-semibold text-ink-600">
                                     <Tag className="h-2.5 w-2.5" />
                                     {a.category.replace(/-/g, " ")}
                                   </span>
@@ -538,12 +538,12 @@ function SearchPaletteContent({
                               </span>
                               <span className="flex items-center gap-2 text-xs text-ink-500">
                                 <span className={cn(
-                                  "rounded px-1.5 py-0.5 text-[9px] font-semibold",
+                                  "rounded px-1.5 py-0.5 text-label font-semibold",
                                   PROJECT_STATUS_COLOR[p.status] ?? "bg-ink-100 text-ink-600"
                                 )}>
                                   {p.status}
                                 </span>
-                                <span className="inline-flex items-center gap-1 text-[9px]">
+                                <span className="inline-flex items-center gap-1 text-label">
                                   <Tag className="h-2.5 w-2.5" />
                                   {p.category.replace(/-/g, " ")}
                                 </span>
@@ -562,7 +562,7 @@ function SearchPaletteContent({
             </div>
 
             {/* Footer */}
-            <div className="flex items-center justify-between border-t border-ink-100 bg-ink-50/40 px-4 py-2.5 text-[11px] text-ink-500">
+            <div className="flex items-center justify-between border-t border-ink-100 bg-ink-50/40 px-4 py-2.5 text-label text-ink-500">
               <div className="flex items-center gap-3">
                 <span className="inline-flex items-center gap-1">
                   <ArrowUp className="h-3 w-3" />

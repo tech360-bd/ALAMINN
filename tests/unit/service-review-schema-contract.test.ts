@@ -164,9 +164,12 @@ describe("Sections 3 & 4 — Canonical ServiceReview Schema, Migration Ordering,
       const sorted = [...entries].sort();
       expect(entries.sort()).toEqual(sorted);
       expect(sorted[0]).toBe("00000000000000_initial");
-      expect(sorted.at(-3)).toBe("20261201000000_admin_sessions");
-      expect(sorted.at(-2)).toBe("20261202000000_first_party_community_comment_centers");
-      expect(sorted.at(-1)).toBe("20261203000000_service_review_and_governance");
+      expect(sorted.at(-6)).toBe("20261201000000_admin_sessions");
+      expect(sorted.at(-5)).toBe("20261202000000_first_party_community_comment_centers");
+      expect(sorted.at(-4)).toBe("20261203000000_service_review_and_governance");
+      expect(sorted.at(-3)).toBe("20261206000000_family_page");
+      expect(sorted.at(-2)).toBe("20261207000000_journal_visibility_and_covers");
+      expect(sorted.at(-1)).toBe("20261208000000_project_case_study_fields");
 
       // Verify monotonic numeric prefix across all migrations
       let prevPrefix = BigInt(-1);

@@ -30,6 +30,15 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { captureUtmParams } from "@/lib/utm";
+import { SECTION_IMAGES } from "@/lib/section-images";
+import { SectionImage } from "./section-primitives";
+import { cn } from "@/lib/utils";
+import {
+  GB_ACTION_DARK,
+  GB_LABEL,
+  TONE_ICON_DARK,
+  TONE_LABEL_DARK,
+} from "../gridbox";
 
 type SubmitState = "idle" | "loading" | "success" | "error";
 
@@ -275,10 +284,10 @@ export function Newsletter({ subscriberCount = 0 }: { subscriberCount?: number }
           transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
           className="mb-12"
         >
-          <p className="mb-4 text-center text-xs font-semibold uppercase tracking-[0.18em] text-blue-300/60">
+          <p className={cn("mb-4 text-center", GB_LABEL, TONE_LABEL_DARK.meta)}>
             Recent Editions
           </p>
-          <div className="flex gap-4 overflow-x-auto pb-2 sm:gap-5 lg:justify-center">
+          <div className="gb-grid grid grid-flow-col auto-cols-[220px] gap-4 overflow-x-auto pb-2 sm:auto-cols-[260px] lg:mx-auto lg:max-w-[1100px] lg:grid-flow-row lg:grid-cols-4">
             {RECENT_EDITIONS.map((edition, i) => (
               <motion.div
                 key={i}
@@ -286,18 +295,18 @@ export function Newsletter({ subscriberCount = 0 }: { subscriberCount?: number }
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.35, delay: i * 0.08 }}
-                className="group relative flex min-w-[220px] flex-col gap-2 rounded-xl border border-white/[0.08] bg-white/[0.04] p-4 backdrop-blur-md transition-colors hover:border-orange-500/20 hover:bg-white/[0.07] sm:min-w-[260px]"
+                className="gb-card gb-card--4 group relative rounded-2xl border border-white/[0.08] bg-white/[0.04] p-4 backdrop-blur-md transition-colors hover:border-orange-500/20 hover:bg-white/[0.07]"
               >
-                <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-orange-400/80">
+                <span className={cn(GB_LABEL, TONE_LABEL_DARK.meta)}>
                   {edition.month}
                 </span>
-                <h4 className="text-sm font-bold leading-snug text-white/90 line-clamp-2">
+                <h4 className="mt-2 font-display text-base font-bold leading-snug text-white line-clamp-2">
                   {edition.title}
                 </h4>
-                <p className="text-xs leading-relaxed text-blue-200/50 line-clamp-2">
+                <p className="mt-1 text-xs leading-relaxed text-blue-200/70 line-clamp-2">
                   {edition.preview}
                 </p>
-                <span className="mt-auto inline-flex items-center gap-1 text-[11px] font-medium text-orange-400/70 transition-colors group-hover:text-orange-300">
+                <span className={cn("mt-2", GB_ACTION_DARK)}>
                   Read
                   <ChevronRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" />
                 </span>
@@ -317,11 +326,11 @@ export function Newsletter({ subscriberCount = 0 }: { subscriberCount?: number }
           >
             {/* Eyebrow with frequency badge */}
             <div className="mb-4 flex flex-wrap items-center gap-2">
-              <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-orange-300">
+              <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-label font-semibold uppercase tracking-[0.18em] text-orange-300">
                 <Sparkles className="h-3.5 w-3.5" />
                 Newsletter
               </div>
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] px-2.5 py-1 text-[10px] font-medium text-blue-200/60">
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] px-2.5 py-1 text-label font-medium text-blue-200/60">
                 <Calendar className="h-3 w-3" />
                 Published bi-weekly
               </div>
@@ -335,6 +344,13 @@ export function Newsletter({ subscriberCount = 0 }: { subscriberCount?: number }
               international education — evidence-controlled, never spam.
             </p>
 
+            <SectionImage
+              {...SECTION_IMAGES.newsletter}
+              dark
+              sizes="(max-width: 1023px) 100vw, 33vw"
+              className="mt-6"
+            />
+
             {/* Benefits list */}
             <div className="mt-6 space-y-3">
               {BENEFITS.map((b, i) => (
@@ -346,7 +362,12 @@ export function Newsletter({ subscriberCount = 0 }: { subscriberCount?: number }
                   transition={{ duration: 0.35, delay: 0.1 + i * 0.06 }}
                   className="flex items-center gap-3 text-sm text-blue-100"
                 >
-                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 text-base">
+                  <span
+                    className={cn(
+                      "inline-flex h-8 w-8 items-center justify-center rounded-lg text-base",
+                      TONE_ICON_DARK.meta,
+                    )}
+                  >
                     {b.icon}
                   </span>
                   {b.text}
@@ -358,13 +379,13 @@ export function Newsletter({ subscriberCount = 0 }: { subscriberCount?: number }
             <div className="mt-6 flex items-center gap-3">
               {subscriberCount > 0 && (
                 <div className="flex -space-x-1.5">
-                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-ink-950 bg-orange-600/80 text-[9px] font-bold text-white">
+                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-ink-950 bg-orange-600/80 text-label font-bold text-white">
                     A
                   </span>
-                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-ink-950 bg-blue-600/80 text-[9px] font-bold text-white">
+                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-ink-950 bg-blue-600/80 text-label font-bold text-white">
                     K
                   </span>
-                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-ink-950 bg-emerald-600/80 text-[9px] font-bold text-white">
+                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-ink-950 bg-emerald-600/80 text-label font-bold text-white">
                     M
                   </span>
                 </div>
@@ -392,10 +413,10 @@ export function Newsletter({ subscriberCount = 0 }: { subscriberCount?: number }
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, margin: "-40px" }}
             transition={{ duration: 0.5, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
-            className="lg:col-span-7"
+            className="lg:col-span-7 lg:self-center"
           >
             {submitState === "success" ? (
-              <div className="relative flex flex-col items-center gap-3 overflow-hidden rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-8 text-center">
+              <div className="relative flex flex-col items-center gap-3 overflow-hidden rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-8 text-center">
                 {/* Confetti-like dots */}
                 {[...Array(8)].map((_, idx) => {
                   const colors = ["#0B63CE", "#F26113", "#3B91F5", "#FF751F", "#1677E8", "#FFB27E", "#75B5FF", "#FF914D"];
@@ -431,7 +452,7 @@ export function Newsletter({ subscriberCount = 0 }: { subscriberCount?: number }
             ) : (
               <form
                 onSubmit={handleSubmit}
-                className="space-y-4 rounded-xl border border-white/10 bg-white/5 p-6 backdrop-blur-sm sm:p-8"
+                className="space-y-4 rounded-2xl border border-white/10 bg-white/5 p-6 backdrop-blur-sm sm:p-8"
               >
                 <div className="mb-2 flex items-center gap-2 text-xs text-blue-300/60">
                   <Mail className="h-3.5 w-3.5" />
@@ -510,7 +531,10 @@ export function Newsletter({ subscriberCount = 0 }: { subscriberCount?: number }
                 <Button
                   type="submit"
                   disabled={submitState === "loading" || !consent || !email}
-                  className="group relative h-11 w-full overflow-hidden bg-orange-600 text-white hover:bg-orange-700 disabled:opacity-50 sm:w-auto sm:px-8"
+                  /* Halving the opacity of orange over navy reads as a muddy
+                     brown, not as "disabled", so the disabled state gets its
+                     own neutral surface. */
+                  className="group relative h-11 w-full overflow-hidden bg-orange-600 text-white hover:bg-orange-700 disabled:bg-white/10 disabled:text-blue-200/50 sm:w-auto sm:px-8"
                 >
                   {submitState === "loading" ? (
                     <>
@@ -525,12 +549,23 @@ export function Newsletter({ subscriberCount = 0 }: { subscriberCount?: number }
                   )}
                 </Button>
 
+                {submitState !== "loading" && (!email || !consent) && (
+                  <p className="text-label text-blue-300/50">
+                    {!email
+                      ? "Add your email address to subscribe."
+                      : "Tick the consent box to subscribe."}
+                  </p>
+                )}
+
                 {/* Trust signals row */}
-                <div className="grid grid-cols-2 gap-2 pt-1 sm:grid-cols-4">
+                {/* Flexible columns, not four equal ones: "Unsubscribe anytime"
+                    is longer than the rest and wrapped onto a second line,
+                    which pushed its row out of line with the others. */}
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-white/10 pt-4">
                   {TRUST_SIGNALS.map((signal, i) => (
                     <div
                       key={i}
-                      className="flex items-center gap-1.5 text-[10px] text-blue-300/45"
+                      className="flex items-center gap-1.5 text-label text-blue-200/70"
                     >
                       <signal.icon className="h-3 w-3 shrink-0" />
                       {signal.text}

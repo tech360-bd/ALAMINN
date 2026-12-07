@@ -331,8 +331,8 @@ export default async function SupervisorDetailPage({ params }: PageProps) {
             <span
               className={
                 supervisor.acceptingStudents
-                  ? "inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700"
-                  : "inline-flex items-center gap-1 rounded-full border border-ink-200 bg-ink-50 px-2.5 py-0.5 text-[11px] font-semibold text-ink-600"
+                  ? "inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-label font-semibold text-emerald-700"
+                  : "inline-flex items-center gap-1 rounded-full border border-ink-200 bg-ink-50 px-2.5 py-0.5 text-label font-semibold text-ink-600"
               }
             >
               {supervisor.acceptingStudents ? (
@@ -348,7 +348,7 @@ export default async function SupervisorDetailPage({ params }: PageProps) {
               )}
             </span>
             {researchArea && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-purple-200 bg-purple-50 px-2.5 py-0.5 text-[11px] font-medium text-purple-700">
+              <span className="inline-flex items-center gap-1 rounded-full border border-purple-200 bg-purple-50 px-2.5 py-0.5 text-label font-medium text-purple-700">
                 <FlaskConical className="h-3 w-3" aria-hidden="true" />
                 {researchArea.name}
               </span>
@@ -528,14 +528,14 @@ export default async function SupervisorDetailPage({ params }: PageProps) {
                           )}
                         </div>
                         {p.year && (
-                          <span className="text-[11px] font-medium text-ink-500">{p.year}</span>
+                          <span className="text-label font-medium text-ink-500">{p.year}</span>
                         )}
                       </div>
                       {p.authors && (
                         <div className="mt-0.5 text-xs text-ink-600">{p.authors}</div>
                       )}
                       {p.venue && (
-                        <div className="mt-0.5 text-[11px] italic text-ink-500">{p.venue}</div>
+                        <div className="mt-0.5 text-label italic text-ink-500">{p.venue}</div>
                       )}
                       {p.doi && (
                         <div className="mt-1">
@@ -543,7 +543,7 @@ export default async function SupervisorDetailPage({ params }: PageProps) {
                             href={`https://doi.org/${p.doi}`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-[11px] font-mono text-blue-700 hover:underline"
+                            className="inline-flex items-center gap-1 text-label font-mono text-blue-700 hover:underline"
                           >
                             DOI: {p.doi}
                             <ExternalLink className="h-2.5 w-2.5" aria-hidden="true" />

@@ -1,120 +1,146 @@
 import type { Metadata } from "next";
+import { cache } from "react";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { Eye } from "lucide-react";
 import { db } from "@/lib/db";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
+import { getSession } from "@/lib/auth";
 import { PublicPage } from "@/components/site/public-chrome";
+import { ProjectCaseStudy } from "@/components/site/project/project-case-study";
+import { ProjectNotFound } from "@/components/site/project/project-not-found";
+import { projectHero, type ProjectRecord } from "@/lib/projects/content";
+import {
+  isPublicProject,
+  sessionMayPreviewProjects,
+  PROJECT_PREVIEW_PARAM,
+} from "@/lib/projects/visibility";
 import { serializeJsonLd } from "@/lib/json-ld";
-import { ArrowLeft, ArrowUpRight, CheckCircle2 } from "lucide-react";
+import { SITE_URL, DEFAULT_SHARE_IMAGE, absoluteMediaUrl, shareMetadata } from "@/lib/seo/page-metadata";
 
-type Params = { params: Promise<{ slug: string }> };
+/**
+ * A project's page.
+ *
+ * Rendered on every request, so the answer always follows the console: a
+ * project that is public answers 200, and a project that is missing,
+ * unpublished or private shows the not-found view below. `src/proxy.ts`
+ * answers that case before the page is reached, with the site's not-found
+ * page and a real HTTP 404 — the root loading boundary would otherwise
+ * stream the page shell first and leave the status at 200, and the proxy
+ * cannot tell a data request from a document request. The view below is
+ * what is left when the proxy does not answer first.
+ *
+ * An editor signed in with `projects.view` may open
+ * `/projects/<slug>?preview=1` to read a project that is not public yet.
+ */
 
-export async function generateMetadata({ params }: Params): Promise<Metadata> {
+export const dynamic = "force-dynamic";
+
+type Params = {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
+
+/** One lookup per request, shared by the metadata and the page. */
+const loadProject = cache((slug: string) => db.project.findUnique({ where: { slug } }));
+
+/** True only for a signed-in editor who asked for the preview address. */
+const mayPreview = cache(async (asked: boolean) => {
+  if (!asked) return false;
+  return sessionMayPreviewProjects(await getSession());
+});
+
+export async function generateMetadata({ params, searchParams }: Params): Promise<Metadata> {
   const { slug } = await params;
-  const project = await db.project.findFirst({
-    where: { slug, visibility: "public" },
-    select: { name: true, shortDescription: true },
-  });
-  if (!project) return { title: "Project not found" };
-  return { title: project.name, description: project.shortDescription };
+  const asked = (await searchParams)[PROJECT_PREVIEW_PARAM] === "1";
+  const project = await loadProject(slug);
+  const previewing = !!project && !isPublicProject(project) && (await mayPreview(asked));
+
+  if (!project || (!isPublicProject(project) && !previewing)) {
+    // No canonical: this address is not a page of the site.
+    return {
+      title: "Project not found",
+      robots: { index: false, follow: false },
+      alternates: { canonical: null },
+    };
+  }
+  if (previewing) {
+    return {
+      title: `${project.name} (preview)`,
+      robots: { index: false, follow: false },
+      alternates: { canonical: null },
+    };
+  }
+
+  const hero = projectHero(project as ProjectRecord);
+  return {
+    title: project.name,
+    description: project.shortDescription,
+    ...shareMetadata({
+      title: project.name,
+      description: project.shortDescription,
+      path: `/projects/${slug}`,
+      image: hero?.url ?? project.coverMedia ?? project.logo,
+    }),
+  };
 }
 
-export default async function ProjectDetailPage({ params }: Params) {
+export default async function ProjectDetailPage({ params, searchParams }: Params) {
   const { slug } = await params;
-  const project = await db.project.findUnique({ where: { slug } });
-  if (!project || project.visibility !== "public") notFound();
+  const asked = (await searchParams)[PROJECT_PREVIEW_PARAM] === "1";
+  const project = await loadProject(slug);
+  const publicProject = isPublicProject(project);
+  const previewing = !!project && !publicProject && (await mayPreview(asked));
+  if (!project || (!publicProject && !previewing)) {
+    return (
+      <PublicPage>
+        <ProjectNotFound />
+      </PublicPage>
+    );
+  }
+
+  const record = project as ProjectRecord;
+  const projectUrl = `${SITE_URL}/projects/${record.slug}`;
+  const hero = projectHero(record);
+  const image = absoluteMediaUrl(hero?.url) ?? absoluteMediaUrl(record.logo) ?? DEFAULT_SHARE_IMAGE;
 
   return (
     <PublicPage>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: serializeJsonLd({
-            "@context": "https://schema.org",
-            "@type": "CreativeWork",
-            name: project.name,
-            description: project.shortDescription,
-            url: `https://alaminn.info/projects/${project.slug}`,
-          }),
-        }}
-      />
-      <article className="container mx-auto max-w-4xl px-4 py-16 sm:py-20">
-        <Link href="/projects" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-6">
-          <ArrowLeft className="h-3 w-3" /> All projects
-        </Link>
-
-        <div className="flex flex-wrap items-center gap-2 mb-4">
-          <Badge variant="outline">{project.category}</Badge>
-          <Badge variant="secondary">{project.status}</Badge>
-          {project.featured && <Badge variant="default">Featured</Badge>}
-        </div>
-
-        <h1 className="text-4xl sm:text-5xl font-bold tracking-tight mb-4">{project.name}</h1>
-        {project.subtitle && <p className="text-xl text-muted-foreground mb-6">{project.subtitle}</p>}
-        <p className="text-base text-foreground/80 leading-relaxed mb-8">{project.shortDescription}</p>
-
-        {project.fullDescription && (
-          <div className="prose prose-lg max-w-none mb-10">
-            <p className="text-foreground leading-relaxed">{project.fullDescription}</p>
+      {previewing ? (
+        <div
+          role="status"
+          className="border-b border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-700/60 dark:bg-amber-950/60 dark:text-amber-100"
+        >
+          <div className="container mx-auto flex max-w-7xl flex-wrap items-center gap-x-3 gap-y-1">
+            <Eye className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <p>
+              <strong>Preview.</strong> Only signed-in editors can see this page. It is not
+              public, it is not in the sitemap and search engines are told not to index it.
+            </p>
+            <Link href="/admin/projects" className="font-medium underline underline-offset-2">
+              Back to the projects console
+            </Link>
           </div>
-        )}
-
-        <div className="grid sm:grid-cols-2 gap-6 mb-10">
-          {project.businessProblem && (
-            <Card><CardContent className="p-5">
-              <h3 className="font-semibold mb-2 text-sm uppercase text-muted-foreground">Business Problem</h3>
-              <p className="text-sm">{project.businessProblem}</p>
-            </CardContent></Card>
-          )}
-          {project.solution && (
-            <Card><CardContent className="p-5">
-              <h3 className="font-semibold mb-2 text-sm uppercase text-muted-foreground">Solution</h3>
-              <p className="text-sm">{project.solution}</p>
-            </CardContent></Card>
-          )}
         </div>
-
-        {project.outcomes && (
-          <Card className="mb-8 bg-emerald-500/5 border-emerald-500/20">
-            <CardContent className="p-5">
-              <h3 className="font-semibold mb-2 flex items-center gap-2 text-sm uppercase text-emerald-700">
-                <CheckCircle2 className="h-4 w-4" /> Outcomes
-              </h3>
-              <p className="text-sm">{project.outcomes}</p>
-            </CardContent>
-          </Card>
-        )}
-
-        {project.technologies && (
-          <div className="mb-8">
-            <h3 className="text-sm font-semibold uppercase text-muted-foreground mb-2">Technologies</h3>
-            <div className="flex flex-wrap gap-2">
-              {project.technologies.split(",").map((t) => (
-                <Badge key={t} variant="outline">{t.trim()}</Badge>
-              ))}
-            </div>
-          </div>
-        )}
-
-        <div className="flex items-center gap-4 text-xs text-muted-foreground mb-8">
-          <span>Evidence: {project.evidenceStatus}</span>
-          <span>·</span>
-          <span>Confidentiality: {project.confidentiality}</span>
-        </div>
-
-        <div className="flex flex-wrap gap-3">
-          {project.approvedUrl && (
-            <Button asChild>
-              <a href={project.approvedUrl} target="_blank" rel="noreferrer">Visit live <ArrowUpRight className="h-3 w-3 ml-1" /></a>
-            </Button>
-          )}
-          <Button asChild variant="outline">
-            <Link href="/contact">Discuss a similar project</Link>
-          </Button>
-        </div>
-      </article>
+      ) : null}
+      {!previewing ? (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: serializeJsonLd({
+              "@context": "https://schema.org",
+              "@type": "CreativeWork",
+              name: record.name,
+              description: record.shortDescription,
+              image: [image],
+              author: { "@type": "Person", name: "Al Aminn", url: SITE_URL },
+              dateModified: project.updatedAt.toISOString(),
+              mainEntityOfPage: { "@type": "WebPage", "@id": projectUrl },
+              inLanguage: "en",
+              url: projectUrl,
+            }),
+          }}
+        />
+      ) : null}
+      <ProjectCaseStudy project={record} />
     </PublicPage>
   );
 }

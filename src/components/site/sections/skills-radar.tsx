@@ -27,9 +27,17 @@ const SKILLS: Skill[] = [
   { label: "CRM & Digital", value: 84, description: "Relationship infrastructure, source attribution, digital transformation." },
 ];
 
+// The drawing grid stays 320 wide, but the box is wider: axis labels are
+// centred on the axis ends and "Sales Strategy" and "CRM & Digital" are
+// wider than the margin a 320 box leaves, so four of six used to be cut off
+// at the edge (or overflow the card on the left).
 const SIZE = 320;
+const VIEW_W = 460;
+const VIEW_H = 350;
 const CENTER = SIZE / 2;
 const MAX_RADIUS = 120;
+/** Labels sit just outside the outer ring, inside the extra margin. */
+const LABEL_RADIUS = 1.16;
 const RINGS = [0.2, 0.4, 0.6, 0.8, 1.0]; // 5 concentric rings
 
 function polarToCartesian(angle: number, radius: number) {
@@ -73,11 +81,11 @@ export function SkillsRadar() {
     <div className="rounded-2xl border border-ink-200 bg-gradient-to-br from-white to-blue-50/30 p-5 shadow-soft sm:p-6">
       <div className="mb-1 flex items-center justify-between">
         <div className="eyebrow text-blue-600">Expertise radar</div>
-        <span className="text-[10px] font-medium text-ink-400">
+        <span className="text-label font-medium text-ink-400">
           Self-declared depth · 0–100
         </span>
       </div>
-      <p className="mb-4 text-[11px] text-ink-500">
+      <p className="mb-4 text-label text-ink-500">
         Hover an axis to see the focus area. Values reflect operational experience depth, not quantified outcomes.
       </p>
 
@@ -85,13 +93,14 @@ export function SkillsRadar() {
         {/* SVG radar chart */}
         <div className="relative shrink-0">
           <svg
-            width={SIZE}
-            height={SIZE}
-            viewBox={`0 0 ${SIZE} ${SIZE}`}
-            className="max-w-full"
+            width={VIEW_W}
+            height={VIEW_H}
+            viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
+            className="h-auto max-w-full"
             role="img"
             aria-label="Expertise radar chart showing six core skill areas"
           >
+            <g transform={`translate(${(VIEW_W - SIZE) / 2} ${(VIEW_H - SIZE) / 2})`}>
             <defs>
               <linearGradient id="radar-fill" x1="0%" y1="0%" x2="100%" y2="100%">
                 <stop offset="0%" stopColor="#F26113" stopOpacity="0.35" />
@@ -175,7 +184,7 @@ export function SkillsRadar() {
 
             {/* Axis labels */}
             {SKILLS.map((s, i) => {
-              const p = axisPoint(i, SKILLS.length, 1.18);
+              const p = axisPoint(i, SKILLS.length, LABEL_RADIUS);
               const isActive = hovered === i;
               return (
                 <text
@@ -184,7 +193,7 @@ export function SkillsRadar() {
                   y={p.y}
                   textAnchor="middle"
                   dominantBaseline="middle"
-                  className={`cursor-pointer select-none text-[10px] font-bold transition-colors duration-200 ${
+                  className={`cursor-pointer select-none text-label font-bold transition-colors duration-200 ${
                     isActive ? "fill-orange-600" : "fill-ink-600"
                   }`}
                   onMouseEnter={() => setHovered(i)}
@@ -194,6 +203,7 @@ export function SkillsRadar() {
                 </text>
               );
             })}
+            </g>
           </svg>
         </div>
 
@@ -211,7 +221,7 @@ export function SkillsRadar() {
                 <span className="font-display text-sm font-bold text-ink-900">
                   {SKILLS[hovered].label}
                 </span>
-                <span className="inline-flex items-center gap-1 rounded-full bg-orange-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                <span className="inline-flex items-center gap-1 rounded-full bg-orange-600 px-2 py-0.5 text-label font-bold text-white">
                   {SKILLS[hovered].value}/100
                 </span>
               </div>
@@ -251,7 +261,7 @@ export function SkillsRadar() {
                         style={{ width: `${s.value}%` }}
                       />
                     </span>
-                    <span className="text-[10px] font-bold tabular text-ink-500">
+                    <span className="text-label font-bold tabular text-ink-500">
                       {s.value}
                     </span>
                   </span>
@@ -262,7 +272,7 @@ export function SkillsRadar() {
         </div>
       </div>
 
-      <p className="mt-4 text-[10px] text-ink-400">
+      <p className="mt-4 text-label text-ink-400">
         No fabricated metrics · self-declared experience depth only · evidence available on request.
       </p>
     </div>

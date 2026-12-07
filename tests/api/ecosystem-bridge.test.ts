@@ -98,7 +98,12 @@ describe("ecosystem bridge — leads", () => {
     });
     expect(r.status).toBe(409);
     const body = await r.json();
-    expect(body.meta.matches[0].email).toBe(leadEmail);
+    // Match evidence is the id and the matching field only. The stored email
+    // address is not disclosed, because a phone match must not reveal it.
+    expect(body.meta.matches[0].id).toEqual(expect.any(String));
+    expect(body.meta.matches[0].matchOn).toContain("email");
+    expect(body.meta.matches[0].email).toBeUndefined();
+    expect(JSON.stringify(body)).not.toContain(leadEmail);
   });
 
   it("updates on dedupe=update and creates on dedupe=force", async () => {

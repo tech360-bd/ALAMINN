@@ -2,11 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
+import { REACHABLE_CASE_STUDY_WHERE } from "@/lib/journal/visibility";
+import { JournalCover } from "@/components/site/journal-cover";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { PublicPage } from "@/components/site/public-chrome";
 import { serializeJsonLd } from "@/lib/json-ld";
+import { SITE_NAME, SITE_URL, DEFAULT_SHARE_IMAGE, shareMetadata } from "@/lib/seo/page-metadata";
 import { ArrowLeft, Clock, ShieldCheck } from "lucide-react";
 
 type Params = { params: Promise<{ slug: string }> };
@@ -14,19 +17,33 @@ type Params = { params: Promise<{ slug: string }> };
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug } = await params;
   const cs = await db.caseStudy.findFirst({
-    where: { slug, confidentiality: { notIn: ["private", "internal", "draft"] } },
-    select: { title: true, outcome: true },
+    where: { slug, ...REACHABLE_CASE_STUDY_WHERE, confidentiality: { notIn: ["private", "internal", "draft"] } },
+    select: { title: true, outcome: true, visibility: true, coverImage: true },
   });
-  if (!cs) return { title: "Case study not found" };
-  return { title: cs.title, description: cs.outcome };
+  if (!cs) return { title: "Case study not found", robots: { index: false, follow: false } };
+  return {
+    title: cs.title,
+    description: cs.outcome,
+    ...shareMetadata({
+      title: cs.title,
+      description: cs.outcome,
+      path: `/case-studies/${slug}`,
+      image: cs.coverImage,
+      type: "article",
+    }),
+    // An unlisted case study is reachable by its address but never indexed.
+    robots: cs.visibility === "public" ? undefined : { index: false, follow: false },
+  };
 }
 
 export default async function CaseStudyDetailPage({ params }: Params) {
   const { slug } = await params;
   const cs = await db.caseStudy.findFirst({
-    where: { slug, confidentiality: { notIn: ["private", "internal", "draft"] } },
+    where: { slug, ...REACHABLE_CASE_STUDY_WHERE, confidentiality: { notIn: ["private", "internal", "draft"] } },
   });
   if (!cs) notFound();
+
+  const caseStudyUrl = `${SITE_URL}/case-studies/${cs.slug}`;
 
   return (
     <PublicPage>
@@ -38,13 +55,25 @@ export default async function CaseStudyDetailPage({ params }: Params) {
             "@type": "Article",
             headline: cs.title,
             description: cs.outcome,
+            image: [cs.coverImage ?? DEFAULT_SHARE_IMAGE],
+            author: { "@type": "Person", name: "Al Aminn", url: SITE_URL },
+            publisher: {
+              "@type": "Organization",
+              name: SITE_NAME,
+              url: SITE_URL,
+              logo: { "@type": "ImageObject", url: `${SITE_URL}/logo.svg` },
+            },
+            datePublished: cs.createdAt.toISOString(),
+            dateModified: cs.updatedAt.toISOString(),
+            mainEntityOfPage: { "@type": "WebPage", "@id": caseStudyUrl },
             articleSection: cs.category,
-            url: `https://alaminn.info/case-studies/${cs.slug}`,
+            inLanguage: "en",
+            url: caseStudyUrl,
           }),
         }}
       />
       <article className="container mx-auto max-w-3xl px-4 py-16 sm:py-20">
-        <Link href="/projects" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-6">
+        <Link href="/case-studies" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-6">
           <ArrowLeft className="h-3 w-3" /> All case studies
         </Link>
 
@@ -57,6 +86,14 @@ export default async function CaseStudyDetailPage({ params }: Params) {
         </div>
 
         <h1 className="text-4xl sm:text-5xl font-bold tracking-tight mb-4">{cs.title}</h1>
+
+        {cs.coverImage ? (
+          <JournalCover
+            cover={{ url: cs.coverImage, alt: cs.coverAlt || cs.title, focus: cs.coverFocus, caption: cs.coverCaption, ratio: cs.coverRatio }}
+            priority
+            className="mb-10"
+          />
+        ) : null}
 
         <div className="prose prose-lg max-w-none mb-10 space-y-6">
           <section>
@@ -99,7 +136,7 @@ export default async function CaseStudyDetailPage({ params }: Params) {
 
         <div className="flex flex-wrap gap-3">
           <Button asChild variant="outline">
-            <Link href="/projects">More case studies</Link>
+            <Link href="/case-studies">More case studies</Link>
           </Button>
           <Button asChild>
             <Link href="/contact">Work with me</Link>

@@ -19,6 +19,16 @@ import {
 } from "lucide-react";
 import { SectionHeading, SectionWrap } from "./section-primitives";
 import { DetailModal, ModalField } from "../detail-modal";
+import { SECTION_IMAGES } from "@/lib/section-images";
+import {
+  GB_ACTION,
+  GB_LABEL,
+  GB_META,
+  TONE_ICON,
+  TONE_LABEL,
+  TONE_PILL,
+} from "../gridbox";
+import { cn } from "@/lib/utils";
 
 export type ResourceItem = {
   id: string;
@@ -38,20 +48,6 @@ const TYPE_ICON: Record<string, LucideIcon> = {
   video: Video,
   download: Download,
   worksheet: LayoutTemplate,
-};
-
-const CAT_COLOR: Record<string, string> = {
-  operations: "#0B63CE",
-  sales: "#12825C",
-  "education-business": "#1677E8",
-  "university-partnerships": "#1769D2",
-  "ai-readiness": "#F26113",
-  "crm-planning": "#0A4A9E",
-  "digital-transformation": "#3B91F5",
-  "bangladesh-market": "#D98A0A",
-  "personal-branding": "#A53800",
-  "professional-growth": "#475467",
-  "study-abroad": "#FF751F",
 };
 
 /**
@@ -152,6 +148,7 @@ export function Resources({ items }: { items: ResourceItem[] }) {
   return (
     <SectionWrap id="resources" className="bg-white dark:bg-ink-900/50">
       <SectionHeading
+        image={SECTION_IMAGES.resources}
         eyebrow="Resource Center"
         title={
           <>
@@ -162,10 +159,9 @@ export function Resources({ items }: { items: ResourceItem[] }) {
         description="Operations, sales, education business, university partnerships, AI readiness, CRM planning and more. Student-focused resources clearly state that formal services are provided through ALO Education. Click any card to preview and request access."
       />
 
-      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="gb-grid mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {items.map((r, i) => {
           const Icon = TYPE_ICON[r.type] ?? FileText;
-          const color = CAT_COLOR[r.category] ?? "#0B63CE";
           return (
             <motion.button
               key={r.id}
@@ -175,32 +171,39 @@ export function Resources({ items }: { items: ResourceItem[] }) {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: "-60px" }}
               transition={{ duration: 0.35, delay: i * 0.04 }}
-              className="group relative flex flex-col rounded-2xl border border-ink-200 dark:border-blue-800/30 bg-white dark:bg-ink-900 p-5 text-left shadow-soft dark:shadow-none transition-all duration-300 hover:-translate-y-1.5 hover:shadow-xl hover:shadow-orange-500/5 hover:border-orange-300 dark:hover:border-orange-700/40 dark:hover:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2 card-hover-sweep hover-glow-blue card-bottom-reveal"
+              className="gb-card gb-card--5 group relative flex flex-col rounded-2xl border border-ink-200 dark:border-blue-800/30 bg-white dark:bg-ink-900 p-5 text-left shadow-soft dark:shadow-none transition-all duration-300 hover:-translate-y-1.5 hover:shadow-xl hover:shadow-orange-500/5 hover:border-orange-300 dark:hover:border-orange-700/40 dark:hover:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2 card-hover-sweep hover-glow-blue card-bottom-reveal"
             >
-              <div className="flex items-start justify-between">
+              <div className="gb-head flex items-start justify-between">
                 <span
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-xl transition-transform duration-300 group-hover:scale-110 group-hover:rotate-3 group-focus-visible:scale-110"
-                  style={{ backgroundColor: `${color}15`, color }}
+                  className={cn(
+                    "inline-flex h-10 w-10 items-center justify-center rounded-xl transition-transform duration-300 group-hover:scale-110 group-hover:rotate-3 group-focus-visible:scale-110",
+                    TONE_ICON.solution,
+                  )}
                 >
                   <Icon className="h-5 w-5" />
                 </span>
-                <span className="rounded-full bg-ink-100 dark:bg-ink-800/40 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-ink-500 dark:text-ink-400">
+                <span
+                  className={cn(
+                    "rounded-full border px-2 py-0.5 text-label font-semibold uppercase tracking-wider",
+                    TONE_PILL.meta,
+                  )}
+                >
                   {r.type}
                 </span>
               </div>
-              <div className="mt-3 text-[10px] font-semibold uppercase tracking-wider" style={{ color }}>
+              <div className={cn("mt-3", GB_LABEL, TONE_LABEL.solution)}>
                 {r.category.replace(/-/g, " ")}
               </div>
               <h3 className="mt-1 font-display text-sm font-bold leading-snug text-ink-900 transition-colors group-hover:text-orange-700">
                 {r.title}
               </h3>
-              <p className="mt-2 flex-1 text-xs leading-relaxed text-ink-600 line-clamp-3">{r.description}</p>
-              <div className="mt-4 flex items-center justify-between border-t border-ink-100 dark:border-blue-800/20 pt-3">
-                <span className="inline-flex items-center gap-1 text-[11px] text-ink-400 dark:text-ink-400">
+              <p className="mt-2 text-xs leading-relaxed text-ink-600 line-clamp-3">{r.description}</p>
+              <div className="gb-foot mt-4 flex items-center justify-between border-t border-ink-100 dark:border-blue-800/20 pt-3">
+                <span className={cn("inline-flex items-center gap-1", GB_META)}>
                   <Clock className="h-3 w-3" />
                   {r.readTime} min
                 </span>
-                <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold text-blue-700 transition-all duration-300 group-hover:bg-orange-50 group-hover:text-orange-700 group-hover:gap-1.5 dark:text-blue-400 dark:group-hover:bg-orange-900/30 dark:group-hover:text-orange-300">
+                <span className={GB_ACTION}>
                   Access
                   <ArrowUpRight className="h-3.5 w-3.5 arrow-hover-animate" />
                 </span>
@@ -232,23 +235,22 @@ export function Resources({ items }: { items: ResourceItem[] }) {
           <div className="space-y-5">
             <div className="flex flex-wrap items-center gap-2">
               <span
-                className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider"
-                style={{
-                  backgroundColor: `${CAT_COLOR[active.category] ?? "#0B63CE"}15`,
-                  color: CAT_COLOR[active.category] ?? "#0B63CE",
-                }}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-label font-semibold uppercase tracking-wider",
+                  TONE_PILL.solution,
+                )}
               >
                 <Tag className="h-3 w-3" />
                 {active.category.replace(/-/g, " ")}
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-ink-100 dark:bg-ink-800/40 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-ink-600 dark:text-ink-300">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-ink-100 dark:bg-ink-800/40 px-2.5 py-1 text-label font-semibold uppercase tracking-wider text-ink-600 dark:text-ink-300">
                 {(() => {
                   const Icon = TYPE_ICON[active.type] ?? FileText;
                   return <Icon className="h-3 w-3" />;
                 })()}
                 {active.type}
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 dark:bg-blue-900/30 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-300">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 dark:bg-blue-900/30 px-2.5 py-1 text-label font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-300">
                 <Clock className="h-3 w-3" />
                 {active.readTime} min
               </span>
@@ -277,7 +279,7 @@ export function Resources({ items }: { items: ResourceItem[] }) {
             <div className={`rounded-2xl border p-5 ${TONE_BG[access.tone]}`}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-ink-400">
+                  <div className="text-label font-semibold uppercase tracking-wider text-ink-400">
                     Access model
                   </div>
                   <div className={`mt-1 font-display text-sm font-bold ${TONE_TEXT[access.tone]}`}>
@@ -303,7 +305,7 @@ export function Resources({ items }: { items: ResourceItem[] }) {
                 {access.cta}
                 <ArrowUpRight className="h-4 w-4" />
               </a>
-              <p className="mt-3 text-[11px] leading-relaxed text-ink-500 dark:text-ink-400">
+              <p className="mt-3 text-label leading-relaxed text-ink-500 dark:text-ink-400">
                 You will be taken to the contact form. Select the matching inquiry type and a copy
                 of this resource will be shared after a short review of your context. No file is
                 downloaded directly from this page.

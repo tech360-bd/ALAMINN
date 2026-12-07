@@ -1,307 +1,199 @@
-"use client";
-
 import Link from "next/link";
-import { motion } from "framer-motion";
 import {
   ArrowUpRight,
   Calendar,
-  ShieldCheck,
-  Activity,
-  Zap,
-  ChevronRight,
   ChevronDown,
+  ChevronRight,
+  MapPin,
+  ShieldCheck,
+  Zap,
 } from "lucide-react";
-import { OperatingConstellation } from "@/components/site/constellation";
+import { OperatingModel } from "@/components/site/operating-model";
 import { PROFILE } from "@/lib/site-data";
+import { SECTION_IMAGES } from "@/lib/section-images";
+import { SectionImage } from "./section-primitives";
 
-// Key differentiators shown as a secondary line below the supporting paragraph.
+/**
+ * Hero — Block 1 of the homepage.
+ *
+ * One promise (the H1), one supporting paragraph, two actions, and the
+ * operating model as the visual proof. The copy is server-rendered and
+ * never starts from a hidden state, so the headline is the first paint
+ * and stays readable without JavaScript.
+ *
+ * Claims: every line here is approved or verified in
+ * docs/CLAIM_REGISTER.md. The owner withdrew the "Trusted Executive
+ * Platform" badge and the "8 nodes / Signals Active / AI Governed" card.
+ */
+
+/** Secondary line under the supporting paragraph. */
 const DIFFERENTIATORS = [
   "Bangladesh-based",
   "Global reach",
   "8 expertise modules",
-  "AI-governed",
 ];
 
 export function Hero() {
   return (
     <section
       id="home"
-      className="relative overflow-hidden pt-28 pb-12 sm:pt-32 lg:pt-36 lg:pb-16"
+      className="relative overflow-hidden pt-24 pb-10 sm:pt-28 sm:pb-12 lg:pt-32 lg:pb-14"
     >
       {/* ===========================================================
-          1. LAYERED DEPTH & TEXTURE — background stack
+          1. BACKGROUND — ambient gradient, layered depth, horizon
+             grid, two slow orbs and a film-grain overlay
           =========================================================== */}
-      {/* Base ambient gradient */}
-      <div className="absolute inset-0 grad-ambient" />
-      {/* Layered radial depth gradients (multi-position) */}
-      <div className="absolute inset-0 hero-depth" />
-      {/* Enhanced grid with perspective fade (top + bottom fade) */}
-      <div className="absolute inset-0 grid-bg-perspective opacity-50" />
-      {/* Subtle film-grain noise texture overlay (very low opacity) */}
+      <div className="absolute inset-0 grad-ambient" aria-hidden="true" />
+      <div className="absolute inset-0 hero-depth" aria-hidden="true" />
+      <div
+        className="absolute inset-0 grid-bg-perspective opacity-50"
+        aria-hidden="true"
+      />
+      <div className="hero-orb hero-orb--orange" aria-hidden="true" />
+      <div className="hero-orb hero-orb--blue" aria-hidden="true" />
       <div
         className="pointer-events-none absolute inset-0 opacity-[0.022] noise-overlay"
         aria-hidden="true"
       />
 
-      {/* Animated floating orbs (kept from V1, refined) */}
-      <motion.div
-        animate={{ x: [0, 30, -20, 0], y: [0, -25, 15, 0] }}
-        transition={{ duration: 20, repeat: Infinity, ease: "linear" }}
-        className="pointer-events-none absolute -right-40 -top-40 h-[520px] w-[520px] rounded-full opacity-50 blur-3xl"
-        style={{
-          background:
-            "radial-gradient(circle, rgba(242,97,19,0.18), transparent 60%)",
-        }}
-      />
-      <motion.div
-        animate={{ x: [0, -20, 30, 0], y: [0, 20, -15, 0] }}
-        transition={{ duration: 25, repeat: Infinity, ease: "linear" }}
-        className="pointer-events-none absolute -left-40 top-40 h-[520px] w-[520px] rounded-full opacity-50 blur-3xl"
-        style={{
-          background:
-            "radial-gradient(circle, rgba(11,99,206,0.20), transparent 60%)",
-        }}
-      />
-
-      {/* Decorative floating geometric shapes (subtle, slow drift) */}
-      <motion.div
-        aria-hidden="true"
-        animate={{ opacity: [0.04, 0.06, 0.04] }}
-        transition={{ duration: 8, repeat: Infinity, ease: "easeInOut" }}
-        className="pointer-events-none absolute left-[7%] top-[26%] hidden lg:block"
-      >
-        <div className="animate-float-geo-1 h-24 w-24 rounded-2xl bg-gradient-to-br from-orange-500/40 to-orange-600/10" />
-      </motion.div>
-      <motion.div
-        aria-hidden="true"
-        animate={{ opacity: [0.04, 0.05, 0.04] }}
-        transition={{ duration: 10, repeat: Infinity, ease: "easeInOut", delay: 1.5 }}
-        className="pointer-events-none absolute right-[11%] top-[58%] hidden lg:block"
-      >
-        <div className="animate-float-geo-2 h-16 w-16 rounded-full border-2 border-blue-500/30 bg-gradient-to-tr from-blue-500/15 to-transparent" />
-      </motion.div>
-      <motion.div
-        aria-hidden="true"
-        animate={{ opacity: [0.03, 0.05, 0.03] }}
-        transition={{ duration: 12, repeat: Infinity, ease: "easeInOut", delay: 3 }}
-        className="pointer-events-none absolute left-[45%] bottom-[16%] hidden lg:block"
-      >
-        <div
-          className="animate-float-geo-3 h-10 w-10 bg-gradient-to-br from-orange-500/50 to-blue-600/20"
-          style={{ clipPath: "polygon(50% 0%, 100% 100%, 0% 100%)" }}
-        />
-      </motion.div>
-
-      {/* Particle dots background */}
-      <div
-        className="pointer-events-none absolute inset-0 opacity-[0.04]"
-        style={{
-          backgroundImage: "radial-gradient(circle, #0B63CE 1px, transparent 1px)",
-          backgroundSize: "28px 28px",
-        }}
-      />
-
       {/* ===========================================================
-          2. MAIN CONTENT GRID
+          2. CONTENT — copy on the left, operating model on the right
           =========================================================== */}
-      <div className="relative mx-auto grid max-w-[1320px] items-center gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:gap-8">
-        {/* Left: copy inside glassmorphism panel */}
-        <div className="lg:col-span-6">
-          <div className="relative rounded-3xl glass-panel p-5 sm:p-6 lg:p-7">
-            {/* Premium trust badge above the headline */}
-            <motion.div
-              initial={{ opacity: 0, y: -10, scale: 0.96 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-              className="inline-flex items-center gap-1.5 rounded-full premium-pill px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-ink-700 dark:text-blue-200 shadow-soft"
-            >
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-              Trusted Executive Platform
-            </motion.div>
+      <div className="relative mx-auto grid max-w-[1320px] items-center gap-10 px-4 sm:px-6 lg:grid-cols-[minmax(0,7.4fr)_minmax(0,5fr)] lg:gap-8">
+        <div className="min-w-0">
+          <p className="hero-rise inline-flex items-center gap-2 rounded-full border border-orange-200 bg-orange-50 px-3.5 py-1.5 text-label font-semibold uppercase tracking-[0.14em] text-balance text-orange-700 dark:border-orange-700/40 dark:bg-orange-900/30 dark:text-orange-300 sm:text-[12px] sm:tracking-[0.18em]">
+            <Zap className="h-3.5 w-3.5" aria-hidden="true" />
+            Executive Operations{"\u00a0"}· Growth{"\u00a0"}· AI Systems
+          </p>
 
-            {/* Eyebrow badge — slightly larger & more prominent */}
-            <motion.div
-              initial={{ opacity: 0, y: 16, scale: 0.96 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1], delay: 0.04 }}
-              className="mt-4 inline-flex items-center gap-2 rounded-full border border-orange-200 dark:border-orange-700/40 bg-orange-50 dark:bg-orange-900/30 px-3.5 py-1.5 text-[12px] font-semibold uppercase tracking-[0.18em] text-orange-700 dark:text-orange-300"
-            >
-              <Zap className="h-3.5 w-3.5 animate-pulse" />
-              Executive Operations · Growth · AI Systems
-            </motion.div>
+          <h1 className="type-display mt-5 text-balance text-ink-950">
+            <span className="block">Transforming Strategy Into</span>{" "}
+            <span className="block">
+              <span className="hero-text-connected">Scalable Operations</span>,
+              Growth and{" "}
+              <span className="hero-text-intelligent">Intelligent</span> Systems
+            </span>
+          </h1>
 
-            {/* Headline — "Intelligent" gets animated shimmer gradient + soft glow */}
-            <motion.h1
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1], delay: 0.05 }}
-              className="mt-5 font-display text-[clamp(2.25rem,5vw,4rem)] font-extrabold leading-[1.04] tracking-tight text-ink-950 text-balance [text-wrap:balance]"
-            >
-              <span className="block">Transforming Strategy Into</span>
-              <span className="block">
-                <span className="text-grad-connected drop-shadow-[0_1px_0_rgba(11,99,206,0.12)]">
-                  Scalable Operations
-                </span>
-                , Growth and{" "}
-                <span className="relative inline-block">
+          <p className="hero-rise mt-5 max-w-xl text-base leading-relaxed text-pretty text-ink-600 dark:text-blue-200 sm:text-lg [animation-delay:120ms]">
+            {PROFILE.supporting}
+          </p>
+
+          <p className="hero-rise mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-label font-medium uppercase tracking-[0.14em] text-ink-500 dark:text-blue-300 [animation-delay:180ms] sm:gap-x-2">
+            {DIFFERENTIATORS.map((item, index) => (
+              <span key={item} className="inline-flex items-center gap-2">
+                {index > 0 && (
                   <span
-                    className="text-grad-intelligent"
-                    style={{ filter: "drop-shadow(0 2px 12px rgba(242,97,19,0.28))" }}
-                  >
-                    Intelligent
-                  </span>
-                  <span className="cursor-blink text-orange-500" />
-                </span>{" "}
-                Systems
+                    className="hidden h-1 w-1 rounded-full bg-orange-400 sm:inline-block"
+                    aria-hidden="true"
+                  />
+                )}
+                {item}
               </span>
-            </motion.h1>
+            ))}
+          </p>
 
-            {/* Supporting paragraph — slightly lighter weight, muted color */}
-            <motion.p
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1], delay: 0.12 }}
-              className="mt-5 max-w-xl text-base font-normal leading-relaxed text-ink-500 text-pretty sm:text-lg"
+          {/* data-hero-chrome lets the floating site chrome step aside while
+              these actions sit at the bottom of the viewport. */}
+          <div
+            data-hero-chrome
+            className="hero-rise mt-7 flex flex-wrap items-center gap-3 [animation-delay:240ms]"
+          >
+            <Link
+              href="#contact"
+              className="group relative inline-flex h-12 items-center gap-2 overflow-hidden rounded-xl w-full justify-center bg-gradient-to-r from-orange-700 to-orange-600 px-4 text-[13px] font-semibold whitespace-nowrap text-white sm:w-auto sm:px-6 sm:text-sm transition-all duration-300 hover:scale-[1.02] hover:shadow-2xl hover:shadow-orange-600/40 animate-cta-glow-pulse lg:h-13 lg:px-7 lg:text-[15px]"
             >
-              {PROFILE.supporting}
-            </motion.p>
-
-            {/* Secondary differentiators line — dot-separated, smaller, muted */}
-            <motion.div
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1], delay: 0.18 }}
-              className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-medium uppercase tracking-[0.14em] text-ink-400 dark:text-blue-300/70"
-            >
-              {DIFFERENTIATORS.map((d, i) => (
-                <span key={d} className="inline-flex items-center gap-2">
-                  {i > 0 && (
-                    <span
-                      className="h-1 w-1 rounded-full bg-orange-400/70"
-                      aria-hidden="true"
-                    />
-                  )}
-                  {d}
-                </span>
-              ))}
-            </motion.div>
-
-            {/* CTA row */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1], delay: 0.2 }}
-              className="mt-7 flex flex-wrap items-center gap-3"
-            >
-              {/* Primary CTA — gradient bg, pulsing glow, slow elegant shimmer */}
-              <Link
-                href="#contact"
-                className="group relative inline-flex h-12 items-center gap-2 rounded-xl bg-gradient-to-r from-orange-600 to-orange-500 px-6 text-sm font-semibold text-white transition-all duration-300 hover:scale-[1.02] hover:shadow-2xl hover:shadow-orange-600/40 animate-cta-glow-pulse overflow-hidden lg:h-13 lg:px-7 lg:text-[15px]"
+              <span
+                className="pointer-events-none absolute inset-0 overflow-hidden rounded-xl"
+                aria-hidden="true"
               >
-                {/* Slow, elegant shimmer sweep */}
-                <span className="pointer-events-none absolute inset-0 overflow-hidden rounded-xl">
-                  <span className="absolute inset-y-0 -left-1/2 w-1/2 animate-cta-shimmer-slow bg-gradient-to-r from-transparent via-white/30 to-transparent" />
-                </span>
-                <Calendar className="relative h-4 w-4" />
-                <span className="relative">Schedule a Strategic Conversation</span>
-                <ArrowUpRight className="relative h-4 w-4 transition-transform duration-300 group-hover:translate-x-1 group-hover:-translate-y-1" />
-              </Link>
+                <span className="animate-cta-shimmer-slow absolute inset-y-0 -left-1/2 w-1/2 bg-gradient-to-r from-transparent via-white/30 to-transparent" />
+              </span>
+              <Calendar className="relative h-4 w-4" aria-hidden="true" />
+              <span className="relative">
+                Schedule a Strategic Conversation
+              </span>
+              <ArrowUpRight
+                className="relative h-4 w-4 transition-transform duration-300 group-hover:translate-x-1 group-hover:-translate-y-1"
+                aria-hidden="true"
+              />
+            </Link>
 
-              {/* Secondary CTA — inner glow, hover border shift to orange */}
-              <Link
-                href="#projects"
-                className="group inline-flex h-12 items-center gap-2 rounded-xl border border-blue-200 dark:border-blue-700/40 bg-blue-50/60 dark:bg-blue-900/30 px-6 text-sm font-semibold text-blue-700 dark:text-blue-300 transition-all duration-300 hover:border-orange-300 dark:hover:border-orange-400/50 hover:bg-orange-50/60 dark:hover:bg-orange-900/20 hover:shadow-md hover:shadow-orange-500/10 lg:h-13 lg:px-7 lg:text-[15px]"
-                style={{ boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.45)" }}
-              >
-                Explore the Ecosystem
-                <ChevronRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
-              </Link>
-            </motion.div>
-
-            {/* Trust micro-row */}
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 0.6, delay: 0.3 }}
-              className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-ink-500 sm:text-[13px]"
+            <Link
+              href="#projects"
+              className="group inline-flex h-12 items-center gap-2 rounded-xl w-full justify-center border border-blue-200 bg-blue-50/60 px-4 text-[13px] font-semibold whitespace-nowrap text-blue-700 sm:w-auto sm:px-6 sm:text-sm transition-all duration-300 hover:border-orange-300 hover:bg-orange-50/60 hover:shadow-md hover:shadow-orange-500/10 dark:border-blue-700/40 dark:bg-blue-900/30 dark:text-blue-300 dark:hover:border-orange-400/50 dark:hover:bg-orange-900/20 lg:h-13 lg:px-7 lg:text-[15px]"
             >
-              <span className="group relative inline-flex items-center gap-1.5 cursor-default">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 node-active" />
+              Explore the Ecosystem
+              <ChevronRight
+                className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1"
+                aria-hidden="true"
+              />
+            </Link>
+          </div>
+
+          <div className="hero-rise mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-ink-600 dark:text-ink-300 sm:text-[13px] [animation-delay:300ms]">
+            <span className="group relative flex items-start gap-1.5">
+              <MapPin
+                className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600"
+                aria-hidden="true"
+              />
+              <span>
                 {PROFILE.trustLine}
-                <span className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-ink-900 px-2.5 py-1 text-[10px] font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100">
-                  Verified operating context
-                </span>
+                <span className="sr-only">Verified operating context.</span>
               </span>
-              <span className="hidden h-3 w-px bg-ink-200 sm:inline-block" />
-              <span className="group relative inline-flex items-center gap-1.5 cursor-default">
-                <ShieldCheck className="h-3.5 w-3.5 text-blue-600" />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-ink-900 px-2.5 py-1 text-label font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100"
+              >
+                Verified operating context
+              </span>
+            </span>
+            <span className="group relative flex items-start gap-1.5">
+              <ShieldCheck
+                className="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-600"
+                aria-hidden="true"
+              />
+              <span>
                 Evidence-controlled publishing
-                <span className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-ink-900 px-2.5 py-1 text-[10px] font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100">
-                  No fabricated metrics
-                </span>
+                <span className="sr-only">No fabricated metrics.</span>
               </span>
-            </motion.div>
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-ink-900 px-2.5 py-1 text-label font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100"
+              >
+                No fabricated metrics
+              </span>
+            </span>
           </div>
         </div>
 
-        {/* Right: constellation with soft glow halo */}
-        <motion.div
-          initial={{ opacity: 0, scale: 0.94 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1], delay: 0.15 }}
-          className="lg:col-span-6"
-        >
-          <div className="relative">
-            {/* Soft glow halo behind the constellation */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute left-1/2 top-1/2 h-[78%] w-[78%] -translate-x-1/2 -translate-y-1/2 rounded-full constellation-halo blur-2xl"
-            />
-
-            {/* Operating model indicator card — enhanced hierarchy (larger title, better spacing) */}
-            <div className="animate-bob absolute -left-2 top-2 z-10 hidden rounded-2xl glass border border-blue-900/10 dark:border-blue-800/20 p-4 shadow-soft dark:shadow-none sm:block">
-              <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.18em] text-ink-500 dark:text-ink-400">
-                <Activity className="h-4 w-4 text-orange-500" />
-                Operating model
-              </div>
-              <div className="mt-1.5 font-display text-base font-bold text-ink-900 dark:text-ink-100">
-                Complexity → Clarity
-              </div>
-              <div className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] text-ink-500 dark:text-ink-400">
-                <span>Nodes</span>
-                <span className="tabular text-right text-ink-800 dark:text-ink-300">8</span>
-                <span>Signals</span>
-                <span className="tabular text-right text-ink-800 dark:text-ink-300">Active</span>
-                <span>AI</span>
-                <span className="tabular text-right text-emerald-600">Governed</span>
-              </div>
-            </div>
-
-            {/* OperatingConstellation component is unchanged per task constraints */}
-            <OperatingConstellation />
-          </div>
-        </motion.div>
+        <div className="hero-rise mx-auto w-full max-w-[420px] lg:mx-0 [animation-delay:160ms]">
+          {/* The owner's portrait: a raised disc inside a ring. Kept compact
+              so the operating model stays on the first screen. */}
+          <SectionImage
+            {...SECTION_IMAGES.hero}
+            priority
+            sizes="(max-width: 1023px) 260px, 260px"
+            className="mx-auto mb-6 max-w-[260px] lg:mb-8"
+          />
+          <OperatingModel />
+        </div>
       </div>
 
       {/* ===========================================================
-          3. SCROLL INDICATOR — at the bottom of the hero
-          (The "Capability Signals" credibility bar that previously
-           appeared here was removed per homepage restructure — the
-           new ContactProfileSocial section now follows the Hero and
-           carries the professional identity + contact + social info.)
+          3. SCROLL INDICATOR
           =========================================================== */}
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: 0.6, delay: 0.6 }}
-        className="pointer-events-none mt-10 flex flex-col items-center gap-1.5 sm:mt-12 lg:mt-14"
+      {/* `relative` keeps the indicator above the absolutely positioned
+          background layers, which otherwise paint over in-flow content. */}
+      <div
+        className="relative mt-12 hidden flex-col items-center gap-2 pointer-events-none pb-6 sm:flex sm:mt-14 lg:pb-8"
         aria-hidden="true"
       >
-        <span className="text-[10px] font-semibold uppercase tracking-[0.22em] text-ink-400 dark:text-blue-300/60">
+        <span className="text-label font-semibold uppercase tracking-[0.22em] text-ink-500 dark:text-blue-300">
           Scroll to explore
         </span>
-        <ChevronDown className="h-4 w-4 animate-scroll-bounce text-orange-500" />
-      </motion.div>
+        <ChevronDown className="animate-scroll-bounce h-4 w-4 text-orange-500" />
+      </div>
     </section>
   );
 }

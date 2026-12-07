@@ -1,7 +1,10 @@
 import { NextRequest } from "next/server";
+import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
 import { ok, fail, pagination, searchWhere, readJson, writeAudit } from "@/lib/admin-api-server";
+import { serverErrorId } from "@/lib/http/safe-error";
+import { parseProjectCreate } from "@/lib/projects/admin";
 
 export const dynamic = "force-dynamic";
 
@@ -32,28 +35,18 @@ export async function POST(req: NextRequest) {
   if (guard.denied) return guard.response;
   const body = await readJson(req);
   if (!body) return fail("Invalid JSON body.");
-  const b = body as Record<string, unknown>;
-  if (!b.name || !b.slug || !b.category || !b.shortDescription) {
-    return fail("name, slug, category, shortDescription are required.", ["missing_fields"]);
-  }
+  const parsed = parseProjectCreate(body as Record<string, unknown>);
+  if (!parsed.ok) return fail(parsed.error, parsed.fields);
   try {
     const project = await db.project.create({
-      data: {
-        slug: String(b.slug),
-        name: String(b.name),
-        subtitle: b.subtitle ? String(b.subtitle) : null,
-        category: String(b.category),
-        shortDescription: String(b.shortDescription),
-        fullDescription: b.fullDescription ? String(b.fullDescription) : "",
-        status: b.status ? String(b.status) : "planned",
-        featured: b.featured === true,
-        visibility: b.visibility ? String(b.visibility) : "public",
-        technologies: b.technologies ? String(b.technologies) : null,
-      },
+      data: parsed.data as Prisma.ProjectUncheckedCreateInput,
     });
     await writeAudit(guard.session, "project.create", "Project", project.id, { slug: project.slug });
     return ok(project, "Project created.", {}, 201);
   } catch (e) {
-    return fail("Failed to create project.", [(e as Error).message], 500);
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
+      return fail("A project with this slug already exists.", ["slug"], 409);
+    }
+    return fail("Failed to create project.", [serverErrorId(e, "v1/admin/projects")], 500);
   }
 }

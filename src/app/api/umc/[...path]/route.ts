@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth/session";
 import { can } from "@/lib/auth/rbac";
 import { SESSION_COOKIE } from "@/lib/auth/token";
+import { verifySameOrigin } from "@/lib/security/csrf";
 
 export const dynamic = "force-dynamic";
 const UPSTREAM = process.env.UMC_SERVICE_URL ?? "http://127.0.0.1:3010";
@@ -18,7 +19,8 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ path: string[] 
     return NextResponse.json({ error: "Invalid messaging route" }, { status: 400 });
   }
   const method = req.method;
-  if (method !== "GET" && req.headers.get("sec-fetch-site") === "cross-site") {
+  // Staff session cookie + mutation: require same-origin evidence.
+  if (method !== "GET" && !verifySameOrigin(req.headers, { requestUrl: req.nextUrl, strict: true }).ok) {
     return NextResponse.json({ error: "Cross-site request rejected" }, { status: 403 });
   }
   const query = new URLSearchParams(req.nextUrl.search);

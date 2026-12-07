@@ -1,85 +1,96 @@
 import type { Metadata } from "next";
+import { withShareCard } from "@/lib/seo/page-metadata";
 import Link from "next/link";
 import { db } from "@/lib/db";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { PUBLIC_CASE_STUDY_WHERE } from "@/lib/journal/visibility";
+import { JournalCover } from "@/components/site/journal-cover";
+import { ProjectCard } from "@/components/site/project/project-card";
+import type { ProjectRecord } from "@/lib/projects/content";
+import { PUBLIC_PROJECT_WHERE } from "@/lib/projects/visibility";
 import { Button } from "@/components/ui/button";
 import { PublicPage } from "@/components/site/public-chrome";
+import { PageHero, PageSectionHeader } from "@/components/site/page-hero";
+import { PAGE_IMAGES } from "@/lib/section-images";
 import { ArrowUpRight, Sparkles } from "lucide-react";
 
-export const metadata: Metadata = {
+/** Rendered on every request so the case studies listed here follow the admin console. */
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = withShareCard({
   title: "Projects & Case Studies",
   description:
     "Projects and case studies across operations, sales, education, AI, CRM and digital transformation.",
-};
+}, "/projects");
 
 export default async function ProjectsPage() {
   const [projects, caseStudies] = await Promise.all([
     db.project.findMany({
-      where: { visibility: "public" },
+      where: PUBLIC_PROJECT_WHERE,
       orderBy: [{ featured: "desc" }, { createdAt: "desc" }],
-      select: { id: true, name: true, slug: true, subtitle: true, category: true, shortDescription: true, status: true, featured: true, technologies: true },
     }),
     db.caseStudy.findMany({
+      where: PUBLIC_CASE_STUDY_WHERE,
       orderBy: [{ featured: "desc" }, { createdAt: "desc" }],
-      select: { id: true, title: true, slug: true, category: true, outcome: true, featured: true, readTime: true },
+      select: { id: true, title: true, slug: true, category: true, outcome: true, featured: true, readTime: true, coverImage: true, coverAlt: true, coverFocus: true, coverCaption: true, coverRatio: true },
     }),
   ]);
 
   return (
     <PublicPage>
       <section className="container mx-auto max-w-7xl px-4 py-16 sm:py-20">
-        <div className="max-w-3xl mb-12">
-          <span className="inline-flex items-center gap-2 text-sm text-primary font-medium mb-4">
-            <Sparkles className="h-4 w-4" /> Projects & Case Studies
-          </span>
-          <h1 className="text-4xl sm:text-5xl font-bold tracking-tight mb-4">
-            Working systems, not just ideas.
-          </h1>
-          <p className="text-lg text-muted-foreground">
-            Selected projects and case studies across the ecosystem. Every entry respects
-            confidentiality — sensitive details are anonymised or summarised.
-          </p>
-        </div>
+        <PageHero
+          className="mb-12"
+          eyebrow={<><Sparkles className="h-4 w-4" /> Projects &amp; Case Studies</>}
+          title="Working systems, not just ideas."
+          description="Selected projects and case studies across the ecosystem. Every entry respects confidentiality — sensitive details are anonymised or summarised."
+          image={PAGE_IMAGES.projectsHero}
+        />
 
-        <h2 className="text-2xl font-bold mb-6">Projects</h2>
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-16">
+        {/* No header picture here: every card below carries the project's own. */}
+        <PageSectionHeader className="mb-6" title="Projects" />
+        <div className="grid items-stretch gap-6 sm:grid-cols-2 lg:grid-cols-3 mb-16">
           {projects.map((p) => (
-            <Link key={p.id} href={`/projects/${p.slug}`}>
-              <Card className="h-full hover:border-primary/40 transition-colors">
-                <CardContent className="p-5">
-                  <div className="flex items-start justify-between gap-2 mb-2">
-                    <Badge variant="outline" className="text-[10px]">{p.category}</Badge>
-                    {p.featured && <Badge variant="default" className="text-[10px]">Featured</Badge>}
-                  </div>
-                  <h3 className="font-bold text-lg mb-1">{p.name}</h3>
-                  {p.subtitle && <p className="text-xs text-muted-foreground mb-3">{p.subtitle}</p>}
-                  <p className="text-sm text-muted-foreground line-clamp-3 mb-3">{p.shortDescription}</p>
-                  <div className="flex items-center justify-between text-xs text-muted-foreground">
-                    <span>{p.status}</span>
-                    <ArrowUpRight className="h-3 w-3" />
-                  </div>
-                </CardContent>
-              </Card>
-            </Link>
+            <ProjectCard key={p.id} project={p as ProjectRecord} />
           ))}
         </div>
 
-        <h2 className="text-2xl font-bold mb-6">Case Studies</h2>
+        <PageSectionHeader
+          className="mb-6"
+          title="Case Studies"
+          image={PAGE_IMAGES.projectsCaseStudies}
+        />
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {caseStudies.map((c) => (
-            <Link key={c.id} href={`/case-studies/${c.slug}`}>
-              <Card className="h-full hover:border-primary/40 transition-colors">
-                <CardContent className="p-5">
-                  <Badge variant="outline" className="text-[10px] mb-2">{c.category}</Badge>
-                  <h3 className="font-bold text-lg mb-2">{c.title}</h3>
-                  <p className="text-sm text-muted-foreground line-clamp-3 mb-3">{c.outcome}</p>
-                  <div className="flex items-center justify-between text-xs text-muted-foreground">
-                    <span>{c.readTime} min read</span>
-                    <ArrowUpRight className="h-3 w-3" />
-                  </div>
-                </CardContent>
-              </Card>
+            <Link
+              key={c.id}
+              href={`/case-studies/${c.slug}`}
+              className="group flex h-full flex-col overflow-hidden rounded-xl border border-ink-200 bg-white shadow-soft transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-ink-300 hover:shadow-card focus-outline dark:border-blue-800/30 dark:bg-ink-900 dark:shadow-none motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+            >
+              {c.coverImage ? (
+                <JournalCover
+                  cover={{ url: c.coverImage, alt: c.coverAlt || c.title, focus: c.coverFocus, caption: c.coverCaption, ratio: c.coverRatio }}
+                  showCaption={false}
+                  className="rounded-none border-0 border-b shadow-none"
+                />
+              ) : null}
+              <div className="flex flex-1 flex-col p-6">
+                <span className="mb-3 w-fit rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-eyebrow text-blue-700 dark:border-blue-800/40 dark:bg-blue-900/30 dark:text-blue-300">
+                  {c.category.replace(/-/g, " ")}
+                </span>
+                <h3 className="mb-2 font-display text-[clamp(1.125rem,1.25vw,1.375rem)] font-semibold leading-snug text-ink-900 dark:text-white">
+                  {c.title}
+                </h3>
+                <p className="mb-4 line-clamp-3 text-supporting leading-relaxed text-ink-600 dark:text-blue-200">
+                  {c.outcome}
+                </p>
+                <div className="mt-auto flex items-center justify-between border-t border-ink-100 pt-4 text-label dark:border-blue-800/30">
+                  <span className="text-ink-500 dark:text-blue-300">{c.readTime} min read</span>
+                  <span className="inline-flex items-center gap-1 font-semibold text-blue-700 dark:text-blue-300">
+                    Read the case study
+                    <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </span>
+                </div>
+              </div>
             </Link>
           ))}
         </div>

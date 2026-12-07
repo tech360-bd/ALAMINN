@@ -8,13 +8,14 @@
  * as the existing monitor so the two cycles can never double-run.
  */
 import { db } from "@/lib/db";
+import { logger } from "@/lib/logger";
+import { acquireMonitoringCycle, completeMonitoringCycle, failMonitoringCycle } from "../monitoring/cycle-lock";
 import { SOURCE_ORG_DEFINITIONS, MARGE_REVIEW_TASK } from "./sources";
 import { collectFromSource, type CollectResult } from "./collector";
 import { detectConflictsForEntity } from "./conflicts";
 import { detectDuplicateUniversities, detectDuplicateCourses } from "./duplicates";
 import { runStalenessSweep } from "./stale";
 
-const TWO_HOURS = 2 * 60 * 60 * 1000;
 const MAX_SOURCES_PER_CYCLE = 40;
 
 export interface IntelligenceCycleResult {
@@ -79,8 +80,17 @@ async function registerOfficialSources(): Promise<number> {
   ];
   let registered = 0;
   for (const r of rows) {
-    const res = await db.higherStudySourceRecord.upsert({ where: { url: r.url }, create: r, update: {} });
-    if (res) registered++;
+    // One unusable catalogue URL must not abort the whole cycle.
+    try {
+      const res = await db.higherStudySourceRecord.upsert({ where: { url: r.url }, create: r, update: {} });
+      if (res) registered++;
+    } catch (error) {
+      logger.warn("higher-study source registration failed", {
+        entityType: r.entityType,
+        entityId: r.entityId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
   }
   return registered;
 }
@@ -88,15 +98,12 @@ async function registerOfficialSources(): Promise<number> {
 export async function runIntelligenceCycle(
   maxSources = MAX_SOURCES_PER_CYCLE
 ): Promise<IntelligenceCycleResult> {
-  // Shared lock with the existing weekly monitor (same table, 2h window).
-  const stale = new Date(Date.now() - TWO_HOURS);
-  const running = await db.higherStudyMonitoringRun.findFirst({
-    where: { status: "running", startedAt: { gt: stale } },
-  });
-  if (running) {
+  // Shared lock with the existing weekly monitor (same table, same window).
+  const lock = await acquireMonitoringCycle();
+  if (!lock.ok) {
     return {
-      runId: running.id,
-      skipped: "run_already_in_progress",
+      runId: lock.runId,
+      skipped: lock.reason,
       sourcesChecked: 0,
       sourcesFailed: 0,
       sourcesSkippedPermissions: 0,
@@ -107,81 +114,80 @@ export async function runIntelligenceCycle(
       staleness: { outdated: 0, unavailable: 0, missingOfficialUrl: 0, reviewTasks: 0 },
     };
   }
-  const run = await db.higherStudyMonitoringRun.create({
-    data: { status: "running", nextRunAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) },
-  });
+  const run = { id: lock.runId };
+  try {
+    await ensureSourceRegistry();
+    await registerOfficialSources();
 
-  await ensureSourceRegistry();
-  await registerOfficialSources();
+    const sources = await db.higherStudySourceRecord.findMany({
+      where: { active: true },
+      orderBy: { lastCheckedAt: "asc" },
+      take: maxSources,
+    });
 
-  const sources = await db.higherStudySourceRecord.findMany({
-    where: { active: true },
-    orderBy: { lastCheckedAt: "asc" },
-    take: maxSources,
-  });
-
-  let checked = 0;
-  let failed = 0;
-  let skippedPermissions = 0;
-  let evidenceCreated = 0;
-  let evidenceUpdated = 0;
-  let conflicts = 0;
-  for (const src of sources) {
-    let result: CollectResult;
-    try {
-      result = await collectFromSource(src.id, { runId: run.id });
-    } catch {
-      failed++;
-      continue;
+    let checked = 0;
+    let failed = 0;
+    let skippedPermissions = 0;
+    let evidenceCreated = 0;
+    let evidenceUpdated = 0;
+    let conflicts = 0;
+    for (const src of sources) {
+      let result: CollectResult;
+      try {
+        result = await collectFromSource(src.id, { runId: run.id });
+      } catch {
+        failed++;
+        continue;
+      }
+      if (result.status === "ok") checked++;
+      else if (result.status === "failed") failed++;
+      else skippedPermissions++;
+      evidenceCreated += result.evidenceCreated;
+      evidenceUpdated += result.evidenceUpdated;
+      conflicts += result.conflictsDetected;
     }
-    if (result.status === "ok") checked++;
-    else if (result.status === "failed") failed++;
-    else skippedPermissions++;
-    evidenceCreated += result.evidenceCreated;
-    evidenceUpdated += result.evidenceUpdated;
-    conflicts += result.conflictsDetected;
-  }
 
-  // Cross-source conflict sweep for facts collected from multiple sources.
-  const multiSourceFacts = await db.higherStudyEvidence.groupBy({
-    by: ["entityType", "entityId", "field"],
-    where: { status: { in: ["CONFLICTING_INFORMATION"] } },
-    _count: { _all: true },
-  }).catch(() => [] as { entityType: string; entityId: string; field: string }[]);
-  for (const f of multiSourceFacts) {
-    const found = await detectConflictsForEntity(f.entityType, f.entityId, f.field);
-    conflicts += found.length;
-  }
+    // Cross-source conflict sweep for facts collected from multiple sources.
+    const multiSourceFacts = await db.higherStudyEvidence.groupBy({
+      by: ["entityType", "entityId", "field"],
+      where: { status: { in: ["CONFLICTING_INFORMATION"] } },
+      _count: { _all: true },
+    }).catch((error: unknown) => {
+      logger.warn("higher-study cross-source conflict sweep was skipped", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return [] as { entityType: string; entityId: string; field: string }[];
+    });
+    for (const f of multiSourceFacts) {
+      const found = await detectConflictsForEntity(f.entityType, f.entityId, f.field);
+      conflicts += found.length;
+    }
 
-  const uniDupes = await detectDuplicateUniversities();
-  const courseDupes = await detectDuplicateCourses();
-  const duplicates = {
-    created: uniDupes.created + courseDupes.created,
-    open: uniDupes.open + courseDupes.open,
-  };
+    const uniDupes = await detectDuplicateUniversities();
+    const courseDupes = await detectDuplicateCourses();
+    const duplicates = {
+      created: uniDupes.created + courseDupes.created,
+      open: uniDupes.open + courseDupes.open,
+    };
 
-  const staleness = await runStalenessSweep();
+    const staleness = await runStalenessSweep();
 
-  await db.higherStudyMonitoringRun.update({
-    where: { id: run.id },
-    data: {
-      status: "completed",
-      completedAt: new Date(),
+    await completeMonitoringCycle(run.id, { sourcesChecked: checked, sourcesFailed: failed, changesDetected: conflicts });
+
+    return {
+      runId: run.id,
       sourcesChecked: checked,
       sourcesFailed: failed,
-      changesDetected: conflicts,
-    },
-  });
-
-  return {
-    runId: run.id,
-    sourcesChecked: checked,
-    sourcesFailed: failed,
-    sourcesSkippedPermissions: skippedPermissions,
-    evidenceCreated,
-    evidenceUpdated,
-    conflictsDetected: conflicts,
-    duplicates,
-    staleness,
-  };
+      sourcesSkippedPermissions: skippedPermissions,
+      evidenceCreated,
+      evidenceUpdated,
+      conflictsDetected: conflicts,
+      duplicates,
+      staleness,
+    };
+  } catch (error) {
+    // Never leave a run looking like it is still in progress after a failure.
+    await failMonitoringCycle(run.id, error);
+    throw error;
+  }
 }

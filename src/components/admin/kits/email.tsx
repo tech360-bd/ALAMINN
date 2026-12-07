@@ -37,7 +37,7 @@ type EmailProviderRow = {
   lastTestMessage: string | null;
 };
 
-export default function EmailKit() {
+export default function EmailKit({ headingLevel = "h1" }: { headingLevel?: "h1" | "h2" }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [providers, setProviders] = useState<EmailProviderRow[]>([]);
@@ -133,6 +133,7 @@ export default function EmailKit() {
   return (
     <div className="space-y-6">
       <KitHeading
+        level={headingLevel}
         title="Email Failover Gateway"
         description="Send consent-based email through a free provider loop: SparkPost → Mailgun → SendGrid → Mailjet → SendinBlue → SendPulse → Pepipost → ElasticEmail → Resend → SMTP → dev mode. If one provider hits its free limit, the next one takes over automatically."
         badge="Email"

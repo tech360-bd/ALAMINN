@@ -102,7 +102,7 @@ export function ResearchCard({
     >
       {/* Featured ribbon */}
       {research.featured && (
-        <div className="absolute right-0 top-0 rounded-bl-xl bg-orange-600 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white shadow-orange">
+        <div className="absolute right-0 top-0 rounded-bl-xl bg-orange-600 px-2.5 py-1 text-label font-bold uppercase tracking-wider text-white shadow-orange">
           Featured
         </div>
       )}
@@ -112,7 +112,7 @@ export function ResearchCard({
         <div className="min-w-0 flex-1">
           <Badge
             variant="outline"
-            className="mb-1.5 gap-1 border-purple-200 bg-purple-50 text-[11px] font-semibold text-purple-700"
+            className="mb-1.5 gap-1 border-purple-200 bg-purple-50 text-label font-semibold text-purple-700"
           >
             <FlaskConical className="h-3 w-3" aria-hidden="true" />
             PhD / Research
@@ -167,7 +167,7 @@ export function ResearchCard({
       <div className="flex flex-wrap items-center gap-2">
         <span
           className={cn(
-            "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
+            "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-label font-semibold",
             funding.className,
           )}
         >
@@ -175,13 +175,13 @@ export function ResearchCard({
           {funding.label}
         </span>
         {research.stipend && (
-          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-label font-semibold text-emerald-700">
             <Banknote className="h-3 w-3" aria-hidden="true" />
             {research.stipend}
           </span>
         )}
         {research.duration && (
-          <span className="text-[11px] text-ink-500">{research.duration}</span>
+          <span className="text-label text-ink-500">{research.duration}</span>
         )}
       </div>
 

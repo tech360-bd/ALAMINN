@@ -98,7 +98,7 @@ export function UniversityCard({
     >
       {/* Featured ribbon */}
       {university.featured && (
-        <div className="absolute right-0 top-0 flex items-center gap-1 rounded-bl-xl bg-orange-600 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white shadow-orange">
+        <div className="absolute right-0 top-0 flex items-center gap-1 rounded-bl-xl bg-orange-600 px-2.5 py-1 text-label font-bold uppercase tracking-wider text-white shadow-orange">
           <Star className="h-3 w-3 fill-current" aria-hidden="true" />
           Featured
         </div>
@@ -181,7 +181,7 @@ export function UniversityCard({
           {rankings.map((r, idx) => (
             <span
               key={`${r.provider}-${idx}`}
-              className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700 ring-1 ring-amber-200"
+              className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-2 py-0.5 text-label font-semibold text-amber-700 ring-1 ring-amber-200"
             >
               <Trophy className="h-3 w-3" aria-hidden="true" />
               {r.provider} #{r.rank}
@@ -197,7 +197,7 @@ export function UniversityCard({
           {studyLevels.map((lvl) => (
             <span
               key={lvl.value}
-              className="inline-flex items-center gap-1 rounded-md bg-ink-50 px-2 py-0.5 text-[11px] font-medium text-ink-700 ring-1 ring-ink-200"
+              className="inline-flex items-center gap-1 rounded-md bg-ink-50 px-2 py-0.5 text-label font-medium text-ink-700 ring-1 ring-ink-200"
             >
               <GraduationCap className="h-3 w-3" aria-hidden="true" />
               {lvl.label}

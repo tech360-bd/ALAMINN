@@ -31,7 +31,9 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { jsonResponse } from "@/lib/higher-study/api-helpers";
 import { runFreeAiRouter } from "@/lib/ai/free-router";
-import { clientIp } from "@/lib/auth/ratelimit";
+import { rateLimitKey } from "@/lib/auth/ratelimit";
+import { serverErrorId } from "@/lib/http/safe-error";
+import { createRateLimiter } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -39,36 +41,19 @@ export const dynamic = "force-dynamic";
 
 const RATE_LIMIT_WINDOW_MS = 60_000; // 1 minute
 const RATE_LIMIT_MAX = 10; // 10 messages per minute per IP
-const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
+const limiter = createRateLimiter({ limit: RATE_LIMIT_MAX, windowMs: RATE_LIMIT_WINDOW_MS, maxKeys: 5000 });
 
 function checkRateLimit(ip: string): {
   ok: boolean;
   remaining: number;
   resetAt: number;
 } {
-  const now = Date.now();
-  const entry = rateLimitMap.get(ip);
-  if (!entry || entry.resetAt < now) {
-    rateLimitMap.set(ip, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
-    return {
-      ok: true,
-      remaining: RATE_LIMIT_MAX - 1,
-      resetAt: now + RATE_LIMIT_WINDOW_MS,
-    };
-  }
-  entry.count++;
-  if (entry.count > RATE_LIMIT_MAX) {
-    return { ok: false, remaining: 0, resetAt: entry.resetAt };
-  }
-  return {
-    ok: true,
-    remaining: RATE_LIMIT_MAX - entry.count,
-    resetAt: entry.resetAt,
-  };
+  const result = limiter.consume(ip);
+  return { ok: result.allowed, remaining: result.remaining, resetAt: result.resetAt };
 }
 
 function getClientIp(req: NextRequest): string {
-  return clientIp(req);
+  return rateLimitKey(req);
 }
 
 // ─── Request schema ──────────────────────────────────────────────────
@@ -350,7 +335,8 @@ export async function POST(req: NextRequest) {
           meta: JSON.stringify({
             ip,
             messageLen: message.length,
-            error: (e as Error).message,
+            error: "Internal error.",
+            errorId: serverErrorId(e, "v1/higher-study/advisor/chat"),
           }),
         },
       });

@@ -51,7 +51,7 @@ import type { Prisma } from "@prisma/client";
 export const metadata: Metadata = buildHigherStudyMetadata({
   title: "Study Resources Library — Higher Study | Alaminn.info",
   description:
-    "Long-form guides covering SOPs, personal statements, academic CVs, research proposals, recommendation letters, portfolios, visa prep, financial planning, English tests and more. Filter by category, reading time and featured.",
+    "Long-form guides on SOPs, personal statements, academic CVs, research proposals, recommendation letters, visa prep, financial planning and English tests.",
   path: "/higher-study/study-resources",
   keywords: [
     "study resources",

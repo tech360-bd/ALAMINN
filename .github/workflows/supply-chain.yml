@@ -47,12 +47,17 @@ jobs:
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
 
-      - name: Run npm audit (production only, fail on critical)
-        run: |
-          # --omit=dev excludes devDependencies.
-          # --audit-level=critical exits non-zero if any critical
-          # advisory is present in the production dependency tree.
-          npm audit --omit=dev --audit-level=critical
+      - name: Verify production dependency tree is complete
+        # Fails if any production dependency is missing, invalid or extraneous
+        # in the installed tree (e.g. an install that pruned runtime packages).
+        run: npm ls --omit=dev --all > /dev/null
+
+      - name: Run production dependency audit (fail on critical/high)
+        # Enforces Critical AND High advisories for the production tree.
+        # Accepted advisories must be listed in security/audit-exceptions.json
+        # with owner, risk, expiry and an approver; unapproved or expired
+        # exceptions fail the job.
+        run: node scripts/audit-prod.mjs
 
   # 3. dependency-review — only on PRs. Enforces GitHub's dependency
   #    review API to block known-vulnerable deps being introduced.

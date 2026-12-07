@@ -35,7 +35,7 @@ import { ConsultationForm } from "@/components/higher-study/consultation-form";
 export const metadata: Metadata = buildHigherStudyMetadata({
   title: "Book a Free Consultation — Higher Study | Alaminn.info",
   description:
-    "Book a free 30-minute 1:1 consultation with our Higher Study advisors. Get personalised advice on university selection, course choice, scholarship strategy, PhD applications, visa or English test preparation. Online via Google Meet.",
+    "Book a free 30-minute 1:1 consultation with our Higher Study advisors for university selection, course choice, scholarships, PhD applications or visas.",
   path: "/higher-study/book-consultation",
   keywords: [
     "free consultation",

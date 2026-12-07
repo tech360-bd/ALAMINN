@@ -84,7 +84,7 @@ export function TutorFilters({ className }: TutorFiltersProps) {
           <button
             type="button"
             onClick={clearAll}
-            className="text-[11px] font-semibold text-blue-700 hover:underline"
+            className="text-label font-semibold text-blue-700 hover:underline"
           >
             Clear all
           </button>
@@ -95,7 +95,7 @@ export function TutorFilters({ className }: TutorFiltersProps) {
       <div className="mt-5 space-y-2">
         <Label
           htmlFor="tutor-specialty"
-          className="text-[11px] font-bold uppercase tracking-widest text-ink-600"
+          className="text-label font-bold uppercase tracking-widest text-ink-600"
         >
           Specialty
         </Label>
@@ -114,7 +114,7 @@ export function TutorFilters({ className }: TutorFiltersProps) {
               type="button"
               onClick={() => updateParams({ specialty: s })}
               className={cn(
-                "rounded-full border px-2 py-0.5 text-[10px] font-semibold transition-colors",
+                "rounded-full border px-2 py-0.5 text-label font-semibold transition-colors",
                 specialty === s
                   ? "border-orange-300 bg-orange-50 text-orange-700"
                   : "border-ink-200 bg-white text-ink-600 hover:bg-ink-50",
@@ -128,7 +128,7 @@ export function TutorFilters({ className }: TutorFiltersProps) {
 
       {/* Max rate */}
       <div className="mt-5 space-y-3">
-        <h3 className="text-[11px] font-bold uppercase tracking-widest text-ink-600">
+        <h3 className="text-label font-bold uppercase tracking-widest text-ink-600">
           Max Hourly Rate
         </h3>
         <Slider
@@ -144,7 +144,7 @@ export function TutorFilters({ className }: TutorFiltersProps) {
           }}
           aria-label="Maximum hourly rate in USD"
         />
-        <div className="flex items-center justify-between text-[11px] text-ink-500">
+        <div className="flex items-center justify-between text-label text-ink-500">
           <span>$10</span>
           <span>
             {maxRate > 0 ? (
@@ -164,7 +164,7 @@ export function TutorFilters({ className }: TutorFiltersProps) {
 
       {/* Min rating */}
       <div className="mt-5 space-y-2">
-        <h3 className="text-[11px] font-bold uppercase tracking-widest text-ink-600">
+        <h3 className="text-label font-bold uppercase tracking-widest text-ink-600">
           Min Rating
         </h3>
         <div className="flex gap-1.5">
@@ -176,7 +176,7 @@ export function TutorFilters({ className }: TutorFiltersProps) {
                 updateParams({ minRating: r > 0 ? String(r) : null })
               }
               className={cn(
-                "rounded-lg border px-2 py-1 text-[11px] font-semibold transition-colors",
+                "rounded-lg border px-2 py-1 text-label font-semibold transition-colors",
                 (minRating === r || (r === 0 && minRating === 0))
                   ? "border-orange-300 bg-orange-50 text-orange-700"
                   : "border-ink-200 bg-white text-ink-600 hover:bg-ink-50",

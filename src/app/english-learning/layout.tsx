@@ -11,9 +11,9 @@ import { Footer } from "@/components/site/footer";
 import { buildEnglishLearningMetadata } from "@/lib/english-learning/seo";
 
 export const metadata: Metadata = buildEnglishLearningMetadata({
-  title: "English Learning — IELTS, TOEFL, PTE, Duolingo, GRE & GMAT Prep",
+  title: "English Learning — IELTS, TOEFL, PTE & GMAT Prep",
   description:
-    "Prepare for IELTS, TOEFL, PTE, Duolingo English Test, GRE and GMAT with verified courses, practice tests, 1:1 tutors and study resources — with referral handoff to ALO Education for paid course packages and tutor bookings.",
+    "Prepare for IELTS, TOEFL, PTE, Duolingo, GRE and GMAT with verified courses, practice tests and 1:1 tutors. Referral handoff to ALO Education.",
   path: "/english-learning",
   keywords: [
     "english learning",
@@ -38,7 +38,16 @@ export default function EnglishLearningLayout({
   return (
     <div className="flex min-h-screen flex-col bg-ink-50/30">
       <Navbar />
-      <main id="main-content" className="flex-1">{children}</main>
+      {/* The navbar is fixed. Every English Learning page opens with a
+          breadcrumb band, so the navbar height is reserved once here rather
+          than in each of the twenty pages. */}
+      <main
+        id="main-content"
+        className="flex-1"
+        style={{ paddingTop: "var(--nav-height)" }}
+      >
+        {children}
+      </main>
       <Footer />
     </div>
   );

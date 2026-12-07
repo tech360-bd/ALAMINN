@@ -11,15 +11,27 @@ import {
   CheckCircle2,
   Send,
   Cpu,
+  ArrowRight,
 } from "lucide-react";
 import { SectionHeading, SectionWrap } from "./section-primitives";
 import { AI_WORKFLOW_STEPS, AI_AGENT_STATUSES } from "@/lib/site-data";
+import { SECTION_IMAGES } from "@/lib/section-images";
+import { cn } from "@/lib/utils";
+import {
+  GB_LABEL,
+  GB_META_DARK,
+  TONE_BOX_DARK,
+  TONE_ICON_DARK,
+  TONE_PILL_DARK,
+  type GridTone,
+} from "../gridbox";
 
 const STEP_ICONS = [Send, KeyRound, GitBranch, Bot, Cpu, ScanSearch, CheckCircle2, ShieldCheck];
 
-const STATUS_STYLE: Record<string, string> = {
-  "in-testing": "bg-amber-900/40 text-amber-300 ring-amber-700/40",
-  planned: "bg-ink-800/40 text-ink-300 ring-ink-700/40",
+/** Agent status → gridbox tone: work in testing is a method (blue), planned is timing (ink). */
+const STATUS_TONE: Record<string, GridTone> = {
+  "in-testing": "solution",
+  planned: "meta",
 };
 
 export function AloLabs() {
@@ -35,6 +47,7 @@ export function AloLabs() {
       />
       <div className="relative">
         <SectionHeading
+        image={SECTION_IMAGES.aloLabs}
           dark
           eyebrow="ALO Labs Connection"
           title={
@@ -50,10 +63,10 @@ export function AloLabs() {
         <div className="mt-10 rounded-3xl border border-white/10 bg-white/5 p-6 backdrop-blur-sm sm:p-8">
           <div className="mb-5 flex items-center justify-between">
             <div className="eyebrow text-orange-300">Governed AI Workflow</div>
-            <div className="text-[11px] text-blue-200">8-stage approval pipeline</div>
+            <div className={GB_META_DARK}>8-stage approval pipeline</div>
           </div>
 
-          <div className="grid gap-3 lg:grid-cols-8">
+          <div className="grid gap-4 lg:grid-cols-8">
             {AI_WORKFLOW_STEPS.map((step, i) => {
               const Icon = STEP_ICONS[i] ?? ShieldCheck;
               const isGate = i === 6; // Human Approval
@@ -67,17 +80,19 @@ export function AloLabs() {
                   className="relative"
                 >
                   <div
-                    className={`flex h-full flex-col rounded-2xl border p-3 transition-colors ${
+                    className={cn(
+                      "flex h-full flex-col rounded-2xl border p-3 transition-colors",
                       isGate
-                        ? "border-orange-400/50 bg-orange-500/10"
-                        : "border-white/10 bg-white/5 hover:bg-white/10"
-                    }`}
+                        ? TONE_BOX_DARK.challenge
+                        : cn(TONE_BOX_DARK.solution, "hover:bg-blue-500/20"),
+                    )}
                   >
                     <div className="flex items-center justify-between">
                       <span
-                        className={`inline-flex h-8 w-8 items-center justify-center rounded-lg ${
-                          isGate ? "bg-orange-500 text-white" : "bg-blue-500/20 text-blue-200"
-                        }`}
+                        className={cn(
+                          "inline-flex h-8 w-8 items-center justify-center rounded-lg",
+                          isGate ? "bg-orange-500 text-white" : TONE_ICON_DARK.solution,
+                        )}
                       >
                         <Icon className="h-4 w-4" />
                       </span>
@@ -89,10 +104,13 @@ export function AloLabs() {
                       {step}
                     </div>
                   </div>
-                  {/* connector arrow */}
+                  {/* connector arrow — centred in the gap */}
                   {i < AI_WORKFLOW_STEPS.length - 1 && (
-                    <div className="absolute -right-2 top-1/2 hidden -translate-y-1/2 text-blue-300/40 lg:block">
-                      →
+                    <div
+                      className="absolute -right-3 top-1/2 hidden -translate-y-1/2 text-blue-300/40 lg:block"
+                      aria-hidden="true"
+                    >
+                      <ArrowRight className="h-3.5 w-3.5" />
                     </div>
                   )}
                 </motion.div>
@@ -122,9 +140,9 @@ export function AloLabs() {
         <div className="mt-8">
           <div className="mb-4 flex items-center justify-between">
             <h3 className="font-display text-lg font-bold text-white">Agent Hub status</h3>
-            <div className="text-xs text-blue-200">Planned capability roadmap</div>
+            <div className={GB_META_DARK}>Planned capability roadmap</div>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="gb-grid grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {AI_AGENT_STATUSES.map((agent, i) => (
               <motion.div
                 key={agent.name}
@@ -133,35 +151,40 @@ export function AloLabs() {
                 viewport={{ once: true }}
                 transition={{ duration: 0.35, delay: i * 0.05 }}
                 whileHover={{ y: -3 }}
-                className="group rounded-2xl border border-white/10 bg-white/5 p-4 transition-all hover:border-white/20 hover:bg-white/10 hover:shadow-lg hover:shadow-blue-500/10 card-hover-sweep"
+                className="gb-card gb-card--3 group rounded-2xl border border-white/10 bg-white/5 p-4 transition-all hover:border-white/20 hover:bg-white/10 hover:shadow-lg hover:shadow-blue-500/10 card-hover-sweep"
               >
-                <div className="flex items-start justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-blue-500/20 text-blue-200 transition-transform group-hover:scale-110 group-hover:bg-blue-500/30">
-                      <Bot className="h-4 w-4" />
-                    </span>
-                    <div>
-                      <div className="font-display text-sm font-bold text-white">{agent.name}</div>
-                      <div className="text-[11px] text-blue-200">{agent.desc}</div>
-                    </div>
-                  </div>
+                <div className="flex items-start justify-between gap-2">
+                  <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-blue-500/20 text-blue-200 transition-transform group-hover:scale-110 group-hover:bg-blue-500/30">
+                    <Bot className="h-4 w-4" />
+                  </span>
                   <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ring-1 ${
-                      STATUS_STYLE[agent.status] ?? STATUS_STYLE.planned
-                    }`}
+                    className={cn(
+                      "rounded-full border px-2.5 py-1",
+                      GB_LABEL,
+                      TONE_PILL_DARK[STATUS_TONE[agent.status] ?? "meta"],
+                    )}
                   >
                     {agent.status.replace("-", " ")}
                   </span>
                 </div>
+                <div className="mt-3 font-display text-base font-bold leading-snug text-white">
+                  {agent.name}
+                </div>
+                <div className="mt-1 text-xs leading-relaxed text-blue-200">{agent.desc}</div>
               </motion.div>
             ))}
           </div>
         </div>
 
         {/* governance note */}
-        <div className="mt-8 rounded-2xl border border-orange-400/30 bg-orange-500/10 p-5">
+        <div className={cn("mt-6 rounded-2xl border p-5", TONE_BOX_DARK.challenge)}>
           <div className="flex items-start gap-3">
-            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-orange-500 text-white">
+            <span
+              className={cn(
+                "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl",
+                TONE_ICON_DARK.challenge,
+              )}
+            >
               <ShieldCheck className="h-5 w-5" />
             </span>
             <div>

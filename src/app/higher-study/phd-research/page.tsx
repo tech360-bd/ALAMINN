@@ -58,7 +58,7 @@ import type { Prisma } from "@prisma/client";
 export const metadata: Metadata = buildHigherStudyMetadata({
   title: "PhD & Research Opportunities — Higher Study | Alaminn.info",
   description:
-    "Browse PhD studentships, doctoral training partnerships (DTPs), centres for doctoral training (CDTs), postdoctoral fellowships and self-funded PhD projects. Filter by country, university, department, research area, supervisor, funding status, stipend and deadline.",
+    "Browse PhD studentships, doctoral training partnerships, centres for doctoral training and self-funded PhD projects. Filter by country, funding and deadline.",
   path: "/higher-study/phd-research",
   keywords: [
     "PhD opportunities",

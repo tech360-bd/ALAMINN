@@ -166,35 +166,29 @@ export const GALLERY_ITEMS: GalleryItem[] = [
     alt: "Al Aminn — professional portrait",
     caption: "Professional portrait",
     category: "Portrait",
+    // The one tall feature. It sets the height of the first two rows.
     span: "tall",
   },
   {
-    src: "/gallery/workspace-meeting.jpg",
-    alt: "Workspace — planning and meetings",
-    caption: "Workspace — planning and strategy sessions",
-    category: "Workspace",
-    span: "wide",
-  },
-  {
-    src: "/gallery/workspace-desk.jpg",
-    alt: "Workspace — desk setup",
-    caption: "Daily workspace — operations and execution",
+    src: "/gallery/workspace-university-desk.jpg",
+    alt: "Al Aminn seated at a university recruitment desk with a laptop and microphone",
+    caption: "At a university recruitment desk",
     category: "Workspace",
     span: "default",
   },
   {
-    src: "/gallery/event-photo.jpg",
-    alt: "Event and community photo",
-    caption: "Community and event participation",
+    src: "/gallery/event-colleague-outdoor.jpg",
+    alt: "Al Aminn with a colleague at a formal event",
+    caption: "With a colleague at a formal event",
     category: "Event",
     span: "default",
   },
   {
-    src: "/gallery/dashboard.png",
-    alt: "Project dashboard screenshot",
-    caption: "Project dashboard — systems in action",
-    category: "Project",
-    span: "wide",
+    src: "/gallery/event-colleagues-group.jpg",
+    alt: "Al Aminn with colleagues at a formal event",
+    caption: "With colleagues at a formal event",
+    category: "Event",
+    span: "default",
   },
   {
     src: "/gallery/professional-lifestyle.jpg",
@@ -203,76 +197,20 @@ export const GALLERY_ITEMS: GalleryItem[] = [
     category: "Portrait",
     span: "default",
   },
-];
-
-// ────────────────────────────────────────────────────────────────────────────
-// LATEST UPDATES — professional posts (sourced from the seeded Article table
-// at runtime; this is the fallback/static set used by the LatestUpdates
-// section when DB rows are unavailable).
-// ────────────────────────────────────────────────────────────────────────────
-export type LatestUpdate = {
-  id: string;
-  title: string;
-  excerpt: string;
-  category: "Operations" | "AI" | "Education" | "Growth" | "Partnerships";
-  date: string;
-  readTime: string;
-};
-
-export const LATEST_UPDATES_FALLBACK: LatestUpdate[] = [
   {
-    id: "operating-systems",
-    title: "Why Operating Systems Beat Operating Hours",
-    excerpt:
-      "Sustainable growth comes from systems, not heroics. A look at how structured operating systems create repeatable outcomes across operations, sales and education.",
-    category: "Operations",
-    date: "2026-07-28",
-    readTime: "6 min read",
+    src: "/gallery/event-photo.jpg",
+    alt: "Al Aminn seated at an outdoor table in the evening",
+    caption: "Evening portrait",
+    category: "Portrait",
+    span: "default",
   },
   {
-    id: "governed-ai",
-    title: "Governed AI: Adoption Without Exposure",
-    excerpt:
-      "How approval routing, sensitivity tagging and audit logs make AI safe for operations, CRM and student-services workflows.",
-    category: "AI",
-    date: "2026-07-20",
-    readTime: "8 min read",
-  },
-  {
-    id: "student-journey",
-    title: "Structuring the Student Journey End-to-End",
-    excerpt:
-      "From first enquiry to admissions — the stages, ownership and checkpoints that turn manual student services into a compliant pipeline.",
-    category: "Education",
-    date: "2026-07-12",
-    readTime: "5 min read",
-  },
-  {
-    id: "partnership-pipeline",
-    title: "Building a University Partnership Pipeline",
-    excerpt:
-      "Outreach, due-diligence and collaboration stages for institutional partnerships — with approval gates at every step.",
-    category: "Partnerships",
-    date: "2026-07-04",
-    readTime: "7 min read",
-  },
-  {
-    id: "sales-pipeline",
-    title: "From Leads to Revenue: Stage-Based Sales",
-    excerpt:
-      "Qualification, SLAs and forecasting — the discipline that turns captured leads into consistent conversion.",
-    category: "Growth",
-    date: "2026-06-26",
-    readTime: "6 min read",
-  },
-  {
-    id: "bangladesh-market",
-    title: "Bangladesh Market Insight for Universities",
-    excerpt:
-      "What international universities need to understand about the Bangladesh student market — demand, readiness and partnership models.",
-    category: "Education",
-    date: "2026-06-18",
-    readTime: "9 min read",
+    src: "/gallery/dashboard.jpg",
+    alt: "Project dashboard screenshot",
+    caption: "Project dashboard — systems in action",
+    category: "Project",
+    // Landscape shot: takes a wide cell on the last row.
+    span: "wide",
   },
 ];
 
@@ -288,10 +226,22 @@ export type WorkHighlight = {
   tag: string;
 };
 
+/**
+ * Engagement highlights — the *delivery*, not the capability.
+ *
+ * These titles deliberately differ from EXPERTISE_MODULES above. They used to
+ * repeat four module names word for word ("Operations & Business Systems",
+ * "CRM & Digital Transformation", …), so the page listed the same eight
+ * headings twice with different body copy underneath. A reader scrolling
+ * past saw a second menu of the same subjects and learned nothing new; now
+ * "what I'm good at" is followed by "what that actually delivered".
+ *
+ * Descriptions and outcomes are unchanged — they were already specific.
+ */
 export const MY_WORK_HIGHLIGHTS: WorkHighlight[] = [
   {
     id: "operations",
-    title: "Operations & Business Systems",
+    title: "A Stage-Gated Operating Model",
     description:
       "Designed operating systems with stage gates, clear ownership and reporting cadence for service businesses.",
     outcomes: [
@@ -304,7 +254,7 @@ export const MY_WORK_HIGHLIGHTS: WorkHighlight[] = [
   },
   {
     id: "education",
-    title: "International Education Operations",
+    title: "A Compliant Student Journey",
     description:
       "Structured counselling, application and admissions workflows for student-services organisations.",
     outcomes: [
@@ -317,7 +267,7 @@ export const MY_WORK_HIGHLIGHTS: WorkHighlight[] = [
   },
   {
     id: "ai",
-    title: "Governed AI Automation",
+    title: "AI That Cannot Publish Unchecked",
     description:
       "Built AI agent workflows with approval routing, sensitivity tagging and full audit trails.",
     outcomes: [
@@ -330,7 +280,7 @@ export const MY_WORK_HIGHLIGHTS: WorkHighlight[] = [
   },
   {
     id: "crm",
-    title: "CRM & Digital Transformation",
+    title: "One Record Per Relationship",
     description:
       "Built relationship infrastructure with source attribution and 14-stage opportunity pipelines.",
     outcomes: [
@@ -343,7 +293,7 @@ export const MY_WORK_HIGHLIGHTS: WorkHighlight[] = [
   },
   {
     id: "growth",
-    title: "Sales Strategy & Revenue Growth",
+    title: "A Pipeline That Forecasts Itself",
     description:
       "Built stage-based sales pipelines with qualification frameworks and forecasting discipline.",
     outcomes: [
@@ -356,7 +306,7 @@ export const MY_WORK_HIGHLIGHTS: WorkHighlight[] = [
   },
   {
     id: "partnerships",
-    title: "Institutional Partnerships",
+    title: "Partnerships With Due Diligence Built In",
     description:
       "Ran partnership pipelines with due-diligence and approval stages for universities and institutions.",
     outcomes: [
@@ -681,21 +631,21 @@ export const CLAIM_REGISTRY: ClaimEntry[] = [
   {
     id: "expertise-modules",
     claim: "8 expertise modules",
-    source: { label: "Credibility Signal Bar", anchor: "#home" },
+    source: { label: "Expertise Command Grid", anchor: "#expertise" },
     evidence:
-      "EXPERTISE_MODULES in src/lib/site-data.ts contains exactly 8 modules (operations, sales, education, partnerships, ai, crm, marketing, team). The Credibility Signal Bar renders 8 capability labels and the Expertise Command Grid renders 8 module cards.",
+      "EXPERTISE_MODULES in src/lib/site-data.ts contains exactly 8 modules (operations, sales, education, partnerships, ai, crm, marketing, team). The Expertise Command Grid in expertise.tsx renders one card per module.",
     dateVerified: "2026-07-12",
     reviewer: "Al Aminn (Owner)",
     status: "verified",
   },
   {
-    id: "operating-system-stages",
-    claim: "7-stage operating system",
-    source: { label: "Executive Introduction", anchor: "#about" },
+    id: "work-system-stages",
+    claim: "8-stage work system",
+    source: { label: "The Work System", anchor: "#work-system" },
     evidence:
-      "GROWTH_FLOW in src/lib/site-data.ts contains exactly 7 stages: Vision → Strategy → People+Process+Technology → Execution → Measurement → Improvement → Growth. Rendered as the 7-step flow visual in executive-intro.tsx.",
-    dateVerified: "2026-07-12",
-    reviewer: "Al Aminn (Owner)",
+      "WORK_STAGES in src/lib/site-data.ts contains exactly 8 stages: Understand → Diagnose → Structure → Build → Execute → Measure → Improve → Scale. Rendered as the 8-step flow in work-system.tsx.",
+    dateVerified: "2026-12-03",
+    reviewer: "Engineering review (owner re-confirmation pending)",
     status: "verified",
   },
   {

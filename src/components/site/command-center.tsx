@@ -594,7 +594,7 @@ export function CommandCenter({ onAuthChange }: { onAuthChange: (isAuthed: boole
           <Command className="h-5 w-5" />
           <span className="hidden sm:inline">Command Center</span>
           {pendingApprovals.length > 0 && (
-            <span className="ml-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-orange-500 px-1.5 text-[10px] font-bold">
+            <span className="ml-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-orange-500 px-1.5 text-label font-bold">
               {pendingApprovals.length}
             </span>
           )}
@@ -630,7 +630,7 @@ export function CommandCenter({ onAuthChange }: { onAuthChange: (isAuthed: boole
                     <div className="font-display text-sm font-extrabold text-white">
                       Command Center
                     </div>
-                    <div className="text-[10px] text-blue-300">
+                    <div className="text-label text-blue-300">
                       CRM · AI Workspace · Governance
                     </div>
                   </div>
@@ -652,7 +652,7 @@ export function CommandCenter({ onAuthChange }: { onAuthChange: (isAuthed: boole
                         className="w-24 bg-transparent text-xs text-white placeholder:text-blue-300/60 focus:w-40 focus:outline-none sm:w-32 sm:focus:w-48 transition-all"
                         aria-label="Search command center"
                       />
-                      <kbd className="hidden rounded border border-white/10 px-1.5 text-[10px] sm:inline">⌘K</kbd>
+                      <kbd className="hidden rounded border border-white/10 px-1.5 text-label sm:inline">⌘K</kbd>
                     </div>
                     {/* Search dropdown overlay */}
                     <AnimatePresence>
@@ -663,7 +663,7 @@ export function CommandCenter({ onAuthChange }: { onAuthChange: (isAuthed: boole
                           exit={{ opacity: 0, y: -4 }}
                           className="absolute right-0 top-full z-50 mt-2 w-80 rounded-xl border border-white/15 bg-ink-900/95 p-2 shadow-xl backdrop-blur-md"
                         >
-                          <div className="mb-1.5 px-2 text-[10px] font-semibold uppercase tracking-wider text-blue-400">
+                          <div className="mb-1.5 px-2 text-label font-semibold uppercase tracking-wider text-blue-400">
                             Search results
                           </div>
                           {searchResults.map((r) => (
@@ -688,9 +688,9 @@ export function CommandCenter({ onAuthChange }: { onAuthChange: (isAuthed: boole
                               </span>
                               <div className="min-w-0">
                                 <div className="truncate text-xs font-semibold text-white">{r.label}</div>
-                                <div className="truncate text-[10px] text-blue-300">{r.sub}</div>
+                                <div className="truncate text-label text-blue-300">{r.sub}</div>
                               </div>
-                              <span className="ml-auto shrink-0 text-[9px] uppercase text-blue-400/60">{r.type.replace("-", " ")}</span>
+                              <span className="ml-auto shrink-0 text-label uppercase text-blue-400/60">{r.type.replace("-", " ")}</span>
                             </button>
                           ))}
                         </motion.div>
@@ -710,7 +710,7 @@ export function CommandCenter({ onAuthChange }: { onAuthChange: (isAuthed: boole
                   <button className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 text-blue-200 hover:bg-white/10">
                     <Bell className="h-4 w-4" />
                     {pendingApprovals.length > 0 && (
-                      <span className="absolute -right-1 -top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-orange-500 px-1 text-[9px] font-bold text-white">
+                      <span className="absolute -right-1 -top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-orange-500 px-1 text-label font-bold text-white">
                         {pendingApprovals.length}
                       </span>
                     )}
@@ -741,12 +741,12 @@ export function CommandCenter({ onAuthChange }: { onAuthChange: (isAuthed: boole
                     <t.icon className="h-3.5 w-3.5" />
                     <span className="hidden sm:inline">{t.label}</span>
                     {t.id === "approvals" && pendingApprovals.length > 0 && (
-                      <span className="ml-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-orange-500 px-1 text-[9px] font-bold text-white">
+                      <span className="ml-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-orange-500 px-1 text-label font-bold text-white">
                         {pendingApprovals.length}
                       </span>
                     )}
                     {t.id === "meetings" && newMeetings.length > 0 && (
-                      <span className="ml-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[9px] font-bold text-white">
+                      <span className="ml-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-label font-bold text-white">
                         {newMeetings.length}
                       </span>
                     )}
@@ -824,7 +824,7 @@ export function CommandCenter({ onAuthChange }: { onAuthChange: (isAuthed: boole
                         initial={{ opacity: 0, scale: 0.9 }}
                         animate={{ opacity: 1, scale: 1 }}
                         className={cn(
-                          "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-semibold ring-1",
+                          "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-label font-semibold ring-1",
                           ROLE_CONFIG[role].color
                         )}
                       >
@@ -843,7 +843,7 @@ export function CommandCenter({ onAuthChange }: { onAuthChange: (isAuthed: boole
                       );
                     })()}
                     {!role && (
-                      <span className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-blue-300 ring-1 ring-white/10">
+                      <span className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-2.5 py-1 text-label font-semibold text-blue-300 ring-1 ring-white/10">
                         <Lock className="h-3 w-3" />
                         Not authenticated
                       </span>
@@ -855,18 +855,18 @@ export function CommandCenter({ onAuthChange }: { onAuthChange: (isAuthed: boole
                           const tabDef = TABS.find((t) => t.id === tabId);
                           if (!tabDef) return null;
                           return (
-                            <span key={tabId} className="rounded-md bg-blue-500/10 px-2 py-0.5 text-[10px] font-semibold text-blue-300 ring-1 ring-blue-400/15">
+                            <span key={tabId} className="rounded-md bg-blue-500/10 px-2 py-0.5 text-label font-semibold text-blue-300 ring-1 ring-blue-400/15">
                               {tabDef.label}
                             </span>
                           );
                         })}
                         {!ROLE_CONFIG[role].canAct && (
-                          <span className="rounded-md bg-white/5 px-2 py-0.5 text-[10px] font-semibold text-ink-400 ring-1 ring-white/10">Read-only</span>
+                          <span className="rounded-md bg-white/5 px-2 py-0.5 text-label font-semibold text-ink-400 ring-1 ring-white/10">Read-only</span>
                         )}
                       </div>
                     )}
                   </div>
-                  <div className="flex items-center gap-4 text-[11px] text-blue-300/70">
+                  <div className="flex items-center gap-4 text-label text-blue-300/70">
                     <span className="inline-flex items-center gap-1.5">
                       <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 node-active" />
                       System healthy
@@ -925,7 +925,7 @@ function RBACLoginOverlay({
             <h3 className="font-display text-base font-extrabold text-white">
               Command Center Access
             </h3>
-            <p className="text-[11px] text-blue-300">
+            <p className="text-label text-blue-300">
               Sign in with your staff account to access CRM, AI Workspace & governance tools.
             </p>
           </div>
@@ -938,7 +938,7 @@ function RBACLoginOverlay({
           aria-label="Command Center login"
         >
           <div>
-            <label htmlFor="cc-login-email" className="text-[10px] font-semibold uppercase tracking-wider text-blue-300">Email</label>
+            <label htmlFor="cc-login-email" className="text-label font-semibold uppercase tracking-wider text-blue-300">Email</label>
             <input
               id="cc-login-email"
               type="email"
@@ -951,7 +951,7 @@ function RBACLoginOverlay({
             />
           </div>
           <div>
-            <label htmlFor="cc-login-password" className="text-[10px] font-semibold uppercase tracking-wider text-blue-300">Password</label>
+            <label htmlFor="cc-login-password" className="text-label font-semibold uppercase tracking-wider text-blue-300">Password</label>
             <input
               id="cc-login-password"
               type="password"
@@ -965,7 +965,7 @@ function RBACLoginOverlay({
           </div>
 
           {error && (
-            <div role="alert" className="rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-[11px] text-red-200">
+            <div role="alert" className="rounded-lg border border-red-400/30 bg-red-500/10 px-3 py-2 text-label text-red-200">
               {error}
             </div>
           )}
@@ -990,7 +990,7 @@ function RBACLoginOverlay({
         </form>
 
         {/* Security notice */}
-        <div className="flex items-start gap-2 rounded-lg border border-white/5 bg-white/[0.02] p-3 text-[10px] leading-relaxed text-blue-300/70">
+        <div className="flex items-start gap-2 rounded-lg border border-white/5 bg-white/[0.02] p-3 text-label leading-relaxed text-blue-300/70">
           <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
           <div>
             <strong className="text-blue-200">Protected access.</strong> Credentials are
@@ -1051,7 +1051,7 @@ function StatCard({
         </span>
         <span
           className={cn(
-            "text-[9px] font-bold uppercase tracking-wider opacity-0 transition-opacity group-hover:opacity-100",
+            "text-label font-bold uppercase tracking-wider opacity-0 transition-opacity group-hover:opacity-100",
             accent === "blue" ? "text-blue-300" : "text-orange-300"
           )}
         >
@@ -1061,11 +1061,11 @@ function StatCard({
       <div className="relative mt-3 font-display text-2xl font-extrabold text-white tabular">
         {display}
       </div>
-      <div className="relative text-[10px] uppercase tracking-wider text-blue-300">{label}</div>
+      <div className="relative text-label uppercase tracking-wider text-blue-300">{label}</div>
 
       {/* Trend indicator */}
       {trend && (
-        <div className={cn("relative mt-1.5 flex items-center gap-1 text-[10px] font-semibold", trendColor)}>
+        <div className={cn("relative mt-1.5 flex items-center gap-1 text-label font-semibold", trendColor)}>
           <TrendIcon className="h-3 w-3" />
           <span>{trend.value}</span>
         </div>
@@ -1104,7 +1104,7 @@ function PipelineBarChart({
     <div className="rounded-2xl border border-white/10 bg-white/5 p-5">
       <div className="mb-3 flex items-center justify-between">
         <div className="font-display text-sm font-bold text-white">Pipeline Overview</div>
-        <span className="text-[10px] text-blue-300">{opportunities.length} opportunities</span>
+        <span className="text-label text-blue-300">{opportunities.length} opportunities</span>
       </div>
       {/* Stacked horizontal bar (with hover tooltip) */}
       <div className="relative mb-3">
@@ -1132,7 +1132,7 @@ function PipelineBarChart({
               }}
               onMouseLeave={() => setHovered(null)}
               className={cn(
-                "group/seg relative flex h-6 items-center justify-center text-[9px] font-bold text-white transition-all duration-200 hover:h-7 hover:brightness-110",
+                "group/seg relative flex h-6 items-center justify-center text-label font-bold text-white transition-all duration-200 hover:h-7 hover:brightness-110",
                 g.color,
                 vIdx === 0 ? "rounded-l-lg" : "",
                 vIdx === visibleGroups.length - 1 ? "rounded-r-lg" : "",
@@ -1155,8 +1155,8 @@ function PipelineBarChart({
               className="pointer-events-none absolute -top-2 z-20 -translate-x-1/2 -translate-y-full rounded-lg border border-white/15 bg-ink-900/95 px-2.5 py-1.5 shadow-xl backdrop-blur-md"
               style={{ left: hovered.x }}
             >
-              <div className="text-[10px] font-semibold text-white">{hovered.label}</div>
-              <div className="text-[9px] text-blue-300">
+              <div className="text-label font-semibold text-white">{hovered.label}</div>
+              <div className="text-label text-blue-300">
                 {hovered.count} · {hovered.pct}%
               </div>
               {/* Tooltip arrow */}
@@ -1173,7 +1173,7 @@ function PipelineBarChart({
           return (
             <div key={g.label} className="flex items-center gap-1.5">
               <span className={cn("h-2 w-2 rounded-full", g.color)} />
-              <span className="text-[10px] text-blue-300">
+              <span className="text-label text-blue-300">
                 {g.label} <span className="font-semibold text-white">{g.count}</span>
               </span>
               {TrendIcon && (
@@ -1188,7 +1188,7 @@ function PipelineBarChart({
         <button
           type="button"
           onClick={() => onNavigateToPipeline?.()}
-          className="inline-flex items-center gap-1 text-[10px] font-semibold text-orange-300 transition-colors hover:text-orange-200"
+          className="inline-flex items-center gap-1 text-label font-semibold text-orange-300 transition-colors hover:text-orange-200"
         >
           View detailed pipeline
           <ArrowRight className="h-3 w-3" />
@@ -1273,9 +1273,9 @@ function RecentActivityTimeline({
                 </span>
                 <div className="min-w-0 flex-1 pt-0.5">
                   <div className="text-xs font-semibold text-white">{act.label}</div>
-                  <div className="line-clamp-1 text-[10px] text-blue-300">{act.detail}</div>
+                  <div className="line-clamp-1 text-label text-blue-300">{act.detail}</div>
                 </div>
-                <div className="shrink-0 pt-0.5 text-[10px] text-blue-400/60" title={new Date(act.createdAt).toLocaleString()}>
+                <div className="shrink-0 pt-0.5 text-label text-blue-400/60" title={new Date(act.createdAt).toLocaleString()}>
                   {formatTimeAgo(act.createdAt)}
                 </div>
               </button>
@@ -1288,7 +1288,7 @@ function RecentActivityTimeline({
         <button
           type="button"
           onClick={() => onNavigateTab?.("audit")}
-          className="inline-flex items-center gap-1 text-[10px] font-semibold text-orange-300 transition-colors hover:text-orange-200"
+          className="inline-flex items-center gap-1 text-label font-semibold text-orange-300 transition-colors hover:text-orange-200"
         >
           View all activity
           <ArrowRight className="h-3 w-3" />
@@ -1420,7 +1420,7 @@ function DashboardTab({
       {/* Quick Actions */}
       {!readOnly && (
         <div className="relative flex flex-wrap items-center gap-2">
-          <span className="mr-1 inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-blue-400">
+          <span className="mr-1 inline-flex items-center gap-1.5 text-label font-bold uppercase tracking-wider text-blue-400">
             <Zap className="h-3 w-3" />
             Quick actions
           </span>
@@ -1440,7 +1440,7 @@ function DashboardTab({
               <span>{a.label}</span>
               {a.badge !== undefined && (
                 <span className={cn(
-                  "ml-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold text-white",
+                  "ml-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-label font-bold text-white",
                   a.accent === "blue" ? "bg-blue-500" : "bg-orange-500",
                 )}>
                   {a.badge}
@@ -1458,7 +1458,7 @@ function DashboardTab({
                 onClick={() => setExportMenuOpen(false)}
               />
               <div className="absolute right-0 top-full z-50 mt-1 min-w-[200px] rounded-xl border border-slate-700 bg-slate-900/95 p-1 shadow-2xl backdrop-blur">
-                <div className="px-2 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                <div className="px-2 py-1.5 text-label font-bold uppercase tracking-wider text-slate-400">
                   Export CSV
                 </div>
                 {EXPORT_OPTIONS.map((opt) => (
@@ -1489,18 +1489,18 @@ function DashboardTab({
         <div className="rounded-2xl border border-white/10 bg-white/5 p-5">
           <div className="mb-3 flex items-center justify-between">
             <div className="font-display text-sm font-bold text-white">Recent inquiries</div>
-            <span className="text-[10px] text-blue-300">{data.inquiries.length} total</span>
+            <span className="text-label text-blue-300">{data.inquiries.length} total</span>
           </div>
           <div className="space-y-2">
             {data.inquiries.slice(0, 5).map((i) => (
               <div key={i.id} className="flex items-center justify-between rounded-xl bg-white/5 p-3">
                 <div className="min-w-0">
                   <div className="truncate text-sm font-semibold text-white">{i.contact.fullName}</div>
-                  <div className="truncate text-[11px] text-blue-300">
+                  <div className="truncate text-label text-blue-300">
                     {i.contact.organization || i.type.replace(/-/g, " ")}
                   </div>
                 </div>
-                <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize", STAGE_COLOR[i.status] ?? "bg-ink-700 text-blue-200")}>
+                <span className={cn("rounded-full px-2 py-0.5 text-label font-semibold capitalize", STAGE_COLOR[i.status] ?? "bg-ink-700 text-blue-200")}>
                   {i.status.replace(/-/g, " ")}
                 </span>
               </div>
@@ -1517,7 +1517,7 @@ function DashboardTab({
         <div className="rounded-2xl border border-orange-400/20 bg-orange-500/5 p-5">
           <div className="mb-3 flex items-center justify-between">
             <div className="font-display text-sm font-bold text-white">Pending AI approvals</div>
-            <span className="text-[10px] text-orange-300">{pendingApprovals.length} waiting</span>
+            <span className="text-label text-orange-300">{pendingApprovals.length} waiting</span>
           </div>
           <div className="space-y-2">
             {pendingApprovals.slice(0, 4).map((t) => (
@@ -1526,7 +1526,7 @@ function DashboardTab({
                   <div className="text-xs font-semibold text-white">{t.workflow.replace(/-/g, " ")}</div>
                   <Clock className="h-3 w-3 text-orange-300" />
                 </div>
-                <div className="mt-1 line-clamp-1 text-[11px] text-blue-300">{t.objective}</div>
+                <div className="mt-1 line-clamp-1 text-label text-blue-300">{t.objective}</div>
               </div>
             ))}
             {pendingApprovals.length === 0 && (
@@ -1546,7 +1546,7 @@ function DashboardTab({
               <Calendar className="h-4 w-4 text-blue-300" />
               <div className="font-display text-sm font-bold text-white">Recent meeting requests</div>
             </div>
-            <span className="text-[10px] text-blue-300">
+            <span className="text-label text-blue-300">
               {newMeetings.length} new · {data.meetings.length} total
             </span>
           </div>
@@ -1561,22 +1561,22 @@ function DashboardTab({
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
                       <span className="truncate text-xs font-semibold text-white">{m.contactName}</span>
-                      <span className="rounded bg-blue-500/20 px-1 py-0.5 text-[9px] font-bold uppercase tracking-wide text-blue-200">
+                      <span className="rounded bg-blue-500/20 px-1 py-0.5 text-label font-bold uppercase tracking-wide text-blue-200">
                         {m.meetingType}
                       </span>
                     </div>
-                    <div className="mt-0.5 truncate text-[10px] text-blue-300">
+                    <div className="mt-0.5 truncate text-label text-blue-300">
                       {d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })} · {m.requestedTime} · {m.contactEmail}
                     </div>
                     {m.topic && (
-                      <div className="mt-0.5 line-clamp-1 text-[10px] text-blue-400/70">
+                      <div className="mt-0.5 line-clamp-1 text-label text-blue-400/70">
                         {m.topic}
                       </div>
                     )}
                   </div>
                   <span
                     className={cn(
-                      "shrink-0 rounded-full px-2 py-0.5 text-[9px] font-semibold uppercase",
+                      "shrink-0 rounded-full px-2 py-0.5 text-label font-semibold uppercase",
                       m.status === "new"
                         ? "bg-orange-500/20 text-orange-200"
                         : "bg-emerald-500/20 text-emerald-200"
@@ -1609,25 +1609,25 @@ function PipelineTab({ opportunities, readOnly: _readOnly = false }: { opportuni
           return (
             <div key={stage} className="rounded-2xl border border-white/10 bg-white/5 p-3">
               <div className="mb-2 flex items-center justify-between">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-blue-300">
+                <span className="text-label font-semibold uppercase tracking-wider text-blue-300">
                   {stage.replace(/-/g, " ")}
                 </span>
-                <span className="text-[10px] text-blue-400">{items.length}</span>
+                <span className="text-label text-blue-400">{items.length}</span>
               </div>
               <div className="space-y-2">
                 {items.map((o) => (
                   <div key={o.id} className="rounded-xl bg-white/5 p-2.5">
                     <div className="text-xs font-semibold text-white">{o.title}</div>
-                    <div className="text-[10px] text-blue-300">{o.contact.fullName}</div>
+                    <div className="text-label text-blue-300">{o.contact.fullName}</div>
                     <div className="mt-1.5">
-                      <span className={cn("rounded px-1.5 py-0.5 text-[9px] font-bold uppercase", `priority-${o.priority}`)}>
+                      <span className={cn("rounded px-1.5 py-0.5 text-label font-bold uppercase", `priority-${o.priority}`)}>
                         {o.priority}
                       </span>
                     </div>
                   </div>
                 ))}
                 {items.length === 0 && (
-                  <div className="rounded-xl border border-dashed border-white/10 p-2 text-center text-[10px] text-blue-400/50">
+                  <div className="rounded-xl border border-dashed border-white/10 p-2 text-center text-label text-blue-400/50">
                     empty
                   </div>
                 )}
@@ -1765,7 +1765,7 @@ function AiTab({
               <div className="grid gap-3 sm:grid-cols-2">
                 {/* Workflow selector */}
                 <div>
-                  <label className="text-[10px] font-semibold uppercase tracking-wider text-blue-300">Workflow</label>
+                  <label className="text-label font-semibold uppercase tracking-wider text-blue-300">Workflow</label>
                   <select
                     value={form.workflow}
                     onChange={(e) => setForm((f) => ({ ...f, workflow: e.target.value }))}
@@ -1782,7 +1782,7 @@ function AiTab({
                 </div>
                 {/* Project (optional) */}
                 <div>
-                  <label className="text-[10px] font-semibold uppercase tracking-wider text-blue-300">Project (optional)</label>
+                  <label className="text-label font-semibold uppercase tracking-wider text-blue-300">Project (optional)</label>
                   <input
                     type="text"
                     value={form.project}
@@ -1793,7 +1793,7 @@ function AiTab({
                 </div>
                 {/* Sensitivity selector */}
                 <div>
-                  <label className="text-[10px] font-semibold uppercase tracking-wider text-blue-300">Sensitivity</label>
+                  <label className="text-label font-semibold uppercase tracking-wider text-blue-300">Sensitivity</label>
                   <select
                     value={form.sensitivity}
                     onChange={(e) => setForm((f) => ({ ...f, sensitivity: e.target.value }))}
@@ -1806,7 +1806,7 @@ function AiTab({
                 </div>
                 {/* Output format */}
                 <div>
-                  <label className="text-[10px] font-semibold uppercase tracking-wider text-blue-300">Output format</label>
+                  <label className="text-label font-semibold uppercase tracking-wider text-blue-300">Output format</label>
                   <select
                     value={form.outputFormat}
                     onChange={(e) => setForm((f) => ({ ...f, outputFormat: e.target.value }))}
@@ -1820,33 +1820,35 @@ function AiTab({
               </div>
               {/* Objective input */}
               <div>
-                <label className="text-[10px] font-semibold uppercase tracking-wider text-blue-300">
-                  Objective <span className="text-blue-400/60">(min 20 chars)</span>
+                <label className="text-label font-semibold uppercase tracking-wider text-blue-300">
+                  Objective <span className="text-blue-400/60">(20–500 chars)</span>
                 </label>
                 <textarea
                   value={form.objective}
                   onChange={(e) => setForm((f) => ({ ...f, objective: e.target.value }))}
                   placeholder="What should the AI accomplish?"
+                  maxLength={500}
                   rows={2}
                   className="mt-1 w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-xs text-white placeholder:text-blue-300/40 focus:border-orange-400/50 focus:outline-none resize-none"
                 />
               </div>
               {/* Prompt input */}
               <div>
-                <label className="text-[10px] font-semibold uppercase tracking-wider text-blue-300">
+                <label className="text-label font-semibold uppercase tracking-wider text-blue-300">
                   AI Prompt <span className="text-blue-400/60">(optional — detailed instructions)</span>
                 </label>
                 <textarea
                   value={form.prompt}
                   onChange={(e) => setForm((f) => ({ ...f, prompt: e.target.value }))}
                   placeholder="Provide specific instructions, context, or requirements for the AI..."
+                  maxLength={16000}
                   rows={3}
                   className="mt-1 w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-xs text-white placeholder:text-blue-300/40 focus:border-orange-400/50 focus:outline-none resize-none"
                 />
               </div>
               {/* Deadline */}
               <div>
-                <label className="text-[10px] font-semibold uppercase tracking-wider text-blue-300">
+                <label className="text-label font-semibold uppercase tracking-wider text-blue-300">
                   Deadline <span className="text-blue-400/60">(optional)</span>
                 </label>
                 <input
@@ -1880,7 +1882,7 @@ function AiTab({
                   </motion.span>
                 )}
               </div>
-              <div className="flex items-center gap-2 text-[10px] text-blue-300">
+              <div className="flex items-center gap-2 text-label text-blue-300">
                 <ShieldCheck className="h-3 w-3 text-emerald-300" />
                 All tasks require human approval before publication
               </div>
@@ -1900,13 +1902,13 @@ function AiTab({
                   <span className="text-sm font-semibold text-white">
                     {t.workflow.replace(/-/g, " ")}
                   </span>
-                  <span className="rounded bg-white/10 px-1.5 py-0.5 text-[9px] font-bold uppercase text-blue-200">
+                  <span className="rounded bg-white/10 px-1.5 py-0.5 text-label font-bold uppercase text-blue-200">
                     {t.sensitivity}
                   </span>
                 </div>
                 <div className="mt-1 text-xs text-blue-300">{t.objective}</div>
               </div>
-              <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 shrink-0", AI_STATUS_COLOR[t.status] ?? "bg-ink-700 text-blue-200 ring-white/10")}>
+              <span className={cn("rounded-full px-2 py-0.5 text-label font-semibold ring-1 shrink-0", AI_STATUS_COLOR[t.status] ?? "bg-ink-700 text-blue-200 ring-white/10")}>
                 {t.status.replace(/-/g, " ")}
               </span>
             </div>
@@ -1981,12 +1983,12 @@ function ApprovalsTab({ tasks, onRefresh, readOnly = false }: { tasks: CommandDa
                   <div className="flex items-center gap-2">
                     <FileText className="h-3.5 w-3.5 text-orange-300" />
                     <span className="text-sm font-semibold text-white">{t.workflow.replace(/-/g, " ")}</span>
-                    <span className="rounded bg-white/10 px-1.5 py-0.5 text-[9px] font-bold uppercase text-blue-200">
+                    <span className="rounded bg-white/10 px-1.5 py-0.5 text-label font-bold uppercase text-blue-200">
                       {t.sensitivity}
                     </span>
                   </div>
                   <div className="mt-1 text-xs text-blue-300">{t.objective}</div>
-                  <div className="mt-1 text-[10px] text-blue-400/60">
+                  <div className="mt-1 text-label text-blue-400/60">
                     Created {new Date(t.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
                     {" · "}ID: {t.id.slice(0, 8)}…
                   </div>
@@ -2020,7 +2022,7 @@ function ApprovalsTab({ tasks, onRefresh, readOnly = false }: { tasks: CommandDa
                     Request revision
                   </button>
                   </>) : (
-                    <span className="inline-flex items-center gap-1.5 text-[10px] text-blue-400/50">
+                    <span className="inline-flex items-center gap-1.5 text-label text-blue-400/50">
                       <Lock className="h-3 w-3" /> Read-only
                     </span>
                   )}
@@ -2047,12 +2049,12 @@ function AuditTab({ inquiries }: { inquiries: CommandData["inquiries"] }) {
               </span>
               <div>
                 <div className="font-semibold text-white">Inquiry created</div>
-                <div className="text-[10px] text-blue-300">
+                <div className="text-label text-blue-300">
                   {i.contact.fullName} · {i.type.replace(/-/g, " ")}
                 </div>
               </div>
             </div>
-            <div className="text-[10px] text-blue-400">
+            <div className="text-label text-blue-400">
               {new Date(i.createdAt).toLocaleString()}
             </div>
           </div>
@@ -2240,7 +2242,7 @@ function MeetingsTab({
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-sm font-semibold text-white">{m.contactName}</span>
                       <span className={cn(
-                        "rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide",
+                        "rounded-full px-2 py-0.5 text-label font-bold uppercase tracking-wide",
                         MEETING_TYPE_COLOR[m.meetingType] ?? "bg-white/10 text-blue-200 ring-1 ring-white/10"
                       )}>
                         {m.meetingType}
@@ -2249,21 +2251,21 @@ function MeetingsTab({
                     <div className="mt-1 text-xs text-blue-300">
                       {d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })} · {m.requestedTime} · {m.timezone}
                     </div>
-                    <div className="mt-0.5 text-[10px] text-blue-400/70">
+                    <div className="mt-0.5 text-label text-blue-400/70">
                       {m.contactEmail}
                       {m.organization && ` · ${m.organization}`}
                     </div>
                     {m.topic && (
-                      <div className="mt-1 line-clamp-2 text-[11px] text-blue-300/80">
+                      <div className="mt-1 line-clamp-2 text-label text-blue-300/80">
                         {m.topic}
                       </div>
                     )}
-                    <div className="mt-1 text-[10px] text-blue-500/60 font-mono">
+                    <div className="mt-1 text-label text-blue-500/60 font-mono">
                       {m.reference}
                     </div>
                   </div>
                   <span className={cn(
-                    "shrink-0 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase",
+                    "shrink-0 rounded-full px-2.5 py-1 text-label font-semibold uppercase",
                     MEETING_STATUS_COLOR[m.status] ?? "bg-white/10 text-blue-200 ring-1 ring-white/10"
                   )}>
                     {m.status}
@@ -2281,7 +2283,7 @@ function MeetingsTab({
                       className="mt-3 overflow-hidden"
                     >
                       <div className="rounded-xl border border-blue-400/20 bg-blue-500/5 p-3 space-y-2">
-                        <div className="text-[10px] font-semibold uppercase tracking-wider text-blue-300">
+                        <div className="text-label font-semibold uppercase tracking-wider text-blue-300">
                           Reschedule to new date/time
                         </div>
                         <div className="flex items-center gap-2">
@@ -2408,10 +2410,10 @@ function MeetingsTab({
                     </>
                   )}
                   {(m.status === "cancelled" || m.status === "completed") && (
-                    <span className="text-[10px] text-blue-400/60 italic">No further actions available</span>
+                    <span className="text-label text-blue-400/60 italic">No further actions available</span>
                   )}
                   {readOnly && m.status === "new" && (
-                    <span className="inline-flex items-center gap-1.5 text-[10px] text-blue-400/50">
+                    <span className="inline-flex items-center gap-1.5 text-label text-blue-400/50">
                       <Lock className="h-3 w-3" /> Read-only
                     </span>
                   )}
@@ -2471,7 +2473,7 @@ function EmailTemplatePreviewCards() {
       <div className="mb-3 flex items-center gap-2">
         <Mail className="h-4 w-4 text-orange-300" />
         <div className="font-display text-sm font-bold text-white">Email Templates</div>
-        <span className="text-[10px] text-blue-300/60">{EMAIL_TEMPLATES.length} active</span>
+        <span className="text-label text-blue-300/60">{EMAIL_TEMPLATES.length} active</span>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         {EMAIL_TEMPLATES.map((tpl, i) => (
@@ -2502,14 +2504,14 @@ function EmailTemplatePreviewCards() {
                   tpl.accent === "orange" ? "text-orange-200" : "text-blue-200"
                 )}>{tpl.title}</span>
               </div>
-              <button className="inline-flex items-center gap-1 text-[10px] text-blue-400/60 transition-colors hover:text-blue-300">
+              <button className="inline-flex items-center gap-1 text-label text-blue-400/60 transition-colors hover:text-blue-300">
                 <Eye className="h-3 w-3" />
                 View template
               </button>
             </div>
 
             {/* Mini email header */}
-            <div className="rounded-lg border border-white/[0.06] bg-white/[0.03] p-2.5 space-y-1 text-[10px]">
+            <div className="rounded-lg border border-white/[0.06] bg-white/[0.03] p-2.5 space-y-1 text-label">
               <div className="flex items-center gap-1.5">
                 <span className="shrink-0 text-blue-400/60">From:</span>
                 <span className="truncate text-blue-200">{tpl.from}</span>
@@ -2525,7 +2527,7 @@ function EmailTemplatePreviewCards() {
             </div>
 
             {/* Truncated body preview */}
-            <div className="mt-2 line-clamp-2 text-[11px] leading-relaxed text-blue-300/80">
+            <div className="mt-2 line-clamp-2 text-label leading-relaxed text-blue-300/80">
               {tpl.body}
             </div>
           </motion.div>

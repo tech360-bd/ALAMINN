@@ -19,6 +19,13 @@ if (typeof window !== "undefined") {
   await import("@testing-library/jest-dom/vitest");
 }
 
+// Password hashing cost for the test suite only. The production default
+// (N=2^17, ~0.4 s per operation) would add minutes to the suite without
+// testing anything the code path does not already exercise at N=2^15.
+// tests/lib/auth.test.ts asserts the production default separately by
+// clearing this variable and resetting the env cache.
+if (!process.env.PASSWORD_SCRYPT_N) process.env.PASSWORD_SCRYPT_N = String(2 ** 15);
+
 // Suppress noisy console.warn from env() dev-fallback path during tests.
 // We exercise that path explicitly in tests/lib/env.test.ts; silencing the
 // warning keeps the test runner output focused on actual failures.

@@ -14,7 +14,9 @@ export async function GET(req: NextRequest) {
   try {
     const [campaigns, outbound] = await Promise.all([
       processEmailQueue(),
-      processOutboundEmailJobs({ workerId: "cron:email-queue" }),
+      // 45 s of the route's 60 s budget: stop claiming new jobs rather than
+      // being killed mid-delivery and leaving a lease to expire.
+      processOutboundEmailJobs({ workerId: "cron:email-queue", budgetMs: 45_000 }),
     ]);
     return NextResponse.json({
       success: true,

@@ -1,19 +1,14 @@
 import { isIP } from "node:net";
 
+import { createHash, randomUUID } from "node:crypto";
+import { hitSharedWindow } from "@/lib/security/rate-limit";
+
 /**
  * Bounded in-memory fixed-window rate limiter for sensitive endpoints.
- * Keyed by ip(+email). Caps total keys (`MAX_BUCKETS`) with expired-key sweep
- * and oldest-insertion eviction so spoofed keys cannot exhaust heap memory.
+ * Keyed by ip(+email). Backed by the shared bounded store in
+ * @/lib/security/rate-limit (expired-key sweep + oldest-first eviction), so
+ * spoofed keys cannot exhaust heap memory.
  */
-interface Bucket {
-  count: number;
-  resetAt: number;
-}
-
-const MAX_BUCKETS = 10_000;
-const buckets = new Map<string, Bucket>();
-let nextSweep = 0;
-
 export interface RateLimitOptions {
   key: string;
   limit: number;
@@ -25,29 +20,8 @@ export function rateLimit({
   limit,
   windowMs,
 }: RateLimitOptions): { ok: boolean; retryAfterSec: number } {
-  const now = Date.now();
-  if (now >= nextSweep || buckets.size >= MAX_BUCKETS) {
-    for (const [id, value] of buckets) {
-      if (value.resetAt <= now) buckets.delete(id);
-    }
-    nextSweep = now + 60_000;
-  }
-
-  const bucket = buckets.get(key);
-  if (!bucket || bucket.resetAt <= now) {
-    if (!buckets.has(key) && buckets.size >= MAX_BUCKETS) {
-      const oldestKey = buckets.keys().next().value;
-      if (oldestKey !== undefined) buckets.delete(oldestKey);
-    }
-    buckets.set(key, { count: 1, resetAt: now + windowMs });
-    return { ok: true, retryAfterSec: 0 };
-  }
-
-  bucket.count += 1;
-  if (bucket.count > limit) {
-    return { ok: false, retryAfterSec: Math.ceil((bucket.resetAt - now) / 1000) };
-  }
-  return { ok: true, retryAfterSec: 0 };
+  const result = hitSharedWindow(key, limit, windowMs);
+  return { ok: result.allowed, retryAfterSec: result.retryAfterSec };
 }
 
 /** Return a syntactically valid address from the reverse-proxy-controlled header. */
@@ -70,4 +44,34 @@ export function normalizeProxyIpHeaders(headers: Headers): Headers {
 
 export function clientIp(req: Request): string {
   return trustedProxyIp(req.headers.get("x-real-ip")) ?? "unknown";
+}
+
+/**
+ * Key for rate limiting a request.
+ *
+ * `clientIp()` is the reverse-proxy-controlled address, which is always
+ * present behind the deployed Nginx. When it is missing (local development,
+ * or a misconfigured deployment that exposes the app directly) every caller
+ * used to collapse into the single bucket "unknown": one client could then
+ * spend the whole allowance for everybody, and a shared NAT looked like one
+ * attacker. Such requests are keyed by a coarse fingerprint instead, so
+ * unrelated clients no longer share a bucket. The fingerprint is client
+ * controlled and therefore only a fairness heuristic — the hard cap is the
+ * limiter's bounded key space.
+ */
+export function rateLimitKey(req: Request): string {
+  const ip = trustedProxyIp(req.headers.get("x-real-ip"));
+  if (ip) return ip;
+  const material = [
+    req.headers.get("user-agent") ?? "",
+    req.headers.get("accept-language") ?? "",
+    req.headers.get("sec-ch-ua") ?? "",
+  ].join("|");
+  const digest = createHash("sha256").update(material).digest("hex").slice(0, 24);
+  return `unknown:${digest}`;
+}
+
+/** Correlation id for logging when no request id is in scope. */
+export function newErrorId(): string {
+  return randomUUID();
 }

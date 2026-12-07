@@ -59,7 +59,7 @@ import type { Prisma } from "@prisma/client";
 export const metadata: Metadata = buildHigherStudyMetadata({
   title: "UK Universities Directory — Higher Study | Alaminn.info",
   description:
-    "Browse verified UK universities across England, Scotland, Wales and Northern Ireland. Filter by region, study level, subject, tuition range, English requirements and rankings — then apply through ALO Education with a consent-tracked referral.",
+    "Browse verified UK universities across England, Scotland, Wales and Northern Ireland. Filter by region, study level, subject and tuition.",
   path: "/higher-study/uk-universities",
   keywords: [
     "UK universities",

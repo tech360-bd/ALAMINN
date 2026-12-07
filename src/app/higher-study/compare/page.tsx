@@ -42,7 +42,7 @@ import { getStringParam } from "@/app/higher-study/_lib/search-params";
 export const metadata: Metadata = buildHigherStudyMetadata({
   title: "Compare — Higher Study | Alaminn.info",
   description:
-    "Compare up to 4 universities, courses or scholarships side-by-side. No fabricated winner — we show all data points honestly so you can make an informed choice. Save and share comparisons with one click.",
+    "Compare up to 4 universities, courses or scholarships side by side. Every data point is shown as recorded, with no invented winner.",
   path: "/higher-study/compare",
   keywords: [
     "compare universities",

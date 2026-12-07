@@ -97,7 +97,7 @@ export default function SavedItemsPage() {
               icon={<ShieldCheck className="h-4 w-4" />}
             >
               <p className="text-xs text-ink-700">
-                This page is set to <code className="rounded bg-ink-100 px-1 py-0.5 text-[10px] font-mono">noindex</code>{" "}
+                This page is set to <code className="rounded bg-ink-100 px-1 py-0.5 text-label font-mono">noindex</code>{" "}
                 — search engines are instructed not to crawl it. Your saved
                 items never appear in search results.
               </p>

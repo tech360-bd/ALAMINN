@@ -59,7 +59,7 @@ export default async function BookConsultationPage({ searchParams }: PageProps) 
         <div className="mx-auto max-w-3xl px-4 sm:px-6">
           <Badge
             variant="outline"
-            className="border-purple-200 bg-purple-50 text-[11px] font-bold uppercase tracking-widest text-purple-700"
+            className="border-purple-200 bg-purple-50 text-label font-bold uppercase tracking-widest text-purple-700"
           >
             <MessageSquare className="mr-1 h-3 w-3" aria-hidden="true" />
             Consultation
@@ -80,13 +80,13 @@ export default async function BookConsultationPage({ searchParams }: PageProps) 
             <Card className="border-purple-200 bg-purple-50/40 p-5">
               <Badge
                 variant="outline"
-                className="border-purple-200 bg-purple-50 text-[10px] font-bold uppercase tracking-widest text-purple-700"
+                className="border-purple-200 bg-purple-50 text-label font-bold uppercase tracking-widest text-purple-700"
               >
                 Selected course
               </Badge>
-              <h3 className="mt-2 font-display text-base font-bold text-ink-900">
+              <h2 className="mt-2 font-display text-base font-bold text-ink-900">
                 {selectedCourse.title}
-              </h3>
+              </h2>
               <ReferralCta
                 referralType="course-package"
                 courseSlug={selectedCourse.slug}
@@ -107,9 +107,9 @@ export default async function BookConsultationPage({ searchParams }: PageProps) 
                 <Clock className="h-5 w-5" aria-hidden="true" />
               </div>
               <div>
-                <h3 className="font-display text-base font-bold text-ink-900">
+                <h2 className="font-display text-base font-bold text-ink-900">
                   What to expect
-                </h3>
+                </h2>
                 <ul className="mt-2 space-y-1.5 text-sm text-ink-700">
                   <li>· 30 minutes, by phone or video call</li>
                   <li>· Assessment of your current level + target</li>
@@ -121,9 +121,9 @@ export default async function BookConsultationPage({ searchParams }: PageProps) 
           </Card>
 
           <Card className="p-5">
-            <h3 className="font-display text-base font-bold text-ink-900">
+            <h2 className="font-display text-base font-bold text-ink-900">
               Pick a level to start
-            </h3>
+            </h2>
             <p className="mt-1 text-xs text-ink-600">
               You don&apos;t need to know your exact level — pick the closest
               match and we&apos;ll refine it during the consultation.
@@ -132,13 +132,13 @@ export default async function BookConsultationPage({ searchParams }: PageProps) 
               {COURSE_LEVELS.map((lvl) => (
                 <div
                   key={lvl.value}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-ink-100 p-3"
+                  className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-ink-100 p-3"
                 >
                   <div className="min-w-0">
                     <div className="text-sm font-bold text-ink-900">
                       {lvl.label}
                     </div>
-                    <div className="truncate text-[11px] text-ink-500">
+                    <div className="truncate text-label text-ink-500">
                       {lvl.description}
                     </div>
                   </div>
@@ -158,14 +158,14 @@ export default async function BookConsultationPage({ searchParams }: PageProps) 
           <Card className="border-blue-200 bg-gradient-to-br from-blue-50 via-white to-purple-50 p-5">
             <Badge
               variant="outline"
-              className="border-blue-200 bg-blue-50 text-[10px] font-bold uppercase tracking-widest text-blue-700"
+              className="border-blue-200 bg-blue-50 text-label font-bold uppercase tracking-widest text-blue-700"
             >
               <ArrowLeftRight className="mr-1 h-3 w-3" aria-hidden="true" />
               Cross-link
             </Badge>
-            <h3 className="mt-2 font-display text-base font-bold text-ink-900">
+            <h2 className="mt-2 font-display text-base font-bold text-ink-900">
               Need academic pathway help too?
-            </h3>
+            </h2>
             <p className="mt-1 text-xs text-ink-600">
               Book a separate Higher Study consultation for university, scholarship
               and PhD application guidance.
