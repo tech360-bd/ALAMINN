@@ -115,13 +115,13 @@ export function LatestUpdates({ articles }: LatestUpdatesProps) {
               <div className="gb-head flex items-center justify-between gap-3 px-6 pt-6">
                 <span
                   className={cn(
-                    "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider",
+                    "inline-flex items-center rounded-full border px-2.5 py-0.5 text-label font-bold uppercase tracking-wider",
                     TONE_PILL.solution,
                   )}
                 >
                   {post.category}
                 </span>
-                <span className="inline-flex items-center gap-1 text-[11px] text-ink-500 dark:text-ink-600">
+                <span className="inline-flex items-center gap-1 text-label text-ink-500 dark:text-ink-600">
                   <Clock className="h-3 w-3" />
                   {post.readTime}
                 </span>

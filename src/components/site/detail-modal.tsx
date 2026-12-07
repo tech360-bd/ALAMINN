@@ -112,7 +112,7 @@ export function DetailModal({
               </button>
               <div className="relative">
                 {eyebrow && (
-                  <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/90">
+                  <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-label font-semibold uppercase tracking-[0.18em] text-white/90">
                     <span className="h-1.5 w-1.5 rounded-full bg-white/80" />
                     {eyebrow}
                   </div>
@@ -161,7 +161,7 @@ export function ModalField({
           : "text-ink-400";
   return (
     <div className="rounded-xl border border-ink-100 dark:border-blue-800/20 bg-white dark:bg-[rgba(8,32,68,0.60)] p-3.5 ModalField-card">
-      <div className={`text-[10px] font-semibold uppercase tracking-wider ${labelColor}`}>
+      <div className={`text-label font-semibold uppercase tracking-wider ${labelColor}`}>
         {label}
       </div>
       <div className="mt-1 text-sm leading-relaxed text-ink-700 dark:text-ink-200 ModalField-value">{value}</div>

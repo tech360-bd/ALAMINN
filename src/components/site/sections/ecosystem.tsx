@@ -87,7 +87,7 @@ function FilterChip({
       <span>{label}</span>
       <span
         className={cn(
-          "inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold tabular-nums",
+          "inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-label font-bold tabular-nums",
           isActive
             ? "bg-white/25 text-white"
             : "bg-ink-100 text-ink-600 dark:bg-blue-900/40 dark:text-blue-200"
@@ -213,7 +213,7 @@ export function Ecosystem({ projects }: { projects: ProjectItem[] }) {
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.85 }}
                 transition={{ duration: 0.2 }}
-                className="inline-flex items-center gap-1 rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-orange-700 dark:bg-orange-900/30 dark:text-orange-300"
+                className="inline-flex items-center gap-1 rounded-full bg-orange-100 px-2 py-0.5 text-label font-semibold uppercase tracking-wider text-orange-700 dark:bg-orange-900/30 dark:text-orange-300"
               >
                 <Filter className="h-2.5 w-2.5" />
                 Filtered
@@ -240,7 +240,7 @@ export function Ecosystem({ projects }: { projects: ProjectItem[] }) {
                   <div className="absolute inset-0 rounded-full grad-intelligence blur-md opacity-60" />
                   <div className="relative flex h-20 w-20 items-center justify-center rounded-full grad-intelligence text-white shadow-blue">
                     <div className="text-center">
-                      <div className="font-display text-[11px] font-extrabold">Al Aminn</div>
+                      <div className="font-display text-label font-extrabold">Al Aminn</div>
                       <div className="text-[8px] uppercase tracking-widest text-blue-200">Center</div>
                     </div>
                   </div>
@@ -339,7 +339,7 @@ export function Ecosystem({ projects }: { projects: ProjectItem[] }) {
                 <div>
                   <div className="flex items-center gap-2">
                     <span
-                      className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider"
+                      className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-label font-semibold uppercase tracking-wider"
                       style={{
                         backgroundColor: `${STATUS_COLOR[activeProject.status] ?? "#98A2B3"}15`,
                         color: STATUS_COLOR[activeProject.status] ?? "#98A2B3",
@@ -348,7 +348,7 @@ export function Ecosystem({ projects }: { projects: ProjectItem[] }) {
                       <Circle className="h-2 w-2 fill-current" />
                       {activeProject.status.replace("-", " ")}
                     </span>
-                    <span className="rounded-full bg-blue-50 dark:bg-blue-900/30 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-300">
+                    <span className="rounded-full bg-blue-50 dark:bg-blue-900/30 px-2.5 py-1 text-label font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-300">
                       {activeProject.category.replace("-", " ")}
                     </span>
                   </div>
@@ -397,7 +397,7 @@ export function Ecosystem({ projects }: { projects: ProjectItem[] }) {
 
               {/* mini status legend + open brief */}
               <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-ink-100 dark:border-blue-800/20 pt-4">
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-ink-500 dark:text-ink-400">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-label text-ink-500 dark:text-ink-400">
                   <span className="inline-flex items-center gap-1.5">
                     <Layers className="h-3.5 w-3.5" />
                     Showing {visibleCount} of {totalCount} platforms
@@ -488,7 +488,7 @@ export function Ecosystem({ projects }: { projects: ProjectItem[] }) {
           <div className="space-y-5">
             <div className="flex flex-wrap items-center gap-2">
               <span
-                className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider"
+                className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-label font-semibold uppercase tracking-wider"
                 style={{
                   backgroundColor: `${STATUS_COLOR[modalProject.status] ?? "#98A2B3"}15`,
                   color: STATUS_COLOR[modalProject.status] ?? "#98A2B3",
@@ -497,12 +497,12 @@ export function Ecosystem({ projects }: { projects: ProjectItem[] }) {
                 <Circle className="h-2 w-2 fill-current" />
                 {modalProject.status.replace("-", " ")}
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 dark:bg-blue-900/30 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-300">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 dark:bg-blue-900/30 px-2.5 py-1 text-label font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-300">
                 <FolderKanban className="h-3 w-3" />
                 {modalProject.category.replace("-", " ")}
               </span>
               {modalProject.featured && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-50 dark:bg-orange-900/30 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-orange-700 dark:text-orange-300">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-50 dark:bg-orange-900/30 px-2.5 py-1 text-label font-semibold uppercase tracking-wider text-orange-700 dark:text-orange-300">
                   Featured
                 </span>
               )}

@@ -76,7 +76,7 @@ function RecommendationCard({
       </div>
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-ink-100 pt-4 dark:border-blue-800/30">
-        <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-ink-400 dark:text-blue-300/50">
+        <span className="text-label font-medium uppercase tracking-[0.12em] text-ink-400 dark:text-blue-300/50">
           {item.date ? formatMonth(item.date) : "LinkedIn recommendation"}
         </span>
         {href && (

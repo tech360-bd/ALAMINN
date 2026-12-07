@@ -423,7 +423,7 @@ export function Faq() {
               {/* Keyboard hint */}
               <span className="hidden items-center gap-1.5 text-xs text-ink-500 dark:text-blue-200/60 sm:inline-flex">
                 Press
-                <kbd className="inline-flex h-6 min-w-6 items-center justify-center rounded-md border border-ink-200 bg-ink-50 px-1.5 font-sans text-[11px] font-semibold text-ink-700 shadow-[inset_0_-1px_0_rgba(0,0,0,0.08)] dark:border-blue-800/50 dark:bg-blue-900/30 dark:text-blue-100">
+                <kbd className="inline-flex h-6 min-w-6 items-center justify-center rounded-md border border-ink-200 bg-ink-50 px-1.5 font-sans text-label font-semibold text-ink-700 shadow-[inset_0_-1px_0_rgba(0,0,0,0.08)] dark:border-blue-800/50 dark:bg-blue-900/30 dark:text-blue-100">
                   /
                 </kbd>
                 to search
@@ -452,7 +452,7 @@ export function Faq() {
                     {cat}
                     <sup
                       className={cn(
-                        "ml-0.5 text-[10px] font-bold tabular-nums",
+                        "ml-0.5 text-label font-bold tabular-nums",
                         isActive
                           ? "text-white/80"
                           : "text-blue-700 dark:text-blue-300"

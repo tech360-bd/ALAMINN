@@ -73,11 +73,11 @@ export function SkillsRadar() {
     <div className="rounded-2xl border border-ink-200 bg-gradient-to-br from-white to-blue-50/30 p-5 shadow-soft sm:p-6">
       <div className="mb-1 flex items-center justify-between">
         <div className="eyebrow text-blue-600">Expertise radar</div>
-        <span className="text-[10px] font-medium text-ink-400">
+        <span className="text-label font-medium text-ink-400">
           Self-declared depth · 0–100
         </span>
       </div>
-      <p className="mb-4 text-[11px] text-ink-500">
+      <p className="mb-4 text-label text-ink-500">
         Hover an axis to see the focus area. Values reflect operational experience depth, not quantified outcomes.
       </p>
 
@@ -184,7 +184,7 @@ export function SkillsRadar() {
                   y={p.y}
                   textAnchor="middle"
                   dominantBaseline="middle"
-                  className={`cursor-pointer select-none text-[10px] font-bold transition-colors duration-200 ${
+                  className={`cursor-pointer select-none text-label font-bold transition-colors duration-200 ${
                     isActive ? "fill-orange-600" : "fill-ink-600"
                   }`}
                   onMouseEnter={() => setHovered(i)}
@@ -211,7 +211,7 @@ export function SkillsRadar() {
                 <span className="font-display text-sm font-bold text-ink-900">
                   {SKILLS[hovered].label}
                 </span>
-                <span className="inline-flex items-center gap-1 rounded-full bg-orange-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                <span className="inline-flex items-center gap-1 rounded-full bg-orange-600 px-2 py-0.5 text-label font-bold text-white">
                   {SKILLS[hovered].value}/100
                 </span>
               </div>
@@ -251,7 +251,7 @@ export function SkillsRadar() {
                         style={{ width: `${s.value}%` }}
                       />
                     </span>
-                    <span className="text-[10px] font-bold tabular text-ink-500">
+                    <span className="text-label font-bold tabular text-ink-500">
                       {s.value}
                     </span>
                   </span>
@@ -262,7 +262,7 @@ export function SkillsRadar() {
         </div>
       </div>
 
-      <p className="mt-4 text-[10px] text-ink-400">
+      <p className="mt-4 text-label text-ink-400">
         No fabricated metrics · self-declared experience depth only · evidence available on request.
       </p>
     </div>

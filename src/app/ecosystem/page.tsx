@@ -125,12 +125,12 @@ export default async function EcosystemPage() {
                   <CardContent className="p-4">
                     <div className="flex items-start justify-between gap-2">
                       <p className="font-medium">{p.name}</p>
-                      {p.featured && <Badge variant="default" className="text-[10px]">Featured</Badge>}
+                      {p.featured && <Badge variant="default" className="text-label">Featured</Badge>}
                     </div>
                     <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{p.shortDescription}</p>
                     <div className="flex gap-2 mt-3">
-                      <Badge variant="outline" className="text-[10px]">{p.category}</Badge>
-                      <Badge variant="secondary" className="text-[10px]">{p.status}</Badge>
+                      <Badge variant="outline" className="text-label">{p.category}</Badge>
+                      <Badge variant="secondary" className="text-label">{p.status}</Badge>
                     </div>
                   </CardContent>
                 </Card>

@@ -153,7 +153,7 @@ export function ContactProfileSocial() {
           {/* ─── RIGHT: statement + expertise + contact + CTA ─────────── */}
           <div className="rise-in flex flex-col justify-center lg:col-span-7 [animation-delay:120ms]">
             {/* Eyebrow */}
-            <div className="inline-flex w-fit items-center gap-2 rounded-full bg-orange-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-orange-700 ring-1 ring-orange-200">
+            <div className="inline-flex w-fit items-center gap-2 rounded-full bg-orange-50 px-3 py-1 text-label font-semibold uppercase tracking-[0.18em] text-orange-700 ring-1 ring-orange-200">
               <span className="h-1.5 w-1.5 rounded-full bg-orange-500 node-active" />
               Who I Am
             </div>
@@ -204,7 +204,7 @@ export function ContactProfileSocial() {
                   <Mail className="h-5 w-5" />
                 </span>
                 <span className="min-w-0">
-                  <span className="block text-[10px] font-bold uppercase tracking-wider text-ink-400">
+                  <span className="block text-label font-bold uppercase tracking-wider text-ink-400">
                     Email
                   </span>
                   <span className="block truncate text-sm font-semibold text-ink-800">
@@ -224,7 +224,7 @@ export function ContactProfileSocial() {
                   <BRAND_ICONS.whatsapp className="h-5 w-5" />
                 </span>
                 <span className="min-w-0">
-                  <span className="block text-[10px] font-bold uppercase tracking-wider text-ink-400">
+                  <span className="block text-label font-bold uppercase tracking-wider text-ink-400">
                     WhatsApp
                   </span>
                   <span className="block truncate text-sm font-semibold text-ink-800">
@@ -284,7 +284,7 @@ function MetaCell({
 }) {
   return (
     <div className="bg-white p-4">
-      <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-ink-400">
+      <div className="flex items-center gap-1.5 text-label font-bold uppercase tracking-wider text-ink-400">
         <Icon className="h-3 w-3" />
         {label}
       </div>

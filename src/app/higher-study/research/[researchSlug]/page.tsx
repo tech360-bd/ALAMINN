@@ -359,13 +359,13 @@ export default async function ResearchDetailPage({ params }: PageProps) {
           <>
             {research.featured && <FeaturedBadge />}
             <span
-              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${funding.className}`}
+              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-label font-semibold ${funding.className}`}
             >
               <FlaskConical className="h-3 w-3" aria-hidden="true" />
               {funding.label}
             </span>
             {researchArea && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-purple-200 bg-purple-50 px-2.5 py-0.5 text-[11px] font-medium text-purple-700">
+              <span className="inline-flex items-center gap-1 rounded-full border border-purple-200 bg-purple-50 px-2.5 py-0.5 text-label font-medium text-purple-700">
                 <BookOpen className="h-3 w-3" aria-hidden="true" />
                 {researchArea.name}
               </span>
@@ -503,10 +503,10 @@ export default async function ResearchDetailPage({ params }: PageProps) {
                         {supervisor.name}
                       </div>
                       {supervisor.academicTitle && (
-                        <div className="text-[11px] text-ink-500">{supervisor.academicTitle}</div>
+                        <div className="text-label text-ink-500">{supervisor.academicTitle}</div>
                       )}
                       {supervisor.department && (
-                        <div className="text-[11px] text-ink-500">{supervisor.department}</div>
+                        <div className="text-label text-ink-500">{supervisor.department}</div>
                       )}
                     </div>
                     <ExternalLink className="h-3.5 w-3.5 shrink-0 text-ink-400" aria-hidden="true" />
@@ -528,7 +528,7 @@ export default async function ResearchDetailPage({ params }: PageProps) {
                         {university.officialName}
                       </div>
                       {university.country && (
-                        <div className="text-[11px] text-ink-500">
+                        <div className="text-label text-ink-500">
                           {university.country.flagEmoji} {university.country.name}
                         </div>
                       )}
@@ -593,7 +593,7 @@ export default async function ResearchDetailPage({ params }: PageProps) {
             >
               {research.academicRequirements && (
                 <div className="mb-4">
-                  <div className="mb-2 text-[10px] font-bold uppercase tracking-wider text-ink-500">
+                  <div className="mb-2 text-label font-bold uppercase tracking-wider text-ink-500">
                     Academic requirements
                   </div>
                   <ProseParagraphs content={research.academicRequirements} />
@@ -601,7 +601,7 @@ export default async function ResearchDetailPage({ params }: PageProps) {
               )}
               {research.englishRequirements && (
                 <div className="border-t border-ink-100 pt-3">
-                  <div className="mb-2 text-[10px] font-bold uppercase tracking-wider text-ink-500">
+                  <div className="mb-2 text-label font-bold uppercase tracking-wider text-ink-500">
                     English requirements
                   </div>
                   <ProseParagraphs content={research.englishRequirements} />
@@ -619,7 +619,7 @@ export default async function ResearchDetailPage({ params }: PageProps) {
             <MetaGrid items={fundingMeta} />
             {research.additionalFunding && (
               <div className="mt-4 border-t border-ink-100 pt-3">
-                <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-ink-500">
+                <div className="mb-1 text-label font-bold uppercase tracking-wider text-ink-500">
                   Additional funding
                 </div>
                 <ProseParagraphs content={research.additionalFunding} />
@@ -643,7 +643,7 @@ export default async function ResearchDetailPage({ params }: PageProps) {
               >
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-ink-500">
+                    <div className="text-label font-bold uppercase tracking-wider text-ink-500">
                       Apply by
                     </div>
                     <div className="mt-1 font-display text-lg font-extrabold text-ink-900">
@@ -654,8 +654,8 @@ export default async function ResearchDetailPage({ params }: PageProps) {
                     <span
                       className={
                         countdown.urgent
-                          ? "inline-flex items-center gap-1 rounded-full bg-orange-600 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-white"
-                          : "inline-flex items-center gap-1 rounded-full bg-emerald-100 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-emerald-700"
+                          ? "inline-flex items-center gap-1 rounded-full bg-orange-600 px-3 py-1 text-label font-bold uppercase tracking-wider text-white"
+                          : "inline-flex items-center gap-1 rounded-full bg-emerald-100 px-3 py-1 text-label font-bold uppercase tracking-wider text-emerald-700"
                       }
                     >
                       {countdown.urgent && <AlertCircle className="h-3 w-3" aria-hidden="true" />}

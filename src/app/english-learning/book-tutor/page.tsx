@@ -67,7 +67,7 @@ export default async function BookTutorPage({ searchParams }: PageProps) {
         <div className="mx-auto max-w-3xl px-4 sm:px-6">
           <Badge
             variant="outline"
-            className="border-emerald-200 bg-emerald-50 text-[11px] font-bold uppercase tracking-widest text-emerald-700"
+            className="border-emerald-200 bg-emerald-50 text-label font-bold uppercase tracking-widest text-emerald-700"
           >
             <CalendarPlus className="mr-1 h-3 w-3" aria-hidden="true" />
             Book a tutor
@@ -89,7 +89,7 @@ export default async function BookTutorPage({ searchParams }: PageProps) {
             <Card className="border-emerald-200 bg-emerald-50/40 p-5">
               <Badge
                 variant="outline"
-                className="border-emerald-200 bg-emerald-50 text-[10px] font-bold uppercase tracking-widest text-emerald-700"
+                className="border-emerald-200 bg-emerald-50 text-label font-bold uppercase tracking-widest text-emerald-700"
               >
                 Selected tutor
               </Badge>
@@ -131,7 +131,7 @@ export default async function BookTutorPage({ searchParams }: PageProps) {
                     <div className="text-sm font-bold text-ink-900">
                       {lvl.label}
                     </div>
-                    <div className="text-[11px] text-ink-500">
+                    <div className="text-label text-ink-500">
                       {lvl.description}
                     </div>
                   </div>
@@ -181,7 +181,7 @@ export default async function BookTutorPage({ searchParams }: PageProps) {
           <Card className="border-blue-200 bg-gradient-to-br from-blue-50 via-white to-purple-50 p-5">
             <Badge
               variant="outline"
-              className="border-blue-200 bg-blue-50 text-[10px] font-bold uppercase tracking-widest text-blue-700"
+              className="border-blue-200 bg-blue-50 text-label font-bold uppercase tracking-widest text-blue-700"
             >
               <ArrowLeftRight className="mr-1 h-3 w-3" aria-hidden="true" />
               Cross-link

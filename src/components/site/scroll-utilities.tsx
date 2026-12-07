@@ -110,7 +110,7 @@ export function ScrollUtilities() {
               className="inline-flex items-center gap-1.5 rounded-full border border-blue-900/10 bg-white/90 px-3 py-1.5 shadow-md backdrop-blur-sm transition-colors hover:bg-blue-50 hover:shadow-lg"
             >
               <MapPin className="h-3 w-3 text-orange-600" />
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-700">
+              <span className="text-label font-semibold uppercase tracking-wider text-ink-700">
                 {sectionLabel}
               </span>
               <span

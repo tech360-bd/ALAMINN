@@ -70,7 +70,7 @@ export function LegalModals() {
       <Dialog open={open === "privacy"} onOpenChange={(v) => !v && setOpen(null)}>
         <DialogContent className="max-h-[88vh] w-full max-w-3xl gap-0 overflow-hidden p-0 sm:max-w-3xl">
           <DialogHeader className="border-b border-ink-100 bg-ink-50/60 px-6 py-5 text-left">
-            <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-widest text-orange-600">
+            <div className="flex items-center gap-2 text-label font-semibold uppercase tracking-widest text-orange-600">
               <ShieldCheck className="h-3.5 w-3.5" />
               Legal
             </div>
@@ -204,7 +204,7 @@ export function LegalModals() {
       <Dialog open={open === "terms"} onOpenChange={(v) => !v && setOpen(null)}>
         <DialogContent className="max-h-[88vh] w-full max-w-3xl gap-0 overflow-hidden p-0 sm:max-w-3xl">
           <DialogHeader className="border-b border-ink-100 bg-ink-50/60 px-6 py-5 text-left">
-            <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-widest text-orange-600">
+            <div className="flex items-center gap-2 text-label font-semibold uppercase tracking-widest text-orange-600">
               <FileText className="h-3.5 w-3.5" />
               Legal
             </div>
@@ -282,7 +282,7 @@ export function LegalModals() {
       <Dialog open={open === "cookies"} onOpenChange={(v) => !v && setOpen(null)}>
         <DialogContent className="max-h-[88vh] w-full max-w-3xl gap-0 overflow-hidden p-0 sm:max-w-3xl">
           <DialogHeader className="border-b border-ink-100 bg-ink-50/60 px-6 py-5 text-left">
-            <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-widest text-orange-600">
+            <div className="flex items-center gap-2 text-label font-semibold uppercase tracking-widest text-orange-600">
               <Cookie className="h-3.5 w-3.5" />
               Legal
             </div>
@@ -356,7 +356,7 @@ export function LegalModals() {
       <Dialog open={open === "accessibility"} onOpenChange={(v) => !v && setOpen(null)}>
         <DialogContent className="max-h-[88vh] w-full max-w-3xl gap-0 overflow-hidden p-0 sm:max-w-3xl">
           <DialogHeader className="border-b border-ink-100 bg-ink-50/60 px-6 py-5 text-left">
-            <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-widest text-orange-600">
+            <div className="flex items-center gap-2 text-label font-semibold uppercase tracking-widest text-orange-600">
               <Accessibility className="h-3.5 w-3.5" />
               Legal
             </div>
@@ -436,7 +436,7 @@ function LegalContact({ email, label }: { email: string; label: string }) {
     <div className="mb-5 flex items-start gap-3 rounded-xl border border-ink-200 bg-ink-50/70 p-4">
       <Mail className="mt-0.5 h-5 w-5 shrink-0 text-orange-600" />
       <div className="text-sm">
-        <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-500">{label}</div>
+        <div className="text-label font-semibold uppercase tracking-wider text-ink-500">{label}</div>
         <a
           href={`mailto:${email}`}
           className="font-semibold text-ink-900 underline-offset-2 hover:underline"
@@ -482,12 +482,12 @@ function CookieRow({
     <div className="rounded-xl border border-ink-200 bg-white p-3">
       <div className="flex flex-wrap items-center gap-2">
         <code className="rounded bg-ink-900 px-2 py-0.5 text-xs font-bold text-orange-300">{name}</code>
-        <span className="inline-flex items-center rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-blue-700">
+        <span className="inline-flex items-center rounded-full bg-blue-100 px-2 py-0.5 text-label font-bold uppercase tracking-wider text-blue-700">
           {category}
         </span>
       </div>
       <p className="mt-1.5 text-xs text-ink-600">{purpose}</p>
-      <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-ink-500">
+      <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-label text-ink-500">
         <span><strong className="text-ink-700">Lifetime:</strong> {lifetime}</span>
         <span><strong className="text-ink-700">Attributes:</strong> {attributes}</span>
       </div>

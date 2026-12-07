@@ -193,7 +193,7 @@ function ArticleReadingProgress({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
                 transition={{ duration: 0.18 }}
-                className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-blue-900/10 bg-white/95 px-2 py-0.5 text-[10px] font-semibold tabular-nums text-ink-700 shadow-sm backdrop-blur-sm dark:border-blue-700/30 dark:bg-ink-900/95 dark:text-blue-100"
+                className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-blue-900/10 bg-white/95 px-2 py-0.5 text-label font-semibold tabular-nums text-ink-700 shadow-sm backdrop-blur-sm dark:border-blue-700/30 dark:bg-ink-900/95 dark:text-blue-100"
               >
                 <span className="h-1.5 w-1.5 rounded-full bg-orange-500" />
                 {pct}% read
@@ -266,12 +266,12 @@ export function Insights({ items }: { items: ArticleItem[] }) {
             <div className="relative grad-intelligence p-7 text-white">
               <div className="flex items-center gap-2">
                 <span
-                  className="rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider"
+                  className="rounded-full bg-white/15 px-2.5 py-1 text-label font-semibold uppercase tracking-wider"
                   style={{ color: "#FFD2B2" }}
                 >
                   {featured.category.replace(/-/g, " ")}
                 </span>
-                <span className="rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-blue-100">
+                <span className="rounded-full bg-white/10 px-2.5 py-1 text-label font-semibold uppercase tracking-wider text-blue-100">
                   Featured
                 </span>
               </div>
@@ -293,7 +293,7 @@ export function Insights({ items }: { items: ArticleItem[] }) {
               </div>
             </div>
             <div className="flex items-center justify-between p-5">
-              <span className="text-[11px] font-medium text-ink-500">
+              <span className="text-label font-medium text-ink-500">
                 Verification:{" "}
                 <span className="font-semibold text-emerald-600">{featured.verificationStatus}</span>
               </span>
@@ -335,7 +335,7 @@ export function Insights({ items }: { items: ArticleItem[] }) {
               <p className="mt-2 min-h-[2.5rem] text-xs leading-relaxed text-ink-600 line-clamp-2">
                 {a.summary}
               </p>
-              <div className="gb-foot mt-3 flex items-center justify-between text-[11px] text-ink-500 dark:text-ink-600">
+              <div className="gb-foot mt-3 flex items-center justify-between text-label text-ink-500 dark:text-ink-600">
                 <span className="inline-flex items-center gap-1">
                   <Clock className="h-3 w-3" />
                   {a.readingMinutes} min
@@ -367,7 +367,7 @@ export function Insights({ items }: { items: ArticleItem[] }) {
             <h5 className="mt-2 font-display text-sm font-bold leading-snug text-ink-900 line-clamp-2">
               {a.title}
             </h5>
-            <div className="gb-foot mt-2 text-[11px] text-ink-500 dark:text-ink-600">
+            <div className="gb-foot mt-2 text-label text-ink-500 dark:text-ink-600">
               {a.readingMinutes} min read
             </div>
           </motion.button>
@@ -416,7 +416,7 @@ export function Insights({ items }: { items: ArticleItem[] }) {
             <div className="flex flex-wrap items-center gap-2">
               <span
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider",
+                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-label font-semibold uppercase tracking-wider",
                   TONE_PILL.solution,
                 )}
               >
@@ -424,7 +424,7 @@ export function Insights({ items }: { items: ArticleItem[] }) {
                 {active.category.replace(/-/g, " ")}
               </span>
               {active.featured && (
-                <span className="rounded-full bg-orange-50 dark:bg-orange-900/30 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-orange-700 dark:text-orange-300">
+                <span className="rounded-full bg-orange-50 dark:bg-orange-900/30 px-2.5 py-1 text-label font-semibold uppercase tracking-wider text-orange-700 dark:text-orange-300">
                   Featured
                 </span>
               )}
@@ -479,18 +479,18 @@ export function Insights({ items }: { items: ArticleItem[] }) {
             {active.body && active.body.trim().length > 0 && (
               <div className="rounded-xl border border-ink-100 dark:border-blue-800/20 bg-ink-50/30 dark:bg-ink-800/30 p-5">
                 <div className="mb-3 flex items-center justify-between">
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-ink-500">
+                  <div className="text-label font-semibold uppercase tracking-wider text-ink-500">
                     Article body
                   </div>
                   <div className="flex items-center gap-3">
                     <span
-                      className="inline-flex items-center gap-1 text-[10px] font-medium text-blue-600 dark:text-blue-300"
+                      className="inline-flex items-center gap-1 text-label font-medium text-blue-600 dark:text-blue-300"
                       title="Rendered from markdown with brand-aligned typography"
                     >
                       <Code2 className="h-3 w-3" />
                       Markdown rendered
                     </span>
-                    <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-600">
+                    <span className="inline-flex items-center gap-1 text-label font-medium text-emerald-600">
                       <CheckCircle2 className="h-3 w-3" />
                       Human-verified
                     </span>
@@ -502,7 +502,7 @@ export function Insights({ items }: { items: ArticleItem[] }) {
 
             {tags(active.tags).length > 0 && (
               <div>
-                <div className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-ink-400">
+                <div className="mb-2 text-label font-semibold uppercase tracking-wider text-ink-400">
                   Related tags
                 </div>
                 <div className="flex flex-wrap gap-1.5">

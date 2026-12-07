@@ -106,7 +106,7 @@ export function SupervisorCard({
       {/* Research interests chips */}
       {interests.length > 0 && (
         <div>
-          <div className="mb-1.5 flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-ink-500">
+          <div className="mb-1.5 flex items-center gap-1 text-label font-bold uppercase tracking-wider text-ink-500">
             <BookOpen className="h-3 w-3" aria-hidden="true" />
             Research interests
           </div>
@@ -114,7 +114,7 @@ export function SupervisorCard({
             {interests.map((interest) => (
               <span
                 key={interest}
-                className="inline-flex items-center rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700 ring-1 ring-blue-200"
+                className="inline-flex items-center rounded-md bg-blue-50 px-2 py-0.5 text-label font-medium text-blue-700 ring-1 ring-blue-200"
               >
                 {interest}
               </span>

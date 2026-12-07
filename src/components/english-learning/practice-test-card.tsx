@@ -61,7 +61,7 @@ export function PracticeTestCard({
       />
 
       {test.isFeatured && (
-        <div className="absolute right-0 top-0 z-10 rounded-bl-xl bg-orange-600 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white shadow-orange">
+        <div className="absolute right-0 top-0 z-10 rounded-bl-xl bg-orange-600 px-2.5 py-1 text-label font-bold uppercase tracking-wider text-white shadow-orange">
           Featured
         </div>
       )}
@@ -73,7 +73,7 @@ export function PracticeTestCard({
         <div className="min-w-0 flex-1">
           <Badge
             variant="outline"
-            className="mb-1.5 gap-1 border-purple-200 bg-purple-50 text-[11px] font-semibold text-purple-700 transition-colors group-hover:border-purple-300 group-hover:bg-purple-100"
+            className="mb-1.5 gap-1 border-purple-200 bg-purple-50 text-label font-semibold text-purple-700 transition-colors group-hover:border-purple-300 group-hover:bg-purple-100"
           >
             {typeLabel}
           </Badge>
@@ -110,7 +110,7 @@ export function PracticeTestCard({
           derived from passingScore. Purely visual; the numeric pass mark
           is shown in the meta cell above for screen readers. */}
       <div className="relative">
-        <div className="mb-1.5 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider">
+        <div className="mb-1.5 flex items-center justify-between text-label font-bold uppercase tracking-wider">
           <span className="inline-flex items-center gap-1 text-ink-500">
             <Gauge className="h-3 w-3" aria-hidden="true" />
             Difficulty
@@ -162,7 +162,7 @@ function MetaCell({
 }) {
   return (
     <div className="rounded-lg border border-ink-100 bg-ink-50/60 px-2.5 py-1.5 transition-colors duration-300 group-hover:border-purple-100 group-hover:bg-purple-50/40">
-      <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-ink-500">
+      <div className="flex items-center gap-1 text-label font-bold uppercase tracking-wider text-ink-500">
         <span className="text-ink-400" aria-hidden="true">
           {icon}
         </span>

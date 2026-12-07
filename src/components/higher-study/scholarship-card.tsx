@@ -73,7 +73,7 @@ export function ScholarshipCard({
     >
       {/* Featured ribbon */}
       {scholarship.featured && (
-        <div className="absolute right-0 top-0 rounded-bl-xl bg-orange-600 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white shadow-orange">
+        <div className="absolute right-0 top-0 rounded-bl-xl bg-orange-600 px-2.5 py-1 text-label font-bold uppercase tracking-wider text-white shadow-orange">
           Featured
         </div>
       )}
@@ -85,7 +85,7 @@ export function ScholarshipCard({
             <Badge
               variant="outline"
               className={cn(
-                "gap-1 text-[11px] font-semibold",
+                "gap-1 text-label font-semibold",
                 isFullyFunded
                   ? "border-emerald-200 bg-emerald-50 text-emerald-700"
                   : "border-amber-200 bg-amber-50 text-amber-700",
@@ -97,7 +97,7 @@ export function ScholarshipCard({
             {scholarship.tuitionCoverage && (
               <Badge
                 variant="outline"
-                className="border-blue-200 bg-blue-50 text-[11px] font-medium text-blue-700"
+                className="border-blue-200 bg-blue-50 text-label font-medium text-blue-700"
               >
                 Tuition
               </Badge>
@@ -105,7 +105,7 @@ export function ScholarshipCard({
             {scholarship.livingCostCoverage && (
               <Badge
                 variant="outline"
-                className="border-blue-200 bg-blue-50 text-[11px] font-medium text-blue-700"
+                className="border-blue-200 bg-blue-50 text-label font-medium text-blue-700"
               >
                 Living
               </Badge>
@@ -191,13 +191,13 @@ export function ScholarshipCard({
             </span>
           </span>
           {days !== null && isUrgent && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-orange-600 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+            <span className="inline-flex items-center gap-1 rounded-full bg-orange-600 px-2 py-0.5 text-label font-bold uppercase tracking-wider text-white">
               <AlertCircle className="h-3 w-3" aria-hidden="true" />
               {days === 0 ? "Today!" : `${days}d left`}
             </span>
           )}
           {days !== null && !isUrgent && (
-            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
+            <span className="inline-flex items-center gap-1 text-label font-semibold text-emerald-700">
               <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
               {days}d left
             </span>

@@ -131,7 +131,7 @@ export function SectionHeading({
       {eyebrow && (
         <div
           className={cn(
-            "mb-3 inline-flex items-center gap-2 rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em]",
+            "mb-4 inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-eyebrow",
             dark
               ? "bg-white/10 text-orange-300"
               : "bg-orange-50 text-orange-700 ring-1 ring-orange-200",
@@ -143,7 +143,7 @@ export function SectionHeading({
       )}
       <h2
         className={cn(
-          "type-section text-balance",
+          "font-display text-[clamp(2.25rem,3vw,3rem)] font-bold leading-[1.08] tracking-[-0.028em] text-balance",
           dark ? "text-white" : "text-ink-950",
         )}
       >
@@ -174,7 +174,12 @@ export function SectionHeading({
       >
         <div className="min-w-0 lg:col-span-7">{copy}</div>
         <div className="lg:col-span-5">
-          <SectionImage {...image} dark={dark} />
+          <SectionImage
+            {...image}
+            shape={image.shape === "circle" ? "circle" : "landscape"}
+            sizes="(max-width: 1023px) 100vw, 40vw"
+            dark={dark}
+          />
         </div>
       </div>
     );
@@ -208,7 +213,7 @@ export function SectionWrap({
     <section
       id={id}
       className={cn(
-        "relative scroll-mt-24 px-4 py-16 sm:px-6 sm:py-20 lg:py-24",
+        "relative scroll-mt-24 overflow-x-clip px-4 py-16 sm:px-6 sm:py-20 lg:py-24",
         dark ? "bg-ink-950 text-blue-100" : "bg-white dark:bg-background",
         className,
       )}

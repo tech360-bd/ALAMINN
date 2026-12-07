@@ -107,7 +107,7 @@ export default async function TutorDetailPage({ params }: PageProps) {
                   {tutor.isAvailable ? (
                     <Badge
                       variant="outline"
-                      className="border-emerald-200 bg-emerald-50 text-[11px] font-bold uppercase tracking-wider text-emerald-700"
+                      className="border-emerald-200 bg-emerald-50 text-label font-bold uppercase tracking-wider text-emerald-700"
                     >
                       <CheckCircle2 className="mr-1 h-3 w-3" aria-hidden="true" />
                       Available
@@ -115,7 +115,7 @@ export default async function TutorDetailPage({ params }: PageProps) {
                   ) : (
                     <Badge
                       variant="outline"
-                      className="border-ink-200 bg-ink-50 text-[11px] font-bold uppercase tracking-wider text-ink-500"
+                      className="border-ink-200 bg-ink-50 text-label font-bold uppercase tracking-wider text-ink-500"
                     >
                       Booked
                     </Badge>
@@ -175,7 +175,7 @@ export default async function TutorDetailPage({ params }: PageProps) {
                   href={tutor.officialProfileUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-3 flex items-center justify-center gap-1 text-[11px] font-semibold text-blue-700 hover:underline"
+                  className="mt-3 flex items-center justify-center gap-1 text-label font-semibold text-blue-700 hover:underline"
                 >
                   <ExternalLink className="h-3 w-3" aria-hidden="true" />
                   View official profile
@@ -283,7 +283,7 @@ export default async function TutorDetailPage({ params }: PageProps) {
               <Card className="border-blue-200 bg-gradient-to-br from-blue-50 via-white to-purple-50 p-5">
                 <Badge
                   variant="outline"
-                  className="border-blue-200 bg-blue-50 text-[10px] font-bold uppercase tracking-widest text-blue-700"
+                  className="border-blue-200 bg-blue-50 text-label font-bold uppercase tracking-widest text-blue-700"
                 >
                   <ArrowLeftRight className="mr-1 h-3 w-3" aria-hidden="true" />
                   Related

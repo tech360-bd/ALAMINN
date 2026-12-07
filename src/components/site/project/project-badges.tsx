@@ -41,7 +41,7 @@ export function ProjectStatusBadge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider",
+        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-label font-semibold uppercase tracking-wider",
         STATUS_TONE[status] ?? STATUS_TONE.planned,
         className,
       )}
@@ -68,7 +68,7 @@ export function StageTag({ tag }: { tag: LineTag }) {
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider",
+        "inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-label font-semibold uppercase tracking-wider",
         TAG_TONE[tag],
       )}
     >

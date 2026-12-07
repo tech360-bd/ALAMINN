@@ -105,7 +105,7 @@ export function StatsStrip({ stats, className }: StatsStripProps) {
           key={`${s.label}-${idx}`}
           className="rounded-2xl border border-ink-200 bg-white/80 p-4 shadow-soft backdrop-blur"
         >
-          <dt className="text-[11px] font-semibold uppercase tracking-wider text-ink-500">
+          <dt className="text-label font-semibold uppercase tracking-wider text-ink-500">
             {s.label}
           </dt>
           <dd className="mt-1 font-display text-2xl font-extrabold text-ink-900">

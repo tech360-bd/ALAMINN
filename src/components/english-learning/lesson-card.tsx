@@ -79,20 +79,20 @@ export function LessonCard({
         <div className="flex flex-wrap items-center gap-1.5">
           <Badge
             variant="outline"
-            className="border-ink-200 bg-ink-50 text-[10px] font-bold uppercase tracking-wider text-ink-600"
+            className="border-ink-200 bg-ink-50 text-label font-bold uppercase tracking-wider text-ink-600"
           >
             {label}
           </Badge>
           {lesson.isFreePreview && (
             <Badge
               variant="outline"
-              className="border-emerald-200 bg-emerald-50 text-[10px] font-bold uppercase tracking-wider text-emerald-700"
+              className="border-emerald-200 bg-emerald-50 text-label font-bold uppercase tracking-wider text-emerald-700"
             >
               Free Preview
             </Badge>
           )}
           {lesson.durationMinutes != null && (
-            <span className="inline-flex items-center gap-1 text-[10px] font-medium text-ink-500">
+            <span className="inline-flex items-center gap-1 text-label font-medium text-ink-500">
               <Clock className="h-3 w-3" aria-hidden="true" />
               {lesson.durationMinutes}m
             </span>
@@ -112,7 +112,7 @@ export function LessonCard({
       <div className="shrink-0">
         {isLocked && !lesson.isFreePreview ? (
           <span
-            className="inline-flex items-center gap-1 rounded-xl border border-ink-200 bg-ink-50 px-2.5 py-1.5 text-[11px] font-semibold text-ink-500"
+            className="inline-flex items-center gap-1 rounded-xl border border-ink-200 bg-ink-50 px-2.5 py-1.5 text-label font-semibold text-ink-500"
             title="Enroll to unlock this lesson"
           >
             <Lock className="h-3.5 w-3.5" aria-hidden="true" />

@@ -74,7 +74,7 @@ export function AudiencePathways() {
 
               {/* "Most popular" badge for Businesses & Founders */}
               {isPopular && (
-                <span className="absolute right-4 top-4 z-10 inline-flex items-center gap-1 rounded-full bg-orange-700 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white shadow-sm animate-glow-pulse">
+                <span className="absolute right-4 top-4 z-10 inline-flex items-center gap-1 rounded-full bg-orange-700 px-2.5 py-1 text-label font-bold uppercase tracking-wider text-white shadow-sm animate-glow-pulse">
                   <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
                   Most Popular
                 </span>
@@ -87,7 +87,7 @@ export function AudiencePathways() {
                   <Icon className="h-6 w-6" />
                 </span>
                 <div className="flex-1">
-                  <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-ink-400">
+                  <div className="flex items-center gap-2 text-label font-semibold uppercase tracking-wider text-ink-400">
                     <span className="h-1 w-6 rounded-full" style={{ backgroundColor: a.dot }} />
                     Pathway {String(i + 1).padStart(2, "0")}
                   </div>

@@ -381,13 +381,13 @@ export default async function UniversityDetailPage({ params }: PageProps) {
           <>
             {university.featured && <FeaturedBadge />}
             {university.institutionType && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold capitalize text-blue-700">
+              <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-label font-semibold capitalize text-blue-700">
                 <Building2 className="h-3 w-3" aria-hidden="true" />
                 {university.institutionType}
               </span>
             )}
             {university.establishedYear && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-ink-200 bg-ink-50 px-2.5 py-0.5 text-[11px] font-medium text-ink-700">
+              <span className="inline-flex items-center gap-1 rounded-full border border-ink-200 bg-ink-50 px-2.5 py-0.5 text-label font-medium text-ink-700">
                 <Calendar className="h-3 w-3" aria-hidden="true" />
                 Est. {university.establishedYear}
               </span>
@@ -577,7 +577,7 @@ export default async function UniversityDetailPage({ params }: PageProps) {
               <ProseParagraphs content={university.overview} />
               {altNames.length > 0 && (
                 <div className="mt-4 border-t border-ink-100 pt-3">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-ink-500">
+                  <div className="text-label font-bold uppercase tracking-wider text-ink-500">
                     Also known as
                   </div>
                   <ChipList
@@ -618,7 +618,7 @@ export default async function UniversityDetailPage({ params }: PageProps) {
                       <div className="text-sm font-semibold text-ink-900">
                         {lvl.label}
                       </div>
-                      <div className="text-[11px] text-ink-500">
+                      <div className="text-label text-ink-500">
                         {lvl.count != null && lvl.count !== "" ? (
                           typeof lvl.count === "number"
                             ? `${lvl.count} programme${lvl.count === 1 ? "" : "s"}`
@@ -660,7 +660,7 @@ export default async function UniversityDetailPage({ params }: PageProps) {
             >
               {researchDepartments.length > 0 && (
                 <div className="mb-4">
-                  <div className="mb-2 text-[10px] font-bold uppercase tracking-wider text-ink-500">
+                  <div className="mb-2 text-label font-bold uppercase tracking-wider text-ink-500">
                     Departments
                   </div>
                   <ChipList items={researchDepartments} variant="purple" />
@@ -668,7 +668,7 @@ export default async function UniversityDetailPage({ params }: PageProps) {
               )}
               {university.researchStrengths && (
                 <div>
-                  <div className="mb-2 text-[10px] font-bold uppercase tracking-wider text-ink-500">
+                  <div className="mb-2 text-label font-bold uppercase tracking-wider text-ink-500">
                     Research strengths
                   </div>
                   <ProseParagraphs content={university.researchStrengths} />
@@ -738,7 +738,7 @@ export default async function UniversityDetailPage({ params }: PageProps) {
             >
               {university.tuitionFeeRange && (
                 <div className="mb-3 rounded-xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-white p-4">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-ink-500">
+                  <div className="text-label font-bold uppercase tracking-wider text-ink-500">
                     Tuition range (annual)
                   </div>
                   <div className="mt-1 font-display text-xl font-extrabold text-emerald-700">
@@ -761,7 +761,7 @@ export default async function UniversityDetailPage({ params }: PageProps) {
             >
               {university.academicEntryRequirements && (
                 <div className="mb-4">
-                  <div className="mb-2 text-[10px] font-bold uppercase tracking-wider text-ink-500">
+                  <div className="mb-2 text-label font-bold uppercase tracking-wider text-ink-500">
                     General requirements
                   </div>
                   <ProseParagraphs content={university.academicEntryRequirements} />
@@ -769,7 +769,7 @@ export default async function UniversityDetailPage({ params }: PageProps) {
               )}
               {university.countrySpecificRequirements && (
                 <div className="border-t border-ink-100 pt-3">
-                  <div className="mb-2 text-[10px] font-bold uppercase tracking-wider text-ink-500">
+                  <div className="mb-2 text-label font-bold uppercase tracking-wider text-ink-500">
                     Country-specific requirements
                   </div>
                   <ProseParagraphs content={university.countrySpecificRequirements} />
@@ -815,7 +815,7 @@ export default async function UniversityDetailPage({ params }: PageProps) {
               )}
               {university.englishWaiverPolicy && (
                 <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50/60 p-4">
-                  <div className="mb-1 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-blue-700">
+                  <div className="mb-1 flex items-center gap-1.5 text-label font-bold uppercase tracking-wider text-blue-700">
                     <ShieldCheck className="h-3 w-3" aria-hidden="true" />
                     English waiver policy
                   </div>
@@ -896,7 +896,7 @@ export default async function UniversityDetailPage({ params }: PageProps) {
             >
               {university.estimatedLivingCosts && (
                 <div className="mb-3">
-                  <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-ink-500">
+                  <div className="mb-1 text-label font-bold uppercase tracking-wider text-ink-500">
                     Estimated living costs
                   </div>
                   <ProseParagraphs content={university.estimatedLivingCosts} />
@@ -904,7 +904,7 @@ export default async function UniversityDetailPage({ params }: PageProps) {
               )}
               {university.accommodationOptions && (
                 <div className="border-t border-ink-100 pt-3">
-                  <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-ink-500">
+                  <div className="mb-1 text-label font-bold uppercase tracking-wider text-ink-500">
                     Accommodation options
                   </div>
                   <ProseParagraphs content={university.accommodationOptions} />
@@ -922,7 +922,7 @@ export default async function UniversityDetailPage({ params }: PageProps) {
             >
               {university.internationalStudentServices && (
                 <div className="mb-3">
-                  <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-ink-500">
+                  <div className="mb-1 text-label font-bold uppercase tracking-wider text-ink-500">
                     International student services
                   </div>
                   <ProseParagraphs content={university.internationalStudentServices} />
@@ -930,7 +930,7 @@ export default async function UniversityDetailPage({ params }: PageProps) {
               )}
               {university.disabilitySupport && (
                 <div className="mb-3 border-t border-ink-100 pt-3">
-                  <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-ink-500">
+                  <div className="mb-1 text-label font-bold uppercase tracking-wider text-ink-500">
                     Disability support
                   </div>
                   <ProseParagraphs content={university.disabilitySupport} />
@@ -938,7 +938,7 @@ export default async function UniversityDetailPage({ params }: PageProps) {
               )}
               {university.careerSupport && (
                 <div className="border-t border-ink-100 pt-3">
-                  <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-ink-500">
+                  <div className="mb-1 text-label font-bold uppercase tracking-wider text-ink-500">
                     Career support
                   </div>
                   <ProseParagraphs content={university.careerSupport} />
@@ -956,7 +956,7 @@ export default async function UniversityDetailPage({ params }: PageProps) {
             >
               {university.graduateOutcomes && (
                 <div className="mb-3">
-                  <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-ink-500">
+                  <div className="mb-1 text-label font-bold uppercase tracking-wider text-ink-500">
                     Graduate outcomes
                   </div>
                   <ProseParagraphs content={university.graduateOutcomes} />
@@ -964,7 +964,7 @@ export default async function UniversityDetailPage({ params }: PageProps) {
               )}
               {university.graduateRouteGuidance && (
                 <div className="border-t border-ink-100 pt-3">
-                  <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-ink-500">
+                  <div className="mb-1 text-label font-bold uppercase tracking-wider text-ink-500">
                     Graduate Route guidance
                   </div>
                   <ProseParagraphs content={university.graduateRouteGuidance} />
@@ -1060,7 +1060,7 @@ export default async function UniversityDetailPage({ params }: PageProps) {
                   >
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm font-semibold text-ink-900">{link.label}</span>
-                      <span className="block truncate text-[11px] text-ink-500">{link.url}</span>
+                      <span className="block truncate text-label text-ink-500">{link.url}</span>
                     </span>
                     <ExternalLink className="h-4 w-4 shrink-0 text-blue-600" aria-hidden="true" />
                   </a>

@@ -73,7 +73,7 @@ export default async function ProjectsPage() {
                   />
                 ) : null}
                 <CardContent className="p-5">
-                  <Badge variant="outline" className="text-[10px] mb-2">{c.category}</Badge>
+                  <Badge variant="outline" className="text-label mb-2">{c.category}</Badge>
                   <h3 className="font-bold text-lg mb-2">{c.title}</h3>
                   <p className="text-sm text-muted-foreground line-clamp-3 mb-3">{c.outcome}</p>
                   <div className="flex items-center justify-between text-xs text-muted-foreground">

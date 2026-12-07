@@ -54,7 +54,7 @@ export function ResourceCard({ resource, className }: ResourceCardProps) {
           <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
             <Badge
               variant="outline"
-              className="gap-1 border-blue-200 bg-blue-50 text-[11px] font-semibold capitalize text-blue-700"
+              className="gap-1 border-blue-200 bg-blue-50 text-label font-semibold capitalize text-blue-700"
             >
               <FileText className="h-3 w-3" aria-hidden="true" />
               {category}
@@ -62,7 +62,7 @@ export function ResourceCard({ resource, className }: ResourceCardProps) {
             {resource.featured && (
               <Badge
                 variant="outline"
-                className="border-orange-200 bg-orange-50 text-[11px] font-semibold text-orange-700"
+                className="border-orange-200 bg-orange-50 text-label font-semibold text-orange-700"
               >
                 Featured
               </Badge>

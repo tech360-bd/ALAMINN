@@ -131,7 +131,7 @@ export function PhotoGallery() {
                 />
               </span>
               <span className="pg-card__caption">
-                <span className="block text-[10px] font-bold uppercase tracking-widest text-orange-300">
+                <span className="block text-label font-bold uppercase tracking-widest text-orange-300">
                   {item.category}
                 </span>
                 <span className="mt-0.5 block text-xs font-semibold leading-snug text-white">

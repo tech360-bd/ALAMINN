@@ -323,7 +323,7 @@ export interface MetaItemProps {
 export function MetaItem({ icon: Icon, label, value }: MetaItemProps) {
   return (
     <div className="rounded-xl border border-ink-100 bg-ink-50/60 px-3 py-2">
-      <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-ink-500">
+      <div className="flex items-center gap-1 text-label font-bold uppercase tracking-wider text-ink-500">
         {Icon && <Icon className="h-3 w-3 text-ink-400" aria-hidden="true" />}
         {label}
       </div>
@@ -377,7 +377,7 @@ export function ChipList({ items, variant = "blue", className }: ChipListProps) 
         <span
           key={`${item}-${idx}`}
           className={cn(
-            "inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium ring-1",
+            "inline-flex items-center rounded-md px-2 py-0.5 text-label font-medium ring-1",
             CHIP_VARIANTS[variant],
           )}
         >
@@ -442,7 +442,7 @@ export function InfoRow({ label, value, boolean }: InfoRowProps) {
       <Badge
         variant="outline"
         className={cn(
-          "text-[11px] font-semibold",
+          "text-label font-semibold",
           v
             ? "border-emerald-200 bg-emerald-50 text-emerald-700"
             : "border-ink-200 bg-ink-50 text-ink-600",
@@ -525,7 +525,7 @@ export function SidebarActionLink({
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold text-ink-900">{label}</span>
           {description && (
-            <span className="block text-[11px] leading-snug text-ink-500">
+            <span className="block text-label leading-snug text-ink-500">
               {description}
             </span>
           )}
@@ -591,7 +591,7 @@ export function VerificationFooter({
           </a>
         )}
       </div>
-      <p className="mt-3 text-[11px] leading-relaxed text-ink-500">
+      <p className="mt-3 text-label leading-relaxed text-ink-500">
         Alaminn.info Higher Study data is editorially verified. Programmes,
         fees and requirements may change — always confirm details with the
         official source before applying.
@@ -769,7 +769,7 @@ export function HeroMetaItem({
 
 export function FeaturedBadge() {
   return (
-    <Badge className="gap-1 bg-orange-600 text-[10px] font-bold uppercase tracking-wider text-white shadow-orange">
+    <Badge className="gap-1 bg-orange-600 text-label font-bold uppercase tracking-wider text-white shadow-orange">
       Featured
     </Badge>
   );
@@ -788,7 +788,7 @@ export function DeadlineBadge({
   return (
     <div
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
+        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-label font-semibold",
         countdown?.urgent
           ? "border-orange-200 bg-orange-50 text-orange-700"
           : "border-ink-200 bg-ink-50 text-ink-700",
@@ -801,7 +801,7 @@ export function DeadlineBadge({
       {countdown && (
         <span
           className={cn(
-            "ml-1 inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider",
+            "ml-1 inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-label font-bold uppercase tracking-wider",
             countdown.urgent ? "bg-orange-600 text-white" : "bg-emerald-100 text-emerald-700",
           )}
         >

@@ -47,7 +47,7 @@ const BODY = "text-base leading-relaxed text-ink-600 dark:text-ink-300";
 const CARD =
   "rounded-2xl border border-ink-200 bg-white p-5 shadow-soft dark:border-blue-800/30 dark:bg-ink-900";
 const LABEL =
-  "text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-500 dark:text-blue-300";
+  "text-label font-semibold uppercase tracking-[0.14em] text-ink-500 dark:text-blue-300";
 
 // ─── Small building blocks ───────────────────────────────────────────────
 
@@ -249,12 +249,12 @@ function ProjectHero({
         </nav>
 
         <div className="mt-6 flex flex-wrap items-center gap-2">
-          <span className="rounded-full bg-blue-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-blue-700 dark:bg-blue-900/30 dark:text-blue-300">
+          <span className="rounded-full bg-blue-50 px-3 py-1 text-label font-semibold uppercase tracking-wider text-blue-700 dark:bg-blue-900/30 dark:text-blue-300">
             {categoryLabel(project.category)}
           </span>
           <ProjectStatusBadge status={project.status} />
           {project.featured ? (
-            <span className="rounded-full bg-orange-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-orange-700 dark:bg-orange-900/30 dark:text-orange-300">
+            <span className="rounded-full bg-orange-50 px-3 py-1 text-label font-semibold uppercase tracking-wider text-orange-700 dark:bg-orange-900/30 dark:text-orange-300">
               Featured
             </span>
           ) : null}

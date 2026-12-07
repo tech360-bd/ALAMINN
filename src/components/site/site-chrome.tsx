@@ -117,7 +117,7 @@ export function SiteChrome({ isAuthed }: { isAuthed: boolean }) {
       >
         <Search className="h-4 w-4 text-blue-600" />
         <span className="hidden sm:inline">Search</span>
-        <kbd className="hidden items-center gap-0.5 rounded-md border border-ink-200 bg-ink-50 px-1.5 py-0.5 text-[10px] font-bold text-ink-500 sm:inline-flex">
+        <kbd className="hidden items-center gap-0.5 rounded-md border border-ink-200 bg-ink-50 px-1.5 py-0.5 text-label font-bold text-ink-500 sm:inline-flex">
           ⌘K
         </kbd>
       </button>

@@ -108,7 +108,7 @@ export function ComparisonTable({
                         </Link>
                       </p>
                       {row.verifiedAt && (
-                        <p className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-700">
+                        <p className="mt-0.5 inline-flex items-center gap-1 text-label font-semibold uppercase tracking-wider text-emerald-700">
                           <ShieldCheck className="h-3 w-3" aria-hidden="true" />
                           {new Date(row.verifiedAt).toLocaleDateString("en-US", {
                             month: "short",

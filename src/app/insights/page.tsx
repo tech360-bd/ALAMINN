@@ -110,8 +110,8 @@ export default async function InsightsPage() {
                   <Card className="h-full hover:border-primary/40 transition-colors">
                     <CardContent className="p-5">
                       <div className="flex items-start justify-between gap-2 mb-2">
-                        <Badge variant="outline" className="text-[10px]">{ARTICLE_CATEGORIES[a.category] || a.category}</Badge>
-                        {a.featured && <Badge variant="default" className="text-[10px]">Featured</Badge>}
+                        <Badge variant="outline" className="text-label">{ARTICLE_CATEGORIES[a.category] || a.category}</Badge>
+                        {a.featured && <Badge variant="default" className="text-label">Featured</Badge>}
                       </div>
                       <h3 className="font-bold text-lg mb-2 line-clamp-2">{a.title}</h3>
                       <p className="text-sm text-muted-foreground line-clamp-3 mb-3">{a.summary}</p>
@@ -149,7 +149,7 @@ export default async function InsightsPage() {
                   <Card key={r.id} className="h-full hover:border-primary/40 transition-colors">
                     <CardContent className="p-5">
                       <div className="flex items-start justify-between gap-2 mb-2">
-                        <Badge variant="outline" className="text-[10px] uppercase">{r.type}</Badge>
+                        <Badge variant="outline" className="text-label uppercase">{r.type}</Badge>
                         <Icon className="h-4 w-4 text-muted-foreground" />
                       </div>
                       <h3 className="font-bold text-lg mb-2 line-clamp-2">{r.title}</h3>

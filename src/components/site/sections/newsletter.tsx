@@ -326,11 +326,11 @@ export function Newsletter({ subscriberCount = 0 }: { subscriberCount?: number }
           >
             {/* Eyebrow with frequency badge */}
             <div className="mb-4 flex flex-wrap items-center gap-2">
-              <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-orange-300">
+              <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-label font-semibold uppercase tracking-[0.18em] text-orange-300">
                 <Sparkles className="h-3.5 w-3.5" />
                 Newsletter
               </div>
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] px-2.5 py-1 text-[10px] font-medium text-blue-200/60">
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] px-2.5 py-1 text-label font-medium text-blue-200/60">
                 <Calendar className="h-3 w-3" />
                 Published bi-weekly
               </div>
@@ -379,13 +379,13 @@ export function Newsletter({ subscriberCount = 0 }: { subscriberCount?: number }
             <div className="mt-6 flex items-center gap-3">
               {subscriberCount > 0 && (
                 <div className="flex -space-x-1.5">
-                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-ink-950 bg-orange-600/80 text-[9px] font-bold text-white">
+                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-ink-950 bg-orange-600/80 text-label font-bold text-white">
                     A
                   </span>
-                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-ink-950 bg-blue-600/80 text-[9px] font-bold text-white">
+                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-ink-950 bg-blue-600/80 text-label font-bold text-white">
                     K
                   </span>
-                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-ink-950 bg-emerald-600/80 text-[9px] font-bold text-white">
+                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-ink-950 bg-emerald-600/80 text-label font-bold text-white">
                     M
                   </span>
                 </div>
@@ -551,7 +551,7 @@ export function Newsletter({ subscriberCount = 0 }: { subscriberCount?: number }
                   {TRUST_SIGNALS.map((signal, i) => (
                     <div
                       key={i}
-                      className="flex items-center gap-1.5 text-[10px] text-blue-200/70"
+                      className="flex items-center gap-1.5 text-label text-blue-200/70"
                     >
                       <signal.icon className="h-3 w-3 shrink-0" />
                       {signal.text}

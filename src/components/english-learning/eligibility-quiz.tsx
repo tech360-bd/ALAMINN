@@ -238,19 +238,19 @@ export function EligibilityQuiz() {
           <div className="mt-6 grid grid-cols-3 gap-3 text-center text-xs">
             <div className="rounded-xl border border-ink-100 bg-ink-50/60 p-3">
               <div className="font-display text-lg font-bold text-ink-900">10</div>
-              <div className="text-[10px] uppercase tracking-wider text-ink-500">
+              <div className="text-label uppercase tracking-wider text-ink-500">
                 Questions
               </div>
             </div>
             <div className="rounded-xl border border-ink-100 bg-ink-50/60 p-3">
               <div className="font-display text-lg font-bold text-ink-900">~5</div>
-              <div className="text-[10px] uppercase tracking-wider text-ink-500">
+              <div className="text-label uppercase tracking-wider text-ink-500">
                 Minutes
               </div>
             </div>
             <div className="rounded-xl border border-ink-100 bg-ink-50/60 p-3">
               <div className="font-display text-lg font-bold text-ink-900">9</div>
-              <div className="text-[10px] uppercase tracking-wider text-ink-500">
+              <div className="text-label uppercase tracking-wider text-ink-500">
                 Levels
               </div>
             </div>
@@ -303,7 +303,7 @@ export function EligibilityQuiz() {
               <div className="font-display text-lg font-bold text-emerald-700">
                 {correctByLevel.beginner}/3
               </div>
-              <div className="text-[10px] uppercase tracking-wider text-ink-500">
+              <div className="text-label uppercase tracking-wider text-ink-500">
                 Beginner
               </div>
             </div>
@@ -311,7 +311,7 @@ export function EligibilityQuiz() {
               <div className="font-display text-lg font-bold text-blue-700">
                 {correctByLevel.intermediate}/4
               </div>
-              <div className="text-[10px] uppercase tracking-wider text-ink-500">
+              <div className="text-label uppercase tracking-wider text-ink-500">
                 Intermediate
               </div>
             </div>
@@ -319,7 +319,7 @@ export function EligibilityQuiz() {
               <div className="font-display text-lg font-bold text-purple-700">
                 {correctByLevel.advanced}/3
               </div>
-              <div className="text-[10px] uppercase tracking-wider text-ink-500">
+              <div className="text-label uppercase tracking-wider text-ink-500">
                 Advanced
               </div>
             </div>
@@ -360,13 +360,13 @@ export function EligibilityQuiz() {
       <div className="mb-4 flex items-center justify-between">
         <Badge
           variant="outline"
-          className="border-purple-200 bg-purple-50 text-[11px] font-bold uppercase tracking-wider text-purple-700"
+          className="border-purple-200 bg-purple-50 text-label font-bold uppercase tracking-wider text-purple-700"
         >
           Question {currentIdx + 1} of {QUESTIONS.length}
         </Badge>
         <Badge
           variant="outline"
-          className="border-ink-200 bg-ink-50 text-[11px] font-bold uppercase tracking-wider text-ink-600"
+          className="border-ink-200 bg-ink-50 text-label font-bold uppercase tracking-wider text-ink-600"
         >
           {q.skill} · {q.level}
         </Badge>

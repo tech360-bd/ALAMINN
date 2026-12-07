@@ -97,7 +97,7 @@ export function Impact({ items }: { items: ImpactItem[] }) {
                 <div className="flex flex-col items-end gap-1">
                   <span
                     className={cn(
-                      "rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider",
+                      "rounded-full border px-2 py-0.5 text-label font-semibold uppercase tracking-wider",
                       TONE_PILL[evidenceTone(item.evidenceStatus)],
                     )}
                   >
@@ -105,7 +105,7 @@ export function Impact({ items }: { items: ImpactItem[] }) {
                   </span>
                   <span
                     className={cn(
-                      "rounded-full border px-2 py-0.5 text-[10px] font-medium",
+                      "rounded-full border px-2 py-0.5 text-label font-medium",
                       TONE_PILL.meta,
                     )}
                   >
@@ -114,7 +114,7 @@ export function Impact({ items }: { items: ImpactItem[] }) {
                 </div>
               </div>
 
-              <div className="mt-4 text-[11px] font-semibold uppercase tracking-wider text-ink-500 dark:text-ink-400">
+              <div className="mt-4 text-label font-semibold uppercase tracking-wider text-ink-500 dark:text-ink-400">
                 {item.category.replace(/-/g, " ")}
               </div>
 
@@ -174,7 +174,7 @@ export function Impact({ items }: { items: ImpactItem[] }) {
           <div className="space-y-5">
             <div className="flex flex-wrap items-center gap-2">
               <span
-                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-label font-semibold uppercase tracking-wider ${
                   active.evidenceStatus === "verified"
                     ? "bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300"
                     : "bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300"
@@ -183,7 +183,7 @@ export function Impact({ items }: { items: ImpactItem[] }) {
                 <ShieldCheck className="h-3 w-3" />
                 Evidence: {active.evidenceStatus.replace("-", " ")}
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-ink-100 dark:bg-ink-800/40 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-ink-600 dark:text-ink-300">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-ink-100 dark:bg-ink-800/40 px-2.5 py-1 text-label font-semibold uppercase tracking-wider text-ink-600 dark:text-ink-300">
                 <Lock className="h-3 w-3" />
                 {active.confidentiality.replace("-", " ")}
               </span>
@@ -197,7 +197,7 @@ export function Impact({ items }: { items: ImpactItem[] }) {
             <ModalField label="Action taken" value={active.action} />
 
             <div className="rounded-2xl border border-orange-200 dark:border-orange-800/30 bg-orange-50/60 dark:bg-orange-900/20 p-5">
-              <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-orange-700 dark:text-orange-300">
+              <div className="flex items-center gap-1.5 text-label font-semibold uppercase tracking-wider text-orange-700 dark:text-orange-300">
                 <ShieldCheck className="h-3.5 w-3.5" />
                 Verified outcome
               </div>

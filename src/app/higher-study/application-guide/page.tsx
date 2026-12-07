@@ -368,7 +368,7 @@ export default function ApplicationGuidePage() {
                       : "border-emerald-200 bg-emerald-50/60"
                 }`}
               >
-                <p className={`text-[11px] font-bold uppercase tracking-wider ${
+                <p className={`text-label font-bold uppercase tracking-wider ${
                   p.color === "blue" ? "text-blue-700" : p.color === "orange" ? "text-orange-700" : "text-emerald-700"
                 }`}>
                   {p.phase}
@@ -407,7 +407,7 @@ export default function ApplicationGuidePage() {
                   <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 font-display text-base font-extrabold text-white shadow-blue">
                     {step.n}
                   </span>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-orange-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-orange-700 ring-1 ring-orange-200 sm:mt-1">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-orange-50 px-2 py-0.5 text-label font-bold uppercase tracking-wider text-orange-700 ring-1 ring-orange-200 sm:mt-1">
                     <Clock className="h-2.5 w-2.5" aria-hidden="true" />
                     {step.duration}
                   </span>

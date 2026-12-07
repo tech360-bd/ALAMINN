@@ -429,7 +429,7 @@ export function Verification() {
                 {label}
                 <sup
                   className={cn(
-                    "ml-0.5 text-[10px] font-bold tabular-nums",
+                    "ml-0.5 text-label font-bold tabular-nums",
                     isActive ? "text-white/80" : "text-blue-500 dark:text-blue-400/80"
                   )}
                 >
@@ -510,7 +510,7 @@ export function Verification() {
                 <a
                   href={item.source.anchor}
                   className={cn(
-                    "mt-3 inline-flex items-center gap-1.5 self-start rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors hover:border-blue-300 dark:hover:border-blue-500/50",
+                    "mt-3 inline-flex items-center gap-1.5 self-start rounded-full border px-2.5 py-1 text-label font-semibold transition-colors hover:border-blue-300 dark:hover:border-blue-500/50",
                     TONE_PILL.meta,
                   )}
                 >

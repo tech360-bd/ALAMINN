@@ -428,7 +428,7 @@ export default async function CountryDetailPage({ params }: PageProps) {
             <div className="grid gap-4 sm:grid-cols-2">
               {country.tuitionFeeRange && (
                 <div className="rounded-2xl border border-ink-200 bg-white p-5 shadow-soft">
-                  <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-500">
+                  <p className="flex items-center gap-1.5 text-label font-semibold uppercase tracking-wider text-ink-500">
                     <DollarSign className="h-3 w-3" aria-hidden="true" />
                     Tuition fee range
                   </p>
@@ -440,7 +440,7 @@ export default async function CountryDetailPage({ params }: PageProps) {
               )}
               {country.livingCostRange && (
                 <div className="rounded-2xl border border-ink-200 bg-white p-5 shadow-soft">
-                  <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-500">
+                  <p className="flex items-center gap-1.5 text-label font-semibold uppercase tracking-wider text-ink-500">
                     <Home className="h-3 w-3" aria-hidden="true" />
                     Living cost range
                   </p>
@@ -809,7 +809,7 @@ function StatCard({
 }) {
   return (
     <div className="rounded-2xl border border-ink-200 bg-white/80 p-4 shadow-soft backdrop-blur">
-      <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-500">
+      <p className="flex items-center gap-1.5 text-label font-semibold uppercase tracking-wider text-ink-500">
         {icon}
         {label}
       </p>
@@ -847,7 +847,7 @@ function ScholarshipCardLite({ scholarship }: { scholarship: {
       {scholarship.provider && (
         <p className="mt-0.5 text-xs text-ink-600">{scholarship.provider}</p>
       )}
-      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
+      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-label">
         {scholarship.fundingType && (
           <span className="rounded-md bg-emerald-50 px-1.5 py-0.5 font-semibold text-emerald-700 ring-1 ring-emerald-200">
             {scholarship.fundingType.replace(/-/g, " ")}

@@ -193,7 +193,7 @@ export function ContactFinale() {
             sizes="112px"
             className="mx-auto mb-5 w-28"
           />
-          <div className="inline-flex items-center gap-2 rounded-full border border-orange-400/30 bg-orange-500/10 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-orange-300">
+          <div className="inline-flex items-center gap-2 rounded-full border border-orange-400/30 bg-orange-500/10 px-3 py-1.5 text-label font-semibold uppercase tracking-[0.18em] text-orange-300">
             <span className="h-1.5 w-1.5 rounded-full bg-orange-500 node-active" />
             Conversion Finale
           </div>

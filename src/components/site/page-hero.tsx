@@ -29,7 +29,11 @@ export function PageHero({
   return (
     <div
       className={cn(
-        "grid gap-10 lg:grid-cols-12 lg:items-center lg:gap-12",
+        /* `items-center` against a 3:4/1:1 portrait left a column of dead
+           space whenever the copy was shorter than the picture. Align to the
+           top and let the picture sit in a 16:10 frame, so both columns
+           start on the same line. */
+        "grid gap-8 lg:grid-cols-12 lg:items-start lg:gap-10",
         className,
       )}
     >
@@ -39,7 +43,7 @@ export function PageHero({
             {eyebrow}
           </span>
         )}
-        <h1 className="mb-6 text-4xl font-bold tracking-tight sm:text-5xl lg:text-6xl">
+        <h1 className="mb-6 font-display text-[clamp(2.5rem,4vw,3.75rem)] font-bold leading-[1.05] tracking-[-0.03em] text-balance">
           {title}
         </h1>
         {description && (
@@ -49,8 +53,8 @@ export function PageHero({
         )}
         {children}
       </div>
-      <div className="lg:col-span-5">
-        <SectionImage {...image} priority />
+      <div className="min-w-0 lg:col-span-5">
+        <SectionImage {...image} shape="landscape" priority sizes="(max-width: 1023px) 100vw, 40vw" />
       </div>
     </div>
   );
@@ -76,7 +80,7 @@ export function PageSectionHeader({
           {eyebrow}
         </span>
       )}
-      <h2 className="mb-4 text-3xl font-bold tracking-tight sm:text-4xl">
+      <h2 className="mb-4 font-display text-[clamp(1.875rem,2.8vw,2.5rem)] font-bold leading-tight tracking-[-0.02em] text-balance">
         {title}
       </h2>
       {description && (
@@ -91,16 +95,29 @@ export function PageSectionHeader({
     return <div className={cn("max-w-3xl", className)}>{copy}</div>;
   }
 
+  /* Section headers take an optional thumbnail, not a banner.
+     - A 16:10 picture beside a one-line title left 200px+ of empty column
+       under the text (the `/insights` gap).
+     - A full-width banner per section turns the whole site into a photo
+       essay: 14 sections meant 14 more AI-portrait shots, several of them
+       near-duplicates of the same scene.
+     The picture is a small anchored reference at the right of the heading
+     row, so the type carries the hierarchy and photos stay page-level. */
   return (
     <div
       className={cn(
-        "grid gap-8 lg:grid-cols-12 lg:items-center lg:gap-12",
+        "flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between sm:gap-8",
         className,
       )}
     >
-      <div className="min-w-0 lg:col-span-7">{copy}</div>
-      <div className="lg:col-span-5">
-        <SectionImage {...image} />
+      <div className="min-w-0 max-w-3xl">{copy}</div>
+      <div className="shrink-0">
+        <SectionImage
+          {...image}
+          shape="landscape"
+          sizes="200px"
+          className="w-[200px] max-w-full sm:w-[220px]"
+        />
       </div>
     </div>
   );

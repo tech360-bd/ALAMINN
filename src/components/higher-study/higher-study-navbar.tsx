@@ -81,17 +81,16 @@ export function HigherStudyNavbar() {
   return (
     <header
       className={cn(
-        "fixed inset-x-0 top-0 z-50 transition-all duration-300",
-        scrolled ? "py-2" : "py-3"
+        "fixed inset-x-0 top-0 z-[var(--nav-z)] transition-colors duration-200",
+        scrolled ? "bg-white/85 backdrop-blur-md" : "bg-white/70 backdrop-blur-sm"
       )}
+      style={{ height: "var(--nav-height)" }}
     >
-      <div className="mx-auto max-w-[1320px] px-4 sm:px-6">
+      <div className="mx-auto flex h-full max-w-[1320px] items-center px-4 sm:px-6">
         <div
           className={cn(
-            "flex items-center justify-between gap-4 rounded-2xl border px-4 py-2.5 transition-all duration-300",
-            scrolled
-              ? "glass border-blue-900/10 shadow-soft"
-              : "border-transparent bg-white/80 backdrop-blur-sm"
+            "flex h-full w-full items-center justify-between gap-4 border-b transition-colors duration-200",
+            scrolled ? "border-blue-900/10" : "border-transparent"
           )}
         >
           {/* Al Aminn logo — links to "/" (return to main site) */}
@@ -104,7 +103,7 @@ export function HigherStudyNavbar() {
               <div className="font-display text-[15px] font-extrabold tracking-tight text-ink-900">
                 Al Aminn
               </div>
-              <div className="text-[10px] font-medium uppercase tracking-[0.18em] text-ink-500">
+              <div className="text-label font-medium uppercase tracking-[0.18em] text-ink-500">
                 Higher Study
               </div>
             </div>
@@ -193,7 +192,7 @@ export function HigherStudyNavbar() {
                   </span>
                   <div>
                     <div className="font-display text-sm font-extrabold text-ink-900">Al Aminn</div>
-                    <div className="text-[10px] font-medium uppercase tracking-[0.18em] text-ink-500">Higher Study</div>
+                    <div className="text-label font-medium uppercase tracking-[0.18em] text-ink-500">Higher Study</div>
                   </div>
                 </Link>
                 <button

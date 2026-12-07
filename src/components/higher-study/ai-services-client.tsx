@@ -329,10 +329,10 @@ export function AiServicesClient() {
           <section aria-labelledby="draft-output" className="rounded-2xl border border-ink-200 bg-white p-5">
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <h2 id="draft-output" className="text-lg font-bold text-ink-900">Your draft</h2>
-              <span className="rounded-full bg-ink-100 px-2 py-0.5 text-[11px] text-ink-600">
+              <span className="rounded-full bg-ink-100 px-2 py-0.5 text-label text-ink-600">
                 {result.provider}{result.model ? ` · ${result.model}` : ""}
               </span>
-              {result.saved && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] text-emerald-700">Saved · v{result.revision}</span>}
+              {result.saved && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-label text-emerald-700">Saved · v{result.revision}</span>}
             </div>
             <div className="whitespace-pre-wrap rounded-xl bg-ink-50 p-4 text-sm leading-relaxed text-ink-900">{result.output}</div>
             <div className="mt-3 flex flex-wrap gap-2">
@@ -375,13 +375,13 @@ export function AiServicesClient() {
                 <li key={doc.id} className="rounded-lg border border-ink-200 p-2.5">
                   <button type="button" onClick={() => void openDocument(doc.id)} className="block w-full text-left">
                     <span className="block truncate text-xs font-semibold text-ink-900">{doc.title}</span>
-                    <span className="mt-0.5 block truncate text-[11px] text-ink-500">{doc.preview}</span>
-                    <span className="mt-1 block text-[10px] text-ink-400">v{doc.revision} · {new Date(doc.updatedAt).toLocaleDateString()}</span>
+                    <span className="mt-0.5 block truncate text-label text-ink-500">{doc.preview}</span>
+                    <span className="mt-1 block text-label text-ink-400">v{doc.revision} · {new Date(doc.updatedAt).toLocaleDateString()}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => void deleteDocument(doc.id)}
-                    className="mt-1.5 text-[11px] text-red-600 hover:underline"
+                    className="mt-1.5 text-label text-red-600 hover:underline"
                   >
                     Delete
                   </button>

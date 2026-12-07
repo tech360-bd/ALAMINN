@@ -226,7 +226,7 @@ export function EnglishTestRunner({ slug, className }: EnglishTestRunnerProps) {
         <div className="text-center">
           <Badge
             variant="outline"
-            className="border-purple-200 bg-purple-50 text-[11px] font-bold uppercase tracking-wider text-purple-700"
+            className="border-purple-200 bg-purple-50 text-label font-bold uppercase tracking-wider text-purple-700"
           >
             {test.testType}
           </Badge>
@@ -345,7 +345,7 @@ export function EnglishTestRunner({ slug, className }: EnglishTestRunnerProps) {
                     />
                   )}
                   <div className="min-w-0 flex-1">
-                    <div className="text-[11px] font-bold uppercase tracking-wider text-ink-500">
+                    <div className="text-label font-bold uppercase tracking-wider text-ink-500">
                       Q{idx + 1} · {q.skillArea} · {q.points} pt
                     </div>
                     <p className="mt-1 text-sm font-semibold text-ink-900">
@@ -415,10 +415,10 @@ export function EnglishTestRunner({ slug, className }: EnglishTestRunnerProps) {
             </span>
           </div>
           <div className="flex-1 text-right">
-            <div className="text-[11px] font-bold uppercase tracking-widest text-ink-500">
+            <div className="text-label font-bold uppercase tracking-widest text-ink-500">
               Question {currentIdx + 1} of {total}
             </div>
-            <div className="text-[11px] text-ink-500">
+            <div className="text-label text-ink-500">
               {answeredCount} answered
             </div>
           </div>
@@ -431,19 +431,19 @@ export function EnglishTestRunner({ slug, className }: EnglishTestRunnerProps) {
           <div className="flex items-center gap-2">
             <Badge
               variant="outline"
-              className="border-blue-200 bg-blue-50 text-[10px] font-bold uppercase tracking-wider text-blue-700"
+              className="border-blue-200 bg-blue-50 text-label font-bold uppercase tracking-wider text-blue-700"
             >
               {q.skillArea}
             </Badge>
             <Badge
               variant="outline"
-              className="border-ink-200 bg-ink-50 text-[10px] font-bold uppercase tracking-wider text-ink-600"
+              className="border-ink-200 bg-ink-50 text-label font-bold uppercase tracking-wider text-ink-600"
             >
               {q.questionType}
             </Badge>
             <Badge
               variant="outline"
-              className="border-emerald-200 bg-emerald-50 text-[10px] font-bold uppercase tracking-wider text-emerald-700"
+              className="border-emerald-200 bg-emerald-50 text-label font-bold uppercase tracking-wider text-emerald-700"
             >
               {q.points} pt
             </Badge>
@@ -590,7 +590,7 @@ export function EnglishTestRunner({ slug, className }: EnglishTestRunnerProps) {
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl border border-ink-200 bg-ink-50/60 p-3">
-      <div className="text-[10px] font-bold uppercase tracking-wider text-ink-500">
+      <div className="text-label font-bold uppercase tracking-wider text-ink-500">
         {label}
       </div>
       <div className="mt-0.5 font-display text-base font-bold text-ink-900">

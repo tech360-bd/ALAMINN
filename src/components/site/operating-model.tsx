@@ -151,7 +151,7 @@ export function OperatingModel() {
   return (
     <figure className="m-0" data-hero-chrome>
       <figcaption className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-ink-600 dark:text-ink-300">
+        <span className="text-label font-semibold uppercase tracking-[0.18em] text-ink-600 dark:text-ink-300">
           Operating model
         </span>
         <span className="font-display text-lg font-bold tracking-tight text-ink-900 dark:text-ink-100">

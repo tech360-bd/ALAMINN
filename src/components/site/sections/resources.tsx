@@ -184,7 +184,7 @@ export function Resources({ items }: { items: ResourceItem[] }) {
                 </span>
                 <span
                   className={cn(
-                    "rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider",
+                    "rounded-full border px-2 py-0.5 text-label font-semibold uppercase tracking-wider",
                     TONE_PILL.meta,
                   )}
                 >
@@ -236,21 +236,21 @@ export function Resources({ items }: { items: ResourceItem[] }) {
             <div className="flex flex-wrap items-center gap-2">
               <span
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider",
+                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-label font-semibold uppercase tracking-wider",
                   TONE_PILL.solution,
                 )}
               >
                 <Tag className="h-3 w-3" />
                 {active.category.replace(/-/g, " ")}
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-ink-100 dark:bg-ink-800/40 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-ink-600 dark:text-ink-300">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-ink-100 dark:bg-ink-800/40 px-2.5 py-1 text-label font-semibold uppercase tracking-wider text-ink-600 dark:text-ink-300">
                 {(() => {
                   const Icon = TYPE_ICON[active.type] ?? FileText;
                   return <Icon className="h-3 w-3" />;
                 })()}
                 {active.type}
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 dark:bg-blue-900/30 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-300">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 dark:bg-blue-900/30 px-2.5 py-1 text-label font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-300">
                 <Clock className="h-3 w-3" />
                 {active.readTime} min
               </span>
@@ -279,7 +279,7 @@ export function Resources({ items }: { items: ResourceItem[] }) {
             <div className={`rounded-2xl border p-5 ${TONE_BG[access.tone]}`}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-ink-400">
+                  <div className="text-label font-semibold uppercase tracking-wider text-ink-400">
                     Access model
                   </div>
                   <div className={`mt-1 font-display text-sm font-bold ${TONE_TEXT[access.tone]}`}>
@@ -305,7 +305,7 @@ export function Resources({ items }: { items: ResourceItem[] }) {
                 {access.cta}
                 <ArrowUpRight className="h-4 w-4" />
               </a>
-              <p className="mt-3 text-[11px] leading-relaxed text-ink-500 dark:text-ink-400">
+              <p className="mt-3 text-label leading-relaxed text-ink-500 dark:text-ink-400">
                 You will be taken to the contact form. Select the matching inquiry type and a copy
                 of this resource will be shared after a short review of your context. No file is
                 downloaded directly from this page.

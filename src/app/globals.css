@@ -95,6 +95,8 @@
 
 :root {
   --radius: 0.75rem;
+  --nav-height: 72px;
+  --nav-z: 50;
   --background: #FFFFFF;
   --foreground: #101828;
   --card: #FFFFFF;
@@ -153,18 +155,61 @@
   --ease-exit: cubic-bezier(.7, 0, .84, 0);
 
   /* Type scale — one size per role. Leading, tracking and weight are set by
-     the matching .type-* utility. */
-  --type-display: clamp(2rem, 3.9vw, 3.375rem);
-  --type-page-title: clamp(1.75rem, 3.2vw, 2.75rem);
-  --type-section: clamp(1.5rem, 2.4vw, 2.125rem);
-  --type-subsection: clamp(1.1875rem, 1.6vw, 1.4375rem);
-  --type-card-title: 1.0625rem;
-  --type-body: 1rem;
-  --type-secondary: 0.9375rem;
-  --type-label: 0.8125rem;
-  --type-meta: 0.75rem;
-  --type-kpi: clamp(1.75rem, 2.6vw, 2.5rem);
+     the matching .type-* utility. Clamped so headlines stay legible from
+     360 px to 1920 px without a separate mobile scale. Bengali body text
+     falls back to system Bengali fonts via the font stacks in layout.tsx. */
+  --type-display: clamp(3.25rem, 5.2vw, 4.25rem);   /* hero 52-68px */
+  --type-page-title: clamp(2.375rem, 3.6vw, 3rem);   /* section 38-48px */
+  --type-section: clamp(1.625rem, 2.2vw, 2rem);      /* subsection 26-32px */
+  --type-subsection: clamp(1.25rem, 1.7vw, 1.5rem);  /* card-heading 20-24px */
+  --type-card-title: clamp(1.125rem, 1.5vw, 1.375rem); /* card title 18-22px */
+  --type-body: clamp(1rem, 1.3vw, 1.125rem);         /* body 16-18px */
+  --type-secondary: clamp(0.875rem, 1.1vw, 0.9375rem); /* supporting 14-15px */
+  --type-label: clamp(0.8125rem, 1vw, 0.875rem);     /* label 13-14px */
+  --type-meta: clamp(0.6875rem, 0.85vw, 0.75rem);    /* eyebrow 11-12px */
+  --type-kpi: clamp(2rem, 2.8vw, 2.5rem);            /* metric 32-40px */
   --type-code: 0.8125rem;
+
+  /* Spacing scale — 4/8/12/16/24/32/48/64/80/96/120. Tailwind spacing
+     utilities read these via --spacing-*. */
+  --spacing-1: 0.25rem;   /* 4px */
+  --spacing-2: 0.5rem;    /* 8px */
+  --spacing-3: 0.75rem;   /* 12px */
+  --spacing-4: 1rem;      /* 16px */
+  --spacing-6: 1.5rem;    /* 24px */
+  --spacing-8: 2rem;      /* 32px */
+  --spacing-12: 3rem;     /* 48px */
+  --spacing-16: 4rem;     /* 64px */
+  --spacing-20: 5rem;     /* 80px */
+  --spacing-24: 6rem;     /* 96px */
+  --spacing-30: 7.5rem;   /* 120px */
+
+  /* Container widths — 1200-1320px default, 1360px editorial. */
+  --container: 1200px;
+  --container-sm: 640px;
+  --container-md: 768px;
+  --container-lg: 1024px;
+  --container-xl: 1280px;
+  --container-editorial: 1360px;
+
+  /* Surfaces — layered, accessible backgrounds that never compete with
+     imagery or headings. WCAG AA contrast maintained against ink-900 text. */
+  --color-surface: #FFFFFF;
+  --color-surface-muted: #F2F4F7;
+  --color-surface-strong: #07111F;
+  --color-surface-glass: rgba(255, 255, 255, 0.7);
+  --color-surface-glass-dark: rgba(6, 22, 47, 0.66);
+
+  /* Borders & interactive states */
+  --color-border-strong: rgba(16, 24, 40, 0.18);
+  --color-border-focus: var(--ring);
+  --color-interactive-hover: #F2F4F7;
+  --color-interactive-active: #E4E7EC;
+  --color-interactive-disabled: #F2F4F7;
+  --color-interactive-disabled-foreground: #98A2B3;
+
+  /* Focus ring — always visible, never color alone for status. */
+  --focus-ring: 0 0 0 3px rgba(11, 99, 206, 0.35);
 }
 
 .dark {
@@ -331,6 +376,50 @@
     background: rgba(6, 22, 47, 0.66);
     backdrop-filter: saturate(180%) blur(14px);
     -webkit-backdrop-filter: saturate(180%) blur(14px);
+  }
+
+  /* Layered surfaces — never compete with imagery or headings. */
+  .surface {
+    background: var(--color-surface);
+  }
+  .surface-muted {
+    background: var(--color-surface-muted);
+  }
+  .surface-strong {
+    background: var(--color-surface-strong);
+  }
+  .surface-glass {
+    background: var(--color-surface-glass);
+  }
+
+  /* Borders */
+  .border-strong {
+    border-color: var(--color-border-strong);
+  }
+  .border-focus {
+    border-color: var(--color-border-focus);
+  }
+
+  /* Interactive states — never colour alone for status; always paired with
+     an icon, a label change or a border. */
+  .interact-hover:hover {
+    background: var(--color-interactive-hover);
+  }
+  .interact-hover:active {
+    background: var(--color-interactive-active);
+  }
+  .interact-disabled,
+  .interact-disabled:hover {
+    background: var(--color-interactive-disabled);
+    color: var(--color-interactive-disabled-foreground);
+    pointer-events: none;
+  }
+
+  /* Visible focus ring on every interactive control. */
+  .focus-outline:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+    border-radius: var(--radius-md);
   }
 
   .text-grad-intelligence {
@@ -2087,10 +2176,17 @@ html:not(.js) .ws-fields {
   aspect-ratio: 1;
   margin-inline: auto;
   perspective: 1200px;
+  isolation: isolate;
+  /* Belt and braces: the halo is inset now, but a future decorative layer
+     must never be able to widen the page. `clip` contains it without
+     creating a scroll container the way `hidden` would. */
+  overflow: clip;
 }
 .imgf-disc__halo {
   position: absolute;
-  inset: -7%;
+  /* The halo used to bleed 7% outside the disc, which produced a 6px
+     horizontal scrollbar at 1024px. It now sits just inside the disc. */
+  inset: 0;
   border-radius: 9999px;
   background: conic-gradient(
     from 200deg,
@@ -2192,4 +2288,60 @@ html:not(.js) .ws-fields {
   html:not(.js) [data-site-chrome] {
     display: none !important;
   }
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Design-system text roles — replace inline text-[10px] /
+   text-[11px] tokens so no body text falls below the eyebrow
+   floor (11px) and supporting text stays 14-15px. Never use
+   tiny type to cram more into a card.
+   ───────────────────────────────────────────────────────────── */
+.text-eyebrow {
+  font-size: var(--type-meta);
+  line-height: 1.35;
+  letter-spacing: 0.04em;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+.text-supporting {
+  font-size: var(--type-secondary);
+  line-height: 1.6;
+}
+.text-label {
+  font-size: var(--type-label);
+  line-height: 1.4;
+  font-weight: 600;
+}
+.text-body {
+  font-size: var(--type-body);
+  line-height: 1.65;
+}
+
+/* Section heading roles — section 38-48px, subsection 26-32px. */
+.text-section-title {
+  font-size: var(--type-page-title);
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  font-weight: 700;
+  font-family: var(--font-manrope), "Inter", system-ui, sans-serif;
+}
+.text-section-sub {
+  font-size: var(--type-section);
+  line-height: 1.25;
+  letter-spacing: -0.012em;
+  font-weight: 600;
+  font-family: var(--font-manrope), "Inter", system-ui, sans-serif;
+}
+
+/* Always-visible focus ring helper for custom controls. */
+.alis-focus:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+  border-radius: var(--radius-md);
+}
+
+/* Keep Bengali (and other complex scripts) from clipping: generous
+   line height and no forced letter-spacing on body text. */
+p, li, .type-body, .text-supporting, .text-label {
+  line-height: 1.7;
 }

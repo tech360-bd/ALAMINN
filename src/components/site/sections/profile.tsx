@@ -76,7 +76,7 @@ export function Profile() {
               <div className="absolute bottom-0 left-0 right-0 p-5 text-white">
                 <div className="flex items-center gap-2">
                   <BadgeCheck className="h-4 w-4 text-orange-300" />
-                  <span className="text-[10px] font-semibold uppercase tracking-widest text-orange-200">
+                  <span className="text-label font-semibold uppercase tracking-widest text-orange-200">
                     Executive Profile
                   </span>
                 </div>
@@ -101,16 +101,16 @@ export function Profile() {
               <div className="absolute inset-0 bg-gradient-to-r from-ink-950/60 via-transparent to-ink-950/30" />
               <div className="absolute inset-0 flex items-center justify-between px-5">
                 <div className="text-white">
-                  <div className="text-[9px] font-semibold uppercase tracking-widest text-orange-200">
+                  <div className="text-label font-semibold uppercase tracking-widest text-orange-200">
                     Beyond the desk
                   </div>
-                  <div className="text-[11px] text-blue-100/90">Dhaka · Working globally</div>
+                  <div className="text-label text-blue-100/90">Dhaka · Working globally</div>
                 </div>
                 <a
                   href={FACEBOOK_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex h-8 items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3 text-[11px] font-semibold text-white backdrop-blur-sm transition-all hover:bg-white/20"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3 text-label font-semibold text-white backdrop-blur-sm transition-all hover:bg-white/20"
                   aria-label="View Al Aminn on Facebook (opens in new tab)"
                 >
                   <FacebookIcon className="h-3.5 w-3.5" />
@@ -284,7 +284,7 @@ export function Profile() {
                               />
                             )}
                           </span>
-                          <span className="block truncate text-[11px] text-ink-500 dark:text-blue-300">
+                          <span className="block truncate text-label text-ink-500 dark:text-blue-300">
                             {s.handle}
                           </span>
                         </span>
@@ -310,7 +310,7 @@ export function Profile() {
                     )}
                   </div>
                   <div className="pb-2">
-                    <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-400">
+                    <div className="text-label font-semibold uppercase tracking-wider text-ink-400">
                       {t.period}
                     </div>
                     <div className="mt-0.5 font-display text-sm font-bold text-ink-900">
@@ -344,7 +344,7 @@ function Meta({
 }) {
   return (
     <div className="bg-white dark:bg-ink-900/80 p-4">
-      <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-ink-400 dark:text-ink-400">
+      <div className="flex items-center gap-1.5 text-label font-semibold uppercase tracking-wider text-ink-400 dark:text-ink-400">
         <Icon className="h-3 w-3" />
         {label}
       </div>

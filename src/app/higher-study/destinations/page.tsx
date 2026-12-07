@@ -381,12 +381,12 @@ function CountryCard({ country }: CountryCardProps) {
           </div>
         </div>
         {!country.inDb && (
-          <span className="rounded-full bg-ink-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-ink-500">
+          <span className="rounded-full bg-ink-100 px-2 py-0.5 text-label font-bold uppercase tracking-wider text-ink-500">
             Coming soon
           </span>
         )}
         {country.inDb && country.status === "published" && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-700 ring-1 ring-emerald-200">
+          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-label font-bold uppercase tracking-wider text-emerald-700 ring-1 ring-emerald-200">
             Verified
           </span>
         )}
@@ -396,7 +396,7 @@ function CountryCard({ country }: CountryCardProps) {
         {/* Popular subjects */}
         {popularSubjects.length > 0 && (
           <div>
-            <p className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-500">
+            <p className="mb-1.5 flex items-center gap-1.5 text-label font-semibold uppercase tracking-wider text-ink-500">
               <BookOpen className="h-3 w-3" aria-hidden="true" />
               Popular subjects
             </p>
@@ -404,7 +404,7 @@ function CountryCard({ country }: CountryCardProps) {
               {popularSubjects.map((s) => (
                 <span
                   key={s}
-                  className="rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700 ring-1 ring-blue-200"
+                  className="rounded-md bg-blue-50 px-2 py-0.5 text-label font-semibold text-blue-700 ring-1 ring-blue-200"
                 >
                   {s}
                 </span>
@@ -416,7 +416,7 @@ function CountryCard({ country }: CountryCardProps) {
         {/* Stats grid */}
         <div className="grid grid-cols-2 gap-2 text-xs">
           <div className="rounded-xl border border-ink-100 bg-ink-50/40 p-2.5">
-            <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-ink-500">
+            <p className="flex items-center gap-1 text-label font-semibold uppercase tracking-wider text-ink-500">
               <Building2 className="h-3 w-3" aria-hidden="true" />
               Universities
             </p>
@@ -427,7 +427,7 @@ function CountryCard({ country }: CountryCardProps) {
             </p>
           </div>
           <div className="rounded-xl border border-ink-100 bg-ink-50/40 p-2.5">
-            <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-ink-500">
+            <p className="flex items-center gap-1 text-label font-semibold uppercase tracking-wider text-ink-500">
               <DollarSign className="h-3 w-3" aria-hidden="true" />
               Tuition / yr
             </p>
@@ -440,7 +440,7 @@ function CountryCard({ country }: CountryCardProps) {
         {/* Major student cities */}
         {majorCities.length > 0 && (
           <div>
-            <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-ink-500">
+            <p className="mb-1 text-label font-semibold uppercase tracking-wider text-ink-500">
               Top student cities
             </p>
             <p className="text-xs text-ink-700">{majorCities.join(" · ")}</p>
@@ -450,11 +450,11 @@ function CountryCard({ country }: CountryCardProps) {
         {/* Footer: explore + last verified */}
         <div className="mt-auto flex items-center justify-between gap-3 border-t border-ink-100 pt-4">
           {lastVerified ? (
-            <p className="text-[10px] text-ink-500">
+            <p className="text-label text-ink-500">
               Verified {lastVerified}
             </p>
           ) : (
-            <p className="text-[10px] text-ink-400">Awaiting verification</p>
+            <p className="text-label text-ink-400">Awaiting verification</p>
           )}
           <Link
             href={detailHref}

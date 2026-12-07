@@ -117,7 +117,7 @@ export function CaseStudies({ items }: { items: CaseStudyItem[] }) {
                   <span className="font-display text-5xl font-extrabold leading-none text-white/90 transition-transform duration-300 group-hover:scale-105 origin-left">
                     {String(i + 1).padStart(2, "0")}
                   </span>
-                  <span className="rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-blue-700 transition-transform duration-300 group-hover:scale-105">
+                  <span className="rounded-full bg-white/90 px-2.5 py-1 text-label font-semibold uppercase tracking-wider text-blue-700 transition-transform duration-300 group-hover:scale-105">
                     {c.category.replace("-", " & ")}
                   </span>
                 </div>
@@ -257,17 +257,17 @@ export function CaseStudies({ items }: { items: CaseStudyItem[] }) {
             <div className="flex flex-wrap items-center gap-2">
               <span
                 className={cn(
-                  "rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider",
+                  "rounded-full border px-2.5 py-1 text-label font-semibold uppercase tracking-wider",
                   TONE_PILL.solution,
                 )}
               >
                 {active.category.replace("-", " & ")}
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 dark:bg-emerald-900/30 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 dark:bg-emerald-900/30 px-2.5 py-1 text-label font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
                 <CheckCircle2 className="h-3 w-3" />
                 {active.evidenceStatus.replace("-", " ")}
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-ink-100 dark:bg-ink-800/40 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-ink-600 dark:text-ink-300">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-ink-100 dark:bg-ink-800/40 px-2.5 py-1 text-label font-semibold uppercase tracking-wider text-ink-600 dark:text-ink-300">
                 <Clock className="h-3 w-3" />
                 {active.readTime} min read
               </span>

@@ -88,7 +88,7 @@ export function HomeHeroSearch({ className }: HomeHeroSearchProps) {
               <Icon className="mt-0.5 h-4 w-4 shrink-0 text-blue-200" aria-hidden="true" />
               <div className="min-w-0">
                 <div className="text-sm font-bold text-white">{s.label}</div>
-                <div className="text-[11px] leading-snug text-blue-100/80">
+                <div className="text-label leading-snug text-blue-100/80">
                   {s.description}
                 </div>
               </div>

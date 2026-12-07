@@ -130,14 +130,14 @@ export const GB_FOOT =
   "gb-foot mt-4 flex items-center justify-between gap-2 border-t border-ink-100 pt-3 dark:border-blue-800/20";
 
 /** The meta text in a card footer. */
-export const GB_META = "text-[11px] text-ink-500 dark:text-ink-600";
+export const GB_META = "text-label text-ink-500 dark:text-ink-600";
 
 /** The meta text on a surface that is dark in both themes. */
-export const GB_META_DARK = "text-[11px] text-blue-200/70";
+export const GB_META_DARK = "text-label text-blue-200/70";
 
 /** The uppercase label shared by every bit box, pill and field row. */
 export const GB_LABEL =
-  "text-[10px] font-semibold uppercase tracking-wider";
+  "text-label font-semibold uppercase tracking-wider";
 
 /** Which set of tones a box reads: the theme, or a surface that is always dark. */
 type Surface = "theme" | "dark";

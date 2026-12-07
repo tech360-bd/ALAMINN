@@ -273,7 +273,7 @@ export function ListPageControls({
               <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
               Filters
               {computedActive > 0 && (
-                <Badge className="bg-orange-600 text-[10px] font-bold uppercase tracking-wider text-white">
+                <Badge className="bg-orange-600 text-label font-bold uppercase tracking-wider text-white">
                   {computedActive}
                 </Badge>
               )}
@@ -411,7 +411,7 @@ function ListOfActiveChips({
       {chips.map((c, idx) => (
         <Badge
           key={`${c.label}-${idx}`}
-          className="gap-1 bg-blue-50 px-2 py-1 text-[11px] font-semibold text-blue-700 ring-1 ring-blue-200"
+          className="gap-1 bg-blue-50 px-2 py-1 text-label font-semibold text-blue-700 ring-1 ring-blue-200"
         >
           <span className="truncate max-w-[160px]">{c.label}</span>
           <button

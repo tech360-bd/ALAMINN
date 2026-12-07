@@ -115,7 +115,7 @@ export function FilterPanel({
             Filters
           </h3>
           {activeCount > 0 && (
-            <Badge className="bg-orange-600 text-[10px] font-bold uppercase tracking-wider text-white">
+            <Badge className="bg-orange-600 text-label font-bold uppercase tracking-wider text-white">
               {activeCount}
             </Badge>
           )}
@@ -326,7 +326,7 @@ function MultiSelectControl({
             return (
               <Badge
                 key={s}
-                className="gap-1 bg-blue-600 text-[10px] font-semibold text-white"
+                className="gap-1 bg-blue-600 text-label font-semibold text-white"
               >
                 {opt?.label ?? s}
                 <button

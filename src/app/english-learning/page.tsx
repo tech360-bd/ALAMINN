@@ -350,7 +350,7 @@ export default async function EnglishLearningHomePage() {
             <div>
               <Badge
                 variant="outline"
-                className="border-blue-200 bg-blue-50 text-[11px] font-bold uppercase tracking-widest text-blue-700"
+                className="border-blue-200 bg-blue-50 text-label font-bold uppercase tracking-widest text-blue-700"
               >
                 Featured
               </Badge>
@@ -395,7 +395,7 @@ export default async function EnglishLearningHomePage() {
             <div>
               <Badge
                 variant="outline"
-                className="border-purple-200 bg-purple-50 text-[11px] font-bold uppercase tracking-widest text-purple-700"
+                className="border-purple-200 bg-purple-50 text-label font-bold uppercase tracking-widest text-purple-700"
               >
                 Practice tests
               </Badge>
@@ -440,7 +440,7 @@ export default async function EnglishLearningHomePage() {
             <div>
               <Badge
                 variant="outline"
-                className="border-emerald-200 bg-emerald-50 text-[11px] font-bold uppercase tracking-widest text-emerald-700"
+                className="border-emerald-200 bg-emerald-50 text-label font-bold uppercase tracking-widest text-emerald-700"
               >
                 Tutors
               </Badge>
@@ -485,7 +485,7 @@ export default async function EnglishLearningHomePage() {
             <div>
               <Badge
                 variant="outline"
-                className="border-cyan-200 bg-cyan-50 text-[11px] font-bold uppercase tracking-widest text-cyan-700"
+                className="border-cyan-200 bg-cyan-50 text-label font-bold uppercase tracking-widest text-cyan-700"
               >
                 Free resources
               </Badge>
@@ -529,7 +529,7 @@ export default async function EnglishLearningHomePage() {
           <div className="mb-8 text-center">
             <Badge
               variant="outline"
-              className="border-white/20 bg-white/5 text-[11px] font-bold uppercase tracking-widest text-purple-200"
+              className="border-white/20 bg-white/5 text-label font-bold uppercase tracking-widest text-purple-200"
             >
               Levels
             </Badge>
@@ -572,7 +572,7 @@ export default async function EnglishLearningHomePage() {
           <div className="mb-8 text-center">
             <Badge
               variant="outline"
-              className="border-purple-200 bg-purple-50 text-[11px] font-bold uppercase tracking-widest text-purple-700"
+              className="border-purple-200 bg-purple-50 text-label font-bold uppercase tracking-widest text-purple-700"
             >
               Tests
             </Badge>
@@ -593,7 +593,7 @@ export default async function EnglishLearningHomePage() {
               >
                 <div className="flex items-center justify-between">
                   <div>
-                    <div className="text-[10px] font-bold uppercase tracking-widest text-ink-500">
+                    <div className="text-label font-bold uppercase tracking-widest text-ink-500">
                       {t.group}
                     </div>
                     <h3 className="mt-0.5 font-display text-sm font-bold text-ink-900">
@@ -644,7 +644,7 @@ export default async function EnglishLearningHomePage() {
             <div>
               <Badge
                 variant="outline"
-                className="border-orange-300/30 bg-orange-500/10 text-[11px] font-bold uppercase tracking-widest text-orange-300"
+                className="border-orange-300/30 bg-orange-500/10 text-label font-bold uppercase tracking-widest text-orange-300"
               >
                 ALO Education
               </Badge>
@@ -728,7 +728,7 @@ export default async function EnglishLearningHomePage() {
               <div>
                 <Badge
                   variant="outline"
-                  className="border-blue-200 bg-blue-50 text-[11px] font-bold uppercase tracking-widest text-blue-700"
+                  className="border-blue-200 bg-blue-50 text-label font-bold uppercase tracking-widest text-blue-700"
                 >
                   <ArrowLeftRight className="mr-1 h-3 w-3" aria-hidden="true" />
                   Sister platform
@@ -769,7 +769,7 @@ export default async function EnglishLearningHomePage() {
           <div className="mb-8 text-center">
             <Badge
               variant="outline"
-              className="border-ink-200 bg-ink-50 text-[11px] font-bold uppercase tracking-widest text-ink-700"
+              className="border-ink-200 bg-ink-50 text-label font-bold uppercase tracking-widest text-ink-700"
             >
               FAQ
             </Badge>
@@ -836,7 +836,7 @@ export default async function EnglishLearningHomePage() {
               </Link>
             </Button>
           </div>
-          <p className="mt-6 text-[11px] text-ink-500">
+          <p className="mt-6 text-label text-ink-500">
             Handoff to{" "}
             <a
               href={ALO_EDUCATION_URL}
@@ -874,7 +874,7 @@ function StatCard({
       <div className="font-display text-2xl font-extrabold text-ink-900">
         {value}
       </div>
-      <div className="text-[11px] font-semibold uppercase tracking-widest text-ink-500">
+      <div className="text-label font-semibold uppercase tracking-widest text-ink-500">
         {label}
       </div>
     </div>
@@ -959,7 +959,7 @@ function MiniStat({
       <div className="mt-1.5 font-display text-lg font-extrabold text-ink-900">
         {value}
       </div>
-      <div className="text-[10px] font-semibold uppercase tracking-wider text-ink-500">
+      <div className="text-label font-semibold uppercase tracking-wider text-ink-500">
         {label}
       </div>
     </div>

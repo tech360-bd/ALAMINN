@@ -175,7 +175,7 @@ export default function WorkWithMePage() {
                   <p className="text-sm text-muted-foreground mb-3">{s.desc}</p>
                   <div className="flex flex-wrap gap-1.5">
                     {s.tags.map((t) => (
-                      <span key={t} className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">{t}</span>
+                      <span key={t} className="rounded-full bg-primary/10 px-2 py-0.5 text-label font-semibold text-primary">{t}</span>
                     ))}
                   </div>
                 </CardContent>

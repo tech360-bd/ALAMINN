@@ -53,7 +53,7 @@ export default async function ImpactPage() {
                     <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
                       <Icon className="h-5 w-5 text-primary" />
                     </div>
-                    <Badge variant="outline" className="text-[10px]">{r.category}</Badge>
+                    <Badge variant="outline" className="text-label">{r.category}</Badge>
                   </div>
                   <h3 className="font-semibold mb-2 text-sm">{r.challenge}</h3>
                   <p className="text-xs text-muted-foreground mb-3"><strong>Role:</strong> {r.role}</p>

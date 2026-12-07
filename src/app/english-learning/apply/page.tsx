@@ -53,7 +53,7 @@ export default async function ApplyPage() {
         <div className="mx-auto max-w-3xl px-4 sm:px-6">
           <Badge
             variant="outline"
-            className="border-orange-200 bg-orange-50 text-[11px] font-bold uppercase tracking-widest text-orange-700"
+            className="border-orange-200 bg-orange-50 text-label font-bold uppercase tracking-widest text-orange-700"
           >
             <Send className="mr-1 h-3 w-3" aria-hidden="true" />
             Apply
@@ -110,7 +110,7 @@ export default async function ApplyPage() {
                       >
                         {c.title}
                       </Link>
-                      <div className="text-[11px] text-ink-500">
+                      <div className="text-label text-ink-500">
                         Level: {c.level}
                         {c.priceUsd != null
                           ? ` · ${c.currency} ${c.priceUsd}`
@@ -193,7 +193,7 @@ export default async function ApplyPage() {
           <Card className="mt-6 border-blue-200 bg-gradient-to-br from-blue-50 via-white to-purple-50 p-5">
             <Badge
               variant="outline"
-              className="border-blue-200 bg-blue-50 text-[10px] font-bold uppercase tracking-widest text-blue-700"
+              className="border-blue-200 bg-blue-50 text-label font-bold uppercase tracking-widest text-blue-700"
             >
               <ArrowLeftRight className="mr-1 h-3 w-3" aria-hidden="true" />
               Also exploring

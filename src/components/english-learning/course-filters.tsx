@@ -89,7 +89,7 @@ export function CourseFilters({
           <button
             type="button"
             onClick={clearAll}
-            className="text-[11px] font-semibold text-blue-700 hover:underline"
+            className="text-label font-semibold text-blue-700 hover:underline"
           >
             Clear all
           </button>
@@ -98,7 +98,7 @@ export function CourseFilters({
 
       {/* General level */}
       <div className="mt-5 space-y-2">
-        <h3 className="text-[11px] font-bold uppercase tracking-widest text-ink-600">
+        <h3 className="text-label font-bold uppercase tracking-widest text-ink-600">
           General Level
         </h3>
         {GENERAL_LEVELS.map((level) => {
@@ -119,7 +119,7 @@ export function CourseFilters({
               />
               <span>
                 <span className="font-semibold">{option.label}</span>
-                <span className="block text-[11px] text-ink-500">
+                <span className="block text-label text-ink-500">
                   {option.description}
                 </span>
               </span>
@@ -130,7 +130,7 @@ export function CourseFilters({
 
       {/* Test prep */}
       <div className="mt-5 space-y-2">
-        <h3 className="text-[11px] font-bold uppercase tracking-widest text-ink-600">
+        <h3 className="text-label font-bold uppercase tracking-widest text-ink-600">
           Test Prep
         </h3>
         <div className="flex flex-wrap gap-1.5">
@@ -144,7 +144,7 @@ export function CourseFilters({
                 type="button"
                 onClick={() => toggleLevel(level)}
                 className={cn(
-                  "rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors",
+                  "rounded-full border px-2.5 py-1 text-label font-semibold transition-colors",
                   checked
                     ? "border-orange-300 bg-orange-50 text-orange-700"
                     : "border-ink-200 bg-white text-ink-600 hover:bg-ink-50",
@@ -159,7 +159,7 @@ export function CourseFilters({
 
       {/* Max price */}
       <div className="mt-5 space-y-3">
-        <h3 className="text-[11px] font-bold uppercase tracking-widest text-ink-600">
+        <h3 className="text-label font-bold uppercase tracking-widest text-ink-600">
           Max Price
         </h3>
         <Slider
@@ -175,7 +175,7 @@ export function CourseFilters({
           }}
           aria-label="Maximum price in USD"
         />
-        <div className="flex items-center justify-between text-[11px] text-ink-500">
+        <div className="flex items-center justify-between text-label text-ink-500">
           <span>$0</span>
           <span>
             {maxPrice > 0 ? (

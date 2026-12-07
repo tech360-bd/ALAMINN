@@ -120,7 +120,7 @@ export function VerificationBadge({
           type="button"
           aria-label={`Verification: ${tooltipText}`}
           className={cn(
-            "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/40 focus-visible:ring-offset-1",
+            "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-label font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/40 focus-visible:ring-offset-1",
             config.className,
             className,
           )}

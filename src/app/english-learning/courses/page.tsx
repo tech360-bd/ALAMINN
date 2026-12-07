@@ -120,7 +120,7 @@ export default async function CoursesPage({ searchParams }: PageProps) {
         <div className="mx-auto max-w-[1320px] px-4 sm:px-6">
           <Badge
             variant="outline"
-            className="border-blue-200 bg-blue-50 text-[11px] font-bold uppercase tracking-widest text-blue-700"
+            className="border-blue-200 bg-blue-50 text-label font-bold uppercase tracking-widest text-blue-700"
           >
             <GraduationCap className="mr-1 h-3 w-3" aria-hidden="true" />
             Course catalog

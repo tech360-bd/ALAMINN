@@ -265,7 +265,7 @@ function StatCard({
 }) {
   return (
     <div className="rounded-2xl border border-ink-200 bg-white/80 p-4 shadow-soft backdrop-blur">
-      <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-500">
+      <p className="flex items-center gap-1.5 text-label font-semibold uppercase tracking-wider text-ink-500">
         {icon}
         {label}
       </p>

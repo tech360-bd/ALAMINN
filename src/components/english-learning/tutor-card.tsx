@@ -106,7 +106,7 @@ export function TutorCard({
         {tutor.isAvailable ? (
           <Badge
             variant="outline"
-            className="shrink-0 border-emerald-200 bg-emerald-50 text-[10px] font-bold uppercase tracking-wider text-emerald-700 transition-colors group-hover:border-emerald-300 group-hover:bg-emerald-100"
+            className="shrink-0 border-emerald-200 bg-emerald-50 text-label font-bold uppercase tracking-wider text-emerald-700 transition-colors group-hover:border-emerald-300 group-hover:bg-emerald-100"
           >
             <CheckCircle2 className="mr-1 h-3 w-3" aria-hidden="true" />
             Available
@@ -114,7 +114,7 @@ export function TutorCard({
         ) : (
           <Badge
             variant="outline"
-            className="shrink-0 border-ink-200 bg-ink-50 text-[10px] font-bold uppercase tracking-wider text-ink-500"
+            className="shrink-0 border-ink-200 bg-ink-50 text-label font-bold uppercase tracking-wider text-ink-500"
           >
             Booked
           </Badge>
@@ -131,7 +131,7 @@ export function TutorCard({
             <Badge
               key={s}
               variant="outline"
-              className="border-blue-200 bg-blue-50 text-[10px] font-semibold text-blue-700 transition-colors group-hover:border-blue-300"
+              className="border-blue-200 bg-blue-50 text-label font-semibold text-blue-700 transition-colors group-hover:border-blue-300"
             >
               <Award className="mr-1 h-3 w-3" aria-hidden="true" />
               {s}
@@ -193,7 +193,7 @@ function MetaCell({
 }) {
   return (
     <div className="rounded-lg border border-ink-100 bg-ink-50/60 px-2.5 py-1.5 transition-colors duration-300 group-hover:border-blue-100 group-hover:bg-blue-50/40">
-      <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-ink-500">
+      <div className="flex items-center gap-1 text-label font-bold uppercase tracking-wider text-ink-500">
         <span className="text-ink-400" aria-hidden="true">
           {icon}
         </span>

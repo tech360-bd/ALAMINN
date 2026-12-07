@@ -444,7 +444,7 @@ export default async function ScholarshipsPage({ searchParams }: PageProps) {
                     </p>
                     <p className="mt-0.5 text-xs text-ink-500">{p.provider}</p>
                   </div>
-                  <span className="shrink-0 rounded-md bg-orange-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-orange-700 ring-1 ring-orange-200">
+                  <span className="shrink-0 rounded-md bg-orange-50 px-2 py-0.5 text-label font-bold uppercase tracking-wider text-orange-700 ring-1 ring-orange-200">
                     {p.region}
                   </span>
                 </div>

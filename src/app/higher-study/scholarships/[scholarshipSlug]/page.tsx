@@ -309,20 +309,20 @@ export default async function ScholarshipDetailPage({ params }: PageProps) {
             <span
               className={
                 isFullyFunded
-                  ? "inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700"
-                  : "inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700"
+                  ? "inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-label font-semibold text-emerald-700"
+                  : "inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-label font-semibold text-amber-700"
               }
             >
               <Award className="h-3 w-3" aria-hidden="true" />
               {fundingTypeLabel}
             </span>
             {scholarship.tuitionCoverage && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-medium text-blue-700">
+              <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-label font-medium text-blue-700">
                 Tuition
               </span>
             )}
             {scholarship.livingCostCoverage && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-medium text-blue-700">
+              <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-label font-medium text-blue-700">
                 Living cost
               </span>
             )}
@@ -520,7 +520,7 @@ export default async function ScholarshipDetailPage({ params }: PageProps) {
             >
               {eligibleStudyLevels.length > 0 && (
                 <div className="mb-4">
-                  <div className="mb-2 text-[10px] font-bold uppercase tracking-wider text-ink-500">
+                  <div className="mb-2 text-label font-bold uppercase tracking-wider text-ink-500">
                     Eligible study levels
                   </div>
                   <ChipList items={eligibleStudyLevels} variant="blue" />
@@ -528,7 +528,7 @@ export default async function ScholarshipDetailPage({ params }: PageProps) {
               )}
               {eligibleSubjects.length > 0 && (
                 <div className="mb-4">
-                  <div className="mb-2 text-[10px] font-bold uppercase tracking-wider text-ink-500">
+                  <div className="mb-2 text-label font-bold uppercase tracking-wider text-ink-500">
                     Eligible subjects
                   </div>
                   <ChipList items={eligibleSubjects} variant="purple" />
@@ -536,7 +536,7 @@ export default async function ScholarshipDetailPage({ params }: PageProps) {
               )}
               {eligibleNationalities.length > 0 && (
                 <div>
-                  <div className="mb-2 text-[10px] font-bold uppercase tracking-wider text-ink-500">
+                  <div className="mb-2 text-label font-bold uppercase tracking-wider text-ink-500">
                     Eligible nationalities
                   </div>
                   <ChipList items={eligibleNationalities} variant="orange" />
@@ -554,7 +554,7 @@ export default async function ScholarshipDetailPage({ params }: PageProps) {
             <MetaGrid items={fundingMeta} />
             {scholarship.otherBenefits && (
               <div className="mt-4 border-t border-ink-100 pt-3">
-                <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-ink-500">
+                <div className="mb-1 text-label font-bold uppercase tracking-wider text-ink-500">
                   Other benefits
                 </div>
                 <ProseParagraphs content={scholarship.otherBenefits} />
@@ -582,7 +582,7 @@ export default async function ScholarshipDetailPage({ params }: PageProps) {
             >
               {scholarship.academicRequirement && (
                 <div className="mb-4">
-                  <div className="mb-2 text-[10px] font-bold uppercase tracking-wider text-ink-500">
+                  <div className="mb-2 text-label font-bold uppercase tracking-wider text-ink-500">
                     Academic requirement
                   </div>
                   <ProseParagraphs content={scholarship.academicRequirement} />
@@ -590,7 +590,7 @@ export default async function ScholarshipDetailPage({ params }: PageProps) {
               )}
               {scholarship.englishRequirement && (
                 <div className="mb-4 border-t border-ink-100 pt-3">
-                  <div className="mb-2 text-[10px] font-bold uppercase tracking-wider text-ink-500">
+                  <div className="mb-2 text-label font-bold uppercase tracking-wider text-ink-500">
                     English requirement
                   </div>
                   <ProseParagraphs content={scholarship.englishRequirement} />
@@ -627,7 +627,7 @@ export default async function ScholarshipDetailPage({ params }: PageProps) {
               <div className="grid gap-3 sm:grid-cols-2">
                 {scholarship.openingDate && (
                   <div className="rounded-xl border border-ink-100 bg-ink-50/60 p-3">
-                    <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-ink-500">
+                    <div className="flex items-center gap-1 text-label font-bold uppercase tracking-wider text-ink-500">
                       <Calendar className="h-3 w-3" aria-hidden="true" />
                       Opens
                     </div>
@@ -644,7 +644,7 @@ export default async function ScholarshipDetailPage({ params }: PageProps) {
                         : "rounded-xl border border-ink-100 bg-ink-50/60 p-3"
                     }
                   >
-                    <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-ink-500">
+                    <div className="flex items-center gap-1 text-label font-bold uppercase tracking-wider text-ink-500">
                       <CalendarClock className="h-3 w-3" aria-hidden="true" />
                       Deadline
                     </div>
@@ -655,8 +655,8 @@ export default async function ScholarshipDetailPage({ params }: PageProps) {
                       <div
                         className={
                           countdown.urgent
-                            ? "mt-1 inline-flex items-center gap-1 text-[11px] font-bold text-orange-700"
-                            : "mt-1 inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700"
+                            ? "mt-1 inline-flex items-center gap-1 text-label font-bold text-orange-700"
+                            : "mt-1 inline-flex items-center gap-1 text-label font-bold text-emerald-700"
                         }
                       >
                         {countdown.urgent && <AlertCircle className="h-3 w-3" aria-hidden="true" />}

@@ -231,7 +231,7 @@ export function WorkSystem() {
                           >
                             <Icon className="h-4 w-4" aria-hidden="true" />
                           </span>
-                          <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-500 dark:text-ink-600">
+                          <span className="text-label font-semibold uppercase tracking-wider text-ink-500 dark:text-ink-600">
                             {field.label}
                           </span>
                         </dt>

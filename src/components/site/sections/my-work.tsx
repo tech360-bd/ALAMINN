@@ -57,7 +57,7 @@ export function MyWork() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.5 }}
-            className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-3.5 py-1.5 text-xs font-semibold uppercase tracking-[0.16em] text-blue-700"
+            className="inline-flex items-center gap-2 rounded-full border border-orange-200 bg-orange-50 px-3.5 py-1.5 text-eyebrow text-orange-700"
           >
             <Workflow className="h-3.5 w-3.5" />
             My Work
@@ -67,7 +67,7 @@ export function MyWork() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.6 }}
-            className="mt-4 font-display text-3xl font-extrabold tracking-tight text-ink-950 sm:text-4xl lg:text-5xl text-balance [text-wrap:balance]"
+            className="mt-4 font-display text-[clamp(2.25rem,3vw,3rem)] font-extrabold leading-[1.08] tracking-[-0.028em] text-ink-950 text-balance [text-wrap:balance]"
           >
             What I build, end to end
           </motion.h2>
@@ -85,8 +85,9 @@ export function MyWork() {
 
         <SectionImage
           {...SECTION_IMAGES.myWork}
-          sizes="(max-width: 768px) 100vw, 768px"
-          className="mt-10"
+          shape="landscape"
+          sizes="(max-width: 1023px) 100vw, 520px"
+          className="mt-10 lg:hidden"
         />
 
         {/* Cards grid */}
@@ -109,7 +110,7 @@ export function MyWork() {
                   </span>
                   <div className="min-w-0">
                     <div
-                      className={`text-[10px] font-bold uppercase tracking-widest ${TONE_LABEL.solution}`}
+                      className={`text-label font-bold uppercase tracking-widest ${TONE_LABEL.solution}`}
                     >
                       {item.tag}
                     </div>

@@ -48,7 +48,7 @@ export function ProjectCard({ project }: { project: ProjectRecord }) {
 
         <div className="flex flex-1 flex-col p-5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-blue-700 dark:bg-blue-900/30 dark:text-blue-300">
+            <span className="rounded-full bg-blue-50 px-2.5 py-1 text-label font-semibold uppercase tracking-wider text-blue-700 dark:bg-blue-900/30 dark:text-blue-300">
               {categoryLabel(project.category)}
             </span>
             <ProjectStatusBadge status={project.status} />
@@ -71,7 +71,7 @@ export function ProjectCard({ project }: { project: ProjectRecord }) {
               {technologies.map((item) => (
                 <li
                   key={item}
-                  className="rounded-md border border-ink-100 bg-ink-50 px-2 py-0.5 text-[11px] text-ink-600 dark:border-blue-800/30 dark:bg-ink-800 dark:text-blue-200"
+                  className="rounded-md border border-ink-100 bg-ink-50 px-2 py-0.5 text-label text-ink-600 dark:border-blue-800/30 dark:bg-ink-800 dark:text-blue-200"
                 >
                   {item}
                 </li>

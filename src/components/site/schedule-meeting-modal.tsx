@@ -176,7 +176,7 @@ function ScheduleMeetingDialog({ onOpenChange }: { onOpenChange: (v: boolean) =>
               >
                 <X className="h-4 w-4" />
               </button>
-              <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-blue-200">
+              <div className="flex items-center gap-2 text-label font-semibold uppercase tracking-[0.18em] text-blue-200">
                 <Sparkles className="h-3 w-3 text-orange-300" />
                 Book a Strategic Conversation
               </div>
@@ -193,12 +193,12 @@ function ScheduleMeetingDialog({ onOpenChange }: { onOpenChange: (v: boolean) =>
             {/* Progress steps */}
             {step < 3 && (
               <div className="shrink-0 border-b border-ink-100 px-6 py-3">
-                <div className="flex items-center gap-2 text-[11px]">
+                <div className="flex items-center gap-2 text-label">
                   {["Format", "Time", "Details"].map((label, i) => (
                     <div key={label} className="flex items-center gap-2">
                       <span
                         className={cn(
-                          "inline-flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold",
+                          "inline-flex h-5 w-5 items-center justify-center rounded-full text-label font-bold",
                           step >= i ? "bg-orange-600 text-white" : "bg-ink-100 text-ink-500"
                         )}
                       >
@@ -242,7 +242,7 @@ function ScheduleMeetingDialog({ onOpenChange }: { onOpenChange: (v: boolean) =>
                           </span>
                           <span
                             className={cn(
-                              "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold",
+                              "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-label font-bold",
                               active ? "bg-orange-600 text-white" : "bg-ink-100 text-ink-600"
                             )}
                           >
@@ -263,7 +263,7 @@ function ScheduleMeetingDialog({ onOpenChange }: { onOpenChange: (v: boolean) =>
                     <div className="text-xs font-semibold uppercase tracking-wider text-ink-500">
                       Next 14 days · {TIMEZONE}
                     </div>
-                    <div className="inline-flex items-center gap-1 text-[11px] text-ink-500">
+                    <div className="inline-flex items-center gap-1 text-label text-ink-500">
                       <MapPin className="h-3 w-3" />
                       Fridays are weekends (BD)
                     </div>
@@ -286,7 +286,7 @@ function ScheduleMeetingDialog({ onOpenChange }: { onOpenChange: (v: boolean) =>
                                 : "border-ink-200 bg-white text-ink-700 hover:border-blue-300 hover:bg-blue-50/40"
                           )}
                         >
-                          <span className="text-[10px] font-semibold uppercase tracking-wide">
+                          <span className="text-label font-semibold uppercase tracking-wide">
                             {fmtDay(d)}
                           </span>
                           <span className="mt-0.5 text-xs font-bold tabular">{fmtDate(d)}</span>
@@ -328,7 +328,7 @@ function ScheduleMeetingDialog({ onOpenChange }: { onOpenChange: (v: boolean) =>
                 <div className="space-y-3">
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div>
-                      <label className="text-[11px] font-semibold uppercase tracking-wider text-ink-500">
+                      <label className="text-label font-semibold uppercase tracking-wider text-ink-500">
                         Full name *
                       </label>
                       <input
@@ -339,7 +339,7 @@ function ScheduleMeetingDialog({ onOpenChange }: { onOpenChange: (v: boolean) =>
                       />
                     </div>
                     <div>
-                      <label className="text-[11px] font-semibold uppercase tracking-wider text-ink-500">
+                      <label className="text-label font-semibold uppercase tracking-wider text-ink-500">
                         Email *
                       </label>
                       <input
@@ -352,7 +352,7 @@ function ScheduleMeetingDialog({ onOpenChange }: { onOpenChange: (v: boolean) =>
                     </div>
                   </div>
                   <div>
-                    <label className="text-[11px] font-semibold uppercase tracking-wider text-ink-500">
+                    <label className="text-label font-semibold uppercase tracking-wider text-ink-500">
                       Organization (optional)
                     </label>
                     <input
@@ -363,7 +363,7 @@ function ScheduleMeetingDialog({ onOpenChange }: { onOpenChange: (v: boolean) =>
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-semibold uppercase tracking-wider text-ink-500">
+                    <label className="text-label font-semibold uppercase tracking-wider text-ink-500">
                       What would you like to discuss? (optional)
                     </label>
                     <textarea
@@ -418,7 +418,7 @@ function ScheduleMeetingDialog({ onOpenChange }: { onOpenChange: (v: boolean) =>
                     <strong className="font-semibold text-ink-800">{email}</strong> within 24 hours.
                   </p>
                   {confirmation?.reference && (
-                    <div className="mt-3 inline-flex items-center gap-2 rounded-lg border border-ink-200 bg-ink-50/70 px-3 py-1.5 text-[11px] font-semibold text-ink-700">
+                    <div className="mt-3 inline-flex items-center gap-2 rounded-lg border border-ink-200 bg-ink-50/70 px-3 py-1.5 text-label font-semibold text-ink-700">
                       Reference: <span className="font-mono text-orange-700">{confirmation.reference}</span>
                     </div>
                   )}
@@ -446,7 +446,7 @@ function ScheduleMeetingDialog({ onOpenChange }: { onOpenChange: (v: boolean) =>
                   <ChevronLeft className="h-4 w-4" />
                   Back
                 </button>
-                <div className="flex items-center gap-2 text-[11px] text-ink-500">
+                <div className="flex items-center gap-2 text-label text-ink-500">
                   <Calendar className="h-3.5 w-3.5" />
                   Step {step + 1} of 3
                 </div>

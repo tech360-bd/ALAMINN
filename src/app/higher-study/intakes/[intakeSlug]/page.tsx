@@ -276,7 +276,7 @@ export default async function IntakeDetailPage({
                 <CalendarClock className="h-5 w-5" aria-hidden="true" />
               </div>
               <div>
-                <div className="text-[10px] font-bold uppercase tracking-wider text-ink-500">
+                <div className="text-label font-bold uppercase tracking-wider text-ink-500">
                   Application deadline
                 </div>
                 <div className="font-display text-base font-extrabold text-ink-900">
@@ -288,8 +288,8 @@ export default async function IntakeDetailPage({
               <Badge
                 className={
                   countdown.urgent
-                    ? "gap-1 bg-orange-600 text-[11px] font-bold uppercase tracking-wider text-white"
-                    : "gap-1 bg-emerald-100 text-[11px] font-bold uppercase tracking-wider text-emerald-700"
+                    ? "gap-1 bg-orange-600 text-label font-bold uppercase tracking-wider text-white"
+                    : "gap-1 bg-emerald-100 text-label font-bold uppercase tracking-wider text-emerald-700"
                 }
               >
                 {countdown.urgent && <AlertCircle className="h-3 w-3" aria-hidden="true" />}

@@ -61,7 +61,7 @@ export function Hero() {
           =========================================================== */}
       <div className="relative mx-auto grid max-w-[1320px] items-center gap-10 px-4 sm:px-6 lg:grid-cols-[minmax(0,7.4fr)_minmax(0,5fr)] lg:gap-8">
         <div className="min-w-0">
-          <p className="hero-rise inline-flex items-center gap-2 rounded-full border border-orange-200 bg-orange-50 px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-balance text-orange-700 dark:border-orange-700/40 dark:bg-orange-900/30 dark:text-orange-300 sm:text-[12px] sm:tracking-[0.18em]">
+          <p className="hero-rise inline-flex items-center gap-2 rounded-full border border-orange-200 bg-orange-50 px-3.5 py-1.5 text-label font-semibold uppercase tracking-[0.14em] text-balance text-orange-700 dark:border-orange-700/40 dark:bg-orange-900/30 dark:text-orange-300 sm:text-[12px] sm:tracking-[0.18em]">
             <Zap className="h-3.5 w-3.5" aria-hidden="true" />
             Executive Operations{"\u00a0"}· Growth{"\u00a0"}· AI Systems
           </p>
@@ -79,7 +79,7 @@ export function Hero() {
             {PROFILE.supporting}
           </p>
 
-          <p className="hero-rise mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-medium uppercase tracking-[0.14em] text-ink-500 dark:text-blue-300 [animation-delay:180ms] sm:gap-x-2">
+          <p className="hero-rise mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-label font-medium uppercase tracking-[0.14em] text-ink-500 dark:text-blue-300 [animation-delay:180ms] sm:gap-x-2">
             {DIFFERENTIATORS.map((item, index) => (
               <span key={item} className="inline-flex items-center gap-2">
                 {index > 0 && (
@@ -143,7 +143,7 @@ export function Hero() {
               </span>
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-ink-900 px-2.5 py-1 text-[10px] font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100"
+                className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-ink-900 px-2.5 py-1 text-label font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100"
               >
                 Verified operating context
               </span>
@@ -159,7 +159,7 @@ export function Hero() {
               </span>
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-ink-900 px-2.5 py-1 text-[10px] font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100"
+                className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-ink-900 px-2.5 py-1 text-label font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100"
               >
                 No fabricated metrics
               </span>
@@ -167,13 +167,14 @@ export function Hero() {
           </div>
         </div>
 
-        <div className="hero-rise mx-auto w-full max-w-[560px] lg:mx-0 [animation-delay:160ms]">
-          {/* The owner's portrait: a raised disc inside a ring. */}
+        <div className="hero-rise mx-auto w-full max-w-[420px] lg:mx-0 [animation-delay:160ms]">
+          {/* The owner's portrait: a raised disc inside a ring. Kept compact
+              so the operating model stays on the first screen. */}
           <SectionImage
             {...SECTION_IMAGES.hero}
             priority
-            sizes="(max-width: 1023px) 320px, 320px"
-            className="mb-8"
+            sizes="(max-width: 1023px) 260px, 260px"
+            className="mx-auto mb-6 max-w-[260px] lg:mb-8"
           />
           <OperatingModel />
         </div>
@@ -185,10 +186,10 @@ export function Hero() {
       {/* `relative` keeps the indicator above the absolutely positioned
           background layers, which otherwise paint over in-flow content. */}
       <div
-        className="relative mt-10 flex flex-col items-center gap-1.5 pointer-events-none sm:mt-12 lg:mt-14"
+        className="relative mt-12 hidden flex-col items-center gap-2 pointer-events-none pb-6 sm:flex sm:mt-14 lg:pb-8"
         aria-hidden="true"
       >
-        <span className="text-[11px] font-semibold uppercase tracking-[0.22em] text-ink-500 dark:text-blue-300">
+        <span className="text-label font-semibold uppercase tracking-[0.22em] text-ink-500 dark:text-blue-300">
           Scroll to explore
         </span>
         <ChevronDown className="animate-scroll-bounce h-4 w-4 text-orange-500" />

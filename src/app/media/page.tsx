@@ -65,7 +65,7 @@ export default function MediaPage() {
                   <li key={a.outlet} className="text-sm">
                     <div className="flex justify-between">
                       <span className="font-medium">{a.outlet}</span>
-                      <Badge variant="outline" className="text-[10px]">{a.date}</Badge>
+                      <Badge variant="outline" className="text-label">{a.date}</Badge>
                     </div>
                     <p className="text-muted-foreground text-xs mt-1">{a.topic}</p>
                   </li>
