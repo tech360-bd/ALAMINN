@@ -1551,6 +1551,12 @@
 .om-node__label {
   width: 0;
   height: 0;
+  /* The label is a positioned origin, not a box: the text is absolutely placed
+     from it. Without `preserve-3d` the browser flattens this 0x0 element and
+     culls the text overflowing it, so all eight domain labels rendered blank
+     even though they measured as visible. Keeping the 3D context lets the text
+     paint on the label's plane. */
+  transform-style: preserve-3d;
 }
 .om-node__text {
   position: absolute;
@@ -1586,9 +1592,11 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  width: 12em;
-  height: 12em;
-  margin: -6em 0 0 -6em;
+  /* 14.5em with a matching negative margin keeps the orb centred while
+     leaving room for the 12px name/tag floor at small scene widths. */
+  width: 14.5em;
+  height: 14.5em;
+  margin: -7.25em 0 0 -7.25em;
   border-radius: 50%;
   text-align: center;
   transform: rotateZ(32deg) rotateX(-58deg);
@@ -1600,7 +1608,10 @@
 }
 .om-core__name {
   font-family: var(--font-manrope), "Inter", system-ui, sans-serif;
-  font-size: max(10px, 1.9em);
+  /* Matches the 12px floor used by the node labels: `1.9em` resolved to 11px
+     at desktop width and 10px on mobile, making the founder's name the
+     smallest text in the diagram. */
+  font-size: max(12px, 1.9em);
   font-weight: 700;
   line-height: 1.1;
   letter-spacing: -0.01em;
@@ -1610,7 +1621,7 @@
   margin-top: 0.35em;
   /* 1.05em resolved to 7px inside the 3D scene's tiny font size, which is
      below the 12px floor the rest of the diagram text uses. */
-  font-size: max(10px, 1.05em);
+  font-size: max(12px, 1.05em);
   font-weight: 600;
   letter-spacing: 0.22em;
   text-transform: uppercase;
