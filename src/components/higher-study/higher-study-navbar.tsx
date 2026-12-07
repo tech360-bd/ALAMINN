@@ -18,8 +18,15 @@ import {
   X,
   Send,
   ArrowLeft,
+  ChevronDown,
   type LucideIcon,
 } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 
 /**
@@ -45,9 +52,13 @@ const HS_NAV: HsNavItem[] = [
   { label: "Universities", href: "/higher-study/global-universities", icon: Building2 },
   { label: "Courses", href: "/higher-study/course-finder", icon: BookOpen },
   { label: "Scholarships", href: "/higher-study/scholarships", icon: Award },
+  { label: "Destinations", href: "/higher-study/destinations", icon: Globe2 },
+];
+
+/** Secondary destinations live behind "More" so the bar never crowds. */
+const HS_MORE: HsNavItem[] = [
   { label: "PhD & Research", href: "/higher-study/phd-research", icon: FlaskConical },
   { label: "Supervisors", href: "/higher-study/supervisors", icon: UserSearch },
-  { label: "Destinations", href: "/higher-study/destinations", icon: Globe2 },
   { label: "Resources", href: "/higher-study/study-resources", icon: Library },
   { label: "Compare", href: "/higher-study/compare", icon: Columns3 },
   { label: "AI Services", href: "/higher-study/ai-services", icon: Sparkles },
@@ -141,6 +152,42 @@ export function HigherStudyNavbar() {
                 </Link>
               );
             })}
+
+            {/* Secondary destinations — one menu instead of five more
+                labels, so the bar keeps real space between items. */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  className={cn(
+                    "relative inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-label font-medium transition-colors focus-outline",
+                    HS_MORE.some((i) => isActive(pathname, i.href))
+                      ? "text-orange-700"
+                      : "text-ink-700 hover:bg-orange-50 hover:text-orange-700",
+                  )}
+                >
+                  More
+                  <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                {HS_MORE.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <DropdownMenuItem key={item.href} asChild>
+                      <Link
+                        href={item.href}
+                        aria-current={isActive(pathname, item.href) ? "page" : undefined}
+                        className="flex cursor-pointer items-center gap-2.5"
+                      >
+                        <Icon className="h-4 w-4 shrink-0 text-ink-500" aria-hidden="true" />
+                        {item.label}
+                      </Link>
+                    </DropdownMenuItem>
+                  );
+                })}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </nav>
 
           {/* Apply Now CTA */}
@@ -214,8 +261,10 @@ export function HigherStudyNavbar() {
                 Back to Alaminn.info
               </Link>
 
+              {/* Every destination stays reachable on mobile, including the
+                  five that the desktop bar folds into "More". */}
               <nav className="mt-4 space-y-1" aria-label="Higher Study navigation">
-                {HS_NAV.map((item) => {
+                {[...HS_NAV, ...HS_MORE].map((item) => {
                   const active = isActive(pathname, item.href);
                   const Icon = item.icon;
                   return (

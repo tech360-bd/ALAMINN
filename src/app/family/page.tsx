@@ -50,13 +50,13 @@ export default async function FamilyPage() {
       <div className="container mx-auto max-w-7xl px-4 py-16 sm:py-20">
         <div className="grid gap-10 lg:grid-cols-12 lg:items-center lg:gap-12">
           <div className="min-w-0 lg:col-span-7">
-            <h1 className="mb-4 text-4xl font-bold tracking-tight sm:text-5xl lg:text-6xl">
+            <h1 className="mb-4 font-display text-[clamp(2.5rem,4vw,3.75rem)] font-bold leading-[1.05] tracking-[-0.03em] text-balance">
               {page.title}
             </h1>
             {page.subtitle && (
-              <p className="mb-6 text-xl text-muted-foreground">{page.subtitle}</p>
+              <p className="mb-6 text-[clamp(1.125rem,1.4vw,1.375rem)] leading-relaxed text-ink-600 dark:text-blue-200">{page.subtitle}</p>
             )}
-            <div className="space-y-4 text-lg leading-relaxed text-muted-foreground">
+            <div className="max-w-2xl space-y-4 text-body leading-relaxed text-ink-600 dark:text-blue-200">
               {paragraphs(page.intro).map((text, index) => (
                 <p key={index}>{text}</p>
               ))}
@@ -81,7 +81,7 @@ export default async function FamilyPage() {
 
         {page.members.length > 0 && (
           <section className="mt-16" aria-labelledby="family-members">
-            <h2 id="family-members" className="mb-8 text-3xl font-bold tracking-tight">
+            <h2 id="family-members" className="mb-8 font-display text-[clamp(1.625rem,2.2vw,2rem)] font-bold tracking-[-0.02em]">
               Family
             </h2>
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -117,7 +117,7 @@ export default async function FamilyPage() {
         {page.posts.length > 0 && (
           <section className="mt-16" aria-labelledby="family-updates">
             <div className="mb-8 flex flex-wrap items-baseline justify-between gap-4">
-              <h2 id="family-updates" className="text-3xl font-bold tracking-tight">
+              <h2 id="family-updates" className="font-display text-[clamp(1.625rem,2.2vw,2rem)] font-bold tracking-[-0.02em]">
                 Updates
               </h2>
               <Link href="/journal/family" className="text-sm font-medium text-primary hover:underline">

@@ -446,9 +446,12 @@
 
   .eyebrow {
     text-transform: uppercase;
-    letter-spacing: 0.18em;
+    letter-spacing: 0.14em;
     font-weight: 600;
-    font-size: 0.72rem;
+    /* Was a fixed 0.72rem (11.52px), below the 12px floor and unreadable on
+       phones. It now follows the eyebrow token (11-12px, clamped). */
+    font-size: var(--type-meta);
+    line-height: 1.35;
   }
 
   /* Momentum marker */

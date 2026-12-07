@@ -54,7 +54,16 @@ export function PageHero({
         {children}
       </div>
       <div className="min-w-0 lg:col-span-5">
-        <SectionImage {...image} shape="landscape" priority sizes="(max-width: 1023px) 100vw, 40vw" />
+        {/* The hero picture keeps its own intended framing: a headshot stays
+            a portrait disc and is never force-cropped into a landscape box
+            (that cut the top of the head and chin off /media). Only the
+            generic landscape/square frames are normalised here. */}
+        <SectionImage
+          {...image}
+          shape={image.shape === "circle" ? "circle" : "landscape"}
+          priority
+          sizes="(max-width: 1023px) 100vw, 40vw"
+        />
       </div>
     </div>
   );
