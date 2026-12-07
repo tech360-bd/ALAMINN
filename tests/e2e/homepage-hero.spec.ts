@@ -25,9 +25,12 @@ const WITHDRAWN = [
   /signals?\s*active/i,
   /ai[ -]governed/i,
 ];
+/**
+ * Controls that float over the page body. The theme picker used to be one of
+ * them; it now lives in the header (see below), so it is not listed here.
+ */
 const CHROME = [
   "button[aria-label='Open search (Cmd+K)']",
-  "[role='radiogroup']",
   "button[aria-label='Open live support']",
 ];
 
@@ -143,6 +146,50 @@ test("keeps every action and label inside the viewport at every width", async ({
     ).toEqual([]);
   }
   expect(errors).toEqual([]);
+});
+
+test("the theme picker lives in the header, not over the page", async ({ page }) => {
+  await openHome(page);
+
+  // Below lg the header's action cluster collapses into the drawer, so open
+  // it first. Either way the control must be reachable from the header.
+  // Test the viewport rather than the menu's visibility: the locator can
+  // resolve before hydration, when nothing is visible yet.
+  const viewportWidth = page.viewportSize()?.width ?? 0;
+  if (viewportWidth < 1024) {
+    await page.getByRole("button", { name: "Open menu" }).click();
+    await expect(
+      page.getByRole("dialog").or(page.getByRole("button", { name: "Close menu" })),
+    ).toBeVisible();
+  }
+
+  // One copy is in the DOM for each breakpoint and CSS hides the other, so
+  // match the rendered one rather than the first in document order.
+  const theme = page
+    .locator("[role='radiogroup'][aria-label='Color theme']")
+    .filter({ visible: true });
+  await expect(theme).toHaveCount(1);
+  await expect(theme).toBeVisible();
+
+  // It belongs to the fixed header box, so scrolling content passes beneath
+  // it the way it passes beneath any other header control.
+  const inHeader = await theme.evaluate(
+    (element) => !!element.closest("header"),
+  );
+  expect(inHeader, "the theme picker is header chrome").toBe(true);
+
+  // And it must not be pinned over the page body on its own.
+  const position = await theme.evaluate(
+    (element) => getComputedStyle(element.closest("[data-theme-host]") ?? element).position,
+  );
+  expect(position).not.toBe("fixed");
+
+  // Never a second floating copy over the page body.
+  await expect(
+    page
+      .locator("[role='radiogroup'][aria-label='Color theme']")
+      .filter({ visible: true }),
+  ).toHaveCount(1);
 });
 
 test("floating chrome never covers the hero's actions", async ({ page }) => {

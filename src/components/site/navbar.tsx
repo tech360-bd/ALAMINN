@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { Menu, X, Calendar } from "lucide-react";
+import { ThemeToggle } from "./theme-toggle";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
@@ -137,6 +138,15 @@ export function Navbar() {
 
         {/* Right CTA — Schedule a Meeting (the ONE primary CTA) */}
         <div className="hidden items-center gap-2 lg:flex">
+          {/* The theme control lives here, not in a floating pill at the
+              bottom of the viewport. That pill sat on card copy — it covered
+              up to nine text nodes in a single section — and a theme picker
+              has no business floating over the page's content.
+              `hidden lg:block` so the DOM holds exactly one theme control:
+              this one on desktop, the drawer copy below lg. */}
+          <div className="hidden lg:block">
+            <ThemeToggle />
+          </div>
           <Button
             size="sm"
             className="h-10 gap-1.5 rounded-xl bg-orange-600 px-4 text-sm font-semibold text-white shadow-orange focus-outline hover:bg-orange-700 hover:shadow-lg transition-all"
@@ -256,7 +266,7 @@ export function Navbar() {
                 </a>
               </div>
 
-              <div className="mt-6">
+              <div className="mt-6 space-y-4">
                 <Button
                   className="h-12 w-full gap-2 rounded-xl bg-orange-600 text-white shadow-orange focus-outline"
                   onClick={() => {
@@ -267,6 +277,15 @@ export function Navbar() {
                   <Calendar className="h-4 w-4" />
                   Schedule a Meeting
                 </Button>
+
+                {/* The header's action cluster is lg+ only, so without this
+                    the theme control simply did not exist on a phone. */}
+                <div className="flex items-center justify-between rounded-xl border border-ink-200 p-2 lg:hidden dark:border-white/10">
+                  <span className="pl-1 text-sm font-semibold text-ink-800 dark:text-ink-200">
+                    Appearance
+                  </span>
+                  <ThemeToggle />
+                </div>
               </div>
             </motion.div>
           </motion.div>

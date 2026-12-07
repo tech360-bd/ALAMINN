@@ -137,7 +137,11 @@
 
   /* Signature gradients */
   --grad-intelligence: linear-gradient(135deg, #06162F 0%, #0B63CE 55%, #1677E8 100%);
-  --grad-momentum: linear-gradient(135deg, #D84A06 0%, #FF751F 55%, #FFB27E 100%);
+  /* Kept inside the range where every stop clears 3:1 on white, because this
+     token is clipped to text in 12 headings (`.text-grad-momentum`). #FF751F
+     is 2.69:1 and #FFB27E is 1.76:1; both left the lightest third of every
+     gradient heading unreadable. #F26113 is 3.23:1. */
+  --grad-momentum: linear-gradient(135deg, #D84A06 0%, #E85C0C 55%, #F26113 100%);
   --grad-connected: linear-gradient(120deg, #0B63CE 0%, #1677E8 48%, #F26113 100%);
   --grad-ambient: radial-gradient(circle at 15% 20%, rgba(22,119,232,.12), transparent 34%), radial-gradient(circle at 85% 18%, rgba(255,117,31,.13), transparent 30%), linear-gradient(180deg, #FFFFFF 0%, #F6FAFF 100%);
 
@@ -1234,7 +1238,11 @@
   background-image: linear-gradient(120deg, #75B5FF 0%, #3B91F5 48%, #FF914D 100%);
 }
 .hero-text-intelligent {
-  background-image: linear-gradient(110deg, #D84A06 0%, #D84A06 33.33%, #FFB27E 50%, #D84A06 66.67%, #D84A06 100%);
+  /* The shimmer used to sweep through #FFB27E, which is 1.76:1 on white —
+     the word "Intelligent" dropped below the 3:1 large-text minimum for a
+     third of every six-second cycle. #E85C0C is the lightest stop that still
+     clears 3:1 with headroom (3.64:1), so the sweep stays visible and legible. */
+  background-image: linear-gradient(110deg, #D84A06 0%, #D84A06 33.33%, #E85C0C 50%, #D84A06 66.67%, #D84A06 100%);
   background-size: 300% 100%;
   -webkit-background-clip: text;
   background-clip: text;
@@ -2378,8 +2386,13 @@ p, li, .type-body, .text-supporting, .text-label {
      grow by eight cards. `scroll-snap` makes one wheel notch land on one
      card. Both overflow axes are declared together — a bare
      `overflow-y: auto` is cancelled by Tailwind's `overflow-x: clip`. */
-  height: min(30rem, calc(100dvh - var(--nav-height, 72px) - 6rem));
-  max-width: 56rem;
+  /* 30rem fitted about one and a half cards, so the next card was always
+     sliced in half at the bottom edge. 34rem shows one card whole plus the
+     top of the next as a deliberate cue to scroll. */
+  height: min(34rem, calc(100dvh - var(--nav-height, 72px) - 4rem));
+  /* Was capped at 56rem inside a 1320px container, which left a 400px empty
+     column beside the deck at 1440 while the cards stayed narrow and tall. */
+  max-width: 100%;
   overflow: clip auto;
   overscroll-behavior-y: contain;
   scroll-snap-type: y mandatory;

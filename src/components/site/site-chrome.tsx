@@ -4,7 +4,6 @@ import { useEffect, useState, useCallback } from "react";
 import { Search } from "lucide-react";
 import { SearchPalette } from "./search-palette";
 import { ScheduleMeetingModal } from "./schedule-meeting-modal";
-import { ThemeToggle } from "./theme-toggle";
 import { useOpenCommandCenter } from "./command-center-bridge";
 import { LiveSupportWidget } from "./live-support-widget";
 import { cn } from "@/lib/utils";
@@ -121,17 +120,6 @@ export function SiteChrome({ isAuthed }: { isAuthed: boolean }) {
           ⌘K
         </kbd>
       </button>
-
-      {/* Theme toggle — bottom-center, between search + command center */}
-      <div
-        data-site-chrome
-        className={cn(
-          "fixed bottom-5 left-1/2 z-40 hidden -translate-x-1/2 transition-all sm:block",
-          chromeHidden && "pointer-events-none invisible opacity-0",
-        )}
-      >
-        <ThemeToggle />
-      </div>
 
       {/* WhatsApp AI chat widget — bottom-right */}
       <LiveSupportWidget obscured={chromeHidden} />

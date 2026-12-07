@@ -91,45 +91,53 @@ export function ScrollUtilities() {
         )}
       </AnimatePresence>
 
-      {/* Section depth indicator — floating pill at bottom-right */}
-      <AnimatePresence mode="wait">
-        {sectionVisible && sectionLabel && (
-          <motion.div
-            key={activeSection}
-            initial={{ opacity: 0, y: 8, scale: 0.9 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 8, scale: 0.9 }}
-            transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-            /* Sits above the 56 px support launcher (bottom 24 + 56 = 80 px),
-               which is anchored to the same corner. At sm:bottom-6 this pill
-               rendered underneath the launcher and its right-hand end — the
-               section dot and the end of the label — was covered. */
-            className="fixed bottom-24 right-5 z-40 sm:bottom-24 sm:right-6"
+      {/*
+        Section depth indicator.
+
+        A scroll aid, not content — so it must not sit on the page. History:
+        at sm:bottom-6 it rendered underneath the 56px support launcher and
+        lost its right-hand end; moved up, it cleared the launcher but landed
+        on card copy instead (at 1440 it covered a sentence in #resources);
+        and because it was a block box, a plain `hover` matched whenever the
+        pointer was anywhere on that full-width row.
+
+        It is now a small trigger that reveals the pill on hover or keyboard
+        focus. Visibility is written as a plain inline style rather than by
+        framer-motion: motion sets `opacity` inline, which silently beat every
+        Tailwind opacity class, and its `mode="wait"` exit unmounted the pill
+        mid-hover so it could never be clicked. The trigger itself stays
+        mounted, so there is no unmount to race against.
+      */}
+      {sectionVisible && sectionLabel && (
+        <div className="group fixed bottom-24 right-5 z-40 w-fit sm:bottom-24 sm:right-6">
+          <button
+            type="button"
+            aria-label={`Currently viewing: ${sectionLabel}. Show section navigator.`}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-blue-900/10 bg-white/90 text-orange-600 opacity-40 shadow-md backdrop-blur-sm transition-opacity hover:opacity-100 group-focus-within:opacity-100"
           >
+            <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+          {/* Anchored to the trigger's right edge so the label grows leftwards
+              inside the viewport, and hidden with `invisible` rather than only
+              transparent — a transparent box still swallows pointer events. */}
+          <div className="invisible pointer-events-none absolute bottom-10 right-0 w-max opacity-0 transition-opacity duration-200 group-hover:visible group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:visible group-focus-within:pointer-events-auto group-focus-within:opacity-100">
             <button
+              type="button"
               onClick={() => {
-                const id = activeSection;
-                if (!id) return;
-                const el = document.getElementById(id);
-                if (el) {
-                  el.scrollIntoView({ behavior: "smooth", block: "start" });
-                }
+                const el = activeSection ? document.getElementById(activeSection) : null;
+                el?.scrollIntoView({ behavior: "smooth", block: "start" });
               }}
-              aria-label={`Currently viewing: ${sectionLabel}. Click to scroll to section.`}
-              className="inline-flex items-center gap-1.5 rounded-full border border-blue-900/10 bg-white/90 px-3 py-1.5 shadow-md backdrop-blur-sm transition-colors hover:bg-blue-50 hover:shadow-lg"
+              className="inline-flex items-center gap-1.5 rounded-full border border-blue-900/10 bg-white/95 px-3 py-1.5 shadow-md backdrop-blur-sm transition-colors hover:bg-blue-50 hover:shadow-lg"
             >
-              <MapPin className="h-3 w-3 text-orange-600" />
+              <MapPin className="h-3 w-3 text-orange-600" aria-hidden="true" />
               <span className="text-label font-semibold uppercase tracking-wider text-ink-700">
                 {sectionLabel}
               </span>
-              <span
-                className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-blue-500"
-                aria-hidden
-              />
+              <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-blue-500" aria-hidden="true" />
             </button>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          </div>
+        </div>
+      )}
     </>
   );
 }
