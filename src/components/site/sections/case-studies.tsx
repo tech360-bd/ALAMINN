@@ -316,12 +316,15 @@ function Row({
   value: string;
   tone?: GridTone;
 }) {
+  // A grid column, not a fixed-width flex item: "Intervention" and "System
+  // built" are wider than 6rem at the label size and used to run into the
+  // value beside them.
   return (
-    <div className="flex gap-3">
-      <div className={cn("w-24 shrink-0 pt-0.5", GB_LABEL, TONE_LABEL[tone])}>
+    <div className="grid grid-cols-[6.75rem_minmax(0,1fr)] items-baseline gap-x-3">
+      <div className={cn("min-w-0 pt-0.5", GB_LABEL, TONE_LABEL[tone])}>
         {label}
       </div>
-      <div className="flex-1 text-ink-700 dark:text-ink-200">{value}</div>
+      <div className="min-w-0 text-ink-700 dark:text-ink-200">{value}</div>
     </div>
   );
 }
