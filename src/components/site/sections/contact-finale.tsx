@@ -210,13 +210,13 @@ export function ContactFinale() {
           <div className="overflow-hidden rounded-3xl border border-white/10 bg-white/[0.04] backdrop-blur-sm">
             {/* Progress bar */}
             <div className="border-b border-white/10 p-5 sm:p-6">
-              <div className="flex items-center justify-between">
+              {/* One grid row: the step columns take their natural width and
+                  the connectors share what is left, so a label can never be
+                  squeezed into two lines. */}
+              <div className="flex items-start justify-between gap-1 sm:gap-2">
                 {STEPS.map((label, i) => (
-                  // `contents`: the step adds no box of its own, so the label
-                  // column and the connecting line are items of the row and
-                  // the three lines share the width that is left equally.
-                  <div key={label} className="contents">
-                    <div className="flex shrink-0 flex-col items-center">
+                  <div key={label} className="flex min-w-0 flex-1 items-start">
+                    <div className="flex flex-col items-center">
                       <div
                         className={cn(
                           "inline-flex h-9 w-9 items-center justify-center rounded-full border-2 font-display text-xs font-extrabold transition-all duration-300",
@@ -229,7 +229,7 @@ export function ContactFinale() {
                       </div>
                       <span
                         className={cn(
-                          "mt-1.5 whitespace-nowrap",
+                          "mt-1.5 whitespace-nowrap leading-tight",
                           GB_LABEL,
                           i === step ? TONE_LABEL_DARK.challenge : TONE_LABEL_DARK.meta,
                         )}
@@ -238,7 +238,7 @@ export function ContactFinale() {
                       </span>
                     </div>
                     {i < STEPS.length - 1 && (
-                      <div className="mx-1 h-0.5 flex-1 rounded-full bg-white/10 sm:mx-2">
+                      <div className="mx-1 mt-[18px] h-0.5 flex-1 rounded-full bg-white/10 sm:mx-2">
                         <div
                           className="h-full rounded-full bg-gradient-to-r from-orange-500 to-blue-500 transition-all duration-500"
                           style={{ width: i < step ? "100%" : "0%" }}

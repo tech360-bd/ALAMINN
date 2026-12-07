@@ -37,7 +37,7 @@ export function PublicNav() {
     <header
       className={cn(
         "fixed inset-x-0 top-0 z-[var(--nav-z)] h-[var(--nav-height)] flex-shrink-0",
-        "border-b border-ink-200/60 bg-white/80 backdrop-blur-md shadow-soft",
+        "border-b border-ink-200/60 bg-white/95 backdrop-blur-md shadow-soft",
         "transition-all duration-300"
       )}
     >

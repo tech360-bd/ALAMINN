@@ -73,7 +73,12 @@ export function Navbar() {
       className={cn(
         "fixed inset-x-0 top-0 z-[var(--nav-z)]",
         "h-[var(--nav-height)] flex-shrink-0",
-        scrolled ? "shadow-soft border-b border-ink-200/60 bg-white/80 backdrop-blur-md" : "bg-transparent",
+        /* Over a dark section the 80% white pane let the navy through and
+           washed the nav labels out. 95% keeps the glass look while every
+           label stays far above 4.5:1. */
+        scrolled
+          ? "border-b border-ink-200/60 bg-white/95 shadow-soft backdrop-blur-md"
+          : "bg-transparent",
         "transition-all duration-300"
       )}
     >
