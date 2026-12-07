@@ -1600,7 +1600,9 @@
 }
 .om-core__tag {
   margin-top: 0.35em;
-  font-size: max(7px, 1.05em);
+  /* 1.05em resolved to 7px inside the 3D scene's tiny font size, which is
+     below the 12px floor the rest of the diagram text uses. */
+  font-size: max(10px, 1.05em);
   font-weight: 600;
   letter-spacing: 0.22em;
   text-transform: uppercase;

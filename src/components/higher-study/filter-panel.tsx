@@ -150,6 +150,7 @@ export function FilterPanel({
             className="border-b border-ink-100 last:border-b-0"
           >
             <AccordionTrigger
+              headingLevel={2}
               className={cn(
                 "py-3 text-sm font-semibold text-ink-800 hover:no-underline",
                 compact && "py-2 text-xs",

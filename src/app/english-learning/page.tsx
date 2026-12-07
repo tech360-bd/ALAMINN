@@ -907,9 +907,12 @@ function QuickNavCard({
       >
         <Icon className="h-5 w-5" aria-hidden="true" />
       </div>
-      <h3 className="mt-3 font-display text-base font-bold text-ink-900">
+      {/* A link label, not a heading. As an <h3> these four cards were the
+          first thing under the page <h1>, so every screen-reader outline
+          started "h1 Master English… → h3 Courses" and skipped a level. */}
+      <span className="mt-3 block font-display text-base font-bold text-ink-900">
         {title}
-      </h3>
+      </span>
       <p className="mt-1 text-xs text-ink-600">{description}</p>
       <div className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-blue-700">
         Explore

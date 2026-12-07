@@ -150,6 +150,9 @@ export default async function ResourcesPage({ searchParams }: PageProps) {
               <p className="mb-4 text-xs text-ink-500">
                 Showing {items.length} of {total} resources
               </p>
+              {/* The cards below are <h3>; without this the outline jumps
+                  from the page <h1> straight to a card title. */}
+              <h2 className="sr-only">Resource library</h2>
               <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
                 {items.map((r) => (
                   <ResourceCard key={r.id} resource={r as never} />

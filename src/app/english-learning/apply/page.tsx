@@ -73,9 +73,9 @@ export default async function ApplyPage() {
           <div className="grid gap-4 sm:grid-cols-2">
             {COURSE_LEVELS.map((lvl) => (
               <Card key={lvl.value} className="p-5">
-                <h3 className="font-display text-sm font-bold text-ink-900">
+                <h2 className="font-display text-sm font-bold text-ink-900">
                   {lvl.label}
-                </h3>
+                </h2>
                 <p className="mt-1 text-xs text-ink-600">{lvl.description}</p>
                 <ReferralCta
                   referralType="course-package"
@@ -90,9 +90,9 @@ export default async function ApplyPage() {
 
           {courses.length > 0 && (
             <Card className="mt-8 p-5">
-              <h3 className="font-display text-base font-bold text-ink-900">
+              <h2 className="font-display text-base font-bold text-ink-900">
                 Or apply for a specific course
-              </h3>
+              </h2>
               <p className="mt-1 text-xs text-ink-600">
                 Pick a course below — we&apos;ll pre-fill the referral context
                 with the course slug + level.
@@ -135,9 +135,9 @@ export default async function ApplyPage() {
 
           {/* What happens next */}
           <Card className="mt-8 p-6">
-            <h3 className="font-display text-base font-bold text-ink-900">
+            <h2 className="font-display text-base font-bold text-ink-900">
               What happens next?
-            </h3>
+            </h2>
             <ol className="mt-4 space-y-3 text-sm">
               <li className="flex gap-3">
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-orange-500 text-xs font-bold text-white">
@@ -198,9 +198,9 @@ export default async function ApplyPage() {
               <ArrowLeftRight className="mr-1 h-3 w-3" aria-hidden="true" />
               Also exploring
             </Badge>
-            <h3 className="mt-2 font-display text-base font-bold text-ink-900">
+            <h2 className="mt-2 font-display text-base font-bold text-ink-900">
               Want university applications too?
-            </h3>
+            </h2>
             <p className="mt-1 text-xs text-ink-600">
               Combine English prep with academic pathway planning — explore
               universities, courses, scholarships and PhDs on the Higher Study

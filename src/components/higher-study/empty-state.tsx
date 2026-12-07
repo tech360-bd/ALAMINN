@@ -60,14 +60,20 @@ export function EmptyState({
           aria-hidden="true"
         />
       </div>
-      <h3
+      {/*
+        A status message, not a section heading. These empty states open the
+        results area directly under the page <h1>, so as an <h3> every list
+        route began "h1 → h3" and skipped a level — 22 pages in one go. The
+        container already has role="status" and announces the text.
+      */}
+      <p
         className={cn(
           "font-display font-bold text-ink-900",
           size === "default" ? "mt-4 text-lg" : "mt-3 text-base",
         )}
       >
         {title}
-      </h3>
+      </p>
       {description && (
         <p
           className={cn(

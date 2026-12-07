@@ -93,9 +93,9 @@ export default async function BookTutorPage({ searchParams }: PageProps) {
               >
                 Selected tutor
               </Badge>
-              <h3 className="mt-2 font-display text-lg font-bold text-ink-900">
+              <h2 className="mt-2 font-display text-lg font-bold text-ink-900">
                 {selectedTutor.name}
-              </h3>
+              </h2>
               {selectedTutor.bio && (
                 <p className="mt-1 text-sm text-ink-700 line-clamp-3">
                   {selectedTutor.bio}
@@ -114,9 +114,9 @@ export default async function BookTutorPage({ searchParams }: PageProps) {
           )}
 
           <Card className="p-5">
-            <h3 className="font-display text-base font-bold text-ink-900">
+            <h2 className="font-display text-base font-bold text-ink-900">
               Pick your target test/level
-            </h3>
+            </h2>
             <p className="mt-1 text-xs text-ink-600">
               Choose a level below — we&apos;ll start a tutor-booking referral
               with that context.
@@ -125,7 +125,7 @@ export default async function BookTutorPage({ searchParams }: PageProps) {
               {COURSE_LEVELS.map((lvl) => (
                 <div
                   key={lvl.value}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-ink-100 p-3"
+                  className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-ink-100 p-3"
                 >
                   <div>
                     <div className="text-sm font-bold text-ink-900">
@@ -149,9 +149,9 @@ export default async function BookTutorPage({ searchParams }: PageProps) {
 
           <div>
             <div className="flex items-center justify-between">
-              <h3 className="font-display text-base font-bold text-ink-900">
+              <h2 className="font-display text-base font-bold text-ink-900">
                 Or pick from available tutors
-              </h3>
+              </h2>
               <Button
                 asChild
                 variant="outline"
@@ -186,9 +186,9 @@ export default async function BookTutorPage({ searchParams }: PageProps) {
               <ArrowLeftRight className="mr-1 h-3 w-3" aria-hidden="true" />
               Cross-link
             </Badge>
-            <h3 className="mt-2 font-display text-base font-bold text-ink-900">
+            <h2 className="mt-2 font-display text-base font-bold text-ink-900">
               Need university application help too?
-            </h3>
+            </h2>
             <p className="mt-1 text-xs text-ink-600">
               Explore universities, courses, scholarships and PhD opportunities
               on the Higher Study platform.

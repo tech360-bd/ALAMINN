@@ -68,9 +68,9 @@ export default function ProgressPage() {
                 aria-hidden="true"
               />
               <div className="text-sm text-ink-700">
-                <h3 className="font-display font-bold text-ink-900">
+                <h2 className="font-display font-bold text-ink-900">
                   How is my progress stored?
-                </h3>
+                </h2>
                 <p className="mt-1">
                   We generate an anonymous session ID (e.g.{" "}
                   <code className="rounded bg-ink-100 px-1.5 py-0.5 text-xs">
