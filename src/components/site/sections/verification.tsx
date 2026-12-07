@@ -415,7 +415,7 @@ export function Verification() {
                 className={cn(
                   "group inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all",
                   isActive
-                    ? "bg-orange-600 text-white shadow-sm shadow-orange/30"
+                    ? "bg-orange-chip text-white shadow-sm shadow-orange/30"
                     : cn("border hover:shadow-sm", TONE_PILL.solution),
                 )}
               >

@@ -94,8 +94,10 @@ export function PhotoGallery() {
               aria-pressed={filter === cat}
               className={cn(
                 "rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/40 focus-visible:ring-offset-1",
+                // orange-700, not orange-600: white on the brand orange is
+                // 3.2:1, under the 4.5:1 the small chip label needs.
                 filter === cat
-                  ? "border-orange-300 bg-orange-600 text-white shadow-orange"
+                  ? "border-orange-300 bg-orange-chip text-white shadow-orange"
                   : "border-ink-200 bg-white text-ink-600 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700",
               )}
             >

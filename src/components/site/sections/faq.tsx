@@ -445,7 +445,7 @@ export function Faq() {
                     className={cn(
                       "group inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition-all",
                       isActive
-                        ? "bg-orange-600 text-white shadow-orange/30 shadow-sm"
+                        ? "bg-orange-chip text-white shadow-orange/30 shadow-sm"
                         : cn("border hover:shadow-sm", TONE_PILL.solution),
                     )}
                   >

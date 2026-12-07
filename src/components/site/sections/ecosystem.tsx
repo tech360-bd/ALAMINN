@@ -80,7 +80,7 @@ function FilterChip({
       className={cn(
         "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors",
         isActive
-          ? "bg-orange-600 text-white shadow-orange dark:shadow-none"
+          ? "bg-orange-chip text-white shadow-orange dark:shadow-none"
           : "border border-ink-200 bg-white text-ink-700 hover:border-orange-300 hover:text-orange-700 dark:border-blue-800/30 dark:bg-ink-900 dark:text-blue-300 dark:hover:border-orange-500/50 dark:hover:text-orange-300"
       )}
     >

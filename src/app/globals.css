@@ -70,6 +70,10 @@
   --color-orange-800: #A53800;
   --color-orange-900: #702500;
   --color-orange-950: #481700;
+  /* Selected chips: white 12px labels need 4.5:1, and the brand ramps top
+     out at 4.28:1 (orange-700) and 3.23:1 (orange-600). This step keeps the
+     same hue family and clears AA at 5.2:1. */
+  --color-orange-chip: #BE4409;
 
   --color-ink-50: #F8FAFC;
   --color-ink-100: #F2F4F7;
