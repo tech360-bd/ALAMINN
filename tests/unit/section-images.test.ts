@@ -35,8 +35,14 @@ const SECTIONS = [
   "contactFinale",
 ];
 
-/** The standard frames, as width ÷ height. */
-const FRAMES: Record<ImageShape, [number, number]> = {
+/**
+ * The standard frames, as width ÷ height.
+ *
+ * `native` is not a fixed frame: the component reads the file's own ratio and
+ * sizes the frame to it, so it cannot crop. There is no ratio to compare
+ * against, which is why the crop test skips it.
+ */
+const FRAMES: Record<Exclude<ImageShape, "native">, [number, number]> = {
   circle: [1, 1],
   square: [1, 1],
   landscape: [16, 10],
@@ -144,11 +150,14 @@ describe("section images", () => {
       const size = imageSize(join(process.cwd(), "public", image.src));
       expect(size[0], `${key} width`).toBeGreaterThan(0);
       expect(size[1], `${key} height`).toBeGreaterThan(0);
-      const frame = FRAMES[image.shape ?? "landscape"];
+      const shape = image.shape ?? "landscape";
+      // A native frame follows the picture, so it hides nothing.
+      if (shape === "native") continue;
+      const frame = FRAMES[shape];
       const cropped = croppedShare(size, frame);
       expect(
         cropped,
-        `${key}: ${image.src} is ${size[0]}×${size[1]} in a ${image.shape ?? "landscape"} frame`,
+        `${key}: ${image.src} is ${size[0]}×${size[1]} in a ${shape} frame`,
       ).toBeLessThanOrEqual(MAX_CROP + 1e-9);
     }
   });
