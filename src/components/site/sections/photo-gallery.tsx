@@ -106,14 +106,11 @@ export function PhotoGallery() {
           ))}
         </div>
 
-        {/* Masonry grid */}
-        {/* Explicit row heights: with aspect-ratio only, the square cards set
-            the row height and a `row-span-2` feature could not stretch, which
-            left a large hole beside it. Every row is one square tall; the
-            feature takes two of them. Cards must fill their cell, so no card
-            sets its own aspect-ratio — the square shape comes from the row
-            height matching the column width. */}
-        <div className="pg-grid mt-10 grid auto-rows-[220px] grid-cols-2 gap-3 sm:gap-4 sm:auto-rows-[250px] md:grid-cols-3 lg:auto-rows-[340px]">
+        {/* Photos sit in their own proportions. The earlier fixed 260px rows
+            turned every portrait into a landscape crop — up to 41% of the
+            frame — so the person's head left the picture. `columns-*` keeps
+            each photo at its native ratio and flows them into columns. */}
+        <div className="pg-grid mt-10 columns-1 gap-4 sm:columns-2 lg:columns-3 [&>*]:mb-4">
           {items.map((item, i) => (
             <button
               key={item.src}
@@ -121,15 +118,7 @@ export function PhotoGallery() {
               onClick={() => openAt(item)}
               style={{ animationDelay: `${(i % 4) * 70}ms` }}
               className={cn(
-                "pg-card pg-rise group relative rounded-2xl border border-blue-900/10 bg-white shadow-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/40 focus-visible:ring-offset-2",
-                // Full width on phones, where it closes the two-column grid
-                // without a gap; a wide closing band from tablet up.
-                item.span === "wide" && "col-span-1 md:col-span-2",
-                // A full-width banner on phones and a two-row feature on
-                // desktop. The phone banner plus five squares is an even eight
-                // cells, so the two-column grid ends flush.
-                item.span === "tall" &&
-                  "col-span-2 row-span-1 lg:col-span-1 lg:row-span-2",
+                "pg-card pg-rise group relative block w-full break-inside-avoid rounded-2xl border border-blue-900/10 bg-white shadow-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/40 focus-visible:ring-offset-2",
               )}
             >
               {/* The photo plane: image, caption backing and glare. The
@@ -138,9 +127,10 @@ export function PhotoGallery() {
                 <Image
                   src={item.src}
                   alt={item.alt}
-                  fill
-                  sizes="(max-width: 768px) 50vw, (max-width: 1280px) 33vw, 25vw"
-                  className="pg-card__img object-cover"
+                  width={1200}
+                  height={1500}
+                  sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                  className="pg-card__img block h-auto w-full object-cover"
                 />
               </span>
               <span className="pg-card__caption">

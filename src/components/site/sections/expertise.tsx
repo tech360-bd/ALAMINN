@@ -21,7 +21,7 @@ import { EXPERTISE_MODULES, type ExpertiseModule } from "@/lib/site-data";
 import { DetailModal, ModalField } from "../detail-modal";
 import { SECTION_IMAGES } from "@/lib/section-images";
 import { StatCard } from "./cards";
-import { cn } from "@/lib/utils";
+import { StackDeck } from "../stack-deck";
 
 const ICONS: Record<string, LucideIcon> = {
   Workflow,
@@ -58,55 +58,24 @@ export function Expertise() {
         }
       />
 
-      {/* Icon-led module grid. No stock imagery here — eight repeats of one
-          portrait would be filler, and the copy is the substance. */}
-      <div className="depth-grid mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-        {EXPERTISE_MODULES.map((m, i) => {
-          const Icon = ICONS[m.icon] ?? Workflow;
-          return (
-            <button
-              key={m.id}
-              type="button"
-              onClick={() => setActive(m)}
-              aria-haspopup="dialog"
-              style={{ animationDelay: `${i * 60}ms` }}
-              className={cn(
-                "group relative flex h-full flex-col rounded-xl border border-ink-200 bg-white p-6 text-left shadow-soft transition-[transform,box-shadow,border-color] duration-200",
-                "hover:-translate-y-0.5 hover:border-ink-300 hover:shadow-card focus-outline",
-                "dark:border-blue-800/30 dark:bg-ink-900 dark:shadow-none dark:hover:border-blue-700/50",
-                "motion-reduce:transition-none motion-reduce:hover:translate-y-0",
-              )}
-            >
-              <span
-                className="mb-5 inline-flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-blue-700 ring-1 ring-blue-100 transition-colors duration-200 group-hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-300 dark:ring-blue-800/40 dark:group-hover:bg-blue-900/50 motion-reduce:transition-none"
-                aria-hidden="true"
-              >
-                <Icon className="h-5 w-5" />
-              </span>
-
-              <span className="mb-2 block text-eyebrow text-orange-700 dark:text-orange-300">
-                {m.tags[0] ?? "Capability"}
-              </span>
-
-              <h3 className="type-card-title font-display font-semibold leading-snug tracking-[-0.01em] text-ink-900 dark:text-white">
-                {m.title}
-              </h3>
-
-              <p className="mt-2.5 line-clamp-3 text-supporting leading-relaxed text-ink-600 dark:text-blue-200">
-                {m.solution}
-              </p>
-
-              <span className="mt-auto inline-flex items-center gap-1.5 pt-5 text-label font-semibold text-blue-700 dark:text-blue-300">
-                Read the module
-                <ArrowUpRight
-                  className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transition-none"
-                  aria-hidden="true"
-                />
-              </span>
-            </button>
-          );
-        })}
-      </div>
+      {/* Eight modules used to sit side by side in a four-column grid: all
+          eight competed for the same glance and every one of them had to be
+          clicked to be read. They are a scroll-driven 3D deck now — one card
+          forward at a time, read in place, still one click from the detail
+          modal. No stock imagery here; the copy is the substance. */}
+      <StackDeck
+        className="mt-12"
+        label="Expertise modules"
+        items={EXPERTISE_MODULES.map((m) => ({
+          id: m.id,
+          eyebrow: m.tags[0] ?? "Capability",
+          title: m.title,
+          description: m.challenge,
+          points: [m.solution, ...m.tags.slice(1)],
+          actionLabel: "Read the module",
+          onOpen: () => setActive(m),
+        }))}
+      />
 
       {/* Capability metrics — short values only, so nothing overflows. */}
       <div className="mt-16 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">

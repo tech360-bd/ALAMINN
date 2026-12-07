@@ -60,7 +60,7 @@ export function PageHero({
             generic landscape/square frames are normalised here. */}
         <SectionImage
           {...image}
-          shape={image.shape === "circle" ? "circle" : "landscape"}
+          shape={image.shape === "circle" ? "circle" : "native"}
           priority
           sizes="(max-width: 1023px) 100vw, 40vw"
         />
@@ -123,8 +123,8 @@ export function PageSectionHeader({
       <div className="shrink-0">
         <SectionImage
           {...image}
-          shape="landscape"
-          sizes="200px"
+          shape="native"
+          sizes="220px"
           className="w-[200px] max-w-full sm:w-[220px]"
         />
       </div>

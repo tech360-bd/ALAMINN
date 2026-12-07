@@ -91,7 +91,6 @@ export function MyWork() {
           <div className="mt-10 lg:col-span-5 lg:mt-0">
             <SectionImage
               {...SECTION_IMAGES.myWork}
-              shape="landscape"
               sizes="(max-width: 1023px) 100vw, 520px"
             />
           </div>

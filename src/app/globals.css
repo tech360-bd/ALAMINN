@@ -1840,8 +1840,10 @@ html:not(.js) .ws-fields {
     box-shadow 520ms var(--ease-standard);
 }
 .pg-card__media {
-  position: absolute;
-  inset: 0;
+  /* The card now sizes itself from the photo, so the media plane is the
+     card's content box rather than an overlay filling a fixed cell. */
+  position: relative;
+  display: block;
   overflow: hidden;
   border-radius: inherit;
   /* One plane, one stacking order: photo, caption backing, glare. The
@@ -2355,4 +2357,117 @@ html:not(.js) .ws-fields {
    line height and no forced letter-spacing on body text. */
 p, li, .type-body, .text-supporting, .text-label {
   line-height: 1.7;
+}
+
+/* ─── Stack deck: tall cards stepped one at a time ────────────────────────
+   Eight cards side by side in a grid competed for the same glance and each
+   had to be clicked to be read. The deck puts them in one column inside a
+   scroll container that snaps card by card, with a 3D lift on the active
+   card. It is a plain scroll container, so it works with no JavaScript at
+   all; the pointer is only used to keep the "1 / 8" counter honest. */
+.sd {
+  --sd-gap: 0.75rem;
+}
+.sd__track {
+  /* Deliberately a fixed height: the container scrolls, the page does not
+     grow by eight cards. `scroll-snap` makes one wheel notch land on one
+     card. Both overflow axes are declared together — a bare
+     `overflow-y: auto` is cancelled by Tailwind's `overflow-x: clip`. */
+  height: min(30rem, calc(100dvh - var(--nav-height, 72px) - 6rem));
+  max-width: 56rem;
+  overflow: clip auto;
+  overscroll-behavior-y: contain;
+  scroll-snap-type: y mandatory;
+  scroll-padding-block: 0.25rem;
+  border-radius: 1.5rem;
+  outline: none;
+}
+.sd__track:focus-visible {
+  outline: 2px solid var(--color-orange-600);
+  outline-offset: 3px;
+}
+.sd__deck {
+  display: grid;
+  gap: var(--sd-gap);
+  padding: 0.25rem;
+  perspective: 1600px;
+}
+.sd__card {
+  /* Cards are their content's height: with `stretch` (the grid default) every
+     card grew to the tallest one, which left a void under the copy of every
+     short card. */
+  align-self: start;
+  scroll-snap-align: center;
+  display: flex;
+  gap: 0.875rem;
+  padding: 1.25rem 1.375rem;
+  border-radius: 1.125rem;
+  border: 1px solid var(--color-ink-200);
+  background: #fff;
+  box-shadow: 0 1rem 2rem -1.5rem rgba(6, 22, 47, 0.3);
+  transform-origin: 50% 50%;
+  transition:
+    transform 420ms var(--ease-standard),
+    box-shadow 420ms var(--ease-standard),
+    border-color 280ms ease;
+}
+.dark .sd__card {
+  background: var(--color-ink-900);
+  border-color: rgba(59, 145, 245, 0.22);
+  box-shadow: none;
+}
+/* The active card comes forward; its neighbours sit back. `data-state` is
+   written by JS, so without JS every card simply rests flat and readable. */
+.sd__card[data-state="current"] {
+  transform: translate3d(0, 0, 2.5rem);
+  border-color: var(--color-blue-300);
+  box-shadow: 0 1.5rem 2.75rem -1.25rem rgba(6, 22, 47, 0.28);
+}
+.dark .sd__card[data-state="current"] {
+  border-color: var(--color-blue-600);
+}
+.sd__card[data-state="past"],
+.sd__card[data-state="next"] {
+  transform: translate3d(0, 0, 0) scale(0.985);
+}
+.sd__badge {
+  display: inline-flex;
+  height: 2.25rem;
+  width: 2.25rem;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.625rem;
+  background-image: var(--grad-momentum);
+  color: #fff;
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+/* The card heading carries the accent; the body stays ink. */
+.sd__title {
+  margin-top: 0.15rem;
+  font-size: clamp(1.125rem, 0.6rem + 1.1cqi, 1.375rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  background-image: var(--grad-intelligence);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  width: fit-content;
+}
+.dark .sd__title {
+  background-image: var(--grad-connected);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sd__track {
+    scroll-snap-type: none;
+  }
+  .sd__card,
+  .sd__card[data-state="current"],
+  .sd__card[data-state="past"],
+  .sd__card[data-state="next"] {
+    transition: none;
+    transform: none;
+  }
 }

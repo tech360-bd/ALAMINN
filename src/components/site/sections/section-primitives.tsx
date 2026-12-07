@@ -25,6 +25,9 @@ const FRAME: Record<
   square: { aspect: "aspect-square", width: "max-w-[32.5rem]" },
   tall: { aspect: "aspect-[3/4]", width: "max-w-[26.25rem]" },
   story: { aspect: "aspect-[9/16]", width: "max-w-[18.75rem]" },
+  // The picture's own proportions. The frame follows the file, so nothing
+  // is cropped; the image is capped by width and height instead.
+  native: { aspect: "", width: "max-w-[32.5rem]" },
 };
 
 /** Standard width of the circular portrait. */
@@ -96,15 +99,31 @@ export function SectionImage({
         className,
       )}
     >
-      <Image
-        src={src}
-        alt={alt}
-        fill
-        sizes={sizes}
-        priority={priority}
-        className="object-cover"
-        style={{ objectPosition: focus }}
-      />
+      {shape === "native" ? (
+        // No crop at all: the image keeps its own aspect ratio and the frame
+        // grows around it. Capped in height so a tall picture cannot take
+        // over the section.
+        <Image
+          src={src}
+          alt={alt}
+          width={1200}
+          height={1200}
+          sizes={sizes}
+          priority={priority}
+          className="block h-auto max-h-[30rem] w-full object-contain"
+          style={{ objectPosition: focus }}
+        />
+      ) : (
+        <Image
+          src={src}
+          alt={alt}
+          fill
+          sizes={sizes}
+          priority={priority}
+          className="object-cover"
+          style={{ objectPosition: focus }}
+        />
+      )}
     </div>
   );
 }
@@ -174,9 +193,15 @@ export function SectionHeading({
       >
         <div className="min-w-0 lg:col-span-7">{copy}</div>
         <div className="lg:col-span-5">
+          {/* Keep the picture's own frame. Forcing every image into the
+              16:10 landscape frame cropped 58–65% out of the owner's
+              portrait-oriented art (and 79% out of the lifestyle shot),
+              cutting the subject's head off. Only the treatment changes
+              now: a disc for the hero portrait, the native frame for
+              everything else. */}
           <SectionImage
             {...image}
-            shape={image.shape === "circle" ? "circle" : "landscape"}
+            shape={image.shape === "circle" ? "circle" : "native"}
             sizes="(max-width: 1023px) 100vw, 40vw"
             dark={dark}
           />

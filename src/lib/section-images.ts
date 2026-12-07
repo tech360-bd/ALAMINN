@@ -33,7 +33,9 @@ export type ImageShape =
   | "square"
   | "tall"
   | "story"
-  | "wide";
+  | "wide"
+  /** The picture's own proportions — the frame follows the file. */
+  | "native";
 
 export interface SectionImageData {
   src: string;

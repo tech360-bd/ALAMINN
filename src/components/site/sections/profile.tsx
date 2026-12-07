@@ -85,14 +85,18 @@ export function Profile() {
               </div>
             </div>
 
-            {/* Secondary lifestyle photo strip — real, candid moment */}
-            <div className="relative h-28 overflow-hidden border-t border-ink-100 dark:border-blue-900/40">
+            {/* Secondary lifestyle photo — real, candid moment. It used to be
+                a fixed 112px strip, which cropped 79% of a square photo and
+                cut the subject out of his own picture. The frame follows the
+                file now. */}
+            <div className="relative overflow-hidden border-t border-ink-100 dark:border-blue-900/40">
               <Image
                 src="/brand/portrait-lifestyle.jpg"
                 alt="Al Aminn in a candid rooftop moment — personal brand context"
-                fill
+                width={720}
+                height={720}
                 sizes="(max-width: 1024px) 100vw, 40vw"
-                className="object-cover object-center"
+                className="block h-auto w-full object-cover object-center"
                 loading="lazy"
                 quality={85}
                 placeholder="blur"
