@@ -170,7 +170,7 @@ function FreeAiAgentsHubBody() {
   const [sttLoading, setSttLoading] = useState(false);
   const [sttTranscript, setSttTranscript] = useState("");
   const [ttsSample, setTtsSample] = useState(
-    "Welcome to Alaminn Command Center. All fifty-two admin dashboard AI agents are online and running on zero-cost free AI services."
+    "This browser speech sample demonstrates text-to-speech. It does not verify provider availability or perform a business action."
   );
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
@@ -195,7 +195,7 @@ function FreeAiAgentsHubBody() {
       setTavilyKeyInput(env.data.global.tavilyApiKeyMasked || "");
       setBraveKeyInput(env.data.global.braveSearchApiKeyMasked || "");
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Failed to load Free AI Agents Hub.");
+      toast.error(e instanceof Error ? e.message : "Failed to load AI provider settings.");
     } finally {
       setLoading(false);
     }
@@ -246,7 +246,7 @@ function FreeAiAgentsHubBody() {
           providers: providerDrafts,
         }),
       });
-      toast.success("Free AI provider & router configuration saved.");
+      toast.success("AI provider and router configuration saved.");
       await loadHub();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Failed to save settings.");
@@ -314,7 +314,7 @@ function FreeAiAgentsHubBody() {
         method: "POST",
         body: JSON.stringify({ action: "clear_cache" }),
       });
-      toast.success("Free AI Router cache cleared.");
+      toast.success("AI router cache cleared.");
       await loadHub();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Failed to clear cache.");
@@ -459,8 +459,8 @@ function FreeAiAgentsHubBody() {
     <>
       <PageHeader
         as="h2"
-        title="Free AI Agents & $0 Provider Hub"
-        subtitle="Every admin dashboard has its own specialized AI agent powered by 100% free AI services — Groq, OpenRouter :free, Google AI Studio, Cerebras, GitHub Models, Cloudflare Workers AI, Pollinations, Ollama, and Grounded Local Synthesis."
+        title="AI Agents & Provider Hub"
+        subtitle="Browse the configured dashboard agent directory and provider settings. Availability, quotas and costs depend on each provider account, plan and current terms; ALAMINN does not currently verify aggregate provider charges."
         actions={
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={() => void loadHub()} disabled={loading}>
@@ -480,28 +480,28 @@ function FreeAiAgentsHubBody() {
         <Card>
           <CardHeader className="pb-2">
             <CardDescription className="flex items-center justify-between">
-              <span>Dedicated Dashboard Agents</span>
+              <span>Configured Agent Directory</span>
               <Bot className="h-4 w-4 text-orange-500" />
             </CardDescription>
-            <CardTitle className="text-2xl">{data?.agents.length ?? 63}</CardTitle>
+            <CardTitle className="text-2xl">{data?.agents.length ?? "—"}</CardTitle>
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground">
-            100% coverage across all 8 Admin Command groups
+            Directory entries are configurations, not evidence that agents are online or executing.
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="pb-2">
             <CardDescription className="flex items-center justify-between">
-              <span>Ready Free Providers</span>
+              <span>Configured & enabled providers</span>
               <KeyRound className="h-4 w-4 text-emerald-500" />
             </CardDescription>
             <CardTitle className="text-2xl">
-              {readyCount} <span className="text-sm font-normal text-muted-foreground">/ {data?.providers.length ?? 18}</span>
+              {data ? readyCount : "—"} <span className="text-sm font-normal text-muted-foreground">/ {data?.providers.length ?? "—"}</span>
             </CardTitle>
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground">
-            Auto-failover + zero-key fallback always online
+            Configuration status only; this does not test connectivity, quota or billing.
           </CardContent>
         </Card>
 
@@ -511,10 +511,10 @@ function FreeAiAgentsHubBody() {
               <span>LRU Response Cache</span>
               <Database className="h-4 w-4 text-blue-500" />
             </CardDescription>
-            <CardTitle className="text-2xl">{data?.telemetry.cacheEntries ?? 0}</CardTitle>
+            <CardTitle className="text-2xl">{data?.telemetry.cacheEntries ?? "—"}</CardTitle>
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground flex items-center justify-between">
-            <span>Protects daily free RPD quotas</span>
+            <span>Router cache only; provider quotas are not tracked here.</span>
             <button
               type="button"
               onClick={() => void clearCache()}
@@ -528,13 +528,13 @@ function FreeAiAgentsHubBody() {
         <Card>
           <CardHeader className="pb-2">
             <CardDescription className="flex items-center justify-between">
-              <span>Monthly API Spend</span>
-              <ShieldCheck className="h-4 w-4 text-emerald-500" />
+              <span>Provider cost tracking</span>
+              <ShieldCheck className="h-4 w-4 text-muted-foreground" />
             </CardDescription>
-            <CardTitle className="text-2xl text-emerald-600 dark:text-emerald-400">$0.00</CardTitle>
+            <CardTitle className="text-lg">Not connected</CardTitle>
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground">
-            No credit card required across core stack
+            No aggregate billing telemetry is available here. Check each provider’s own usage and billing console.
           </CardContent>
         </Card>
       </div>
@@ -543,11 +543,11 @@ function FreeAiAgentsHubBody() {
         <TabsList className="flex flex-wrap h-auto gap-1 p-1">
           <TabsTrigger value="agents" className="gap-1.5">
             <Bot className="h-4 w-4" />
-            All Dashboard Agents ({data?.agents.length ?? 63})
+            All Dashboard Agents ({data?.agents.length ?? "—"})
           </TabsTrigger>
           <TabsTrigger value="providers" className="gap-1.5">
             <KeyRound className="h-4 w-4" />
-            Free AI Providers & Keys ({data?.providers.length ?? 18})
+            Providers & Keys ({data?.providers.length ?? "—"})
           </TabsTrigger>
           <TabsTrigger value="router" className="gap-1.5">
             <Cpu className="h-4 w-4" />
@@ -555,7 +555,7 @@ function FreeAiAgentsHubBody() {
           </TabsTrigger>
           <TabsTrigger value="studio" className="gap-1.5">
             <Wand2 className="h-4 w-4" />
-            Multimodal Free AI Studio
+            Multimodal AI Studio
           </TabsTrigger>
         </TabsList>
 
@@ -567,7 +567,7 @@ function FreeAiAgentsHubBody() {
               <Input
                 value={agentSearch}
                 onChange={(e) => setAgentSearch(e.target.value)}
-                placeholder="Search 63 dashboard agents by name, route, or role…"
+                placeholder="Search agents by name, route, or role…"
                 className="pl-9"
               />
             </div>
@@ -739,21 +739,16 @@ function FreeAiAgentsHubBody() {
                         {p.recommended && (
                           <Badge className="bg-orange-500 text-white text-[10px]">⭐ Top Pick</Badge>
                         )}
-                        {p.noCreditCard && (
-                          <Badge variant="secondary" className="text-[10px]">
-                            No Credit Card
-                          </Badge>
-                        )}
                         {p.ready ? (
                           <Badge
                             variant="outline"
                             className="text-[10px] border-emerald-500/50 text-emerald-600 dark:text-emerald-400"
                           >
-                            Ready
+                            Configured
                           </Badge>
                         ) : (
                           <Badge variant="outline" className="text-[10px]">
-                            Needs Free Key
+                            Needs setup
                           </Badge>
                         )}
                       </div>
@@ -914,8 +909,7 @@ function FreeAiAgentsHubBody() {
                     Multi-Provider Fallback & Tiering Policy
                   </CardTitle>
                   <CardDescription className="text-xs">
-                    Implements the 5 Golden Rules for $0 AI Builders: automatic fallback across
-                    providers, small-model routing for fast tasks, LRU caching, and 429 backoff.
+                    Automatic fallback across configured providers, tier routing, caching and rate-limit backoff. Provider terms, quotas and costs still apply; fallback is not a guarantee of free or uninterrupted service.
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
@@ -929,7 +923,7 @@ function FreeAiAgentsHubBody() {
                       }
                       className="w-full h-9 rounded-md border bg-background px-3 text-sm"
                     >
-                      <option value="auto">Auto $0 Cascade (Follow Fallback Order)</option>
+                      <option value="auto">Automatic fallback (follow configured order)</option>
                       {(data?.providers || []).map((p) => (
                         <option key={p.id} value={p.id}>
                           {p.name}
@@ -976,7 +970,7 @@ function FreeAiAgentsHubBody() {
                     <div>
                       <div className="text-sm font-medium">LRU Response Caching</div>
                       <div className="text-xs text-muted-foreground">
-                        Deduplicate identical prompts to stretch daily free RPD quotas
+                        Reuse eligible cached responses; actual quota and billing are provider-controlled and not measured here.
                       </div>
                     </div>
                     <Switch
@@ -1006,20 +1000,18 @@ function FreeAiAgentsHubBody() {
               <Card>
                 <CardHeader>
                   <CardTitle className="text-base">
-                    Zero-Key Fallback & Optional Free Search Keys
+                    Fallback & Optional Search Provider Keys
                   </CardTitle>
                   <CardDescription className="text-xs">
-                    Optional free search keys enrich web research tools (Tavily 1,000/mo free,
-                    Brave Search 2,000/mo free). Wikipedia, Open-Meteo, OpenAlex, and DuckDuckGo
-                    require no key.
+                    Search API pricing, quotas and access requirements depend on each provider’s current plan. Public data endpoints may still apply terms, limits and availability restrictions.
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="flex items-center justify-between rounded-lg border p-3">
                     <div>
-                      <div className="text-sm font-medium">Enable External Free Agent Tools</div>
+                      <div className="text-sm font-medium">Enable external agent tools</div>
                       <div className="text-xs text-muted-foreground">
-                        Open-Meteo Weather, Wikipedia, OpenAlex Research, Pollinations FLUX
+                        Public sources and third-party services; check source terms and provider limits before enabling.
                       </div>
                     </div>
                     <Switch
@@ -1033,10 +1025,10 @@ function FreeAiAgentsHubBody() {
                   <div className="flex items-center justify-between rounded-lg border p-3">
                     <div>
                       <div className="text-sm font-medium">
-                        Pollinations.ai Zero-Key Text Fallback
+                        Pollinations.ai text fallback
                       </div>
                       <div className="text-xs text-muted-foreground">
-                        Try keyless `text.pollinations.ai` when no cloud API keys are configured
+                        Optional third-party fallback. Verify its current terms, privacy, usage limits and costs before enabling.
                       </div>
                     </div>
                     <Switch
@@ -1048,7 +1040,7 @@ function FreeAiAgentsHubBody() {
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label className="text-xs">Tavily AI Search Free Key (1,000 searches/mo)</Label>
+                    <Label className="text-xs">Tavily Search API key</Label>
                     <Input
                       type="password"
                       value={tavilyKeyInput}
@@ -1059,7 +1051,7 @@ function FreeAiAgentsHubBody() {
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label className="text-xs">Brave Search Free Key (2,000 queries/mo)</Label>
+                    <Label className="text-xs">Brave Search API key</Label>
                     <Input
                       type="password"
                       value={braveKeyInput}
@@ -1081,7 +1073,7 @@ function FreeAiAgentsHubBody() {
           )}
         </TabsContent>
 
-        {/* TAB 4: MULTIMODAL FREE AI STUDIO */}
+        {/* TAB 4: MULTIMODAL AI STUDIO */}
         <TabsContent value="studio" className="space-y-6">
           <div className="grid gap-6 lg:grid-cols-2">
             {/* 1. Pollinations.ai Zero-Key Image Generator */}
@@ -1089,11 +1081,10 @@ function FreeAiAgentsHubBody() {
               <CardHeader>
                 <CardTitle className="text-base flex items-center gap-2">
                   <ImageIcon className="h-4 w-4 text-orange-500" />
-                  Pollinations.ai FLUX Image Studio ($0 · Zero Key)
+                  Pollinations.ai Image Studio
                 </CardTitle>
                 <CardDescription className="text-xs">
-                  Generate editorial thumbnails, hero visuals, and social graphics via{" "}
-                  <code>image.pollinations.ai</code> with zero signup.
+                  Request generated visuals through <code>image.pollinations.ai</code>. This is a third-party service; availability, terms, quotas and any charges may change. Review its current terms before use.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
@@ -1206,11 +1197,10 @@ function FreeAiAgentsHubBody() {
               <CardHeader>
                 <CardTitle className="text-base flex items-center gap-2">
                   <Mic className="h-4 w-4 text-emerald-500" />
-                  Free Speech-to-Text (Groq Whisper) & TTS Studio
+                  Speech-to-Text & Browser TTS Studio
                 </CardTitle>
                 <CardDescription className="text-xs">
-                  Transcribe audio via Groq `whisper-large-v3-turbo` / HuggingFace Whisper, and
-                  synthesize zero-cost voice responses.
+                  Transcription uses an available configured speech provider; browser speech synthesis runs locally. Provider availability, limits and costs depend on the selected service.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
@@ -1276,11 +1266,10 @@ function FreeAiAgentsHubBody() {
               <CardHeader>
                 <CardTitle className="text-base flex items-center gap-2">
                   <Globe2 className="h-4 w-4 text-purple-500" />
-                  Free Agent Research APIs ($0 · No Key Needed)
+                  Public Research API Tools
                 </CardTitle>
                 <CardDescription className="text-xs">
-                  Test live Open-Meteo Weather, Wikipedia Summary, OpenAlex Academic Research, and
-                  Instant Web Search tools available to your dashboard agents.
+                  Test the listed public data sources. These are third-party services; source coverage, terms, rate limits and availability can change. Results are not guaranteed to be complete or independently verified.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">

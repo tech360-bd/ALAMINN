@@ -25,6 +25,10 @@ type AiTask = {
   createdAt: string;
 };
 
+type WorkforceTask = { taskId: string; agentId: string; specialist: string; title: string; brief: string; dependsOn: string[]; status: string; approvalRequired: boolean; result: string | null; createdAt: string; completedAt: string | null };
+type WorkforcePlanSummary = { id: string; goal: string; summary: string; status: string; createdAt: string };
+type WorkforcePlan = WorkforcePlanSummary & { tasks: WorkforceTask[] };
+
 const WORKFLOWS = [
   { value: "article-draft", label: "Article Draft" },
   { value: "case-study-draft", label: "Case Study Draft" },
@@ -45,20 +49,20 @@ const WORKFLOWS = [
   { value: "vocabulary-pack", label: "English Learning: Academic Vocabulary Pack" },
 ];
 
-const FREE_PROVIDERS = [
-  { value: "auto", label: "⚡ Auto Router (UnoRouter Primary + Free Fallback)" },
-  { value: "unorouter", label: "UnoRouter ⭐ Primary (claude-opus-4-6-thinking)" },
-  { value: "groq", label: "Groq Cloud ⭐ (Qwen3 / Llama 3.3)" },
-  { value: "gemini", label: "Google AI Studio ⭐ (Gemini 2.5 Flash)" },
-  { value: "cerebras", label: "Cerebras ⭐ (Llama 3.3 70B / Qwen3)" },
-  { value: "openrouter", label: "OpenRouter (:free Models)" },
-  { value: "github", label: "GitHub Models (GPT-4.1-mini / R1)" },
+const AI_PROVIDER_OPTIONS = [
+  { value: "auto", label: "Automatic (configured fallback order)" },
+  { value: "unorouter", label: "UnoRouter" },
+  { value: "groq", label: "Groq" },
+  { value: "gemini", label: "Google AI Studio" },
+  { value: "cerebras", label: "Cerebras" },
+  { value: "openrouter", label: "OpenRouter" },
+  { value: "github", label: "GitHub Models" },
   { value: "cloudflare", label: "Cloudflare Workers AI" },
   { value: "sambanova", label: "SambaNova Cloud" },
-  { value: "zhipu", label: "Zhipu AI (GLM-4.5-Flash)" },
-  { value: "pollinations", label: "Pollinations.ai ✨ (Zero Key)" },
-  { value: "ollama", label: "Ollama Local 🔒" },
-  { value: "local-grounded", label: "Alaminn Grounded Local ✅" },
+  { value: "zhipu", label: "Zhipu AI" },
+  { value: "pollinations", label: "Pollinations.ai" },
+  { value: "ollama", label: "Ollama (local)" },
+  { value: "local-grounded", label: "ALAMINN grounded local" },
 ];
 
 export default function AiAssistantPage() {
@@ -78,12 +82,24 @@ function AiAssistantInner() {
   const [approvalRequired, setApprovalRequired] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [runningId, setRunningId] = useState<string | null>(null);
+  const [workforcePlans, setWorkforcePlans] = useState<WorkforcePlanSummary[]>([]);
+  const [workforceCanCreate, setWorkforceCanCreate] = useState(false);
+  const [workforceGoal, setWorkforceGoal] = useState("");
+  const [workforceUsageConsent, setWorkforceUsageConsent] = useState(false);
+  const [workforceBusy, setWorkforceBusy] = useState(false);
+  const [workforceError, setWorkforceError] = useState("");
+  const [workforcePlan, setWorkforcePlan] = useState<WorkforcePlan | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const env = await adminFetch<AiTask[]>("/api/v1/admin/ai-tasks?pageSize=50");
       setTasks(env.data);
+      try {
+        const plans = await adminFetch<{ plans: WorkforcePlanSummary[]; canCreate: boolean }>("/api/v1/admin/ai-workforce/plans");
+        setWorkforcePlans(plans.data.plans);
+        setWorkforceCanCreate(plans.data.canCreate);
+      } catch { /* The governed task list remains usable if workforce access is not granted. */ }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Failed to load AI tasks");
     } finally {
@@ -115,7 +131,7 @@ function AiAssistantInner() {
           executeNow: true,
         }),
       });
-      toast.success(env.message || "AI workflow executed via Free AI Stack.");
+      toast.success(env.message || "AI workflow draft completed.");
       setObjective("");
       setPrompt("");
       void load();
@@ -142,32 +158,109 @@ function AiAssistantInner() {
     }
   }
 
+  async function openWorkforcePlan(id: string) {
+    setWorkforceBusy(true);
+    setWorkforceError("");
+    try {
+      const response = await adminFetch<WorkforcePlan>(`/api/v1/admin/ai-workforce/plans/${encodeURIComponent(id)}`);
+      setWorkforcePlan(response.data);
+    } catch (e) {
+      setWorkforceError(e instanceof Error ? e.message : "Could not load this persisted plan.");
+    } finally { setWorkforceBusy(false); }
+  }
+
+  async function createWorkforcePlan() {
+    if (!workforceUsageConsent || workforceGoal.trim().length < 20 || workforceBusy) return;
+    setWorkforceBusy(true);
+    setWorkforceError("");
+    try {
+      const response = await adminFetch<WorkforcePlan>("/api/v1/admin/ai-workforce/plans", {
+        method: "POST",
+        body: JSON.stringify({ goal: workforceGoal.trim(), ownerConfirmed: true }),
+      });
+      setWorkforceGoal("");
+      setWorkforceUsageConsent(false);
+      setWorkforcePlan(response.data);
+      toast.success("Growth plan saved as persistent specialist drafts. No task has run yet.");
+      void load();
+    } catch (e) {
+      setWorkforceError(e instanceof Error ? e.message : "The AI Workforce could not create a plan.");
+    } finally { setWorkforceBusy(false); }
+  }
+
+  async function queueWorkforceTask(taskId: string) {
+    if (!workforcePlan || !workforceUsageConsent || workforceBusy) return;
+    setWorkforceBusy(true);
+    setWorkforceError("");
+    try {
+      await adminFetch(`/api/v1/admin/ai-workforce/plans/${encodeURIComponent(workforcePlan.id)}`, {
+        method: "POST",
+        body: JSON.stringify({ taskIds: [taskId], provider: preferredProvider, ownerConfirmed: true }),
+      });
+      setWorkforceUsageConsent(false);
+      await openWorkforcePlan(workforcePlan.id);
+      await load();
+      toast.success("Selected draft-generation task queued. Its result will require human review.");
+    } catch (e) {
+      setWorkforceError(e instanceof Error ? e.message : "The specialist task could not be queued.");
+    } finally { setWorkforceBusy(false); }
+  }
+
   return (
     <div>
       <PageHeader
         title="AI Assistant & Governed Workflows"
-        subtitle="Execute governed content, research, CRM, Higher Study, and IELTS workflows immediately on the 100% Free AI Stack with human approval gates."
+        subtitle="Generate governed content, research, CRM, Higher Study and IELTS workflow drafts through configured providers. Provider availability, quotas and costs depend on each provider account and plan; outputs requiring review remain approval-gated."
         actions={
           <Button asChild variant="outline" size="sm">
             <Link href="/admin/ai-agents">
               <Settings2 className="h-4 w-4 mr-1.5" />
-              Configure $0 Providers & 52 Agents
+              Configure Providers & Agents
             </Link>
           </Button>
         }
       />
+
+      {workforceCanCreate && <Card className="mb-6">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2"><Bot className="h-5 w-5 text-orange-500" />AI Workforce Orchestrator</CardTitle>
+          <CardDescription>Turn one goal into a sequenced, persistent plan across a fixed specialist roster. Plan creation only creates draft tasks. You must separately queue each task; results remain approval-gated and no external publication, messaging, CRM mutation or live action is performed.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <Textarea value={workforceGoal} onChange={(event) => setWorkforceGoal(event.target.value)} rows={3} maxLength={3000} placeholder="Describe one growth goal, desired audience, timeline and constraints. Example: prepare a two-week launch plan for our new consulting service." aria-label="AI Workforce business goal" />
+          <label className="flex items-start gap-2 text-xs text-muted-foreground"><input type="checkbox" checked={workforceUsageConsent} onChange={(event) => setWorkforceUsageConsent(event.target.checked)} className="mt-0.5" /><span>I authorize this AI request using the currently configured provider. Provider charges, quotas, privacy and availability depend on that provider’s plan; ALAMINN does not show aggregate AI billing here. I will review each result before any separate action.</span></label>
+          <div className="flex flex-wrap gap-2 items-center">
+            <Button onClick={() => void createWorkforcePlan()} disabled={workforceBusy || !workforceUsageConsent || workforceGoal.trim().length < 20}>{workforceBusy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{workforceBusy ? "Working…" : "Create draft plan"}</Button>
+            {workforcePlans.length > 0 && <select aria-label="Load saved Workforce plan" value={workforcePlan?.id ?? ""} onChange={(event) => event.target.value && void openWorkforcePlan(event.target.value)} className="h-9 rounded-md border bg-background px-3 text-sm"><option value="">Open saved plan history…</option>{workforcePlans.map((plan) => <option key={plan.id} value={plan.id}>{plan.goal.slice(0, 90)} · {fmtDate(plan.createdAt)}</option>)}</select>}
+            <Link href="/admin/approvals" className="text-sm underline underline-offset-4">Approval Center</Link>
+          </div>
+          {workforceError && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{workforceError}</p>}
+          {workforcePlan && <section className="space-y-3 rounded-lg border p-4" aria-label="Saved AI Workforce plan">
+            <div><h3 className="font-semibold text-sm">{workforcePlan.goal}</h3><p className="text-xs text-muted-foreground mt-1">{workforcePlan.summary}</p><p className="text-[10px] text-muted-foreground mt-1">Saved {fmtDate(workforcePlan.createdAt)} · every specialist result is private and approval-required</p></div>
+            {workforcePlan.tasks.map((task) => {
+              const blockedBy = task.dependsOn.filter((agentId) => !workforcePlan.tasks.some((candidate) => candidate.agentId === agentId && ["approved", "delivered"].includes(candidate.status) && candidate.result));
+              return <article key={task.taskId} className="rounded-md border bg-muted/20 p-3 space-y-2">
+                <div className="flex flex-wrap items-center gap-2"><Badge variant="outline">{task.specialist}</Badge><Badge variant={task.status === "awaiting-approval" ? "secondary" : "outline"}>{task.status}</Badge><span className="font-medium text-sm">{task.title}</span></div>
+                <p className="text-xs text-muted-foreground">{task.brief}</p>
+                {task.dependsOn.length > 0 && <p className="text-[11px] text-muted-foreground">Depends on: {task.dependsOn.join(", ")}{blockedBy.length > 0 ? " · queue after prerequisites are approved" : " · prerequisites approved"}</p>}
+                {task.status === "awaiting-approval" && <p className="text-xs">Review this saved result in <Link href="/admin/approvals" className="underline">Approval Center</Link> before using it downstream.</p>}
+                {task.result && <details><summary className="cursor-pointer text-xs font-medium">View specialist result</summary><pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap rounded bg-background p-3 text-xs">{task.result}</pre></details>}
+                <Button size="sm" variant="outline" disabled={workforceBusy || !workforceUsageConsent || task.status !== "draft" || blockedBy.length > 0} onClick={() => void queueWorkforceTask(task.taskId)}>{workforceBusy ? "Queueing…" : task.status !== "draft" ? "Already queued / reviewed" : blockedBy.length > 0 ? "Prerequisite approval required" : "Queue this specialist draft"}</Button>
+              </article>;
+            })}
+          </section>}
+        </CardContent>
+      </Card>}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Sparkles className="h-5 w-5 text-orange-500" />
-              Run Free AI Workflow
+              Run AI Workflow
             </CardTitle>
             <CardDescription className="text-xs">
-              Executes immediately via your configured $0 AI Router (Groq, Gemini, Cerebras,
-              OpenRouter :free, GitHub Models, Pollinations, or Grounded Local) and routes to
-              Approvals if enabled.
+              Submits to the configured AI router. Cloud-provider usage may be subject to your account’s pricing, quotas and terms. This creates a draft result; it does not publish content or send messages.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -190,14 +283,14 @@ function AiAssistantInner() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label>Free AI Provider</Label>
+                  <Label>AI Provider</Label>
                   <select
-                    aria-label="Free AI Provider"
+                    aria-label="AI Provider"
                     value={preferredProvider}
                     onChange={(e) => setPreferredProvider(e.target.value)}
                     className="w-full rounded-md border bg-background px-3 py-2 text-sm"
                   >
-                    {FREE_PROVIDERS.map((p) => (
+                    {AI_PROVIDER_OPTIONS.map((p) => (
                       <option key={p.value} value={p.value}>
                         {p.label}
                       </option>
@@ -259,12 +352,12 @@ function AiAssistantInner() {
                 {submitting ? (
                   <>
                     <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                    Generating via Free AI Stack…
+                    Generating draft…
                   </>
                 ) : (
                   <>
                     <Bot className="h-4 w-4 mr-2" />
-                    Execute Workflow ($0 Free AI)
+                    Generate workflow draft
                   </>
                 )}
               </Button>
@@ -280,7 +373,7 @@ function AiAssistantInner() {
             {loading ? (
               <p className="text-sm text-muted-foreground">Loading…</p>
             ) : tasks.length === 0 ? (
-              <EmptyState message="No AI tasks yet — run your first $0 workflow on the left." />
+              <EmptyState message="No AI tasks yet — generate a workflow draft to start." />
             ) : (
               <div className="space-y-3 max-h-[600px] overflow-y-auto pr-1">
                 {tasks.map((t) => (

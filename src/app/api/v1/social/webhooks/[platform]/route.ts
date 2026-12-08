@@ -7,6 +7,8 @@ import { parseMetaCommentEvents } from "@/lib/social/comment-webhook";
 import { parseInboundWebhookEvents, parseWhatsappDeliveryUpdates } from "@/lib/whatsapp/sender";
 import { db } from "@/lib/db";
 import { readBoundedBytes } from "@/lib/http/bounded-body";
+import { env } from "@/lib/env";
+import { getMetaWebhookSecrets, recordMetaWebhookChallenge } from "@/lib/integrations/meta-setup";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -18,11 +20,14 @@ export async function GET(req: NextRequest, ctx: Context) {
   const { platform } = await ctx.params;
   if (!PLATFORMS.has(platform)) return new NextResponse("Unsupported provider", { status: 404 });
   const url = new URL(req.url);
+  const envVerifyToken = platform === "whatsapp" ? null : env().metaWebhookVerifyToken;
+  const metaSecrets = platform === "whatsapp" || envVerifyToken ? null : await getMetaWebhookSecrets();
   const verifyToken = platform === "whatsapp"
-    ? process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN || process.env.META_WEBHOOK_VERIFY_TOKEN
-    : process.env.META_WEBHOOK_VERIFY_TOKEN;
+    ? env().whatsappWebhookVerifyToken || env().metaWebhookVerifyToken
+    : envVerifyToken || metaSecrets?.verifyToken;
   if (!verifyToken) return new NextResponse("verify token not configured", { status: 503 });
   if (url.searchParams.get("hub.mode") === "subscribe" && url.searchParams.get("hub.verify_token") === verifyToken) {
+    if (platform === "facebook" || platform === "instagram") await recordMetaWebhookChallenge(platform).catch(() => undefined);
     return new NextResponse(url.searchParams.get("hub.challenge") || "", { status: 200 });
   }
   return new NextResponse("Forbidden", { status: 403 });
@@ -33,9 +38,14 @@ export async function POST(req: NextRequest, ctx: Context) {
   if (!PLATFORMS.has(platform)) return NextResponse.json({ error: "unsupported_provider" }, { status: 404 });
   const raw = await readBoundedBytes(req, 1_000_000);
   if (!raw.ok) return NextResponse.json({ error: raw.code }, { status: raw.status });
+  if (platform !== "whatsapp" && env().metaAppSecret && env().integrationOAuthMetaClientSecret && env().metaAppSecret !== env().integrationOAuthMetaClientSecret) {
+    return NextResponse.json({ success: false, error: "webhook_not_configured", message: "Meta app credential configuration is inconsistent." }, { status: 503 });
+  }
+  const envMetaSecret = env().metaAppSecret || env().integrationOAuthMetaClientSecret;
+  const metaSecrets = platform === "whatsapp" || envMetaSecret ? null : await getMetaWebhookSecrets();
   const secret = platform === "whatsapp"
-    ? (process.env.WHATSAPP_APP_SECRET || process.env.WHATSAPP_WEBHOOK_SECRET || process.env.META_APP_SECRET || "").trim() || null
-    : (process.env.META_APP_SECRET || "").trim() || null;
+    ? (process.env.WHATSAPP_APP_SECRET || process.env.WHATSAPP_WEBHOOK_SECRET || env().metaAppSecret || "").trim() || null
+    : (envMetaSecret || metaSecrets?.appSecret || "").trim() || null;
   if (!secret) return NextResponse.json({ success: false, error: "webhook_not_configured", message: `${platform} webhook signing secret is not configured.` }, { status: 503 });
   if (!verifyMetaSignature(raw.bytes, req.headers.get("x-hub-signature-256"), secret)) return NextResponse.json({ success: false, error: "invalid_signature", message: "Invalid signature" }, { status: 401 });
   let payload: unknown;

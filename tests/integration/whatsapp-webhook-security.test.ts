@@ -14,6 +14,7 @@ const { isolatedDbPath } = vi.hoisted(() => {
 });
 
 import { db } from "@/lib/db";
+import { _resetEnv } from "@/lib/env";
 import {
   GET as whatsappWebhookGet,
   POST as whatsappWebhookPost,
@@ -30,6 +31,7 @@ function signBody(body: string, secret = TEST_SECRET): string {
 describe("Task 02 — WhatsApp & Social Webhook HMAC Signature, Fail-Closed & Replay Protection", () => {
   const origWhatsappSecret = process.env.WHATSAPP_WEBHOOK_SECRET;
   const origMetaSecret = process.env.META_APP_SECRET;
+  const origIntegrationMetaSecret = process.env.INTEGRATION_OAUTH_META_CLIENT_SECRET;
   const origVerifyToken = process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN;
 
   afterAll(async () => {
@@ -40,7 +42,9 @@ describe("Task 02 — WhatsApp & Social Webhook HMAC Signature, Fail-Closed & Re
   beforeEach(() => {
     process.env.WHATSAPP_WEBHOOK_SECRET = TEST_SECRET;
     delete process.env.META_APP_SECRET;
+    delete process.env.INTEGRATION_OAUTH_META_CLIENT_SECRET;
     process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN = "verify-token-test-123";
+    _resetEnv();
   });
 
   afterEach(() => {
@@ -48,8 +52,11 @@ describe("Task 02 — WhatsApp & Social Webhook HMAC Signature, Fail-Closed & Re
     else process.env.WHATSAPP_WEBHOOK_SECRET = origWhatsappSecret;
     if (origMetaSecret === undefined) delete process.env.META_APP_SECRET;
     else process.env.META_APP_SECRET = origMetaSecret;
+    if (origIntegrationMetaSecret === undefined) delete process.env.INTEGRATION_OAUTH_META_CLIENT_SECRET;
+    else process.env.INTEGRATION_OAUTH_META_CLIENT_SECRET = origIntegrationMetaSecret;
     if (origVerifyToken === undefined) delete process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN;
     else process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN = origVerifyToken;
+    _resetEnv();
   });
 
   it("fails closed with 503 when WHATSAPP_WEBHOOK_SECRET is not configured", async () => {
@@ -278,6 +285,7 @@ describe("Task 02 — WhatsApp & Social Webhook HMAC Signature, Fail-Closed & Re
     expect(noSecretRes.status).toBe(503);
 
     process.env.META_APP_SECRET = TEST_SECRET;
+    _resetEnv();
     const badSigReq = new NextRequest(
       "http://localhost/api/v1/social/webhooks/facebook",
       {

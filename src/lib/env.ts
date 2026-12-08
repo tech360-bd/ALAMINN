@@ -22,6 +22,17 @@ export type AppEnv = {
   isDev: boolean;
   /** Public site URL (no trailing slash) — used for emails, OG tags, sitemap */
   siteUrl: string;
+  /** Server-side OAuth app credentials; never serialized to the browser. */
+  integrationOAuthGoogleClientId: string | null;
+  integrationOAuthGoogleClientSecret: string | null;
+  integrationOAuthMetaClientId: string | null;
+  integrationOAuthMetaClientSecret: string | null;
+  /** Meta webhook verification/signature credentials, server-side only. */
+  metaAppSecret: string | null;
+  metaWebhookVerifyToken: string | null;
+  integrationEncryptionKeyConfigured: boolean;
+  integrationOAuthLinkedinClientId: string | null;
+  integrationOAuthLinkedinClientSecret: string | null;
   /** SQLite database file path */
   databaseUrl: string;
   /** HMAC secret for signing session cookies (>= 32 bytes in production) */
@@ -321,6 +332,15 @@ function buildEnv(): AppEnv {
     isProd,
     isDev,
     siteUrl,
+    integrationOAuthGoogleClientId: process.env.INTEGRATION_OAUTH_GOOGLE_CLIENT_ID?.trim() || null,
+    integrationOAuthGoogleClientSecret: process.env.INTEGRATION_OAUTH_GOOGLE_CLIENT_SECRET || null,
+    integrationOAuthMetaClientId: process.env.INTEGRATION_OAUTH_META_CLIENT_ID?.trim() || null,
+    integrationOAuthMetaClientSecret: process.env.INTEGRATION_OAUTH_META_CLIENT_SECRET || null,
+    metaAppSecret: process.env.META_APP_SECRET?.trim() || null,
+    metaWebhookVerifyToken: process.env.META_WEBHOOK_VERIFY_TOKEN?.trim() || null,
+    integrationEncryptionKeyConfigured: Boolean(process.env.INTEGRATION_ENCRYPTION_KEY?.trim()),
+    integrationOAuthLinkedinClientId: process.env.INTEGRATION_OAUTH_LINKEDIN_CLIENT_ID?.trim() || null,
+    integrationOAuthLinkedinClientSecret: process.env.INTEGRATION_OAUTH_LINKEDIN_CLIENT_SECRET || null,
     databaseUrl,
     authSecret: resolveAuthSecret(),
     smtpHost,

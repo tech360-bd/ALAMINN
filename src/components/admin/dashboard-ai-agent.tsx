@@ -360,7 +360,7 @@ export function DashboardAiAgentBannerAndDrawer() {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SpeechRec) {
-      toast.error("Browser SpeechRecognition unavailable — try Chrome or Edge, or use the Free AI Studio STT tab.");
+      toast.error("Browser SpeechRecognition unavailable — try Chrome or Edge, or use the AI Studio STT tab.");
       return;
     }
     if (listening && recognitionRef.current) {
@@ -441,7 +441,7 @@ export function DashboardAiAgentBannerAndDrawer() {
                     {routeAgent.group} Agent
                   </span>
                   <Badge variant="outline" className="text-[10px] font-mono hidden sm:inline-flex">
-                    100% Free AI Stack
+                    Configured AI Providers
                   </Badge>
                 </div>
                 <p className="text-xs text-muted-foreground truncate">
@@ -468,7 +468,7 @@ export function DashboardAiAgentBannerAndDrawer() {
               <Button asChild size="sm" variant="outline" className="h-8 text-xs hidden md:inline-flex">
                 <Link href="/admin/ai-agents">
                   <Settings2 className="h-3.5 w-3.5 mr-1" />
-                  $0 Providers
+                  Providers
                 </Link>
               </Button>
               <Button
@@ -535,7 +535,7 @@ export function DashboardAiAgentBannerAndDrawer() {
               <Button asChild size="sm" variant="outline" className="h-7 text-xs shrink-0">
                 <Link href="/admin/ai-agents" onClick={() => setDrawerOpen(false)}>
                   <Settings2 className="h-3.5 w-3.5 mr-1" />
-                  Free AI Hub
+                  AI Provider Hub
                 </Link>
               </Button>
             </div>
@@ -556,7 +556,7 @@ export function DashboardAiAgentBannerAndDrawer() {
               </select>
 
               <select
-                aria-label="Select free AI provider"
+                aria-label="Select AI provider"
                 value={provider}
                 onChange={(e) => setProvider(e.target.value)}
                 className="rounded-md border bg-background px-2.5 py-1.5 text-xs"
@@ -594,9 +594,7 @@ export function DashboardAiAgentBannerAndDrawer() {
                     Dedicated AI Copilot for {activeAgent.name}
                   </div>
                   <p className="text-xs text-muted-foreground leading-relaxed">
-                    {activeAgent.description} Every response is grounded in live RBAC-checked
-                    platform database snapshots and 100% free AI services with automatic multi-provider
-                    fallback.
+                    {activeAgent.description} Available platform data is permission-checked. Responses use configured AI providers; provider usage, availability, quotas and costs depend on the selected account and plan. Review tool activity and outputs before acting.
                   </p>
                   <div className="mt-3 flex flex-wrap gap-1.5">
                     {activeAgent.tools.map((t) => (
@@ -663,7 +661,7 @@ export function DashboardAiAgentBannerAndDrawer() {
                           <div key={url} className="rounded-lg border overflow-hidden bg-muted/30 p-2">
                             <div className="flex items-center justify-between text-[11px] text-muted-foreground mb-1.5">
                               <span className="flex items-center gap-1 font-medium">
-                                <ImageIcon className="h-3.5 w-3.5" /> Pollinations.ai FLUX ($0)
+                                <ImageIcon className="h-3.5 w-3.5" /> Pollinations.ai FLUX
                               </span>
                               <a
                                 href={url}
@@ -677,7 +675,7 @@ export function DashboardAiAgentBannerAndDrawer() {
                             { }
                             <img
                               src={url}
-                              alt="Generated Free AI Visual"
+                              alt="Generated visual preview"
                               className="w-full rounded-md object-cover max-h-56"
                               loading="lazy"
                             />
@@ -753,7 +751,7 @@ export function DashboardAiAgentBannerAndDrawer() {
               <div className="flex items-center gap-2 text-xs text-muted-foreground px-2 py-2">
                 <Loader2 className="h-4 w-4 animate-spin text-orange-500" />
                 <span>
-                  {activeAgent.name} is querying live snapshot & routing via Free AI Stack…
+                  {activeAgent.name} is checking authorized data and using the configured provider…
                 </span>
               </div>
             )}
