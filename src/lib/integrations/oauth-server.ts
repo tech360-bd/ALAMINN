@@ -1,6 +1,5 @@
-import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { env } from "@/lib/env";
-import { resolveAuthSecret } from "@/lib/auth/secret";
 import { encryptStoredAiSecret, decryptStoredAiSecret } from "@/lib/ai/free-providers";
 import { db } from "@/lib/db";
 import { getMetaAppCredentials } from "./meta-setup";
@@ -54,30 +53,42 @@ function stateCookieName(provider: OAuthProviderId) {
   return `alaminn_oauth_${provider}`;
 }
 
-function signPayload(payload: string) {
-  return createHmac("sha256", resolveAuthSecret()).update(`integration-oauth-v1\0${payload}`).digest("base64url");
+const PENDING_STATE_PREFIX = "integration_oauth_state:";
+
+function stateStorageKey(provider: OAuthProviderId, issuedAt: number, nonce: string) {
+  return `${PENDING_STATE_PREFIX}${provider}:${String(issuedAt).padStart(13, "0")}:${nonce}`;
 }
 
-function encodeState(state: OAuthState): string {
-  const payload = Buffer.from(JSON.stringify(state)).toString("base64url");
-  return `${payload}.${signPayload(payload)}`;
-}
+/** Consume an opaque high-entropy OAuth state once, bound to its server-side user/provider record. */
+export async function readOAuthState(
+  value: string | undefined,
+  provider: OAuthProviderId,
+  userId: string,
+  expectedNonce?: string,
+): Promise<OAuthState | null> {
+  if (!value || value.length > 96) return null;
+  const [issuedAtText, nonce, extra] = value.split(".");
+  if (extra || !/^\d{13}$/.test(issuedAtText || "") || !/^[A-Za-z0-9_-]{43}$/.test(nonce || "")) return null;
+  const issuedAt = Number(issuedAtText);
+  if (expectedNonce !== undefined && expectedNonce !== nonce) return null;
+  if (!Number.isSafeInteger(issuedAt) || Date.now() - issuedAt > STATE_TTL_MS || issuedAt > Date.now() + 30_000) return null;
 
-export function readOAuthState(value: string | undefined, provider: OAuthProviderId, userId: string): OAuthState | null {
-  if (!value || value.length > 2048) return null;
-  const [payload, signature, extra] = value.split(".");
-  if (!payload || !signature || extra) return null;
-  const expected = Buffer.from(signPayload(payload));
-  const supplied = Buffer.from(signature);
-  if (expected.length !== supplied.length || !timingSafeEqual(expected, supplied)) return null;
+  const key = stateStorageKey(provider, issuedAt, nonce);
+  const row = await db.setting.findUnique({ where: { key } });
+  if (!row?.value) return null;
+  let state: OAuthState;
   try {
-    const state = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as OAuthState;
-    if (state.provider !== provider || state.userId !== userId || !state.nonce || !state.verifier) return null;
-    if (!Number.isFinite(state.issuedAt) || Date.now() - state.issuedAt > STATE_TTL_MS || state.issuedAt > Date.now() + 30_000) return null;
-    return state;
+    const decoded: unknown = JSON.parse(decryptStoredAiSecret(row.value));
+    if (!decoded || typeof decoded !== "object") return null;
+    state = decoded as OAuthState;
   } catch {
     return null;
   }
+  if (state.provider !== provider || state.userId !== userId || state.nonce !== nonce || state.issuedAt !== issuedAt || !state.verifier) return null;
+
+  // Compare-and-delete makes state one-use even if two callback requests race.
+  const consumed = await db.setting.deleteMany({ where: { key, value: row.value } });
+  return consumed.count === 1 ? state : null;
 }
 
 export function oauthStateCookie(provider: OAuthProviderId) {
@@ -146,7 +157,17 @@ export async function beginOAuth(providerId: OAuthProviderId, userId: string) {
   if (!configured || !clientId) throw new Error("This provider's app credentials are not configured on the server yet.");
   const verifier = randomBytes(48).toString("base64url");
   const nonce = randomBytes(32).toString("base64url");
-  const state = encodeState({ provider: providerId, userId, nonce, verifier, issuedAt: Date.now() });
+  const issuedAt = Date.now();
+  const state: OAuthState = { provider: providerId, userId, nonce, verifier, issuedAt };
+  const storageKey = stateStorageKey(providerId, issuedAt, nonce);
+  const providerStatePrefix = `${PENDING_STATE_PREFIX}${providerId}:`;
+  const expiredBefore = `${providerStatePrefix}${String(issuedAt - STATE_TTL_MS).padStart(13, "0")}:`;
+  await db.setting.deleteMany({ where: { key: { startsWith: providerStatePrefix, lt: expiredBefore } } });
+  await db.setting.upsert({
+    where: { key: storageKey },
+    create: { key: storageKey, value: encryptStoredAiSecret(JSON.stringify(state)) },
+    update: { value: encryptStoredAiSecret(JSON.stringify(state)) },
+  });
   const url = new URL(provider.authorizeUrl);
   url.searchParams.set("client_id", clientId);
   url.searchParams.set("redirect_uri", oauthCallbackUrl(providerId));
@@ -161,7 +182,7 @@ export async function beginOAuth(providerId: OAuthProviderId, userId: string) {
     url.searchParams.set("access_type", "offline");
     url.searchParams.set("prompt", "consent");
   }
-  return { authorizationUrl: url.toString(), signedState: state, cookieName: stateCookieName(providerId), cookieOptions: oauthStateCookieOptions(providerId) };
+  return { authorizationUrl: url.toString(), stateCookieValue: `${String(issuedAt).padStart(13, "0")}.${nonce}`, cookieName: stateCookieName(providerId), cookieOptions: oauthStateCookieOptions(providerId) };
 }
 
 async function readJsonResponse(response: Response): Promise<Record<string, unknown>> {

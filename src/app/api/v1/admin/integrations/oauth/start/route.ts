@@ -24,7 +24,7 @@ export async function POST(req: NextRequest) {
     }
     const flow = await beginOAuth(provider, session.userId);
     const response = NextResponse.json({ success: true, data: { authorizationUrl: flow.authorizationUrl }, message: "Redirecting to the provider for account consent.", meta: {}, errors: [] }, { headers: { "Cache-Control": "no-store" } });
-    response.cookies.set(flow.cookieName, flow.signedState, flow.cookieOptions);
+    response.cookies.set(flow.cookieName, flow.stateCookieValue, flow.cookieOptions);
     await writeAudit(session, "integration.oauth.start", "OAuthProvider", provider, { scopes: new URL(flow.authorizationUrl).searchParams.get("scope") });
     return response;
   });

@@ -12,12 +12,34 @@ const oauthEnv = vi.hoisted(() => ({
     integrationOAuthLinkedinClientSecret: "linkedin-secret-test",
   },
 }));
+const oauthStateRecords = vi.hoisted(() => new Map<string, string>());
 const oauthDb = vi.hoisted(() => ({
   setting: {
-    upsert: vi.fn(async (input: unknown) => input),
+    upsert: vi.fn(async (input: { where: { key: string }; create: { key: string; value: string }; update: { value: string } }) => {
+      oauthStateRecords.set(input.where.key, input.update.value || input.create.value);
+      return { key: input.where.key, value: oauthStateRecords.get(input.where.key) };
+    }),
     findMany: vi.fn(async () => []),
-    findUnique: vi.fn(async () => null),
-    deleteMany: vi.fn(async () => ({ count: 0 })),
+    findUnique: vi.fn(async (input: { where: { key: string } }) => {
+      const value = oauthStateRecords.get(input.where.key);
+      return value === undefined ? null : { key: input.where.key, value };
+    }),
+    deleteMany: vi.fn(async (input: { where: { key: string | { startsWith?: string; lt?: string }; value?: string } }) => {
+      if (typeof input.where.key === "string") {
+        const value = oauthStateRecords.get(input.where.key);
+        if (value === undefined || (input.where.value !== undefined && value !== input.where.value)) return { count: 0 };
+        oauthStateRecords.delete(input.where.key);
+        return { count: 1 };
+      }
+      let count = 0;
+      for (const key of oauthStateRecords.keys()) {
+        if (input.where.key.startsWith && !key.startsWith(input.where.key.startsWith)) continue;
+        if (input.where.key.lt && key >= input.where.key.lt) continue;
+        oauthStateRecords.delete(key);
+        count++;
+      }
+      return { count };
+    }),
   },
   $transaction: vi.fn(async (operations: Promise<unknown>[]) => Promise.all(operations)),
 }));
@@ -54,7 +76,7 @@ describe("OAuth onboarding catalog and state", () => {
   it("creates an administrator-bound state cookie and Google PKCE authorization URL", async () => {
     const flow = await beginOAuth("google", "admin-user-7");
     const url = new URL(flow.authorizationUrl);
-    const state = readOAuthState(flow.signedState, "google", "admin-user-7");
+    const state = await readOAuthState(flow.stateCookieValue, "google", "admin-user-7", url.searchParams.get("state") || undefined);
     expect(url.origin).toBe("https://accounts.google.com");
     expect(url.searchParams.get("redirect_uri")).toBe(oauthCallbackUrl("google"));
     expect(url.searchParams.get("state")).toBe(state?.nonce);
@@ -66,6 +88,7 @@ describe("OAuth onboarding catalog and state", () => {
     expect(flow.cookieOptions.sameSite).toBe("lax");
     expect(flow.cookieOptions.path).toContain("/callback");
     expect(state?.verifier.length).toBeGreaterThan(40);
+    await expect(readOAuthState(flow.stateCookieValue, "google", "admin-user-7", state?.nonce)).resolves.toBeNull();
   });
 
   it("uses fixed provider destinations with Meta social scopes and identity-only Google/LinkedIn scopes", async () => {
@@ -92,12 +115,13 @@ describe("OAuth onboarding catalog and state", () => {
 
   it("rejects state tampering, user substitution, provider substitution and expiration", async () => {
     const flow = await beginOAuth("google", "admin-user");
-    expect(readOAuthState(`${flow.signedState}x`, "google", "admin-user")).toBeNull();
-    expect(readOAuthState(flow.signedState, "google", "other-user")).toBeNull();
-    expect(readOAuthState(flow.signedState, "meta", "admin-user")).toBeNull();
+    const nonce = new URL(flow.authorizationUrl).searchParams.get("state") || undefined;
+    await expect(readOAuthState(`${flow.stateCookieValue}x`, "google", "admin-user", nonce)).resolves.toBeNull();
+    await expect(readOAuthState(flow.stateCookieValue, "google", "other-user", nonce)).resolves.toBeNull();
+    await expect(readOAuthState(flow.stateCookieValue, "meta", "admin-user", nonce)).resolves.toBeNull();
     vi.useFakeTimers();
     vi.setSystemTime(Date.now() + 9 * 60 * 1000);
-    expect(readOAuthState(flow.signedState, "google", "admin-user")).toBeNull();
+    await expect(readOAuthState(flow.stateCookieValue, "google", "admin-user", nonce)).resolves.toBeNull();
   });
 
   it("exchanges a provider code against fixed endpoints and stores the token encrypted", async () => {

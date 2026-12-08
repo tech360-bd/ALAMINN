@@ -22,6 +22,17 @@ const doc = { id: "doc-1", kind: "diagram", title: "Saved diagram", content: JSO
 const campaign = { id: "campaign-1", name: "Launch", objective: "Grow", audience: "Operators", brief: "A useful launch", status: "draft", budget: 100, currency: "USD", channels: '["email"]', startsAt: null, endsAt: null, utmCampaign: "launch", _count: { contents: 0, emailCampaigns: 0 } };
 const email = { id: "email-1", name: "Welcome", subject: "A useful update", preheader: "Preview", bodyText: "Hello", bodyHtml: "<p>Hello</p>", content: JSON.stringify({ subject: "A useful update", preheader: "Preview", bodyText: "Hello", ctaLabel: "Visit", ctaUrl: "https://alaminn.info", accent: "orange" }), audience: "all", campaignId: null, scheduledAt: null, status: "draft", createdAt: new Date().toISOString(), _count: { deliveries: 0 } };
 function fixture(url: string) {
+  if (url.includes("/admin/youtube/channels")) return { connected: false, reauthorizeRequired: false, grantedScopes: [], channels: [] };
+  if (url.includes("/admin/integrations/meta/setup")) return {
+    setup: {
+      application: { appId: null, appIdConfigured: false, appIdSource: "missing", appSecretConfigured: false, appSecretSource: "missing", webhookVerifyTokenConfigured: false, webhookVerifyTokenSource: "missing", callbackUrl: "https://alaminn.info/api/v1/admin/integrations/oauth/meta/callback", webhookCallbackUrls: { facebook: "", instagram: "" }, environmentSecretMismatch: false },
+      verification: { redirectUriValidatedAt: null, webhookChallengeVerifiedAt: { facebook: null, instagram: null }, dashboardSubscriptions: null, lastDiscovery: {}, lastSelection: {}, checklist: {}, checklistTimestamps: {}, metaApprovalStatus: "unknown", businessVerificationStatus: "unknown", sandboxAttestedAt: null, testResourceIds: [] },
+      resources: [], evidence: {}, tokenStorage: { databaseConnected: false, encryptionHealthy: false, encryptionKeyMode: "fallback", encryptionEnvelope: null, metaResourcesWithTokens: 0, encryptedTokens: 0, unreadableOrUnencryptedTokens: 0 },
+    },
+    oauth: { connected: false, reauthorizeRequired: false, accountId: null, accountName: null, expiresAt: null, grantedScopes: [] },
+    permissionProfile: [], governance: { reviewId: "review-1", status: "pending", approved: false },
+  };
+  if (url.includes("/admin/integrations/oauth")) return { providers: [] };
   if (url.includes("kits/documents")) return [doc];
   if (url.includes("/crm")) return { opportunities: [], contacts: [] };
   if (url.includes("/marketing")) return { campaigns: [campaign], attribution: [] };

@@ -14,7 +14,7 @@ function resultUrl(result: "connected" | "denied" | "failed" | "invalid-state" |
   return target;
 }
 
-/** OAuth callback bound to the initiating authenticated administrator and one-use signed state cookie. */
+/** OAuth callback bound to the initiating administrator and a server-tracked, one-use state cookie. */
 export async function GET(req: NextRequest, context: { params: Promise<{ provider: string }> }) {
   const { provider: rawProvider } = await context.params;
   const provider = parseOAuthProvider(rawProvider);
@@ -28,8 +28,8 @@ export async function GET(req: NextRequest, context: { params: Promise<{ provide
   if (guard.session.role !== "OWNER" && guard.session.role !== "SUPER_ADMIN") return clearCookie(NextResponse.redirect(resultUrl("owner-required")));
 
   const stateParam = req.nextUrl.searchParams.get("state") || "";
-  const state = readOAuthState(cookieValue, provider, guard.session.userId);
-  if (!state || !stateParam || stateParam !== state.nonce) {
+  const state = await readOAuthState(cookieValue, provider, guard.session.userId, stateParam);
+  if (!state || !stateParam) {
     await writeAudit(guard.session, "integration.oauth.invalid_state", "OAuthProvider", provider, {});
     return clearCookie(NextResponse.redirect(resultUrl("invalid-state")));
   }

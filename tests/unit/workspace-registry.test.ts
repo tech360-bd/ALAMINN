@@ -45,9 +45,10 @@ describe("workspace registry", () => {
   });
 
   it("points every link at a page that exists", () => {
-    const missing = [...ALL_NAV_LINKS, ...QUICK_ACTIONS]
+    const links = [...ALL_NAV_LINKS, ...QUICK_ACTIONS];
+    const missing = links
       .map((l) => l.href)
-      .filter((href) => !existsSync(path.join(ADMIN_DIR, href.replace(/^\/admin/, ""), "page.tsx")));
+      .filter((href) => !existsSync(path.join(ADMIN_DIR, href.split("#")[0].replace(/^\/admin/, ""), "page.tsx")));
     expect(missing).toEqual([]);
   });
 

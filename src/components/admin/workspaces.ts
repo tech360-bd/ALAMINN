@@ -177,7 +177,6 @@ export const WORKSPACES: Workspace[] = [
       { href: "/admin/video-studio", label: "Video Studio / AI Storyboards" },
       { href: "/admin/video-studio#youtube-channels", label: "YouTube Channels & Uploads" },
       { href: "/admin/video-studio#video-library", label: "YouTube Video Library" },
-      { href: "/admin/integrations", label: "OAuth & Integrations" },
     ],
   },
   {
