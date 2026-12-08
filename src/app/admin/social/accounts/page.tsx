@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { PageHeader, EmptyState } from "@/components/admin/page-primitives";
 import { adminFetch } from "@/components/admin/lib";
 import { toast } from "sonner";
+import MetaResourceDiscovery from "@/components/admin/MetaResourceDiscovery";
 
 type Acc = { id: string; platform: string; externalId: string; displayName: string; username: string | null; status: string; hasToken: boolean; automationEnabled: boolean; responseMode: string; tokenExpiresAt: string | null; healthError: string | null; capabilities: string | null };
 export default function AccountsPage() {
@@ -21,6 +22,7 @@ export default function AccountsPage() {
   async function add(e: React.FormEvent) { e.preventDefault(); try { await adminFetch("/api/v1/admin/social/accounts", { method: "POST", body: JSON.stringify(f) }); toast.success("Account saved (token encrypted at rest)."); setF({ ...f, externalId: "", displayName: "", accessToken: "" }); load(); } catch (err) { toast.error(String(err)); } }
   async function act(a: Acc, body: object, msg: string) { try { await adminFetch(`/api/v1/admin/social/accounts/${a.id}`, { method: "PATCH", body: JSON.stringify(body) }); toast.success(msg); load(); } catch (err) { toast.error(String(err)); } }
   return (<div className="p-6"><PageHeader title="Connected Accounts" subtitle="Official APIs only. Tokens are AES-256-GCM encrypted server-side and never shown. Capabilities per platform are detected, not assumed." />
+    <MetaResourceDiscovery />
     <Card className="mb-6"><CardHeader><CardTitle>Connect account</CardTitle></CardHeader><CardContent><form onSubmit={add} className="grid md:grid-cols-3 gap-3">
       <Select value={f.platform} onValueChange={(v) => setF({ ...f, platform: v })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{["facebook", "whatsapp", "instagram", "youtube", "linkedin", "tiktok"].map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}</SelectContent></Select>
       <Input placeholder="External ID (Page ID / phone_number_id / IG user id)" value={f.externalId} onChange={(e) => setF({ ...f, externalId: e.target.value })} required />

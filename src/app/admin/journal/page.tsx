@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useState } from "react";
+import { Suspense, useCallback, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -248,6 +248,33 @@ function JournalStudio() {
   const [socialPosts, setSocialPosts] = useState<SocialPost[]>([]);
   const [socialLoading, setSocialLoading] = useState(false);
   const [socialError, setSocialError] = useState<string | null>(null);
+  const [sourceOpen, setSourceOpen] = useState(false);
+  const [sourceUrl, setSourceUrl] = useState("");
+  const [sourceNotes, setSourceNotes] = useState("");
+  const [sourceBusy, setSourceBusy] = useState(false);
+  const [sourceError, setSourceError] = useState<string | null>(null);
+
+  async function createSourceDraft(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSourceBusy(true);
+    setSourceError(null);
+    try {
+      const result = await adminFetch<{ article: Story; sourceMode: string }>("/api/v1/admin/journal/source-draft", {
+        method: "POST",
+        body: JSON.stringify({ sourceUrl, sourceNotes: sourceNotes.trim() || undefined, ownerConfirmed: true }),
+      });
+      setSourceOpen(false);
+      setSourceUrl("");
+      setSourceNotes("");
+      setRefreshKey((key) => key + 1);
+      toast.success(`Private draft created: ${result.data.article.title}. Review attribution and claims before any separate publication.`);
+      startEdit(result.data.article);
+    } catch (error) {
+      setSourceError(error instanceof Error ? error.message : "Source draft could not be created.");
+    } finally {
+      setSourceBusy(false);
+    }
+  }
 
   const openSocialPicker = useCallback(async () => {
     setSocialOpen(true);
@@ -389,6 +416,9 @@ function JournalStudio() {
         subtitle="Articles, Life Moments, Travel Stories, Social Stories and Research. Saving never publishes: choose Published and a visibility when you are ready."
         actions={
           <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" onClick={() => { setSourceError(null); setSourceOpen(true); }}>
+              <Globe className="mr-1 h-4 w-4" /> Draft from source
+            </Button>
             <Button variant="outline" size="sm" onClick={() => void openSocialPicker()}>
               <Share2 className="mr-1 h-4 w-4" /> Curate a social post
             </Button>
@@ -482,6 +512,29 @@ function JournalStudio() {
           }}
         />
       )}
+
+      <Dialog open={sourceOpen} onOpenChange={(open) => !open && !sourceBusy && setSourceOpen(false)}>
+        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Draft from an attributed source</DialogTitle>
+            <DialogDescription>Creates a private Blog draft only. Public article pages are fetched only when the host allows this crawler in robots.txt; fetched material is treated as untrusted and the source URL is retained for attribution.</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={createSourceDraft} className="space-y-4">
+            <label className="block space-y-1 text-sm font-medium">Article or YouTube URL
+              <input type="url" required maxLength={500} value={sourceUrl} onChange={(event) => setSourceUrl(event.target.value)} placeholder="https://example.com/article or https://youtu.be/..." className="w-full rounded-md border bg-background px-3 py-2 text-sm font-normal" />
+            </label>
+            <label className="block space-y-1 text-sm font-medium">Source notes / authorized transcript <span className="font-normal text-muted-foreground">(required for YouTube; metadata alone is not a transcript)</span>
+              <textarea maxLength={24000} rows={6} value={sourceNotes} onChange={(event) => setSourceNotes(event.target.value)} placeholder="For YouTube, provide at least 120 characters of your notes or an authorized transcript. ALAMINN does not claim to watch the video." className="w-full rounded-md border bg-background px-3 py-2 text-sm font-normal" />
+            </label>
+            {sourceError && <ErrorState message={sourceError} />}
+            <p className="text-xs text-muted-foreground">AI-generated prose is a starting point, not verified reporting. Review claims, wording, rights, attribution, and privacy. The created record is always Draft + Private; this action never publishes or schedules it.</p>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" disabled={sourceBusy} onClick={() => setSourceOpen(false)}>Cancel</Button>
+              <Button type="submit" disabled={sourceBusy}>{sourceBusy ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Creating private draft…</> : "Create private draft"}</Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={socialOpen} onOpenChange={(open) => !open && setSocialOpen(false)}>
         <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">

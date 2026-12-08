@@ -128,6 +128,25 @@ export function rotateEncryptedToken(payload: string | null | undefined): string
 }
 
 /** Masked hint for UI: last 4 chars only. */
+/** Safe encryption health probe; returns no keys, tokens or ciphertext. */
+export function getTokenCryptoHealth() {
+  const probe = `crypto-health:${randomBytes(16).toString("hex")}`;
+  try {
+    const ciphertext = encryptToken(probe);
+    return {
+      ok: decryptToken(ciphertext) === probe,
+      keyMode: process.env.INTEGRATION_ENCRYPTION_KEY?.trim() ? "dedicated" as const : "auth-secret-fallback" as const,
+      envelopeVersion: ciphertext.split(":", 1)[0] || "unknown",
+    };
+  } catch {
+    return {
+      ok: false,
+      keyMode: process.env.INTEGRATION_ENCRYPTION_KEY?.trim() ? "dedicated" as const : "auth-secret-fallback" as const,
+      envelopeVersion: null,
+    };
+  }
+}
+
 export function tokenHint(encrypted: string | null | undefined): string | null {
   const t = decryptToken(encrypted);
   return t ? `••••${t.slice(-4)}` : null;

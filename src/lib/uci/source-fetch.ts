@@ -55,7 +55,7 @@ export async function fetchApprovedSource(target: URL, source: URL, options: { u
     const pinned = await resolvePublicHost(url.hostname, signal);
     // Pin the validated address to this connection while retaining hostname TLS validation.
     // Disable pooled sockets so a previously established connection cannot bypass the check.
-    const result = await new Promise<{ status: number; location?: string; body: Buffer }>((resolve, reject) => {
+    const result = await new Promise<{ status: number; location?: string; contentType?: string; body: Buffer }>((resolve, reject) => {
       const req = request(url, {
         signal,
         agent: false,
@@ -65,7 +65,7 @@ export async function fetchApprovedSource(target: URL, source: URL, options: { u
       }, (res) => {
         const status = res.statusCode ?? 502;
         if (status < 200 || status >= 300) {
-          resolve({ status, location: res.headers.location, body: Buffer.alloc(0) });
+          resolve({ status, location: res.headers.location, contentType: typeof res.headers["content-type"] === "string" ? res.headers["content-type"] : undefined, body: Buffer.alloc(0) });
           res.destroy();
           return;
         }
@@ -84,7 +84,7 @@ export async function fetchApprovedSource(target: URL, source: URL, options: { u
             res.destroy();
           } else chunks.push(chunk);
         });
-        res.on("end", () => resolve({ status, body: Buffer.concat(chunks) }));
+        res.on("end", () => resolve({ status, contentType: typeof res.headers["content-type"] === "string" ? res.headers["content-type"] : undefined, body: Buffer.concat(chunks) }));
       });
       req.on("error", reject);
       req.end();

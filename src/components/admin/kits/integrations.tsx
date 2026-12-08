@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { KitHeading, Panel, Notice, KitLoading, KitError, Field, Modal, StatusBadge, errorMessage, useKitResource } from "./shared";
 import { toast } from "sonner";
+import IntegrationOAuthSetup from "./integration-oauth-setup";
+import MetaSetupWizard from "./meta-setup-wizard";
 
 interface FieldDef { key: string; label: string; secret: boolean; required: boolean; placeholder: string | null }
 interface Connection { id: string; enabled: boolean; values: Record<string, string>; configured: boolean; lastTestAt: string | null; lastTestOk: boolean | null; lastTestMessage: string | null }
@@ -73,6 +75,8 @@ export default function IntegrationsKit({ headingLevel = "h1" }: { headingLevel?
       <div className="rounded-xl border bg-card p-5"><p className="text-xs text-muted-foreground">Enabled & configured</p><p className="text-2xl font-bold mt-2">{counts.connected}</p></div>
     </div>
     <Notice><strong>Licensing & safety:</strong> GPL/AGPL and desktop/GPU projects are <em>not</em> merged into this codebase — they run separately and connect by URL/key, or are listed as reference. Secrets are encrypted at rest. Wi-Fi cracking tooling is intentionally excluded.</Notice>
+    <div className="mt-5 mb-5"><IntegrationOAuthSetup /></div>
+    <div className="mt-5 mb-5"><MetaSetupWizard /></div>
     <Panel className="mt-5 mb-5"><div className="p-4 flex flex-wrap gap-3 items-center">
       <div className="relative flex-1 min-w-52"><Search className="size-4 absolute left-3 top-3 text-muted-foreground" /><Input className="pl-9" placeholder="Search integrations…" value={query} onChange={e => setQuery(e.target.value)} /></div>
       <select aria-label="Filter by category" className="h-9 rounded-md border border-input bg-background px-3 text-sm" value={category} onChange={e => setCategory(e.target.value)}>
