@@ -11,6 +11,10 @@ import {
   type AlaminHudState,
 } from "@/components/admin/alamin-ai-hud-panels";
 import {
+  KnowledgeRagConsolePanel,
+  OrchestratorSkillsCodingPanel,
+} from "@/components/admin/alamin-ai-os-panels";
+import {
   buildAutonomousDeliverable,
   buildCircuitSchematic,
   computeGreatCircleRoute,
@@ -922,6 +926,9 @@ export default function AlaminAiOperatingSystemPage() {
               <Badge className={`font-mono text-[11px] border ${hudMeta.badgeClass}`}>
                 {emergencyHalted ? "EMERGENCY STOP ACTIVE" : hudMeta.label}
               </Badge>
+              <Badge className="bg-purple-500/20 text-purple-200 border border-purple-400/40 font-mono text-[11px]">
+                TRUST BOUNDARY: OWNER PRIVATE
+              </Badge>
               {activeMeeting?.status === "recording" && (
                 <Badge className="bg-rose-600 text-white animate-pulse font-mono text-[11px]">
                   ● REC CONSENT VERIFIED
@@ -1024,6 +1031,14 @@ export default function AlaminAiOperatingSystemPage() {
           <TabsTrigger value="memory" className="gap-1.5 text-xs">
             <Brain className="h-3.5 w-3.5 text-purple-400" />
             Personal Memory ({personalMemories.length})
+          </TabsTrigger>
+          <TabsTrigger value="knowledge_rag" className="gap-1.5 text-xs">
+            <FileText className="h-3.5 w-3.5 text-sky-400" />
+            Knowledge &amp; RAG
+          </TabsTrigger>
+          <TabsTrigger value="orchestrator" className="gap-1.5 text-xs">
+            <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+            Agents, Skills &amp; Coding
           </TabsTrigger>
           <TabsTrigger value="mcp" className="gap-1.5 text-xs">
             <Laptop className="h-3.5 w-3.5 text-emerald-400" />
@@ -2206,6 +2221,16 @@ export default function AlaminAiOperatingSystemPage() {
               </div>
             </div>
           </div>
+        </TabsContent>
+
+        {/* ── TAB 8: KNOWLEDGE LIBRARY & TRUST-BOUNDARY RAG ── */}
+        <TabsContent value="knowledge_rag" className="space-y-4">
+          <KnowledgeRagConsolePanel />
+        </TabsContent>
+
+        {/* ── TAB 9: CENTRAL ORCHESTRATOR, 13 SPECIALISTS, SKILLS & CODING WORKSPACE ── */}
+        <TabsContent value="orchestrator" className="space-y-4">
+          <OrchestratorSkillsCodingPanel />
         </TabsContent>
       </Tabs>
     </div>
