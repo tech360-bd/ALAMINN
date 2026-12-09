@@ -29,6 +29,10 @@ import {
 } from "@/lib/agent/knowledge";
 import { buildAutonomousDeliverable } from "@/lib/ai/alamin-ai-modules";
 import { isEmergencyStopActive } from "./crypto-envelope";
+import {
+  consumeSingleUseExecutionSeal,
+  evaluateAndMintExecutionSeal,
+} from "./cage-governance";
 import { listPersonalMemories } from "./memory-engine";
 import { getMeetingById, listMeetings } from "./meeting-intelligence";
 import { createCommitment, listCommitments } from "./accountability-engine";
@@ -548,6 +552,19 @@ export async function handleMcpJsonRpcRequest(
     }
 
     if (!client.scopes.includes(descriptor.requiredScope)) {
+      await evaluateAndMintExecutionSeal({
+        userId: client.userId,
+        specialistId: `mcp:${client.clientType}`,
+        toolName,
+        trustBoundary: "mcp_client",
+        args: toolArgs,
+        policyCheck: {
+          permitted: false,
+          policyCode: "MCP_SCOPE_FORBIDDEN",
+          denyReason: `MCP client lacks required scope '${descriptor.requiredScope}'.`,
+        },
+      }).catch(() => {});
+
       await db.auditLog.create({
         data: {
           actorId: client.userId,
@@ -574,6 +591,19 @@ export async function handleMcpJsonRpcRequest(
     if (descriptor.isWrite) {
       const stopState = await isEmergencyStopActive();
       if (stopState.halted) {
+        await evaluateAndMintExecutionSeal({
+          userId: client.userId,
+          specialistId: `mcp:${client.clientType}`,
+          toolName,
+          trustBoundary: "mcp_client",
+          args: toolArgs,
+          policyCheck: {
+            permitted: false,
+            policyCode: "EMERGENCY_STOP_ACTIVE",
+            denyReason: `Emergency Execution Stop active: ${stopState.reason ?? "halted"}`,
+          },
+        }).catch(() => {});
+
         return {
           status: 423,
           body: {
@@ -588,7 +618,43 @@ export async function handleMcpJsonRpcRequest(
       }
     }
 
+    const mcpGov = await evaluateAndMintExecutionSeal({
+      userId: client.userId,
+      specialistId: `mcp:${client.clientType}`,
+      toolName,
+      trustBoundary: descriptor.isWrite ? "mcp_client" : "public_visitor",
+      args: toolArgs,
+      policyCheck: { permitted: true },
+      budget: {
+        scopeKey: `mcp:${client.id}:${new Date().toISOString().slice(0, 13)}`,
+        maxSteps: Math.max(60, client.rateLimitPerMin * 4),
+        maxTokens: 256_000,
+        maxCostMicroUsd: 0,
+      },
+    });
+
+    if (mcpGov.decision !== "ALLOW" || !mcpGov.seal) {
+      return {
+        status: 403,
+        body: {
+          jsonrpc: "2.0",
+          id,
+          error: {
+            code: -32003,
+            message: `Blocked by CAGE Governance (${mcpGov.policyCode}): ${mcpGov.rationale}`,
+          },
+        },
+      };
+    }
+
     try {
+      await consumeSingleUseExecutionSeal({
+        seal: mcpGov.seal,
+        expectedSpecialistId: `mcp:${client.clientType}`,
+        expectedToolName: toolName,
+        expectedTrustBoundary: descriptor.isWrite ? "mcp_client" : "public_visitor",
+        actualArgs: toolArgs,
+      });
       const output = await dispatchMcpTool(client, toolName, toolArgs);
       await db.auditLog.create({
         data: {
@@ -596,7 +662,11 @@ export async function handleMcpJsonRpcRequest(
           action: "mcp.tool.call",
           resource: "McpClientCredential",
           resourceId: client.id,
-          meta: JSON.stringify({ toolName, clientName: client.name }),
+          meta: JSON.stringify({
+            toolName,
+            clientName: client.name,
+            governanceReceiptId: mcpGov.receipt.id,
+          }),
         },
       }).catch(() => {});
 

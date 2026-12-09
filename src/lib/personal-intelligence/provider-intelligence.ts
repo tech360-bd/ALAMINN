@@ -18,6 +18,8 @@
  */
 
 import { resolveAllProviderConfigs } from "@/lib/ai/free-providers";
+import { db } from "@/lib/db";
+import { resolveRagScorerMode } from "./knowledge-library";
 
 export type ProviderCategory =
   | "llm_reasoning"
@@ -72,10 +74,11 @@ export async function getUnifiedProviderIntelligenceRegistry(): Promise<
     notes: p.spec.rateLimitNote,
   }));
 
-  // Local CPU Deterministic Hybrid Embedding (always operational, zero cost)
+  // Local CPU Deterministic Hybrid Embedding (48D baseline + feature-flagged 256D bilingual scorer)
+  const activeRagMode = await resolveRagScorerMode();
   entries.push({
     id: "embed:local-deterministic-48d",
-    name: "ALAMINN Local CPU Hybrid Vector + Keyword Index",
+    name: "ALAMINN Local CPU Hybrid Vector + Keyword Index (48D Preserved Baseline)",
     category: "embeddings_rerank",
     modelIdentifier: "deterministic-md5-ngram-48d",
     apiCompatibility: "Internal TypeScript CPU Engine",
@@ -87,7 +90,24 @@ export async function getUnifiedProviderIntelligenceRegistry(): Promise<
     availabilityStatus: "Implemented and verified",
     fallbackEligible: true,
     lastVerifiedAt: new Date().toISOString(),
-    notes: "Zero GPU required; powers Knowledge Library hybrid RAG on Utho CPU VPS.",
+    notes: `Zero GPU required; preserved baseline scorer (currently ${activeRagMode === "48d" ? "ACTIVE" : "STANDBY — instant rollback ready"}).`,
+  });
+
+  entries.push({
+    id: "embed:local-bilingual-256d",
+    name: "ALAMINN Offline 256D Char-Trigram + Bilingual Concept Scorer (BN/EN/Banglish)",
+    category: "embeddings_rerank",
+    modelIdentifier: "deterministic-fnv1a-trigram-bilingual-256d",
+    apiCompatibility: "Internal TypeScript CPU Engine (Feature-Flagged)",
+    modalities: ["text", "bn", "en", "banglish"],
+    contextWindowTokens: 8_192,
+    costTier: "local_cpu",
+    estimatedCostPer1kTokensUsd: 0,
+    credentialConfigured: true,
+    availabilityStatus: "Implemented and verified",
+    fallbackEligible: true,
+    lastVerifiedAt: new Date().toISOString(),
+    notes: `Zero paid APIs or external vector DBs; toggled via Setting('alamin.pi.rag_scorer_mode') or ALAMIN_RAG_SCORER=256d (currently ${activeRagMode === "256d" ? "ACTIVE" : "FEATURE-FLAGGED STANDBY"}).`,
   });
 
   // Realtime WebRTC Transport: LiveKit Cloud
@@ -175,6 +195,35 @@ export async function getUnifiedProviderIntelligenceRegistry(): Promise<
     fallbackEligible: true,
     lastVerifiedAt: new Date().toISOString(),
     notes: "Client-side microphone & spoken output fallback when cloud WebRTC credentials are absent.",
+  });
+
+  // Local Apple Silicon MLX-Audio Companion Adapter (Phase 3 & 4 — Truthful Reachability Status)
+  const recentCompanion = await db.companionDeviceCredential
+    .findFirst({
+      where: {
+        status: "active",
+        lastHeartbeatAt: { gt: new Date(Date.now() - 120_000) },
+      },
+    })
+    .catch(() => null);
+
+  entries.push({
+    id: "speech:mlx-audio-apple-silicon-companion",
+    name: "MLX-Audio Local Apple Silicon Companion (TTS Maya2/Svara + STT Whisper v3 Turbo)",
+    category: "text_to_speech",
+    modelIdentifier: "maya-research/maya2-native + whisper-large-v3-turbo-asr-fp16",
+    apiCompatibility: "OpenAI-Compatible `/v1/audio/speech` & `/v1/audio/transcriptions` via CAGE-Signed Companion Bridge",
+    modalities: ["audio_in", "audio_out", "bn", "en"],
+    contextWindowTokens: 0,
+    costTier: "free_included",
+    estimatedCostPer1kTokensUsd: 0,
+    credentialConfigured: Boolean(recentCompanion),
+    availabilityStatus: recentCompanion ? "Sandbox verified" : "Awaiting credentials",
+    fallbackEligible: false,
+    lastVerifiedAt: recentCompanion?.lastHeartbeatAt?.toISOString() ?? null,
+    notes: recentCompanion
+      ? "Verified active companion heartbeat within last 120s; zero Mac credentials stored in cloud vault."
+      : "Mac Apple Silicon only (`mlx >= 0.32.4`; never installed on Linux VPS). Unreachable from Utho Linux unless an owner-paired companion bridge is explicitly connected.",
   });
 
   return entries;

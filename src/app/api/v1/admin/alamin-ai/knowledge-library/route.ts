@@ -7,8 +7,10 @@ import {
   KNOWLEDGE_SOURCE_TYPES,
   checkKnowledgeFreshness,
   ingestKnowledgeSource,
+  resolveRagScorerMode,
   retrieveHybridKnowledge,
   rollbackKnowledgeSourceVersion,
+  setRagScorerMode,
 } from "@/lib/personal-intelligence/knowledge-library";
 import { db } from "@/lib/db";
 
@@ -42,20 +44,27 @@ export async function GET(req: NextRequest) {
 
   const url = new URL(req.url);
   const q = url.searchParams.get("q")?.trim();
+  const scorerParam = url.searchParams.get("scorer");
+  const scorerOverride =
+    scorerParam === "256d" || scorerParam === "48d" ? scorerParam : undefined;
   const boundary =
     url.searchParams.get("boundary") === "public_visitor" ? "public_visitor" : "private_owner";
 
-  const sources = await checkKnowledgeFreshness(guard.session.userId);
+  const [sources, activeScorerMode] = await Promise.all([
+    checkKnowledgeFreshness(guard.session.userId),
+    resolveRagScorerMode(),
+  ]);
   const ragPreview = q
     ? await retrieveHybridKnowledge({
         query: q,
         trustBoundary: boundary,
         userId: guard.session.userId,
         maxResults: 5,
+        scorerMode: scorerOverride,
       })
     : null;
 
-  return ok({ sources, ragPreview });
+  return ok({ sources, activeScorerMode, ragPreview });
 }
 
 export async function POST(req: NextRequest) {
@@ -67,6 +76,20 @@ export async function POST(req: NextRequest) {
 
   const raw = await readJson<Record<string, unknown>>(req);
   if (!raw) return fail("Invalid JSON payload.", ["invalid_json"], 400);
+
+  if (raw.action === "set_scorer_mode") {
+    const mode = raw.mode === "256d" ? "256d" : raw.mode === "48d" ? "48d" : null;
+    if (!mode) return fail("Invalid scorer mode (`48d` or `256d` required).", ["invalid_mode"], 400);
+    const updatedMode = await setRagScorerMode({ mode, actorId: guard.session.userId });
+    await writeAudit(
+      guard.session,
+      "knowledge_library.set_scorer_mode",
+      "Setting",
+      "alamin.pi.rag_scorer_mode",
+      updatedMode
+    );
+    return ok({ scorer: updatedMode }, `RAG scorer mode set to ${mode}.`);
+  }
 
   if (raw.action === "rollback") {
     const parsed = RollbackSchema.safeParse(raw);

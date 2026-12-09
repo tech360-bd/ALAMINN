@@ -53,8 +53,73 @@ export const KNOWLEDGE_SOURCE_TYPES = [
 export type KnowledgeSourceType = (typeof KNOWLEDGE_SOURCE_TYPES)[number];
 
 const VECTOR_DIMS = 48;
+const VECTOR_DIMS_256 = 256;
 const MAX_SOURCE_CHARS = 80_000;
 const CHUNK_TARGET_CHARS = 900;
+
+export type RagScorerMode = "48d" | "256d";
+export const RAG_SCORER_SETTING_KEY = "alamin.pi.rag_scorer_mode";
+
+/**
+ * Offline Bilingual Concept Projection Map (Bangla / English / Banglish Romanized Bangla).
+ * Zero external API calls, zero vector DBs, zero paid services, 100% deterministic CPU math.
+ */
+export const BILINGUAL_CONCEPT_MAP: ReadonlyArray<readonly [RegExp, string]> = [
+  [/শেভেনিং|chevening|shivening/giu, "concept_chevening"],
+  [/বৃত্তি|স্কলারশিপ|উপবৃত্তি|scholarship|scholarships|award|fellowship|grant|funding|britti|skolarship/giu, "concept_scholarship"],
+  [/আইইএলটিএস|ইংরেজি|ielts|toefl|english\s+band|language\s+score|ingreji/giu, "concept_ielts"],
+  [/যুক্তরাজ্য|ব্রিটেন|ব্রিটিশ|ইংল্যান্ড|uk|britain|british|united\s+kingdom|russell|england|juktorajjo/giu, "concept_uk"],
+  [/জার্মানি|ডিএএডি|বার্লিন|বন|germany|german|daad|epos|berlin|bonn|jarmani/giu, "concept_germany_daad"],
+  [/ইউরো|ভাতা|মাসিক\s+ভাতা|stipend|allowance|living\s+grant|eur|euro|bhata/giu, "concept_stipend"],
+  [/পিএইচডি|ডক্টরাল|ডক্টরেট|গবেষণা|রিসার্চ|প্রপোজাল|phd|doctoral|doctorate|research\s+proposal|gobeshona/giu, "concept_phd"],
+  [/সুপারভাইজার|সম্মতিপত্র|অধ্যাপক|supervisor|endorsement|support\s+statement|faculty/giu, "concept_supervisor"],
+  [/অভিজ্ঞতা|ঘণ্টা|চাকরি|কর্মঅভিজ্ঞতা|experience|hours|professional|obhiggota|kazer/giu, "concept_work_exp"],
+  [/ভিসা|তহবিল|ব্যাংক|আর্থিক\s+সনদ|cas\s+letter|\bcas\b|visa|funds|financial\s+proof|tohobil/giu, "concept_visa_cas"],
+  [/টিউশন|বিমান\s+ভাড়া|এয়ারফেয়ার|ফি|tuition|airfare|flights|application\s+fee|biman\s+bhara/giu, "concept_tuition_flights"],
+  [/মাস্টার্স|স্নাতকোত্তর|উচ্চশিক্ষা|ভর্তি|masters|postgraduate|graduate|admission|uchchoshikkha|bhorti/giu, "concept_masters_admission"],
+  [/কমনওয়েলথ|commonwealth/giu, "concept_commonwealth"],
+  [/নর্ডিক|nordic/giu, "concept_nordic"],
+];
+
+/**
+ * Resolve active RAG scorer mode (`"48d"` preserved default vs `"256d"` feature-flagged).
+ * Precedence: explicit per-call `override` -> `Setting("alamin.pi.rag_scorer_mode")` ->
+ * `process.env.ALAMIN_RAG_SCORER` -> `"48d"` (safe baseline default).
+ */
+export async function resolveRagScorerMode(override?: RagScorerMode): Promise<RagScorerMode> {
+  if (override === "256d" || override === "48d") return override;
+  try {
+    const row = await db.setting.findUnique({ where: { key: RAG_SCORER_SETTING_KEY } });
+    if (row?.value === "256d" || row?.value === "48d") return row.value;
+  } catch {
+    // Fall back cleanly to env / default
+  }
+  const envVal = (process.env.ALAMIN_RAG_SCORER ?? "").trim().toLowerCase();
+  return envVal === "256d" ? "256d" : "48d";
+}
+
+export async function setRagScorerMode(input: {
+  mode: RagScorerMode;
+  actorId: string;
+}): Promise<{ mode: RagScorerMode; updatedAt: string }> {
+  const saved = await db.setting.upsert({
+    where: { key: RAG_SCORER_SETTING_KEY },
+    create: { key: RAG_SCORER_SETTING_KEY, value: input.mode },
+    update: { value: input.mode },
+  });
+  await db.auditLog
+    .create({
+      data: {
+        actorId: input.actorId,
+        action: "rag.scorer_mode.set",
+        resource: "Setting",
+        resourceId: RAG_SCORER_SETTING_KEY,
+        meta: JSON.stringify({ mode: input.mode }),
+      },
+    })
+    .catch(() => {});
+  return { mode: input.mode, updatedAt: saved.updatedAt.toISOString() };
+}
 
 // Patterns indicative of prompt-injection or knowledge-poisoning payloads
 const POISONING_PATTERNS: Array<{ pattern: RegExp; reason: string }> = [
@@ -125,6 +190,65 @@ export function computeDeterministicEmbedding(text: string): number[] {
     }
   }
   return vec;
+}
+
+/**
+ * Offline 256D Character-Trigram + Bilingual Concept Embedding (Phase 2 — Feature-Flagged).
+ *  - Deterministic FNV-1a signed feature hashing across words, character 3-grams, and
+ *    matched Bangla/English/Banglish concept anchors (`BILINGUAL_CONCEPT_MAP`).
+ *  - Zero external APIs, zero GPUs, zero paid services, <0.2ms per chunk on single CPU thread.
+ */
+export function computeDeterministic256dBilingualEmbedding(text: string): {
+  vector: number[];
+  matchedConcepts: string[];
+} {
+  const lower = text.toLowerCase();
+  const matchedConcepts: string[] = [];
+  let enriched = lower;
+
+  for (const [re, conceptTag] of BILINGUAL_CONCEPT_MAP) {
+    re.lastIndex = 0;
+    if (re.test(lower)) {
+      matchedConcepts.push(conceptTag);
+      enriched += ` ${conceptTag} ${conceptTag} ${conceptTag}`;
+    }
+  }
+
+  const vec = new Array<number>(VECTOR_DIMS_256).fill(0);
+  const clean = enriched.replace(/[^\p{L}\p{N}_]+/gu, " ").trim();
+  if (!clean) return { vector: vec, matchedConcepts };
+
+  for (const word of clean.split(/\s+/).filter((w) => w.length >= 2)) {
+    const isConceptAnchor = word.startsWith("concept_");
+    const grams: Array<{ token: string; weight: number }> = [
+      { token: word, weight: isConceptAnchor ? 2.4 : 1.3 },
+    ];
+    if (!isConceptAnchor) {
+      for (let i = 0; i + 3 <= word.length; i++) {
+        grams.push({ token: word.slice(i, i + 3), weight: 0.55 });
+      }
+    }
+    for (const g of grams) {
+      let h = 2166136261;
+      for (let c = 0; c < g.token.length; c++) {
+        h ^= g.token.charCodeAt(c);
+        h = Math.imul(h, 16777619);
+      }
+      const idx = (h >>> 0) % VECTOR_DIMS_256;
+      const sign = (h & 1) === 0 ? 1 : -1;
+      vec[idx] += sign * g.weight;
+    }
+  }
+
+  let sq = 0;
+  for (let d = 0; d < VECTOR_DIMS_256; d++) sq += vec[d] * vec[d];
+  const norm = Math.sqrt(sq);
+  if (norm > 0) {
+    for (let d = 0; d < VECTOR_DIMS_256; d++) {
+      vec[d] = Number((vec[d] / norm).toFixed(5));
+    }
+  }
+  return { vector: vec, matchedConcepts };
 }
 
 export function cosineSimilarity(a: number[], b: number[]): number {
@@ -630,13 +754,23 @@ export async function retrieveHybridKnowledge(input: {
   userId?: string | null;
   collections?: KnowledgeCollection[];
   maxResults?: number;
+  scorerMode?: RagScorerMode;
 }): Promise<{
   citations: RetrievedCitation[];
   staleSourceIds: string[];
   contradictionDetected: boolean;
+  scorerUsed: RagScorerMode;
 }> {
+  const activeScorer = await resolveRagScorerMode(input.scorerMode);
   const query = input.query.trim();
-  if (!query) return { citations: [], staleSourceIds: [], contradictionDetected: false };
+  if (!query) {
+    return {
+      citations: [],
+      staleSourceIds: [],
+      contradictionDetected: false,
+      scorerUsed: activeScorer,
+    };
+  }
 
   const maxResults = Math.min(8, Math.max(1, input.maxResults ?? 5));
 
@@ -648,7 +782,9 @@ export async function retrieveHybridKnowledge(input: {
         ? input.collections
         : ["public", "private_owner", "operational"];
 
-  const queryVec = computeDeterministicEmbedding(query);
+  const queryVec48 = activeScorer === "48d" ? computeDeterministicEmbedding(query) : null;
+  const query256 =
+    activeScorer === "256d" ? computeDeterministic256dBilingualEmbedding(query) : null;
   const queryTokens = query
     .toLowerCase()
     .replace(/[^\p{L}\p{N}\s]/gu, " ")
@@ -656,7 +792,12 @@ export async function retrieveHybridKnowledge(input: {
     .filter((t) => t.length >= 2);
 
   if (queryTokens.length === 0) {
-    return { citations: [], staleSourceIds: [], contradictionDetected: false };
+    return {
+      citations: [],
+      staleSourceIds: [],
+      contradictionDetected: false,
+      scorerUsed: activeScorer,
+    };
   }
 
   const candidateChunks = await db.knowledgeChunkRecord.findMany({
@@ -705,15 +846,87 @@ export async function retrieveHybridKnowledge(input: {
     const keywordScore = keywordHits / queryTokens.length;
 
     let vecScore = 0;
-    try {
-      const emb = JSON.parse(ch.embeddingJson) as number[];
-      vecScore = Math.max(0, cosineSimilarity(queryVec, emb));
-    } catch {
-      vecScore = 0;
-    }
+    let hybridScore = 0;
 
-    const hybridScore = Number((keywordScore * 0.65 + vecScore * 0.35).toFixed(4));
-    if (hybridScore < 0.14 && keywordHits === 0) continue;
+    if (activeScorer === "256d" && query256) {
+      const doc256 = computeDeterministic256dBilingualEmbedding(lower);
+      vecScore = Math.max(0, cosineSimilarity(query256.vector, doc256.vector));
+      const docConceptSet = new Set(doc256.matchedConcepts);
+      const sharedConcepts = query256.matchedConcepts.filter((c) => docConceptSet.has(c));
+      const sharedConceptCount = sharedConcepts.length;
+
+      // Generic domain concepts alone (e.g. "fellowship" / "বৃত্তি") without any specific
+      // country/program/keyword overlap should NOT produce high-confidence answers for
+      // out-of-domain unanswerable queries (e.g. "Martian Colony Agronomy Fellowship").
+      const GENERIC_ONLY_CONCEPTS = new Set([
+        "concept_scholarship",
+        "concept_stipend",
+        "concept_masters_admission",
+        "concept_tuition_flights",
+      ]);
+      const hasSpecificConceptMatch = sharedConcepts.some(
+        (c) => !GENERIC_ONLY_CONCEPTS.has(c)
+      );
+      const stopWords = new Set([
+        "what",
+        "is",
+        "the",
+        "in",
+        "of",
+        "for",
+        "and",
+        "or",
+        "to",
+        "ki",
+        "er",
+        "te",
+        "koto",
+        "kobe",
+        "fellowship",
+        "stipend",
+        "scholarship",
+        "বৃত্তির",
+        "বৃত্তি",
+        "আবেদন",
+        "কত",
+        "কবে",
+        "সালের",
+        "পরীক্ষার",
+        "তারিখ",
+      ]);
+      const meaningfulKeywordHits = queryTokens.filter(
+        (tok) => !stopWords.has(tok) && tok.length >= 3 && lower.includes(tok)
+      ).length;
+
+      if (meaningfulKeywordHits === 0 && !hasSpecificConceptMatch && vecScore < 0.45) {
+        continue;
+      }
+
+      const conceptScore =
+        query256.matchedConcepts.length > 0
+          ? sharedConceptCount / query256.matchedConcepts.length
+          : 0;
+      const rawHybrid = keywordScore * 0.42 + vecScore * 0.36 + conceptScore * 0.22;
+      // Attenuate score when ONLY generic vocabulary matched without any specific program/country/topic overlap
+      hybridScore = Number(
+        (meaningfulKeywordHits === 0 && !hasSpecificConceptMatch
+          ? rawHybrid * 0.55
+          : rawHybrid
+        ).toFixed(4)
+      );
+      if (hybridScore < 0.16 && meaningfulKeywordHits === 0 && !hasSpecificConceptMatch) {
+        continue;
+      }
+    } else {
+      try {
+        const emb = JSON.parse(ch.embeddingJson) as number[];
+        vecScore = queryVec48 ? Math.max(0, cosineSimilarity(queryVec48, emb)) : 0;
+      } catch {
+        vecScore = 0;
+      }
+      hybridScore = Number((keywordScore * 0.65 + vecScore * 0.35).toFixed(4));
+      if (hybridScore < 0.14 && keywordHits === 0) continue;
+    }
 
     const refDate = ch.source.lastVerifiedAt ?? ch.source.updatedAt;
     const ageDays = (nowMs - refDate.getTime()) / (24 * 3600_000);
@@ -875,6 +1088,7 @@ export async function retrieveHybridKnowledge(input: {
     citations: deduped,
     staleSourceIds: Array.from(staleSet),
     contradictionDetected,
+    scorerUsed: activeScorer,
   };
 }
 

@@ -41,6 +41,8 @@ model User {
   mcpClients              McpClientCredential[]
   knowledgeSources        KnowledgeSourceRecord[]
   orchestrationRuns       OrchestrationRun[]
+  governanceReceipts      GovernanceReceiptRecord[]
+  companionDevices        CompanionDeviceCredential[]
 
   @@index([passwordResetToken])
 }
@@ -2684,6 +2686,11 @@ model AgentIdentity {
   skillPackages      AgentSkillPackage[]
   orchestrationRuns  OrchestrationRun[]
   voiceSessions      VoiceAvatarSession[]
+  governanceKeys     GovernanceSigningKey[]
+  governanceSeals    GovernanceActionSeal[]
+  governanceReceipts GovernanceReceiptRecord[]
+  governanceBudgets  GovernanceBudgetBarrier[]
+  companionDevices   CompanionDeviceCredential[]
 }
 
 // Explicitly user-curated memory, private to its owner and the canonical Agent.
@@ -3765,4 +3772,118 @@ model VoiceAvatarSession {
   @@index([userId, createdAt])
   @@index([agentIdentityId])
 }
+
+// ─── Phase 1 & 4: CAGE-Grade Cryptographic Governance & Companion Bridge ──
+
+model GovernanceSigningKey {
+  id                  String        @id @default(cuid()) @db.VarChar(191)
+  agentIdentityId     String        @db.VarChar(191)
+  agentIdentity       AgentIdentity @relation(fields: [agentIdentityId], references: [id], onDelete: Cascade)
+  keyId               String        @unique @db.VarChar(191)
+  algorithm           String        @default("Ed25519") @db.VarChar(64)
+  publicKeyPem        String        @db.Text
+  privateKeyEncrypted String        @db.LongText
+  status              String        @default("active") @db.VarChar(32)
+  rotatedAt           DateTime?
+  revokedAt           DateTime?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+
+  @@index([status, createdAt])
+  @@index([agentIdentityId])
+}
+
+model GovernanceBudgetBarrier {
+  id               String        @id @default(cuid()) @db.VarChar(191)
+  scopeKey         String        @unique @db.VarChar(191)
+  agentIdentityId  String        @db.VarChar(191)
+  agentIdentity    AgentIdentity @relation(fields: [agentIdentityId], references: [id], onDelete: Cascade)
+  maxSteps         Int           @default(25)
+  usedSteps        Int           @default(0)
+  maxTokens        Int           @default(32000)
+  usedTokens       Int           @default(0)
+  maxCostMicroUsd  Int           @default(0)
+  usedCostMicroUsd Int           @default(0)
+  windowEndsAt     DateTime
+  updatedAt        DateTime      @updatedAt
+  createdAt        DateTime      @default(now())
+
+  @@index([windowEndsAt])
+  @@index([agentIdentityId])
+}
+
+model GovernanceActionSeal {
+  id              String        @id @default(cuid()) @db.VarChar(191)
+  nonce           String        @unique @db.VarChar(191)
+  agentIdentityId String        @db.VarChar(191)
+  agentIdentity   AgentIdentity @relation(fields: [agentIdentityId], references: [id], onDelete: Cascade)
+  keyId           String        @db.VarChar(191)
+  specialistId    String        @db.VarChar(128)
+  toolName        String        @db.VarChar(128)
+  trustBoundary   String        @db.VarChar(64)
+  argsDigest      String        @db.VarChar(128)
+  budgetScopeKey  String        @db.VarChar(191)
+  receiptId       String        @unique @db.VarChar(191)
+  signatureBase64 String        @db.Text
+  status          String        @default("issued") @db.VarChar(32)
+  issuedAt        DateTime      @default(now())
+  expiresAt       DateTime
+  consumedAt      DateTime?
+
+  @@index([status, expiresAt])
+  @@index([keyId])
+  @@index([agentIdentityId])
+}
+
+model GovernanceReceiptRecord {
+  id                 String        @id @default(cuid()) @db.VarChar(191)
+  sequence           Int           @unique
+  agentIdentityId    String        @db.VarChar(191)
+  agentIdentity      AgentIdentity @relation(fields: [agentIdentityId], references: [id], onDelete: Cascade)
+  userId             String?       @db.VarChar(191)
+  user               User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  specialistId       String        @db.VarChar(128)
+  toolName           String        @db.VarChar(128)
+  trustBoundary      String        @db.VarChar(64)
+  argsDigest         String        @db.VarChar(128)
+  decision           String        @db.VarChar(32)
+  policyCode         String        @db.VarChar(128)
+  rationale          String        @db.Text
+  budgetSnapshotJson String        @default("{}") @db.Text
+  prevReceiptHash    String        @db.VarChar(128)
+  receiptHash        String        @unique @db.VarChar(128)
+  keyId              String        @db.VarChar(191)
+  publicKeyPem       String        @db.Text
+  signatureBase64    String        @db.Text
+  createdAt          DateTime      @default(now())
+
+  @@index([decision, createdAt])
+  @@index([userId, createdAt])
+  @@index([agentIdentityId])
+}
+
+model CompanionDeviceCredential {
+  id                 String        @id @default(cuid()) @db.VarChar(191)
+  userId             String        @db.VarChar(191)
+  user               User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  agentIdentityId    String        @db.VarChar(191)
+  agentIdentity      AgentIdentity @relation(fields: [agentIdentityId], references: [id], onDelete: Cascade)
+  deviceName         String        @db.VarChar(191)
+  platform           String        @default("macos_arm64") @db.VarChar(64)
+  pairingCodeDigest  String?       @unique @db.VarChar(191)
+  pairingExpiresAt   DateTime?
+  deviceTokenPrefix  String?       @db.VarChar(64)
+  deviceTokenHashed  String?       @unique @db.VarChar(191)
+  devicePublicKeyPem String?       @db.Text
+  allowedOperations  String        @default("[\"health_ping\",\"mlx_tts_speak\",\"mlx_stt_transcribe\"]") @db.Text
+  status             String        @default("pending_pairing") @db.VarChar(64)
+  lastHeartbeatAt    DateTime?
+  revokedAt          DateTime?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  @@index([userId, status])
+  @@index([agentIdentityId])
+}
+
 

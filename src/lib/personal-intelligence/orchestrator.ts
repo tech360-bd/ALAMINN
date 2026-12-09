@@ -16,11 +16,15 @@
  *     trigger immediate loop termination (`status = "halted_loop"`).
  */
 
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { ensureCanonicalAgentIdentity } from "@/lib/agent/identity";
 import { isEmergencyStopActive } from "./crypto-envelope";
+import {
+  consumeSingleUseExecutionSeal,
+  evaluateAndMintExecutionSeal,
+} from "./cage-governance";
 import {
   checkKnowledgeFreshness,
   fetchPinnedHttpsText,
@@ -438,6 +442,8 @@ export async function executeOrchestrationRun(rawInput: {
   const participatingSet = new Set<SpecialistAgentId>([primarySpecialist.id]);
   const structuredArtifacts: Record<string, unknown> = {};
   const seenCallDigests = new Map<string, number>();
+  const runBudgetScopeKey = `orch_run:${randomBytes(10).toString("hex")}`;
+  const governanceReceiptIds: string[] = [];
 
   let stepsCompleted = 0;
   let tokensUsed = 0;
@@ -506,15 +512,60 @@ export async function executeOrchestrationRun(rawInput: {
       break;
     }
 
-    // Scope & approval check outside the model
-    const perm = assertSpecialistToolPermitted(stepSpecialist.id, call.tool, input.trustBoundary);
-    if (perm.requiresApproval) {
+    // Scope & approval check outside the model + CAGE cryptographic governance evaluation
+    let perm: { requiresApproval: boolean };
+    try {
+      perm = assertSpecialistToolPermitted(stepSpecialist.id, call.tool, input.trustBoundary);
+    } catch (permErr) {
+      const denyEval = await evaluateAndMintExecutionSeal({
+        userId: input.userId,
+        specialistId: stepSpecialist.id,
+        toolName: call.tool,
+        trustBoundary: input.trustBoundary,
+        args: call.args,
+        policyCheck: {
+          permitted: false,
+          policyCode:
+            (permErr as { code?: string })?.code ?? "SPECIALIST_TOOL_FORBIDDEN",
+          denyReason: permErr instanceof Error ? permErr.message : "Forbidden tool.",
+        },
+        budget: { scopeKey: runBudgetScopeKey, maxSteps, maxTokens: budgetTokens },
+      });
+      governanceReceiptIds.push(denyEval.receipt.id);
+      throw permErr;
+    }
+
+    const govEval = await evaluateAndMintExecutionSeal({
+      userId: input.userId,
+      specialistId: stepSpecialist.id,
+      toolName: call.tool,
+      trustBoundary: input.trustBoundary,
+      args: call.args,
+      policyCheck: {
+        permitted: true,
+        requiresOwnerApproval: perm.requiresApproval,
+      },
+      budget: {
+        scopeKey: runBudgetScopeKey,
+        maxSteps,
+        maxTokens: budgetTokens,
+        maxCostMicroUsd: 0,
+        stepCost: 1,
+        estimatedTokens: 64,
+        estimatedCostMicroUsd: 0,
+      },
+    });
+    governanceReceiptIds.push(govEval.receipt.id);
+
+    if (govEval.decision === "REQUIRE_APPROVAL") {
       status = "awaiting_approval";
       pendingApproval = {
         callIndex: idx,
         specialistId: stepSpecialist.id,
         tool: call.tool,
         args: call.args,
+        governanceReceiptId: govEval.receipt.id,
+        governanceReceiptHash: govEval.receipt.receiptHash,
         requestedAt: new Date().toISOString(),
       };
       timeline.push({
@@ -526,9 +577,28 @@ export async function executeOrchestrationRun(rawInput: {
         sourceReferences: [],
         executionStatus: "awaiting_approval",
         durationMs: 1,
-        outputSummary: `Paused before high-impact action '${call.tool}' — owner approval required.`,
+        outputSummary: `Paused before high-impact action '${call.tool}' — owner approval required (receipt #${govEval.receipt.sequence}).`,
         errorDetails: null,
         approvalRequired: true,
+      });
+      break;
+    }
+
+    if (govEval.decision !== "ALLOW" || !govEval.seal) {
+      status = "failed";
+      errorDetails = `Governance ${govEval.decision} (${govEval.policyCode}): ${govEval.rationale}`;
+      timeline.push({
+        id: `step-${idx}-gov-deny`,
+        requestedTask: input.goal.slice(0, 140),
+        agentIdentity: `${identity.id}/${stepSpecialist.id}`,
+        toolSelected: call.tool,
+        toolInputSummary: JSON.stringify(call.args).slice(0, 140),
+        sourceReferences: [],
+        executionStatus: "blocked",
+        durationMs: 1,
+        outputSummary: `Blocked by CAGE Governance (${govEval.policyCode}).`,
+        errorDetails,
+        approvalRequired: false,
       });
       break;
     }
@@ -539,6 +609,15 @@ export async function executeOrchestrationRun(rawInput: {
     const stepRefs: Array<{ label: string; ref: string }> = [];
 
     try {
+      // Cryptographically verify and atomically consume single-use Ed25519 seal BEFORE running tool
+      await consumeSingleUseExecutionSeal({
+        seal: govEval.seal,
+        expectedSpecialistId: stepSpecialist.id,
+        expectedToolName: call.tool,
+        expectedTrustBoundary: input.trustBoundary,
+        actualArgs: call.args,
+      });
+
       if (call.tool === "search_public_knowledge" || call.tool === "search_knowledge") {
         const rag = await retrieveHybridKnowledge({
           query: String(call.args.query ?? input.goal),
@@ -789,6 +868,10 @@ export async function executeOrchestrationRun(rawInput: {
     }
   }
 
+  if (tokensUsed <= budgetTokens && governanceReceiptIds.length > 0) {
+    structuredArtifacts.governanceReceiptIds = governanceReceiptIds;
+  }
+
   const participatingSpecialists = Array.from(participatingSet);
 
   const persisted = await db.orchestrationRun.create({
@@ -868,6 +951,18 @@ export async function decideAndResumeOrchestrationRun(input: {
   };
 
   if (input.decision === "reject") {
+    await evaluateAndMintExecutionSeal({
+      userId: input.actorUserId,
+      specialistId: pending.specialistId,
+      toolName: pending.tool,
+      trustBoundary: "private_owner",
+      args: pending.args,
+      policyCheck: {
+        permitted: false,
+        policyCode: "OWNER_REJECTED",
+        denyReason: "Human owner rejected high-impact action.",
+      },
+    });
     timeline.push({
       id: `step-rejected-${Date.now()}`,
       requestedTask: run.goalSummary,
@@ -892,7 +987,38 @@ export async function decideAndResumeOrchestrationRun(input: {
     });
   }
 
-  // Approved: execute ONLY the pending call (never re-running `completedCallIndices`)
+  // Approved: mint & consume a human-owner-approved single-use Ed25519 seal before executing ONLY the pending call
+  const approvedGov = await evaluateAndMintExecutionSeal({
+    userId: input.actorUserId,
+    specialistId: pending.specialistId,
+    toolName: pending.tool,
+    trustBoundary: "private_owner",
+    args: pending.args,
+    policyCheck: {
+      permitted: true,
+      requiresOwnerApproval: true,
+      ownerApprovedByUserId: input.actorUserId,
+    },
+    budget: {
+      scopeKey: `orch_resume:${run.id}`,
+      maxSteps: run.maxSteps,
+      maxTokens: run.budgetTokens,
+      maxCostMicroUsd: 0,
+    },
+  });
+  if (approvedGov.decision !== "ALLOW" || !approvedGov.seal) {
+    throw new Error(
+      `Governance blocked resumed approval (${approvedGov.policyCode}): ${approvedGov.rationale}`
+    );
+  }
+  await consumeSingleUseExecutionSeal({
+    seal: approvedGov.seal,
+    expectedSpecialistId: pending.specialistId,
+    expectedToolName: pending.tool,
+    expectedTrustBoundary: "private_owner",
+    actualArgs: pending.args,
+  });
+
   const completedSet = new Set<number>(checkpoint.completedCallIndices ?? []);
   if (!completedSet.has(pending.callIndex)) {
     completedSet.add(pending.callIndex);
