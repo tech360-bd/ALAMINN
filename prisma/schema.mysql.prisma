@@ -32,9 +32,13 @@ model User {
   adminSessions          AdminSession[]
   tasks                  Task[]
   notes                  Note[]
-  documents              Document[]
-  agentMemories          AgentMemoryRecord[]
+  documents               Document[]
+  agentMemories           AgentMemoryRecord[]
   agentKnowledgeDocuments AgentKnowledgeDocument[]
+  personalMemories        PersonalMemoryItem[]
+  meetingSessions         MeetingSession[]
+  commitments             AccountabilityCommitment[]
+  mcpClients              McpClientCredential[]
 
   @@index([passwordResetToken])
 }
@@ -2665,11 +2669,15 @@ model AgentIdentity {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  conversations AiChatConversation[]
-  executions    AgentExecution[]
-  memories      AgentMemoryRecord[]
+  conversations      AiChatConversation[]
+  executions         AgentExecution[]
+  memories           AgentMemoryRecord[]
   knowledgeDocuments AgentKnowledgeDocument[]
-  workflows     AiTask[]
+  workflows          AiTask[]
+  personalMemories   PersonalMemoryItem[]
+  meetingSessions    MeetingSession[]
+  commitments        AccountabilityCommitment[]
+  mcpClients         McpClientCredential[]
 }
 
 // Explicitly user-curated memory, private to its owner and the canonical Agent.
@@ -3447,4 +3455,158 @@ model FamilyPost {
   imageCaption  String?   @db.VarChar(500)
 
   @@index([status, visibility])
+}
+
+// ─── Alamin AI Personal Intelligence & Life Operating System ──────────────
+// Provider-independent structured memory, meeting intelligence, closed-loop
+// accountability commitments, and owner-scoped remote MCP credentials.
+
+model PersonalMemoryItem {
+  id                String        @id @default(cuid()) @db.VarChar(191)
+  userId            String        @db.VarChar(191)
+  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  agentIdentityId   String        @db.VarChar(191)
+  agentIdentity     AgentIdentity @relation(fields: [agentIdentityId], references: [id], onDelete: Cascade)
+  memoryType        String        @default("personal_preference") @db.VarChar(64)
+  epistemicKind     String        @default("fact") @db.VarChar(64)
+  title             String        @db.VarChar(240)
+  contentEncrypted  String        @db.LongText
+  sourceType        String        @default("user_explicit") @db.VarChar(64)
+  sourceRef         String?       @db.VarChar(240)
+  confidence        Float         @default(1.0)
+  verifiedByUser    Boolean       @default(false)
+  lastVerifiedAt    DateTime?
+  accessScope       String        @default("owner_only") @db.VarChar(64)
+  relatedProjectId  String?       @db.VarChar(191)
+  relatedContactId  String?       @db.VarChar(191)
+  relatedMeetingId  String?       @db.VarChar(191)
+  retentionPolicy   String        @default("indefinite") @db.VarChar(64)
+  expiresAt         DateTime?
+  status            String        @default("active") @db.VarChar(64)
+  correctionHistory String        @default("[]") @db.LongText
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  @@index([userId, status, memoryType, updatedAt])
+  @@index([userId, epistemicKind, verifiedByUser])
+  @@index([agentIdentityId])
+}
+
+model MeetingSession {
+  id                 String                     @id @default(cuid()) @db.VarChar(191)
+  userId             String                     @db.VarChar(191)
+  user               User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  agentIdentityId    String                     @db.VarChar(191)
+  agentIdentity      AgentIdentity              @relation(fields: [agentIdentityId], references: [id], onDelete: Cascade)
+  title              String                     @default("Untitled Meeting") @db.VarChar(240)
+  captureSource      String                     @default("web_browser") @db.VarChar(64)
+  languageHint       String                     @default("bn-en") @db.VarChar(32)
+  consentVerified    Boolean                    @default(false)
+  consentNote        String                     @default("") @db.VarChar(500)
+  consentRecordedAt  DateTime?
+  status             String                     @default("awaiting_consent") @db.VarChar(64)
+  startedAt          DateTime?
+  stoppedAt          DateTime?
+  durationSec        Int                        @default(0)
+  audioRetained      Boolean                    @default(false)
+  retentionPolicy    String                     @default("transcript_only_90d") @db.VarChar(64)
+  expiresAt          DateTime?
+  accessScope        String                     @default("owner_only") @db.VarChar(64)
+  summaryEncrypted   String?                    @db.LongText
+  extractedTopics    String                     @default("[]") @db.Text
+  extractedDecisions String                     @default("[]") @db.LongText
+  extractedRisks     String                     @default("[]") @db.LongText
+  extractedQuestions String                     @default("[]") @db.LongText
+  linkedProjectId    String?                    @db.VarChar(191)
+  linkedContactId    String?                    @db.VarChar(191)
+  linkedOrgId        String?                    @db.VarChar(191)
+  providerSharingLog String                     @default("[]") @db.LongText
+  createdAt          DateTime                   @default(now())
+  updatedAt          DateTime                   @updatedAt
+  segments           MeetingSegment[]
+  commitments        AccountabilityCommitment[]
+
+  @@index([userId, status, createdAt])
+  @@index([agentIdentityId])
+}
+
+model MeetingSegment {
+  id           String         @id @default(cuid()) @db.VarChar(191)
+  meetingId    String         @db.VarChar(191)
+  meeting      MeetingSession @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  sequence     Int
+  speakerLabel String         @default("Speaker 1") @db.VarChar(120)
+  language     String         @default("en") @db.VarChar(32)
+  startMs      Int            @default(0)
+  endMs        Int            @default(0)
+  text         String         @db.LongText
+  confidence   Float          @default(0.9)
+  createdAt    DateTime       @default(now())
+
+  @@unique([meetingId, sequence])
+  @@index([meetingId, startMs])
+}
+
+model AccountabilityCommitment {
+  id                   String          @id @default(cuid()) @db.VarChar(191)
+  userId               String          @db.VarChar(191)
+  user                 User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  agentIdentityId      String          @db.VarChar(191)
+  agentIdentity        AgentIdentity   @relation(fields: [agentIdentityId], references: [id], onDelete: Cascade)
+  title                String          @db.VarChar(300)
+  description          String          @default("") @db.Text
+  stage                String          @default("captured") @db.VarChar(64)
+  ambiguityNote        String?         @db.VarChar(500)
+  requiresConfirmation Boolean         @default(false)
+  confirmedAt          DateTime?
+  confirmedById        String?         @db.VarChar(191)
+  priority             String          @default("medium") @db.VarChar(32)
+  dueAt                DateTime?
+  snoozedUntil         DateTime?
+  reminderAt           DateTime?
+  lastRemindedAt       DateTime?
+  reminderCount        Int             @default(0)
+  waitingOnLabel       String?         @db.VarChar(240)
+  delegatedToContactId String?         @db.VarChar(191)
+  linkedTaskId         String?         @db.VarChar(191)
+  linkedProjectId      String?         @db.VarChar(191)
+  linkedContactId      String?         @db.VarChar(191)
+  meetingId            String?         @db.VarChar(191)
+  meeting              MeetingSession? @relation(fields: [meetingId], references: [id], onDelete: SetNull)
+  sourceType           String          @default("manual") @db.VarChar(64)
+  sourceSegmentIds     String          @default("[]") @db.Text
+  sourceExcerpt        String?         @db.Text
+  completionEvidence   String?         @db.Text
+  completedAt          DateTime?
+  completedById        String?         @db.VarChar(191)
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
+
+  @@index([userId, stage, dueAt])
+  @@index([meetingId])
+  @@index([agentIdentityId])
+}
+
+model McpClientCredential {
+  id               String        @id @default(cuid()) @db.VarChar(191)
+  userId           String        @db.VarChar(191)
+  user             User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  agentIdentityId  String        @db.VarChar(191)
+  agentIdentity    AgentIdentity @relation(fields: [agentIdentityId], references: [id], onDelete: Cascade)
+  name             String        @db.VarChar(191)
+  clientType       String        @default("laptop") @db.VarChar(64)
+  tokenPrefix      String        @db.VarChar(32)
+  hashedSecret     String        @unique @db.VarChar(191)
+  scopes           String        @default("[]") @db.Text
+  allowedResources String        @default("{}") @db.Text
+  rateLimitPerMin  Int           @default(60)
+  status           String        @default("active") @db.VarChar(32)
+  lastUsedAt       DateTime?
+  expiresAt        DateTime?
+  revokedAt        DateTime?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  @@index([userId, status])
+  @@index([agentIdentityId])
 }

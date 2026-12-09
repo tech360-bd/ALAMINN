@@ -1357,7 +1357,7 @@ ${EXECUTIVE_GUARDRAILS}`,
     roleTitle: "Autonomous Web & Cloud Operating Intelligence Advisor",
     accent: "cyan",
     description:
-      "Guides operators across the Alamin AI Command Center: live voice/FFT controls, visual Chain-of-Thought execution traces, hardware circuit pinouts, 3D geodesic radar, and governed deliverables.",
+      "Guides operators across the Alamin AI Personal Intelligence OS: encrypted memory, consent-verified Bangla/English Meeting Intelligence, closed-loop accountability, scoped Remote MCP devices, and Safe Agent Execution Timelines.",
     requiredPermission: "dashboard.view",
     recommendedTier: "flagship",
     tools: ["get_dashboard_snapshot", "wikipedia_lookup", "web_instant_search"],

@@ -39,21 +39,21 @@ import {
 const DEMO_TRACE = [
   {
     id: "t1",
-    name: "Canonical Agent Gate (`alaminn-agent`)",
+    name: "personal_intelligence.memory_gate (`alaminn-agent`)",
     latencyMs: 6,
-    detail: "Verified RBAC session, tenant memory scope, and approval policy.",
+    detail: "Verified RBAC session, encrypted Personal Memory scope, and Emergency Stop gate.",
   },
   {
     id: "t2",
-    name: "Multimodal Intent & Hardware / Geodesic Solver",
+    name: "meeting_and_accountability.provenance_check",
     latencyMs: 11,
-    detail: "Synthesized interactive SVG pinout traces and great-circle flight telemetry.",
+    detail: "Linked decisions and commitments to exact transcript segment IDs (no hidden CoT).",
   },
   {
     id: "t3",
-    name: "Multi-Provider Failover Router",
+    name: "provider_gateway.failover_router",
     latencyMs: 142,
-    detail: "Routed via primary cloud gateway with zero-downtime fallback & encrypted vault.",
+    detail: "Provider-independent execution: switching LLM models never alters Personal Memory.",
   },
 ];
 
@@ -112,16 +112,16 @@ export default function PublicAlaminAiShowcasePage() {
             <div className="space-y-3 max-w-2xl">
               <div className="inline-flex items-center gap-2 rounded-full border border-cyan-400/35 bg-cyan-500/10 px-3 py-1 text-xs font-mono text-cyan-300">
                 <Zap className="h-3.5 w-3.5" />
-                ALAMIN AI · WEB & CLOUD VPS OPERATING INTELLIGENCE
+                ALAMIN AI · PERSONAL INTELLIGENCE &amp; LIFE OPERATING SYSTEM
               </div>
               <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
-                Alamin AI Autonomous Workstation
+                Alamin AI Personal Intelligence OS
               </h1>
               <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
-                Built natively for Linux cloud servers (including Utho VPS) and modern browsers.
-                Experience real-time FFT voice spectrum telemetry, visual Chain-of-Thought execution
-                traces, interactive hardware pinout schematics, 3D geodesic radar, and autonomous
-                document synthesis.
+                A persistent, privacy-preserving Personal Intelligence Operating System built inside
+                ALAMINN: structured encrypted memory, consent-verified Bangla/English Meeting
+                Intelligence, closed-loop Accountability, scoped Remote MCP access across mobile and
+                laptop companions, and Safe Agent Execution Timelines.
               </p>
 
               <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -166,15 +166,15 @@ export default function PublicAlaminAiShowcasePage() {
           </div>
         </div>
 
-        {/* Visual Chain-of-Thought Execution Preview */}
-        <div className="rounded-2xl border border-purple-500/30 bg-slate-900/70 p-5 space-y-3">
+        {/* Safe Agent Execution Timeline Preview */}
+        <div className="rounded-2xl border border-cyan-500/30 bg-slate-900/70 p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-sm font-mono font-semibold text-purple-200">
-              <Activity className="h-4 w-4 text-purple-400" />
-              Visual Chain-of-Thought Execution Tracker
+            <div className="flex items-center gap-2 text-sm font-mono font-semibold text-cyan-200">
+              <Activity className="h-4 w-4 text-cyan-400" />
+              Safe Agent Execution Timeline (Auditable · Zero Private CoT Exposure)
             </div>
             <Badge className="bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-mono text-[11px]">
-              GOVERNED · RBAC VERIFIED
+              APPROVAL-GATED · RBAC VERIFIED
             </Badge>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">

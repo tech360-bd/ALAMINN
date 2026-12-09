@@ -869,7 +869,7 @@ export function buildAutonomousDeliverable(input: {
 ---
 
 ## Slide 2 — Operational Architecture
-- **Unified Command Layer:** Alamin AI Command Center (Voice, Vision/HUD, Chain-of-Thought Telemetry, Memory).
+- **Unified Command Layer:** Alamin AI Personal Intelligence OS (Safe Agent Execution Timeline, Encrypted Memory, Consent-Verified Meetings, Accountability, Remote MCP).
 - **Multi-Provider Resilience:** Automatic failover across configured cloud and self-hosted LLM gateways.
 - **Data Integrity:** Tenant-isolated records, AES-256-GCM encrypted provider secrets, and full audit trails.
 
