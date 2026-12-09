@@ -26,6 +26,7 @@
  */
 
 import { createHash } from "node:crypto";
+import { request as httpsRequest } from "node:https";
 import { db } from "@/lib/db";
 import { ensureCanonicalAgentIdentity } from "@/lib/agent/identity";
 import { isDisallowedHostname, isPublicIpAddress } from "@/lib/security/ssrf";
@@ -214,8 +215,17 @@ export function chunkKnowledgeText(
   return chunks;
 }
 
-/** SSRF-safe HTTPS URL validator & fetcher for URL / GitHub ingestion. */
-export async function validateSafeIngestionUrl(rawUrl: string): Promise<URL> {
+/**
+ * SSRF-safe & DNS-rebinding-safe HTTPS URL validator + socket-pinned fetcher.
+ * Resolves DNS once, asserts every record is a public unicast IP, and pins the
+ * validated IP directly to the TLS socket (`agent: false`, custom `lookup`) so
+ * a malicious DNS server cannot rebind to `127.0.0.1` or `169.254.169.254` on
+ * the second lookup.
+ */
+export async function validateSafeIngestionUrl(
+  rawUrl: string,
+  customLookup: typeof lookup = lookup
+): Promise<{ parsed: URL; pinnedAddress: string; pinnedFamily: 4 | 6 }> {
   let parsed: URL;
   try {
     parsed = new URL(rawUrl);
@@ -238,23 +248,106 @@ export async function validateSafeIngestionUrl(rawUrl: string): Promise<URL> {
       code: "SSRF_BLOCKED_HOST",
     });
   }
-  if (isIP(host) !== 0) {
+  const ipVer = isIP(host);
+  if (ipVer !== 0) {
     if (!isPublicIpAddress(host)) {
       throw Object.assign(new Error(`Blocked private/non-routable IP literal: ${host}`), {
         code: "SSRF_BLOCKED_IP",
       });
     }
-    return parsed;
+    return { parsed, pinnedAddress: host, pinnedFamily: ipVer === 6 ? 6 : 4 };
   }
 
-  const resolved = await lookup(host, { all: true }).catch(() => []);
+  const resolved = await customLookup(host, { all: true, verbatim: true }).catch(() => []);
   if (resolved.length === 0 || resolved.some((a) => !isPublicIpAddress(a.address))) {
     throw Object.assign(
       new Error(`Host '${host}' could not be verified as exclusively public unicast IP.`),
       { code: "SSRF_DNS_BLOCKED" }
     );
   }
-  return parsed;
+  return {
+    parsed,
+    pinnedAddress: resolved[0].address,
+    pinnedFamily: resolved[0].family === 6 ? 6 : 4,
+  };
+}
+
+export async function fetchPinnedHttpsText(
+  rawUrl: string,
+  options?: { maxBytes?: number; timeoutMs?: number; customLookup?: typeof lookup }
+): Promise<{ status: number; contentType: string; lastModified: string | null; body: string }> {
+  const maxBytes = options?.maxBytes ?? MAX_SOURCE_CHARS * 2;
+  const timeoutMs = options?.timeoutMs ?? 8_000;
+  const { parsed, pinnedAddress, pinnedFamily } = await validateSafeIngestionUrl(
+    rawUrl,
+    options?.customLookup
+  );
+  const signal = AbortSignal.timeout(timeoutMs);
+
+  return new Promise((resolve, reject) => {
+    const req = httpsRequest(
+      parsed,
+      {
+        method: "GET",
+        signal,
+        agent: false,
+        family: pinnedFamily,
+        lookup: (_hostname, _opts, cb) => cb(null, pinnedAddress, pinnedFamily),
+        headers: {
+          "User-Agent": "ALAMINN-KnowledgeCurator/1.0",
+          Accept: "application/json,text/markdown,text/plain,text/html;q=0.9",
+        },
+      },
+      (res) => {
+        const status = res.statusCode ?? 502;
+        const contentType =
+          typeof res.headers["content-type"] === "string" ? res.headers["content-type"] : "";
+        const lastModified =
+          typeof res.headers["last-modified"] === "string" ? res.headers["last-modified"] : null;
+        if (status >= 300 && status < 400) {
+          res.destroy();
+          reject(
+            Object.assign(new Error(`Redirects are disabled on pinned ingestion (${status}).`), {
+              code: "SSRF_REDIRECT_BLOCKED",
+            })
+          );
+          return;
+        }
+        if (status < 200 || status >= 300) {
+          res.destroy();
+          reject(
+            Object.assign(new Error(`Remote source returned HTTP ${status}.`), {
+              code: "REMOTE_HTTP_ERROR",
+              status,
+            })
+          );
+          return;
+        }
+        let total = 0;
+        const chunks: Buffer[] = [];
+        res.on("error", reject);
+        res.on("data", (chunk: Buffer) => {
+          total += chunk.length;
+          if (total > maxBytes) {
+            res.destroy();
+            reject(Object.assign(new Error("Remote response exceeds size limit."), { code: "RESPONSE_TOO_LARGE" }));
+            return;
+          }
+          chunks.push(chunk);
+        });
+        res.on("end", () => {
+          resolve({
+            status,
+            contentType,
+            lastModified,
+            body: Buffer.concat(chunks).toString("utf8"),
+          });
+        });
+      }
+    );
+    req.on("error", reject);
+    req.end();
+  });
 }
 
 export async function ingestKnowledgeSource(input: {
@@ -282,20 +375,11 @@ export async function ingestKnowledgeSource(input: {
   const sourceUri = (input.sourceUri ?? "").trim();
 
   if (!rawBody.trim() && sourceUri && (input.sourceType === "url" || input.sourceType === "github_repo")) {
-    const safeUrl = await validateSafeIngestionUrl(sourceUri);
-    const resp = await fetch(safeUrl.href, {
-      method: "GET",
-      redirect: "error",
-      signal: AbortSignal.timeout(8_000),
-      headers: {
-        "User-Agent": "ALAMINN-KnowledgeCurator/1.0",
-        Accept: "text/markdown,text/plain,text/html,application/json;q=0.9",
-      },
+    const pinnedResp = await fetchPinnedHttpsText(sourceUri, {
+      maxBytes: MAX_SOURCE_CHARS * 2,
+      timeoutMs: 8_000,
     });
-    if (!resp.ok) {
-      throw new Error(`Remote source returned HTTP ${resp.status}.`);
-    }
-    rawBody = (await resp.text()).slice(0, MAX_SOURCE_CHARS * 2);
+    rawBody = pinnedResp.body;
   } else if (sourceUri && sourceUri.startsWith("http")) {
     // Still enforce SSRF check on supplied HTTP(S) reference URIs when protocol is http/https
     if (!sourceUri.startsWith("https://")) {

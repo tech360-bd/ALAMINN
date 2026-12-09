@@ -18,7 +18,7 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, mkdirSync } from "node:fs";
+import { existsSync, lstatSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, normalize, relative, resolve } from "node:path";
 
@@ -76,6 +76,35 @@ export function assertAuthorizedRepoPath(relPath: string, repoRoot = process.cwd
     throw Object.assign(new Error(`Resolved path escaped root: '${relPath}'`), {
       code: "PATH_DISALLOWED",
     });
+  }
+
+  // Symlink escape guard: inspect every existing path segment and final realpath
+  const resolvedRoot = existsSync(repoRoot) ? realpathSync(repoRoot) : resolve(repoRoot);
+  const parts = normalized.split("/");
+  let cursor = resolve(repoRoot);
+  for (const seg of parts) {
+    cursor = join(cursor, seg);
+    try {
+      const lst = lstatSync(cursor);
+      if (lst.isSymbolicLink()) {
+        throw Object.assign(new Error(`Symlink access inside repository sandbox is forbidden: '${relPath}'`), {
+          code: "SYMLINK_BLOCKED",
+        });
+      }
+    } catch (err) {
+      if ((err as { code?: string })?.code === "SYMLINK_BLOCKED") throw err;
+      // Non-existent leaf segment during file creation inside worktree is fine
+      break;
+    }
+  }
+  if (existsSync(full)) {
+    const realTarget = realpathSync(full);
+    const realRel = relative(resolvedRoot, realTarget).replace(/\\/g, "/");
+    if (realRel.startsWith("..") || realRel.startsWith("/")) {
+      throw Object.assign(new Error(`Realpath escapes repository boundary: '${relPath}'`), {
+        code: "SYMLINK_BLOCKED",
+      });
+    }
   }
   return full;
 }
