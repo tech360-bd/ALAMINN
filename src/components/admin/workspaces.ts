@@ -85,6 +85,7 @@ export const WORKSPACES: Workspace[] = [
     href: "/admin/ai-agents",
     icon: Bot,
     links: [
+      { href: "/admin/alamin-ai", label: "Alamin AI Workstation" },
       { href: "/admin/ai-assistant", label: "AI Assistant" },
       { href: "/admin/ai-chat", label: "AI Chat" },
       { href: "/admin/ai-providers", label: "AI Providers" },
@@ -310,6 +311,7 @@ export const PLATFORM_SECTIONS: NavSection[] = [
 
 /** Actions offered in the command palette and the top-bar quick menu. Each one opens a real page. */
 export const QUICK_ACTIONS: WorkspaceLink[] = [
+  { href: "/admin/alamin-ai", label: "Launch Alamin AI" },
   { href: "/admin/ai-assistant", label: "New AI task" },
   { href: "/admin/social/content", label: "Compose social post" },
   { href: "/admin/articles", label: "Write article" },
