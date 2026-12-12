@@ -56,6 +56,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${siteUrl}/ecosystem/alo-education`, changeFrequency: "monthly", priority: 0.7 },
     { url: `${siteUrl}/ecosystem/alo-labs`, changeFrequency: "monthly", priority: 0.7 },
     { url: `${siteUrl}/ecosystem/tech360`, changeFrequency: "monthly", priority: 0.7 },
+    { url: `${siteUrl}/alamin-ai`, changeFrequency: "weekly", priority: 0.8 },
     { url: `${siteUrl}/legal/privacy`, changeFrequency: "yearly", priority: 0.3 },
     { url: `${siteUrl}/legal/terms`, changeFrequency: "yearly", priority: 0.3 },
   ];

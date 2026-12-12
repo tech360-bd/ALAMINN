@@ -35,6 +35,14 @@ model User {
   documents              Document[]
   agentMemories          AgentMemoryRecord[]
   agentKnowledgeDocuments AgentKnowledgeDocument[]
+  personalMemories       PersonalMemoryItem[]
+  meetingSessions        MeetingSession[]
+  commitments            AccountabilityCommitment[]
+  mcpClients             McpClientCredential[]
+  knowledgeSources       KnowledgeSourceRecord[]
+  orchestrationRuns      OrchestrationRun[]
+  governanceReceipts     GovernanceReceiptRecord[]
+  companionDevices       CompanionDeviceCredential[]
 
   @@index([passwordResetToken])
 }
@@ -2669,6 +2677,19 @@ model AgentIdentity {
   memories      AgentMemoryRecord[]
   knowledgeDocuments AgentKnowledgeDocument[]
   workflows     AiTask[]
+  personalMemories PersonalMemoryItem[]
+  meetingSessions  MeetingSession[]
+  commitments      AccountabilityCommitment[]
+  mcpClients       McpClientCredential[]
+  knowledgeSources  KnowledgeSourceRecord[]
+  skillPackages     AgentSkillPackage[]
+  orchestrationRuns OrchestrationRun[]
+  voiceSessions     VoiceAvatarSession[]
+  governanceKeys    GovernanceSigningKey[]
+  governanceSeals   GovernanceActionSeal[]
+  governanceReceipts GovernanceReceiptRecord[]
+  governanceBudgets GovernanceBudgetBarrier[]
+  companionDevices  CompanionDeviceCredential[]
 }
 
 // Explicitly user-curated memory, private to its owner and the canonical Agent.
@@ -3447,3 +3468,421 @@ model FamilyPost {
 
   @@index([status, visibility])
 }
+
+// ─── Alamin AI Personal Intelligence & Life Operating System ──────────────
+// Provider-independent structured memory, meeting intelligence, closed-loop
+// accountability commitments, and owner-scoped remote MCP credentials.
+
+model PersonalMemoryItem {
+  id                String        @id @default(cuid())
+  userId            String
+  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  agentIdentityId   String
+  agentIdentity     AgentIdentity @relation(fields: [agentIdentityId], references: [id], onDelete: Cascade)
+  memoryType        String        @default("personal_preference") // personal_preference | person_relationship | project_organization | decision_rationale | meeting_episode | business_knowledge | procedure_workflow | task_commitment | pending_question | future_reminder
+  epistemicKind     String        @default("fact") // fact | user_instruction | model_summary | inferred | unconfirmed_suggestion
+  title             String
+  contentEncrypted  String
+  sourceType        String        @default("user_explicit") // user_explicit | meeting_transcript | document_reference | workflow_output | companion_capture
+  sourceRef         String?
+  confidence        Float         @default(1.0)
+  verifiedByUser    Boolean       @default(false)
+  lastVerifiedAt    DateTime?
+  accessScope       String        @default("owner_only") // owner_only | approved_mcp | workspace_shared
+  relatedProjectId  String?
+  relatedContactId  String?
+  relatedMeetingId  String?
+  retentionPolicy   String        @default("indefinite") // indefinite | 30d | 90d | 365d | until_expiry
+  expiresAt         DateTime?
+  status            String        @default("active") // active | superseded | deleted
+  correctionHistory String        @default("[]")
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  @@index([userId, status, memoryType, updatedAt])
+  @@index([userId, epistemicKind, verifiedByUser])
+  @@index([agentIdentityId])
+}
+
+model MeetingSession {
+  id                 String                     @id @default(cuid())
+  userId             String
+  user               User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  agentIdentityId    String
+  agentIdentity      AgentIdentity              @relation(fields: [agentIdentityId], references: [id], onDelete: Cascade)
+  title              String                     @default("Untitled Meeting")
+  captureSource      String                     @default("web_browser") // web_browser | mobile_companion | laptop_companion | uploaded_audio
+  languageHint       String                     @default("bn-en") // bn | en | bn-en
+  consentVerified    Boolean                    @default(false)
+  consentNote        String                     @default("")
+  consentRecordedAt  DateTime?
+  status             String                     @default("awaiting_consent") // awaiting_consent | recording | stopped | transcribing | analyzed | deleted
+  startedAt          DateTime?
+  stoppedAt          DateTime?
+  durationSec        Int                        @default(0)
+  audioRetained      Boolean                    @default(false)
+  retentionPolicy    String                     @default("transcript_only_90d") // transcript_only_90d | 30d | 365d | indefinite
+  expiresAt          DateTime?
+  accessScope        String                     @default("owner_only") // owner_only | approved_mcp
+  summaryEncrypted   String?
+  extractedTopics    String                     @default("[]")
+  extractedDecisions String                     @default("[]")
+  extractedRisks     String                     @default("[]")
+  extractedQuestions String                     @default("[]")
+  linkedProjectId    String?
+  linkedContactId    String?
+  linkedOrgId        String?
+  providerSharingLog String                     @default("[]")
+  createdAt          DateTime                   @default(now())
+  updatedAt          DateTime                   @updatedAt
+  segments           MeetingSegment[]
+  commitments        AccountabilityCommitment[]
+
+  @@index([userId, status, createdAt])
+  @@index([agentIdentityId])
+}
+
+model MeetingSegment {
+  id           String         @id @default(cuid())
+  meetingId    String
+  meeting      MeetingSession @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  sequence     Int
+  speakerLabel String         @default("Speaker 1")
+  language     String         @default("en") // bn | en | mixed
+  startMs      Int            @default(0)
+  endMs        Int            @default(0)
+  text         String
+  confidence   Float          @default(0.9)
+  createdAt    DateTime       @default(now())
+
+  @@unique([meetingId, sequence])
+  @@index([meetingId, startMs])
+}
+
+model AccountabilityCommitment {
+  id                   String          @id @default(cuid())
+  userId               String
+  user                 User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  agentIdentityId      String
+  agentIdentity        AgentIdentity   @relation(fields: [agentIdentityId], references: [id], onDelete: Cascade)
+  title                String
+  description          String          @default("")
+  stage                String          @default("captured") // captured | understood | confirmed | scheduled | monitoring | reminded | verified | closed | snoozed | cancelled | waiting_external
+  ambiguityNote        String?
+  requiresConfirmation Boolean         @default(false)
+  confirmedAt          DateTime?
+  confirmedById        String?
+  priority             String          @default("medium") // low | medium | high | critical
+  dueAt                DateTime?
+  snoozedUntil         DateTime?
+  reminderAt           DateTime?
+  lastRemindedAt       DateTime?
+  reminderCount        Int             @default(0)
+  waitingOnLabel       String?
+  delegatedToContactId String?
+  linkedTaskId         String?
+  linkedProjectId      String?
+  linkedContactId      String?
+  meetingId            String?
+  meeting              MeetingSession? @relation(fields: [meetingId], references: [id], onDelete: SetNull)
+  sourceType           String          @default("manual") // manual | meeting_segment | voice_note | mcp_client
+  sourceSegmentIds     String          @default("[]")
+  sourceExcerpt        String?
+  completionEvidence   String?
+  completedAt          DateTime?
+  completedById        String?
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
+
+  @@index([userId, stage, dueAt])
+  @@index([meetingId])
+  @@index([agentIdentityId])
+}
+
+model McpClientCredential {
+  id               String        @id @default(cuid())
+  userId           String
+  user             User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  agentIdentityId  String
+  agentIdentity    AgentIdentity @relation(fields: [agentIdentityId], references: [id], onDelete: Cascade)
+  name             String
+  clientType       String        @default("laptop") // laptop | mobile | coding_agent | web_connector
+  tokenPrefix      String
+  hashedSecret     String        @unique
+  scopes           String        @default("[]")
+  allowedResources String        @default("{}")
+  rateLimitPerMin  Int           @default(60)
+  status           String        @default("active") // active | revoked | suspended
+  lastUsedAt       DateTime?
+  expiresAt        DateTime?
+  revokedAt        DateTime?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  @@index([userId, status])
+  @@index([agentIdentityId])
+}
+
+// ─── Knowledge Library, Skill Registry, Orchestrator & Voice/Avatar OS ─────
+
+model KnowledgeSourceRecord {
+  id                  String                 @id @default(cuid())
+  userId              String?
+  user                User?                  @relation(fields: [userId], references: [id], onDelete: SetNull)
+  agentIdentityId     String
+  agentIdentity       AgentIdentity          @relation(fields: [agentIdentityId], references: [id], onDelete: Cascade)
+  collection          String                 @default("private_owner") // public | private_owner | operational
+  sourceType          String                 @default("markdown") // url | pdf | markdown | html | github_repo | api_dataset | transcript | alaminn_public
+  title               String
+  sourceUri           String                 @default("")
+  sourceOwner         String                 @default("")
+  license             String                 @default("owner-provided")
+  language            String                 @default("en") // bn | en | bn-en | und
+  contentHash         String
+  version             Int                    @default(1)
+  previousVersionSnap String? // JSON snapshot for version rollback
+  trustLevel          String                 @default("owner_verified") // official_verified | owner_verified | community_reviewed | quarantined_untrusted
+  confidence          Float                  @default(0.9)
+  accessPolicy        String                 @default("owner_only") // public_read | owner_only | approved_mcp
+  pipelineStage       String                 @default("published") // discovered | quarantined | scanned | validated | indexed | approved | published | rejected | stale
+  quarantineReason    String?
+  freshnessDays       Int                    @default(90)
+  lastVerifiedAt      DateTime?
+  errorHistory        String                 @default("[]")
+  citationMeta        String                 @default("{}")
+  rawExcerpt          String                 @default("")
+  createdAt           DateTime               @default(now())
+  updatedAt           DateTime               @updatedAt
+  chunks              KnowledgeChunkRecord[]
+
+  @@index([collection, pipelineStage, updatedAt])
+  @@index([userId, collection])
+  @@index([contentHash])
+  @@index([agentIdentityId])
+}
+
+model KnowledgeChunkRecord {
+  id            String                @id @default(cuid())
+  sourceId      String
+  source        KnowledgeSourceRecord @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  chunkIndex    Int
+  collection    String                @default("private_owner") // mirrored for fast pre-retrieval filtering
+  language      String                @default("en")
+  heading       String                @default("")
+  content       String
+  tokenEstimate Int                   @default(0)
+  embeddingJson String                @default("[]") // lightweight deterministic/provider vector
+  citationLabel String                @default("")
+  createdAt     DateTime              @default(now())
+
+  @@unique([sourceId, chunkIndex])
+  @@index([collection, language])
+}
+
+model AgentSkillPackage {
+  id                   String        @id @default(cuid())
+  slug                 String        @unique
+  agentIdentityId      String
+  agentIdentity        AgentIdentity @relation(fields: [agentIdentityId], references: [id], onDelete: Cascade)
+  name                 String
+  description          String
+  category             String        @default("research") // research | ingestion | rag | coding | testing | reporting | meeting | crm | browser | data | security | voice | monitoring
+  author               String        @default("ALAMINN Core")
+  sourceUri            String        @default("internal://alaminn")
+  license              String        @default("Proprietary-Internal")
+  version              String        @default("1.0.0")
+  checksum             String
+  visibility           String        @default("private") // public_safe | private
+  inputSchemaJson      String        @default("{}")
+  outputSchemaJson     String        @default("{}")
+  requiredToolsJson    String        @default("[]")
+  requiredScopesJson   String        @default("[]")
+  executionLimitsJson  String        @default("{}")
+  securityReviewStatus String        @default("staged_unreviewed") // approved | staged_unreviewed | quarantined | rejected
+  securityNotes        String        @default("")
+  testCasesJson        String        @default("[]")
+  approvalStatus       String        @default("draft") // draft | staged | active | rolled_back | revoked
+  previousSnapshotJson String?
+  approvedById         String?
+  approvedAt           DateTime?
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+
+  @@index([approvalStatus, securityReviewStatus])
+  @@index([category])
+  @@index([agentIdentityId])
+}
+
+model OrchestrationRun {
+  id                   String        @id @default(cuid())
+  userId               String?
+  user                 User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  agentIdentityId      String
+  agentIdentity        AgentIdentity @relation(fields: [agentIdentityId], references: [id], onDelete: Cascade)
+  trustBoundary        String        @default("private_owner") // public_visitor | private_owner
+  workflowTemplate     String        @default("ad_hoc")
+  goalSummary          String
+  selectedSpecialists  String        @default("[]")
+  status               String        @default("running") // queued | running | awaiting_approval | paused | completed | halted_loop | halted_emergency | failed
+  maxSteps             Int           @default(8)
+  stepsCompleted       Int           @default(0)
+  budgetTokens         Int           @default(16000)
+  tokensUsed           Int           @default(0)
+  estimatedCostUsd     Float         @default(0)
+  checkpointStateJson  String        @default("{}")
+  safeTimelineJson     String        @default("[]")
+  citationsJson        String        @default("[]")
+  pendingApprovalJson  String?
+  outputSummary        String        @default("")
+  errorDetails         String?
+  startedAt            DateTime      @default(now())
+  completedAt          DateTime?
+  updatedAt            DateTime      @updatedAt
+
+  @@index([userId, status, startedAt])
+  @@index([trustBoundary, startedAt])
+  @@index([agentIdentityId])
+}
+
+model VoiceAvatarSession {
+  id                  String        @id @default(cuid())
+  agentIdentityId     String
+  agentIdentity       AgentIdentity @relation(fields: [agentIdentityId], references: [id], onDelete: Cascade)
+  userId              String?
+  trustBoundary       String        @default("public_visitor") // public_visitor | private_owner
+  visitorIpHash       String?
+  transportProvider   String        @default("browser_web_speech") // livekit_cloud | browser_web_speech | text_fallback
+  avatarProvider      String        @default("liveavatar_lite_sandbox") // liveavatar_lite_sandbox | tavus_cvi | vapi | voice_only | text_only
+  mode                String        @default("voice_only") // avatar_sandbox | voice_only | text_only
+  languagePref        String        @default("bn-en") // bn | en | bn-en
+  micConsentVerified  Boolean       @default(false)
+  consentNote         String        @default("")
+  retentionPolicy     String        @default("ephemeral_no_audio")
+  roomName            String?
+  sessionTokenDigest  String?
+  status              String        @default("active") // active | fallback_voice | ended | revoked | expired
+  providerBlockerNote String?
+  expiresAt           DateTime
+  endedAt             DateTime?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+
+  @@index([trustBoundary, status, expiresAt])
+  @@index([userId, createdAt])
+  @@index([agentIdentityId])
+}
+
+// ─── Phase 1 & 4: CAGE-Grade Cryptographic Governance & Companion Bridge ──
+
+model GovernanceSigningKey {
+  id                  String        @id @default(cuid())
+  agentIdentityId     String
+  agentIdentity       AgentIdentity @relation(fields: [agentIdentityId], references: [id], onDelete: Cascade)
+  keyId               String        @unique
+  algorithm           String        @default("Ed25519")
+  publicKeyPem        String
+  privateKeyEncrypted String // AES-256-GCM encrypted PKCS#8 PEM (`v2:` envelope); never exposed
+  status              String        @default("active") // active | retired | revoked
+  rotatedAt           DateTime?
+  revokedAt           DateTime?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+
+  @@index([status, createdAt])
+  @@index([agentIdentityId])
+}
+
+model GovernanceBudgetBarrier {
+  id              String        @id @default(cuid())
+  scopeKey        String        @unique // e.g. `run:<id>`, `user:<id>:daily`, `mcp:<credId>`
+  agentIdentityId String
+  agentIdentity   AgentIdentity @relation(fields: [agentIdentityId], references: [id], onDelete: Cascade)
+  maxSteps        Int           @default(25)
+  usedSteps       Int           @default(0)
+  maxTokens       Int           @default(32000)
+  usedTokens      Int           @default(0)
+  maxCostMicroUsd Int           @default(0) // arithmetic micro-USD ceiling (0 = $0.00 paid spend allowed)
+  usedCostMicroUsd Int          @default(0)
+  windowEndsAt    DateTime
+  updatedAt       DateTime      @updatedAt
+  createdAt       DateTime      @default(now())
+
+  @@index([windowEndsAt])
+  @@index([agentIdentityId])
+}
+
+model GovernanceActionSeal {
+  id               String        @id @default(cuid())
+  nonce            String        @unique
+  agentIdentityId  String
+  agentIdentity    AgentIdentity @relation(fields: [agentIdentityId], references: [id], onDelete: Cascade)
+  keyId            String
+  specialistId     String
+  toolName         String
+  trustBoundary    String // public_visitor | private_owner | mcp_client | companion_device
+  argsDigest       String // SHA-256 of canonical sanitized arguments (no raw secrets/PII)
+  budgetScopeKey   String
+  receiptId        String        @unique
+  signatureBase64  String // Ed25519 detached signature over canonical seal payload
+  status           String        @default("issued") // issued | consumed | expired | revoked
+  issuedAt         DateTime      @default(now())
+  expiresAt        DateTime
+  consumedAt       DateTime?
+
+  @@index([status, expiresAt])
+  @@index([keyId])
+  @@index([agentIdentityId])
+}
+
+model GovernanceReceiptRecord {
+  id                String        @id @default(cuid())
+  sequence          Int           @unique
+  agentIdentityId   String
+  agentIdentity     AgentIdentity @relation(fields: [agentIdentityId], references: [id], onDelete: Cascade)
+  userId            String?
+  user              User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  specialistId      String
+  toolName          String
+  trustBoundary     String
+  argsDigest        String
+  decision          String // ALLOW | DENY | DEFER | REQUIRE_APPROVAL
+  policyCode        String // e.g. POLICY_CLEAR | EMERGENCY_STOP | BUDGET_EXCEEDED | APPROVAL_REQUIRED | SCOPE_FORBIDDEN
+  rationale         String
+  budgetSnapshotJson String       @default("{}")
+  prevReceiptHash   String // "GENESIS" for sequence=1, else prior `receiptHash`
+  receiptHash       String        @unique // SHA-256(prevReceiptHash + canonicalReceiptPayload)
+  keyId             String
+  publicKeyPem      String // Embedded public key snapshot so standalone offline verifier needs zero DB access
+  signatureBase64   String // Ed25519 signature over `receiptHash`
+  createdAt         DateTime      @default(now())
+
+  @@index([decision, createdAt])
+  @@index([userId, createdAt])
+  @@index([agentIdentityId])
+}
+
+model CompanionDeviceCredential {
+  id                 String        @id @default(cuid())
+  userId             String
+  user               User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  agentIdentityId    String
+  agentIdentity      AgentIdentity @relation(fields: [agentIdentityId], references: [id], onDelete: Cascade)
+  deviceName         String
+  platform           String        @default("macos_arm64") // macos_arm64 | macos_x64 | linux | ios | android
+  pairingCodeDigest  String?       @unique
+  pairingExpiresAt   DateTime?
+  deviceTokenPrefix  String?
+  deviceTokenHashed  String?       @unique
+  devicePublicKeyPem String? // Device Ed25519 public key for signed responses
+  allowedOperations  String        @default("[\"health_ping\",\"mlx_tts_speak\",\"mlx_stt_transcribe\"]")
+  status             String        @default("pending_pairing") // pending_pairing | paired_inactive | active | disconnected | revoked
+  lastHeartbeatAt    DateTime?
+  revokedAt          DateTime?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  @@index([userId, status])
+  @@index([agentIdentityId])
+}
+
+

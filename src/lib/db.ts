@@ -12,7 +12,7 @@ const globalForPrisma = globalThis as unknown as {
 }
 
 // Bust cache when schema version changes (forces new client after prisma generate)
-const SCHEMA_VERSION = 'v13-community-comment-centers-2026-12'
+const SCHEMA_VERSION = 'v16-cage-governance-bilingual-rag-companion-2026-12'
 
 const cachedVersion = globalForPrisma.__prismaVersion
 const cachedPrisma = globalForPrisma.prisma
