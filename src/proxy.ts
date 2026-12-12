@@ -281,6 +281,9 @@ const SECURITY_HEADERS: Record<string, string> = {
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
   "Referrer-Policy": "strict-origin-when-cross-origin",
+  // COOP (popups still allowed for OAuth/external links) + no legacy cross-domain policies.
+  "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
+  "X-Permitted-Cross-Domain-Policies": "none",
   // Lock down client-side feature APIs; allow same-origin microphone for Admin AI Studio STT.
   // Format: feature=(allowlist) — empty allowlist = disabled.
   "Permissions-Policy":
