@@ -28,6 +28,7 @@ type AiTask = {
 type WorkforceTask = { taskId: string; agentId: string; specialist: string; title: string; brief: string; dependsOn: string[]; status: string; approvalRequired: boolean; result: string | null; createdAt: string; completedAt: string | null };
 type WorkforcePlanSummary = { id: string; goal: string; summary: string; status: string; createdAt: string };
 type WorkforcePlan = WorkforcePlanSummary & { tasks: WorkforceTask[] };
+type WorkforceAgentMetric = { id: string; name: string; domain: string; workflow: string; tasks: number; active: number; awaitingApproval: number; approved: number; delivered: number; failed: number; cancelled: number; avgDurationSeconds: number | null; lastRunAt: string | null; successRate: number | null };
 
 const WORKFLOWS = [
   { value: "article-draft", label: "Article Draft" },
@@ -89,6 +90,7 @@ function AiAssistantInner() {
   const [workforceBusy, setWorkforceBusy] = useState(false);
   const [workforceError, setWorkforceError] = useState("");
   const [workforcePlan, setWorkforcePlan] = useState<WorkforcePlan | null>(null);
+  const [workforceMetrics, setWorkforceMetrics] = useState<WorkforceAgentMetric[] | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -100,6 +102,10 @@ function AiAssistantInner() {
         setWorkforcePlans(plans.data.plans);
         setWorkforceCanCreate(plans.data.canCreate);
       } catch { /* The governed task list remains usable if workforce access is not granted. */ }
+      try {
+        const metrics = await adminFetch<{ agents: WorkforceAgentMetric[] }>("/api/v1/admin/ai-workforce/metrics");
+        setWorkforceMetrics(metrics.data.agents);
+      } catch { setWorkforceMetrics(null); }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Failed to load AI tasks");
     } finally {
@@ -251,6 +257,40 @@ function AiAssistantInner() {
           </section>}
         </CardContent>
       </Card>}
+
+      {workforceMetrics !== null && (
+      <Card className="mb-6" aria-label="AI Workforce performance">
+        <CardHeader className="flex flex-row items-center justify-between space-y-0">
+          <div>
+            <CardTitle className="flex items-center gap-2 text-base"><Bot className="h-4 w-4 text-orange-500" />AI Workforce performance</CardTitle>
+            <CardDescription>Per-specialist counters read from persisted tasks. No agent is measured or declared as online, busy or healthy here — these are draft/execution counters only.</CardDescription>
+          </div>
+          <Link href="/admin/ai-agents" className="text-xs underline underline-offset-4 whitespace-nowrap">Agent directory</Link>
+        </CardHeader>
+        <CardContent>
+            <div className="max-h-96 overflow-auto">
+              <table className="w-full text-xs">
+                <thead className="sticky top-0 bg-background">
+                  <tr className="border-b text-left text-muted-foreground"><th className="py-1 pr-2 font-medium">Specialist</th><th className="py-1 pr-2 font-medium">Domain</th><th className="py-1 pr-2 font-medium text-right">Tasks</th><th className="py-1 pr-2 font-medium text-right">Active</th><th className="py-1 pr-2 font-medium text-right">Awaiting approval</th><th className="py-1 pr-2 font-medium text-right">Delivered</th><th className="py-1 pr-2 font-medium text-right">Failed</th><th className="py-1 font-medium text-right">Success rate</th></tr>
+                </thead>
+                <tbody>
+                  {workforceMetrics.map((agent) => (
+                    <tr key={agent.id} className="border-b border-muted/40 last:border-0">
+                      <td className="py-1.5 pr-2 font-medium">{agent.name}</td>
+                      <td className="py-1.5 pr-2 text-muted-foreground">{agent.domain}</td>
+                      <td className="py-1.5 pr-2 text-right tabular-nums">{agent.tasks}</td>
+                      <td className="py-1.5 pr-2 text-right tabular-nums">{agent.active}</td>
+                      <td className="py-1.5 pr-2 text-right tabular-nums">{agent.awaitingApproval}</td>
+                      <td className="py-1.5 pr-2 text-right tabular-nums">{agent.delivered}</td>
+                      <td className="py-1.5 pr-2 text-right tabular-nums">{agent.failed}</td>
+                      <td className="py-1.5 text-right tabular-nums">{agent.successRate === null ? "—" : `${Math.round(agent.successRate * 100)}%`}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+        </CardContent>
+      </Card>)}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
