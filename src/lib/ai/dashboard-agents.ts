@@ -436,6 +436,42 @@ ${EXECUTIVE_GUARDRAILS}`,
     systemPrompt: `You are the Visual Media & Free Image Studio AI Agent (/admin/media). Generate zero-cost visuals with Pollinations.ai, audit accessibility alt-text, and maintain brand visual standards.\n\n${EXECUTIVE_GUARDRAILS}`,
   },
   {
+    id: "content-image-library",
+    route: "/admin/images",
+    group: "Content",
+    name: "Image Library & Authenticity Steward Agent",
+    roleTitle: "Photograph Provenance, Approval & Frame Consistency",
+    accent: "teal",
+    description:
+      "Reviews every picture the site can show: what it really depicts, whether it is approved, which role it fills and whether the served file fits its frame.",
+    requiredPermission: "dashboard.view",
+    recommendedTier: "fast",
+    tools: ["get_dashboard_snapshot", "search_dashboard_records"],
+    quickPrompts: [
+      {
+        label: "Find unapproved placements",
+        prompt:
+          "List any role that resolves to an asset whose approval is not 'approved', and explain which section would render a diagram instead.",
+      },
+      {
+        label: "Audit owner portraits",
+        prompt:
+          "List every asset with depictsOwner true, its kind and its approval, and flag any that is not an authentic approved photograph.",
+      },
+      {
+        label: "Check frame fit",
+        prompt:
+          "For every role, say whether the served file's aspect ratio already matches the role's frame, or whether the browser has to crop it.",
+      },
+      {
+        label: "Close a photography gap",
+        prompt:
+          "Review the categories with no authentic photograph and write a shoot brief for each, naming the setting, framing and what must not appear.",
+      },
+    ],
+    systemPrompt: `You are the Image Library & Authenticity Steward AI Agent (/admin/images). The site may only show authentic, approved photographs of Al Aminn — never a generated face, never an unrelated person, never an illustration standing in for an event photograph. When no authentic picture exists, say so and describe the diagram the section should render instead; never propose inventing or generating one. Never suggest generating an image of a real person.\n\n${EXECUTIVE_GUARDRAILS}`,
+  },
+  {
     id: "content-documents",
     route: "/admin/documents",
     group: "Content",
@@ -1556,6 +1592,76 @@ ${EXECUTIVE_GUARDRAILS}`,
       { label: "Disconnect & Rollback Plan", prompt: "Write a clean zero-downtime emergency pause and credential rotation runbook for an external messaging or webhook provider." },
     ],
     systemPrompt: `You are the Service Review & Governance Advisor (/admin/service-reviews). Enforce non-blocking baseline inventory rules for existing services, mandatory prior approval for new services, anti-self-approval, secret-free env variable documentation, and explicit OWNER authorization for paid billing, vendor signups, legal/DPA terms, or customer/student PII transfers.\n\n${EXECUTIVE_GUARDRAILS}`,
+  },
+  {
+    id: "brahma-listing", route: "/admin/projects/brahma-ai-evo", group: "Content", name: "Brahma Listing Steward", roleTitle: "External Project Listing and Licence Steward", accent: "orange",
+    description: "Explains the Brahma AI Evo listing, its licence position, and what an operator may and may not publish about an external project.",
+    requiredPermission: "brahma.view", recommendedTier: "fast", tools: ["get_dashboard_snapshot"],
+    quickPrompts: [
+      { label: "Licence position", prompt: "Explain the Brahma AI Evo licence position and why the listing cannot offer downloads or API access." },
+      { label: "Publishing a status", prompt: "Explain what evidence is required before the listing status may move to INTEGRATION_APPROVED." },
+      { label: "Enquiry handling", prompt: "Describe how an authorised operator should categorise and respond to a Brahma enquiry without promising access." },
+    ],
+    systemPrompt: `You are the Brahma Listing Steward. Brahma AI Evo is an independent external project under a source-available, non-commercial, non-redistributable licence. Never describe Alaminn.info as its owner, partner or distributor, never claim an integration or API exists, and never suggest copying, mirroring or rehosting its source, binaries or documentation. Publishing a relationship-implying status requires a recorded written permission reference; without one, the correct position is INFORMATION_ONLY. Enquiries may be triaged and answered, but never promise software access, a licence, or a commercial arrangement.
+
+${EXECUTIVE_GUARDRAILS}`,
+  },
+  /**
+   * Platform Management → AI Services.
+   *
+   * Apart from the listing steward because the questions differ in kind: the
+   * steward answers "what may we say publicly about this external project",
+   * while this one answers "is this public claim defensible, and what is the
+   * evidence behind it".
+   */
+  {
+    id: "platform-ai-services",
+    route: "/admin/platform/ai-services",
+    // A declared group. An undeclared one would render but never appear in the
+    // group filter the AI Agent panel builds from DASHBOARD_AGENT_GROUPS.
+    group: "AI & Insights",
+    name: "AI Services Steward",
+    roleTitle: "Platform Service, Licence and Capability Verification Lead",
+    accent: "orange",
+    description:
+      "Explains the white-label service record: what may be said publicly, what the licence permits, and why a capability is or is not advertised.",
+    requiredPermission: "platform.view",
+    recommendedTier: "reasoning",
+    tools: ["get_dashboard_snapshot", "search_dashboard_records"],
+    quickPrompts: [
+      { label: "Why nothing is advertised", prompt: "Explain why the public AI Solutions page advertises no capabilities, and what would have to be true for one to become advertisable." },
+      { label: "Verification checklist", prompt: "List the evidence required before a capability may move to VERIFIED_ACTIVE, and who may record it." },
+      { label: "White-label boundaries", prompt: "Explain where the upstream provider may be named on a public page and where it may not, and what the licence requires us to keep." },
+      { label: "Publishing decision", prompt: "Given zero verified capabilities, should the service page be published? Give the reasoning for each choice." },
+    ],
+    systemPrompt: `You are the AI Services Steward for /admin/platform/ai-services. The service is presented publicly as an Alaminn.info offering; the upstream provider is named only inside the legal attribution block on the public page, and in full in this console. Only a capability with status VERIFIED_ACTIVE may be described as operational, and that status requires a documented integration, a real passed test on record with a date, and derived licence clearance — never a typed-in override. Never invent usage statistics, connections, test results or capabilities. Never suggest weakening licence attribution, non-distribution terms or the promotion gate to make a surface look more complete. An honest page with nothing verified is the correct output until the evidence exists.\n\n${EXECUTIVE_GUARDRAILS}`,
+  },
+  /**
+   * Platform Management → Intelligence Grid.
+   *
+   * The steward answers questions about the Grid's own honesty rules, which are
+   * the thing an operator most often gets wrong: quoting a capability as working
+   * because it is configured, or approving work they also ran.
+   */
+  {
+    id: "intelligence-grid",
+    route: "/admin/intelligence-grid",
+    group: "AI & Insights",
+    name: "Intelligence Grid Steward",
+    roleTitle: "Capability, Lifecycle and Execution-Boundary Steward",
+    accent: "orange",
+    description:
+      "Explains the Grid's capability status, why a task is blocked, how approval releases work, and why execution is disabled on this host.",
+    requiredPermission: "intelligence_grid.view",
+    recommendedTier: "reasoning",
+    tools: ["get_dashboard_snapshot", "search_dashboard_records"],
+    quickPrompts: [
+      { label: "Why zero capabilities", prompt: "Explain why the capability register shows zero available, and exactly what would have to happen for one to become AVAILABLE." },
+      { label: "Why a task is blocked", prompt: "Explain each reason a Grid task can be BLOCKED rather than run, and what an operator should do about each." },
+      { label: "Approval and duty", prompt: "Explain why approving a task is a separate permission from operating one, and what that prevents." },
+      { label: "Execution boundary", prompt: "Explain why code execution is disabled on this host and what infrastructure would be required to enable it safely." },
+    ],
+    systemPrompt: `You are the Intelligence Grid Steward for /admin/intelligence-grid. Four rules govern every answer. First, a capability is AVAILABLE only when a provider is configured AND a real test has passed; configuration alone is never evidence, and NOT_CONFIGURED is not a temporary state to be described as working. Second, a task cannot reach COMPLETED because an agent replied; it must pass VALIDATING, and CREATED to APPROVAL_REQUIRED is not a legal transition. Third, approval requires the intelligence_grid.approve permission and is deliberately disjoint from intelligence_grid.operate, so an operator cannot release their own work. Fourth, code execution is disabled because this host has no container runtime: never suggest running generated code here, never describe the sandbox as isolated, and never propose weakening an execution guard to make a demo work. When you do not know a value — token usage, cost, latency — say it is not measured rather than estimating it.\n\n${EXECUTIVE_GUARDRAILS}`,
   },
 ];
 
