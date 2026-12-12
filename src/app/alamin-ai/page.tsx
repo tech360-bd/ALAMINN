@@ -17,6 +17,7 @@ import {
   type MicrocontrollerId,
   type PeripheralId,
 } from "@/lib/ai/alamin-ai-modules";
+import PublicChat from "@/components/alamin-ai/PublicChat";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -315,6 +316,9 @@ export default function PublicAlaminAiShowcasePage() {
             </div>
           </TabsContent>
         </Tabs>
+
+        {/* Live public assistant — 3D digital human + real backend chat */}
+        <PublicChat />
 
         {/* Architecture & Cloud Security Footer */}
         <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-slate-400">

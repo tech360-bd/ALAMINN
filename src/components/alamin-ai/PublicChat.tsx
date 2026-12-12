@@ -1,0 +1,277 @@
+"use client";
+
+/**
+ * PublicChat — live visitor chat for /alamin-ai. Talks to
+ * POST /api/alamin-ai/chat (existing provider router, rate-limited,
+ * injection-guarded). Voice in via SpeechRecognition where available,
+ * voice out via speechSynthesis when enabled. Human-consultation intent
+ * prompts for an email so the backend can record a real Inquiry lead.
+ */
+import { useCallback, useRef, useState } from "react";
+import AloHuman, { type AloHumanState } from "./AloHuman";
+
+type Msg = { role: "user" | "assistant"; content: string; time: string };
+
+const SUGGESTIONS = [
+  "What is ALO AI?",
+  "What services are available?",
+  "Can ALO AI automate my business?",
+  "Does ALO AI have a desktop application?",
+  "How can I get started?",
+  "Can I speak to a human?",
+];
+
+function nowTime(): string {
+  return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+export default function PublicChat() {
+  const [messages, setMessages] = useState<Msg[]>([
+    {
+      role: "assistant",
+      content:
+        "Hello, I'm the Alaminn.info AI representative. Ask me about our services, automation, or apps — or say “talk to a human” and I'll record a consultation request.",
+      time: nowTime(),
+    },
+  ]);
+  const [input, setInput] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [humanState, setHumanState] = useState<AloHumanState>("idle");
+  const [speakOn, setSpeakOn] = useState(false);
+  const [leadEmail, setLeadEmail] = useState("");
+  const [leadPending, setLeadPending] = useState<string | null>(null);
+  const [meta, setMeta] = useState("");
+  const abortRef = useRef<AbortController | null>(null);
+  const visitorRef = useRef<string>(
+    typeof crypto !== "undefined" && "randomUUID" in crypto
+      ? crypto.randomUUID().slice(0, 32)
+      : Math.random().toString(36).slice(2, 18),
+  );
+
+  const speak = useCallback(
+    (text: string) => {
+      if (!speakOn || !("speechSynthesis" in window)) return;
+      const u = new SpeechSynthesisUtterance(text.slice(0, 600));
+      u.onend = () => setHumanState("idle");
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(u);
+    },
+    [speakOn],
+  );
+
+  const send = useCallback(
+    async (rawText: string, emailOverride?: string) => {
+      const text = rawText.trim();
+      if (!text || busy) return;
+      setMessages((m) => [...m, { role: "user", content: text, time: nowTime() }]);
+      setInput("");
+      setBusy(true);
+      setHumanState("thinking");
+      const controller = new AbortController();
+      abortRef.current = controller;
+      try {
+        const history = messages.slice(-8).map((m) => ({ role: m.role, content: m.content }));
+        const res = await fetch("/api/alamin-ai/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message: text,
+            history,
+            visitorId: visitorRef.current,
+            ...(emailOverride ? { leadEmail: emailOverride } : {}),
+          }),
+          signal: controller.signal,
+        });
+        const data = await res.json();
+        if (data.error) {
+          setMessages((m) => [...m, { role: "assistant", content: `Sorry — ${data.error}`, time: nowTime() }]);
+          setHumanState("idle");
+          return;
+        }
+        setMessages((m) => [...m, { role: "assistant", content: data.reply, time: nowTime() }]);
+        setMeta(
+          `via ${data.providerName || "ALO AI"}${data.modelUsed ? " · " + data.modelUsed : ""}${
+            data.leadReference ? ` · consultation ${data.leadReference} recorded` : ""
+          }`,
+        );
+        if (data.leadIntent && !data.leadReference) setLeadPending(text);
+        speak(data.reply);
+        if (!speakOn) setHumanState("idle");
+      } catch (err) {
+        if ((err as Error).name !== "AbortError") {
+          setMessages((m) => [
+            ...m,
+            { role: "assistant", content: "Connection problem — please try again in a moment.", time: nowTime() },
+          ]);
+        }
+        setHumanState("idle");
+      } finally {
+        setBusy(false);
+        abortRef.current = null;
+      }
+    },
+    [busy, messages, speak, speakOn],
+  );
+
+  const startMic = () => {
+    const SR =
+      (window as unknown as { SpeechRecognition?: any; webkitSpeechRecognition?: any }).SpeechRecognition ||
+      (window as unknown as { webkitSpeechRecognition?: any }).webkitSpeechRecognition;
+    if (!SR) {
+      setMessages((m) => [
+        ...m,
+        { role: "assistant", content: "Voice input isn't supported in this browser — please type your question.", time: nowTime() },
+      ]);
+      return;
+    }
+    const rec = new SR();
+    rec.lang = "en-US";
+    setHumanState("listening");
+    rec.onresult = (ev: any) => {
+      const transcript = ev.results?.[0]?.[0]?.transcript ?? "";
+      if (transcript) void send(transcript);
+    };
+    rec.onend = () => setHumanState((s) => (s === "listening" ? "idle" : s));
+    rec.onerror = () => setHumanState("idle");
+    rec.start();
+  };
+
+  return (
+    <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-6">
+      <div className="grid gap-6 lg:grid-cols-[340px_1fr]">
+        <div>
+          <AloHuman state={humanState} />
+          <p className="mt-1 text-center text-sm text-slate-400">
+            ALO AI is <span className="font-semibold text-cyan-300">{humanState}</span>
+          </p>
+          <div className="mt-3 flex items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setSpeakOn((v) => !v);
+                if (speakOn && "speechSynthesis" in window) window.speechSynthesis.cancel();
+              }}
+              className="rounded-lg border border-cyan-500/40 px-3 py-1.5 text-xs text-cyan-300 hover:bg-cyan-500/10"
+            >
+              Voice replies: {speakOn ? "ON" : "OFF"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                abortRef.current?.abort();
+                if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+                setHumanState("idle");
+              }}
+              className="rounded-lg border border-rose-500/40 px-3 py-1.5 text-xs text-rose-300 hover:bg-rose-500/10"
+            >
+              Stop
+            </button>
+          </div>
+        </div>
+
+        <div className="flex flex-col">
+          <h2 className="text-xl font-semibold text-white">Talk to ALO AI — live</h2>
+          <p className="mt-1 text-sm text-slate-400">
+            Real backend answers via the configured model router. Public assistant — it never shares
+            credentials, keys or private data.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {SUGGESTIONS.map((q) => (
+              <button
+                key={q}
+                type="button"
+                disabled={busy}
+                onClick={() => void send(q)}
+                className="rounded-full border border-cyan-500/30 bg-cyan-500/10 px-3 py-1 text-xs text-cyan-200 hover:bg-cyan-500/20 disabled:opacity-50"
+              >
+                {q}
+              </button>
+            ))}
+          </div>
+
+          <div className="mt-4 flex max-h-[420px] min-h-[260px] flex-col gap-2 overflow-y-auto rounded-xl border border-slate-800 bg-slate-950/60 p-3">
+            {messages.map((m, i) => (
+              <div
+                key={i}
+                className={
+                  m.role === "user"
+                    ? "max-w-[85%] self-end whitespace-pre-wrap rounded-2xl rounded-br-sm bg-cyan-500/90 px-3 py-2 text-sm text-white"
+                    : "max-w-[85%] self-start whitespace-pre-wrap rounded-2xl rounded-bl-sm border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100"
+                }
+              >
+                {m.content}
+                <span className="mt-1 block text-[10px] opacity-60">{m.time}</span>
+              </div>
+            ))}
+            {busy && <p className="text-sm text-cyan-300">ALO AI is thinking…</p>}
+          </div>
+
+          {leadPending && (
+            <form
+              className="mt-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const original = leadPending;
+                setLeadPending(null);
+                void send(original, leadEmail.trim() || undefined);
+              }}
+            >
+              <p className="text-sm text-amber-200">
+                Want a human to follow up? Leave your email and we&apos;ll record the consultation
+                request — you&apos;ll get a reference only after the backend saves it.
+              </p>
+              <div className="mt-2 flex gap-2">
+                <input
+                  type="email"
+                  required
+                  value={leadEmail}
+                  onChange={(e) => setLeadEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                />
+                <button type="submit" className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-medium text-black">
+                  Record request
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLeadPending(null)}
+                  className="rounded-lg border border-slate-600 px-3 py-2 text-sm text-slate-300"
+                >
+                  Skip
+                </button>
+              </div>
+            </form>
+          )}
+
+          <form
+            className="mt-3 flex gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void send(input);
+            }}
+          >
+            <button
+              type="button"
+              onClick={startMic}
+              aria-label="Speak your question"
+              className="rounded-lg border border-slate-600 px-3 py-2 text-slate-200 hover:bg-slate-800"
+            >
+              🎤
+            </button>
+            <input
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder="Ask about ALO AI services, automation, apps…"
+              maxLength={4000}
+              className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder:text-slate-500"
+            />
+            <button type="submit" disabled={busy} className="rounded-lg bg-cyan-500 px-4 py-2 text-sm font-medium text-black disabled:opacity-50">
+              {busy ? "Sending…" : "Send"}
+            </button>
+          </form>
+          {meta && <p className="mt-2 text-xs text-slate-500">{meta}</p>}
+        </div>
+      </div>
+    </section>
+  );
+}
