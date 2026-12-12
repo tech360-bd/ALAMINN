@@ -16,8 +16,8 @@ CREATE TABLE `PlatformService` (
     `licenceVersion` VARCHAR(191) NOT NULL DEFAULT '',
     `licenceHolder` VARCHAR(191) NOT NULL DEFAULT '',
     `licenceVerifiedOn` DATETIME(3) NULL,
-    `enabled` BOOLEAN NOT NULL DEFAULT true,
-    `published` BOOLEAN NOT NULL DEFAULT false,
+    `enabled` BOOLEAN NOT NULL DEFAULT 1,
+    `published` BOOLEAN NOT NULL DEFAULT 0,
     `healthStatus` VARCHAR(191) NOT NULL DEFAULT 'unchecked',
     `healthCheckedAt` DATETIME(3) NULL,
     `healthDetail` TEXT NULL,
@@ -57,6 +57,6 @@ ALTER TABLE `PlatformIncident` ADD CONSTRAINT `PlatformIncident_serviceId_fkey`
 ALTER TABLE `BrahmaFeature` ADD COLUMN `capabilityStatus` VARCHAR(191) NOT NULL DEFAULT 'LICENCE_REQUIRED';
 ALTER TABLE `BrahmaFeature` ADD COLUMN `evidenceUrl` TEXT NULL;
 ALTER TABLE `BrahmaFeature` ADD COLUMN `verifiedAt` DATETIME(3) NULL;
-ALTER TABLE `BrahmaFeature` ADD COLUMN `licenceCleared` BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE `BrahmaFeature` ADD COLUMN `licenceCleared` BOOLEAN NOT NULL DEFAULT 0;
 ALTER TABLE `BrahmaFeature` ADD COLUMN `publicTitle` VARCHAR(191) NULL;
 ALTER TABLE `BrahmaFeature` ADD COLUMN `publicSummary` TEXT NULL;
