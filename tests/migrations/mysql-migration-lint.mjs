@@ -28,6 +28,9 @@ const CHECKS = [
   // literals unless ANSI_QUOTES is set, so MariaDB rejects them as object
   // names. Every pre-existing migration in this repo uses backticks.
   { name: 'double-quoted identifier (use backticks)', re: /"/ },
+  // MySQL rejects table options on a CREATE INDEX. A single stray
+  // "ENGINE=InnoDB DEFAULT CHARSET=utf8mb4" made the whole migration fail.
+  { name: "table options on CREATE INDEX", re: /CREATE\s+(UNIQUE\s+)?INDEX[^;]*\b(ENGINE|CHARSET)\s*=/i },
   { name: "sqlite INSERT OR IGNORE/REPLACE", re: /\bINSERT\s+OR\s+(IGNORE|REPLACE)\b/i },
   { name: "AUTOINCREMENT", re: /\bAUTOINCREMENT\b/i },
   { name: "PRAGMA", re: /^\s*PRAGMA\b/im },

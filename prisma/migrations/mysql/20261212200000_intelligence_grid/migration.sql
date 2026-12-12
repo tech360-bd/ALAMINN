@@ -139,4 +139,4 @@ CREATE TABLE `GridIntegration` (
     `createdAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE UNIQUE INDEX `GridIntegration_slug_key` ON `GridIntegration`(`slug`);
-CREATE INDEX `GridIntegration_kind_idx` ON `GridIntegration`(`kind`) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE INDEX `GridIntegration_kind_idx` ON `GridIntegration`(`kind`);
