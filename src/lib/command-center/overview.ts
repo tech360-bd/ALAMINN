@@ -18,6 +18,7 @@ import { readConnectionPublic } from "@/lib/integrations/store";
 import { readBackupFreshness } from "@/lib/backup-status";
 import { env } from "@/lib/env";
 import { summarizeHealth } from "@/lib/command-center/metrics";
+import { WORKFORCE_REGISTRY } from "@/lib/agent/workforce-registry";
 import { PUBLIC_ARTICLE_WHERE } from "@/lib/journal/visibility";
 import type { WorkspaceId } from "@/components/admin/workspaces";
 import {
@@ -29,6 +30,8 @@ import {
   type OverviewTone,
   type OverviewWorkspace,
 } from "@/lib/command-center/overview-types";
+
+const WORKFORCE_WORKFLOWS = WORKFORCE_REGISTRY.map((agent) => agent.workflow);
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -150,6 +153,19 @@ function buildSpecs(now: Date, userId: string): WorkspaceSpec[] {
           hint: "Chat conversations with the agent.",
           href: "/admin/ai-chat",
           run: count(() => db.aiChatConversation.count()),
+        },
+        {
+          key: "workforceAwaitingApproval",
+          label: "Workforce awaiting approval",
+          perm: "ai_tasks.view",
+          tone: "action",
+          hint: "Specialist tasks across the workforce waiting on a human decision.",
+          href: "/admin/approvals",
+          run: count(() =>
+            db.aiTask.count({
+              where: { status: "awaiting-approval", workflow: { in: WORKFORCE_WORKFLOWS } },
+            })
+          ),
         },
         {
           key: "executions24h",

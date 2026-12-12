@@ -1,19 +1,18 @@
 import { z } from "zod";
+import {
+  WORKFORCE_REGISTRY,
+  WORKFORCE_SPECIALISTS,
+  WORKFORCE_AGENT_IDS,
+  type WorkforceDomain,
+} from "./workforce-registry";
 
-export const WORKFORCE_SPECIALISTS = {
-  strategy: { name: "Marketing Strategy", workflow: "growth-marketing-strategy" },
-  research: { name: "Market & Competitor Research", workflow: "growth-market-research" },
-  seo: { name: "SEO Content", workflow: "growth-seo-content" },
-  content: { name: "Content Production", workflow: "growth-content-production" },
-  social: { name: "Social Media", workflow: "growth-social-campaign" },
-  email: { name: "Email Marketing", workflow: "growth-email-campaign" },
-  crm: { name: "CRM & Sales", workflow: "growth-crm-journey" },
-  analytics: { name: "Analytics & Measurement", workflow: "growth-analytics-plan" },
-  qa: { name: "Quality Assurance", workflow: "growth-quality-review" },
-} as const;
-export type WorkforceSpecialistId = keyof typeof WORKFORCE_SPECIALISTS;
+/** The fixed 25-agent registry is the single source of truth for plan validity. */
+export { WORKFORCE_SPECIALISTS };
+export type { WorkforceDomain };
+export type WorkforceAgentId = string;
 
-const agentIdSchema = z.enum(Object.keys(WORKFORCE_SPECIALISTS) as [WorkforceSpecialistId, ...WorkforceSpecialistId[]]);
+const agentIdSchema = z.enum(WORKFORCE_AGENT_IDS);
+
 const taskSchema = z.object({
   agentId: agentIdSchema,
   title: z.string().trim().min(6).max(160),
@@ -27,10 +26,10 @@ const generatedSchema = z.object({
 
 export type WorkforcePlanDraft = z.infer<typeof generatedSchema>;
 
-/** Validate AI-created task decomposition against the fixed specialist registry and topological ordering. */
+/** Validate AI-created task decomposition against the fixed agent registry and topological ordering. */
 export function parseWorkforcePlanDraft(value: unknown): WorkforcePlanDraft {
   const parsed = generatedSchema.parse(value);
-  const taskIds = new Set<WorkforceSpecialistId>();
+  const taskIds = new Set<string>();
   for (const [index, task] of parsed.tasks.entries()) {
     if (taskIds.has(task.agentId)) throw new Error("Each specialist may appear at most once in a plan.");
     taskIds.add(task.agentId);
@@ -56,4 +55,9 @@ export function parsePersistedWorkforcePlan(raw: string): PersistedWorkforcePlan
   parseWorkforcePlanDraft({ summary: parsed.summary, tasks: parsed.tasks.map(({ taskId: _taskId, ...task }) => task) });
   if (new Set(parsed.tasks.map((task) => task.taskId)).size !== parsed.tasks.length) throw new Error("Persisted task identifiers must be unique.");
   return parsed;
+}
+
+/** Convenience re-export for callers that need the domain of a specialist. */
+export function workforceSpecialistDomain(agentId: string): WorkforceDomain | undefined {
+  return WORKFORCE_REGISTRY.find((agent) => agent.id === agentId)?.domain;
 }
