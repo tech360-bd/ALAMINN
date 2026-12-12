@@ -20,6 +20,7 @@ import {
   FolderKanban,
   GraduationCap,
   Inbox,
+  Layers,
   LayoutDashboard,
   Mail,
   Megaphone,
@@ -174,6 +175,7 @@ export const WORKSPACES: Workspace[] = [
       { href: "/admin/case-studies", label: "Case Studies" },
       { href: "/admin/endorsements", label: "Endorsements" },
       { href: "/admin/media", label: "Media" },
+      { href: "/admin/images", label: "Image Library" },
       { href: "/admin/documents", label: "Documents" },
       { href: "/admin/video-studio", label: "Video Studio / AI Storyboards" },
       { href: "/admin/video-studio#youtube-channels", label: "YouTube Channels & Uploads" },
@@ -209,7 +211,9 @@ export const WORKSPACES: Workspace[] = [
     summary: "Delivery: projects, tasks and deadlines.",
     href: "/admin/projects",
     icon: FolderKanban,
-    links: [{ href: "/admin/tasks", label: "Tasks" }],
+    links: [
+      { href: "/admin/tasks", label: "Tasks" },
+    ],
   },
   {
     id: "analytics",
@@ -261,6 +265,23 @@ export interface NavSection {
 
 /** Products operated by the Command Center that are not one of the fifteen workspaces. */
 export const PLATFORM_SECTIONS: NavSection[] = [
+  /**
+   * Platform Management.
+   *
+   * Listed first because it is not a content product: it is the institutional
+   * record for services the site offers — upstream provider, licence, and the
+   * evidence behind every claimed capability. Public surfaces carry the Alaminn
+   * name only; the truth behind the name lives here.
+   */
+  {
+    label: "Platform Management",
+    icon: Layers,
+    links: [
+      { href: "/admin/intelligence-grid", label: "Intelligence Grid" },
+      { href: "/admin/platform/ai-services", label: "AI Services" },
+      { href: "/admin/projects/brahma-ai-evo", label: "Desktop Intelligence listing" },
+    ],
+  },
   {
     label: "Higher Study",
     icon: GraduationCap,

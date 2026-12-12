@@ -250,7 +250,37 @@ export type Permission =
   | "website_comments.settings.manage"
   // Owner-editable family page (OWNER and SUPER_ADMIN only)
   | "family.view"
-  | "family.update";
+  | "family.update"
+  // Brahma AI Evo listing — an external project. `brahma.admin` is the
+  // privileged set (licence position, integration status, permission records);
+  // `brahma.content` is public copy and approved media; `brahma.enquiry` is the
+  // enquiry inbox. No public role holds any of them.
+  | "brahma.view"
+  | "brahma.content"
+  | "brahma.enquiry.view"
+  | "brahma.enquiry.update"
+  | "brahma.enquiry.export"
+  | "brahma.admin"
+  | "brahma.audit"
+  // White-label platform layer. `platform.view` reads the service record;
+  // `platform.manage` changes identity and enablement; `platform.approve` is
+  // the SUPER_ADMIN-only gate for integration and licence changes;
+  // `platform.capabilities` promotes a capability to VERIFIED_ACTIVE;
+  // `platform.incidents` opens and resolves incidents.
+  | "platform.view"
+  | "platform.manage"
+  | "platform.approve"
+  | "platform.capabilities"
+  | "platform.incidents"
+  // ALAMINN Intelligence Grid. `intelligence_grid.view` reads the command
+  // centre; `intelligence_grid.operate` runs tasks and manages providers;
+  // `intelligence_grid.approve` releases approval-gated tasks and publishes
+  // skills; `intelligence_grid.security` reads secrets-adjacent configuration
+  // and the audit centre.
+  | "intelligence_grid.view"
+  | "intelligence_grid.operate"
+  | "intelligence_grid.approve"
+  | "intelligence_grid.security";
 
 const MATRIX: Partial<Record<UserRole, Permission[]>> = {
   COMMUNITY_MEMBER: [],
@@ -319,6 +349,12 @@ const MATRIX: Partial<Record<UserRole, Permission[]>> = {
   ],
   CONTENT_MANAGER: [
     "dashboard.view",
+    // Brahma listing: public descriptions and approved media only. A content
+    // manager cannot read enquiries, change the licence position or touch the
+    // integration status.
+    "brahma.view",
+    "brahma.content",
+    "platform.view",
     "articles.view",
     "articles.create",
     "articles.update",
@@ -378,6 +414,26 @@ const MATRIX: Partial<Record<UserRole, Permission[]>> = {
   ],
   PROJECT_MANAGER: [
     "dashboard.view",
+    // Grid: views and approves, never operates. Approval without execution is the
+    // point: the person who releases work to execution is not the person who
+    // starts it, so a task run by an AI_REVIEWER must be released by someone else.
+    // A manager who could also operate would be able to approve their own work,
+    // which is a gate that does not gate anything.
+    "intelligence_grid.view",
+    "intelligence_grid.approve",
+    // Brahma listing: the project administrator role the brief describes —
+    // approved copy, media and the enquiry inbox. Deliberately excludes
+    // `brahma.admin` (licence and integration status) and `brahma.audit`.
+    "brahma.view",
+    "brahma.content",
+    "brahma.enquiry.view",
+    "brahma.enquiry.update",
+    "brahma.enquiry.export",
+    // Platform: may run the service day to day, may not approve integration or
+    // licence changes, and may not promote a capability to VERIFIED_ACTIVE.
+    "platform.view",
+    "platform.manage",
+    "platform.incidents",
     "projects.view",
     "projects.create",
     "projects.update",
@@ -411,6 +467,11 @@ const MATRIX: Partial<Record<UserRole, Permission[]>> = {
     "social.approvals.decide",
     "service_reviews.view",
     "service_reviews.review",
+    // Grid: an AI reviewer may inspect and run work, but releasing an
+    // approval-gated task or publishing a skill needs `approve`, which they
+    // do not hold.
+    "intelligence_grid.view",
+    "intelligence_grid.operate",
   ],
   SECURITY_AUDITOR: [
     "dashboard.view",
@@ -422,6 +483,10 @@ const MATRIX: Partial<Record<UserRole, Permission[]>> = {
     "service_reviews.view",
     "service_reviews.review",
     "service_reviews.export",
+    // Grid: read-only plus the security surface. Deliberately no `operate` —
+    // an auditor who can start tasks is not an auditor — and no `approve`.
+    "intelligence_grid.view",
+    "intelligence_grid.security",
   ],
   VIEWER: ["dashboard.view"],
 };
@@ -621,6 +686,22 @@ const PERMISSION_REGISTRY = {
   "website_comments.settings.manage": true,
   "family.view": true,
   "family.update": true,
+  "brahma.view": true,
+  "brahma.content": true,
+  "brahma.enquiry.view": true,
+  "brahma.enquiry.update": true,
+  "brahma.enquiry.export": true,
+  "brahma.admin": true,
+  "brahma.audit": true,
+  "platform.view": true,
+  "platform.manage": true,
+  "platform.approve": true,
+  "platform.capabilities": true,
+  "platform.incidents": true,
+  "intelligence_grid.view": true,
+  "intelligence_grid.operate": true,
+  "intelligence_grid.approve": true,
+  "intelligence_grid.security": true,
 } as const satisfies Record<Permission, true>;
 
 export const ALL_PERMISSIONS: Permission[] = Object.keys(PERMISSION_REGISTRY) as Permission[];
