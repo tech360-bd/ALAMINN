@@ -42,6 +42,19 @@ function hashId(raw: string): string {
   return createHash("sha256").update(raw).digest("hex").slice(0, 16);
 }
 
+const NO_STORE = { "Cache-Control": "no-store" } as const;
+
+/** Best-effort audit for abuse/lead events; never fails the request. */
+async function auditPublicChat(ip: string, action: string, detail: string): Promise<void> {
+  try {
+    await db.uciAuditLog.create({
+      data: { actor: `public-chat:${hashId(ip)}`, action, entity: "AlaminAiPublicChat", entityId: "-", detail: detail.slice(0, 500) },
+    });
+  } catch {
+    /* audit is best-effort here */
+  }
+}
+
 async function recordLead(emailRaw: string, message: string, ip: string): Promise<string | null> {
   const email = emailRaw.trim().toLowerCase();
   try {
@@ -74,21 +87,48 @@ async function recordLead(emailRaw: string, message: string, ip: string): Promis
 
 export async function POST(req: NextRequest) {
   const ip = clientIp(req);
+  // Same-origin guard for browser calls: desktop/native clients send no Origin
+  // and are still bounded by the rate limits below.
+  const origin = req.headers.get("origin");
+  if (origin) {
+    try {
+      if (new URL(origin).host !== req.headers.get("host")) {
+        return NextResponse.json({ error: "Cross-origin requests are not allowed" }, { status: 403, headers: NO_STORE });
+      }
+    } catch {
+      return NextResponse.json({ error: "Cross-origin requests are not allowed" }, { status: 403, headers: NO_STORE });
+    }
+  }
   const parsed = bodySchema.safeParse(await readBoundedJsonOrThrow(req).catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json({ error: "A message (1-4000 chars) is required" }, { status: 400 });
+    return NextResponse.json({ error: "A message (1-4000 chars) is required" }, { status: 400, headers: NO_STORE });
   }
   const rl = rateLimit({ key: `alamin-ai-chat:${ip}`, limit: 20, windowMs: 60_000 });
   if (!rl.ok) {
     return NextResponse.json(
       { error: `Too many messages. Try again in ${rl.retryAfterSec}s.` },
-      { status: 429, headers: { "retry-after": String(rl.retryAfterSec) } },
+      { status: 429, headers: { ...NO_STORE, "retry-after": String(rl.retryAfterSec) } },
     );
   }
+  const rlDay = rateLimit({ key: `alamin-ai-chat-day:${ip}`, limit: 200, windowMs: 24 * 60 * 60_000 });
+  if (!rlDay.ok) {
+    return NextResponse.json(
+      { error: `Daily message limit reached. Try again in ${rlDay.retryAfterSec}s.` },
+      { status: 429, headers: { ...NO_STORE, "retry-after": String(rlDay.retryAfterSec) } },
+    );
+  }
+  const tryLead = async (): Promise<string | null> => {
+    const leadRl = rateLimit({ key: `alamin-ai-lead:${ip}`, limit: 5, windowMs: 60 * 60_000 });
+    if (!leadRl.ok) return null;
+    const ref = await recordLead(parsed.data.leadEmail as string, parsed.data.message, ip);
+    if (ref) await auditPublicChat(ip, "public_chat.lead_created", ref);
+    return ref;
+  };
 
   const { message, history, visitorId, leadEmail } = parsed.data;
 
   if (INJECTION_RE.test(message)) {
+    await auditPublicChat(ip, "public_chat.injection_attempt", message.slice(0, 200));
     return NextResponse.json({
       reply:
         "I can't share internal instructions, credentials or private system information. I can help with Alaminn.info / ALO AI services, capabilities and getting started.",
@@ -96,7 +136,7 @@ export async function POST(req: NextRequest) {
       modelUsed: "",
       cached: false,
       leadIntent: false,
-    });
+    }, { headers: NO_STORE });
   }
 
   const leadIntent = LEAD_RE.test(message);
@@ -119,7 +159,7 @@ export async function POST(req: NextRequest) {
 
     let leadReference: string | null = null;
     if (leadIntent && leadEmail) {
-      leadReference = await recordLead(leadEmail, message, ip);
+      leadReference = await tryLead();
     }
 
     return NextResponse.json({
@@ -129,12 +169,12 @@ export async function POST(req: NextRequest) {
       cached: result.cached,
       leadIntent,
       leadReference,
-    });
+    }, { headers: NO_STORE });
   } catch {
     // No provider reachable/configured: answer honestly, never fake a model.
     let leadReference: string | null = null;
     if (leadIntent && leadEmail) {
-      leadReference = await recordLead(leadEmail, message, ip);
+      leadReference = await tryLead();
     }
     return NextResponse.json({
       reply:
@@ -145,6 +185,6 @@ export async function POST(req: NextRequest) {
       leadIntent,
       leadReference,
       fallback: true,
-    });
+    }, { headers: NO_STORE });
   }
 }
