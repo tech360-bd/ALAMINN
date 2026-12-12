@@ -3886,3 +3886,595 @@ model CompanionDeviceCredential {
 }
 
 
+
+// ─── Brahma AI Evo — external project listing ─────────────────────
+// Brahma AI Evo is an independent external project by TiTech Prabha
+// Solutions, published under a source-available personal-use licence that
+// prohibits redistribution and commercial use. Nothing from it is copied,
+// hosted or served by this application. These models store only what this
+// site publishes *about* it plus the enquiries it receives, and the audit
+// trail of who changed what.
+//
+// The project record itself reuses the existing `Project` model (slug =
+// "brahma-ai-evo"); there is deliberately no duplicate project table.
+
+/// Editable public copy for the listing, one row per project.
+model BrahmaListing {
+  id                    String    @id @default(cuid())
+  projectSlug           String    @unique
+  status                String    @default("INFORMATION_ONLY") // see BRAHMA_STATUSES
+  headline              String    @default("")
+  introduction          String    @default("")
+  relationship          String    @default("")
+  /// Why the listing exists / what it will never claim. Shown verbatim.
+  publicNotice          String?
+  licenceReviewStatus   String    @default("verified-restrictive") // verified-restrictive | permission-granted | permission-refused
+  licenceVerifiedOn     DateTime?
+  /// Populated only when a written permission exists. Never a guess.
+  permissionReference   String?
+  permissionGrantedOn   DateTime?
+  permissionScope       String?
+  externalWebsiteUrl    String?
+  externalRepositoryUrl String?
+  websiteCheckStatus    String    @default("unchecked") // unchecked | reachable | unreachable
+  websiteCheckedAt      DateTime?
+  /// No API integration is possible without documented, permitted access.
+  apiIntegrationStatus  String    @default("NONE") // NONE | REQUESTED | APPROVED | REFUSED
+  apiIntegrationNote    String?
+  published             Boolean   @default(true)
+  updatedById           String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  features              BrahmaFeature[]
+  faqs                  BrahmaFaq[]
+  media                 BrahmaMedia[]
+
+  @@index([status])
+}
+
+/// One published capability. `verifiedBy` records who attested to the wording.
+model BrahmaFeature {
+  id           String   @id @default(cuid())
+  listingId    String
+  listing      BrahmaListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  /// Stable key that matches BRAHMA_CAPABILITIES in src/lib/brahma/legal.ts.
+  key          String
+  group        String   @default("")
+  title        String
+  summary      String
+  /// Where in the upstream documentation the claim comes from.
+  source       String
+  /// False means "documented upstream, not independently tested by us".
+  verifiedByUs Boolean  @default(false)
+  /// One of CAPABILITY_STATUSES in src/lib/platform/capability-status.ts.
+  /// Defaults to LICENCE_REQUIRED: nothing is verifiable until licence and
+  /// evidence both exist, so that is the safe starting state.
+  capabilityStatus String @default("LICENCE_REQUIRED")
+  /// URL or path of the test evidence that justifies VERIFIED_ACTIVE.
+  evidenceUrl   String?
+  /// When the verification last passed. Null means never.
+  verifiedAt    DateTime?
+  /// Whether the licence clears this capability for public description.
+  licenceCleared Boolean @default(false)
+  /// Public-facing wording, free of provider branding. Falls back to `title`.
+  publicTitle   String?
+  publicSummary String?
+  /// Numeric order within its group.
+  order        Int      @default(0)
+  published    Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([listingId, key])
+  @@index([listingId, order])
+}
+
+model BrahmaFaq {
+  id        String   @id @default(cuid())
+  listingId String
+  listing   BrahmaListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  question  String
+  answer    String
+  category  String   @default("General") // General | Licensing | Technical | Collaboration
+  order     Int      @default(0)
+  published Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([listingId, order])
+}
+
+/// An approved public image for the listing.
+///
+/// `src` must be a path inside this repository (never an upstream file, which
+/// the licence forbids redistributing) or an absolute https URL the holder
+/// publishes for public display. The admin API rejects anything else.
+model BrahmaMedia {
+  id         String   @id @default(cuid())
+  listingId  String
+  listing    BrahmaListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  src        String
+  alt        String
+  caption    String?
+  /// Who took or supplied it, for the credit line.
+  credit     String?
+  /// CSS object-position, e.g. "50% 40%".
+  focus      String   @default("50% 50%")
+  ratio      String   @default("16:9") // 16:9 | 16:10 | 4:3 | 1:1 | 4:5 | 3:4 | 9:16 | 21:9
+  featured   Boolean  @default(false)
+  published  Boolean  @default(false) // must be explicitly approved
+  order      Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([listingId, published, order])
+}
+
+/// A collaboration or information enquiry about Brahma.
+///
+/// Deliberately separate from the CRM `Inquiry` table: Brahma enquiries are
+/// scoped to this one external project, carry their own category set, and are
+/// only ever readable by roles with `brahma.enquiry.view`.
+model BrahmaEnquiry {
+  id              String   @id @default(cuid())
+  reference       String   @unique
+  name            String
+  email           String
+  organisation    String?
+  country         String?
+  /// general | technology-collaboration | research | licensing | business | other
+  category        String   @default("general")
+  message         String
+  privacyConsent  Boolean  @default(false)
+  /// Proof of consent: when, from which IP hash, under which policy version.
+  consentAt       DateTime?
+  policyVersion   String?
+  ipHash          String?
+  /// new | reviewing | responded | qualified | closed | spam
+  status          String   @default("new")
+  adminNotes      String?
+  assignedToId    String?
+  respondedAt     DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([status, createdAt])
+  @@index([email])
+  @@index([category])
+}
+
+/// Append-only record of every change to the Brahma listing and its enquiries.
+///
+/// Separate from the global AuditLog because these entries must be readable
+/// and exportable per project, and must survive a project being archived.
+model BrahmaAuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actorEmail String?
+  actorRole  String?
+  action     String   // listing.update | media.approve | enquiry.status | status.change | permission.record …
+  resource   String   // listing | feature | faq | media | enquiry | integration
+  resourceId String?
+  /// JSON: what changed. Never contains a secret.
+  meta       String?
+  ipHash     String?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([resource, resourceId])
+  @@index([actorId])
+}
+
+// ─── Platform: white-label service layer ─────────────────────────────────
+// The service a visitor sees is an Alaminn service. The provider identity,
+// licence facts and integration identifier live in their own record so that
+// renaming the public brand can never touch a legal record or the integration
+// key that existing rows and audit entries point at.
+model PlatformService {
+  id                String   @id @default(cuid())
+  /// Preserved integration identifier (e.g. "brahma-ai-evo"). Never renamed.
+  integrationId     String   @unique
+  /// Public, Alaminn-branded name. Safe to change at any time.
+  publicName        String   @default("Alaminn Desktop Intelligence")
+  publicSlug        String   @unique @default("desktop-intelligence")
+  publicCategory    String   @default("AI Solutions")
+  publicTagline     String   @default("")
+  publicDescription String   @default("")
+  /// Accurate provider facts. Admin-only; never rendered on a public page.
+  providerName      String   @default("")
+  providerProduct   String   @default("")
+  providerRepoUrl   String?
+  providerSiteUrl   String?
+  /// Legal record. Not editable from the console: legal facts are not copy.
+  licenceName       String   @default("")
+  licenceVersion    String   @default("")
+  licenceHolder     String   @default("")
+  licenceVerifiedOn DateTime?
+  /// Whether the service is switched on at all.
+  enabled           Boolean  @default(true)
+  /// Whether the public page is live.
+  published         Boolean  @default(false)
+  /// Last health check, performed by an administrator against a real target.
+  healthStatus      String   @default("unchecked") // unchecked | healthy | degraded | down
+  healthCheckedAt   DateTime?
+  healthDetail      String?
+
+  // ─── Clearance workflow (added 2026-12-12) ────────────────────────────────
+  // These record the *state of the enquiry*, never a permission. A grant is
+  // only ever established by a written reply stored in the evidence directory
+  // and referenced here; the console cannot manufacture one.
+
+  /// Highest legal state reached. See LICENCE_CLEARANCE_STATES in
+  /// capability-status.ts. Rises only with a written grant on file.
+  licenceClearanceState String @default("NO_REQUEST")
+  /// When the permission request was actually delivered (not drafted).
+  licenceRequestSentAt  DateTime?
+  /// The channel it was delivered through: github-issue | discord | email.
+  licenceRequestChannel String?
+  /// URL or message reference proving delivery. Required for any state
+  /// above REQUEST_SENT.
+  licenceRequestRef     String?
+  /// Verbatim holder reply, once one exists. Free text, admin-only.
+  licenceResponseText   String?
+  licenceRespondedAt    DateTime?
+  /// Path to the evidence bundle backing the current state.
+  licenceEvidencePath   String?
+
+  /// Technical compatibility verdict: UNASSESSED | UNSUPPORTED | SUPPORTED.
+  technicalStatus       String @default("UNASSESSED")
+  /// Why, in the operator's words. Shown in the console, never in public.
+  technicalNote         String?
+
+  /// Deployment readiness: NOT_READY | CONDITIONAL | READY.
+  deploymentReadiness   String @default("NOT_READY")
+  deploymentNote        String?
+
+  updatedById       String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  incidents         PlatformIncident[]
+  evidence          PlatformLicenceEvidence[]
+  integrationTests  PlatformIntegrationTest[]
+
+  @@index([enabled])
+  @@index([healthStatus])
+}
+
+// ─── Platform: incidents ─────────────────────────────────────────────────
+// A real incident is a real event. Nothing here is seeded with sample data:
+// an empty table is the honest state of a service that has never failed.
+model PlatformIncident {
+  id            String   @id @default(cuid())
+  serviceId     String
+  service       PlatformService @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  /// open | acknowledged | resolved
+  state         String   @default("open")
+  /// error | degraded | licence | security | configuration
+  kind          String   @default("error")
+  summary       String
+  detail        String?
+  /// Set only when a real check produced this incident.
+  detectedBy    String   @default("manual") // manual | health_check | api_test
+  resolvedAt    DateTime?
+  resolvedById  String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([serviceId, state])
+  @@index([kind, createdAt])
+}
+
+/// A recorded piece of evidence behind a licence or technical claim.
+///
+/// Deliberately a row rather than a free-text field: evidence has a source, a
+/// hash, a date and an author. `sha256` lets the console and a test confirm the
+/// stored artefact has not changed since it was recorded.
+model PlatformLicenceEvidence {
+  id        String   @id @default(cuid())
+  serviceId String
+  service   PlatformService @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  /// requirement | grant | refusal | security-report | technical-assessment
+  kind      String
+  /// Which right this bears on (R1..R6), or the security reference. Nullable so
+  /// a general document does not have to pretend to be about one right.
+  rightRef  String?
+  title     String
+  /// Where it came from: upstream-repo | github-issue | discord | email | internal.
+  source    String
+  /// Durable reference (URL, message id, file path).
+  sourceRef String?
+  /// Relative path inside evidence/ for a stored copy, if there is one.
+  filePath  String?
+  /// sha256 of the stored copy, lowercase hex. Null when no copy is stored.
+  sha256    String?
+  /// The licence or document version this evidence was taken against.
+  documentVersion String?
+  summary   String?
+  recordedById String?
+  recordedAt DateTime @default(now())
+
+  @@index([serviceId, kind])
+}
+
+/// One attempt to prove an integration works. Append-only by intent: a later run
+/// adds a row, it does not overwrite an earlier failure.
+///
+/// `outcome` may only be PASS when the run actually happened. A test row with no
+/// target and no evidence is a FAIL, not a placeholder.
+model PlatformIntegrationTest {
+  id        String   @id @default(cuid())
+  serviceId String
+  service   PlatformService @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  /// Which capability key this test bears on, or null for a connectivity probe.
+  capabilityKey String?
+  /// local-http | local-ws | remote-https | manual
+  transport     String
+  /// What was actually contacted. Never a real secret; host:port or URL only.
+  target        String
+  /// PASS | FAIL | BLOCKED | TIMEOUT | NOT_RUN
+  outcome       String
+  /// Structured detail: status code, error code, duration. JSON text.
+  detail        String?
+  /// Where the evidence of this run lives, if any.
+  evidenceUrl   String?
+  /// Why a run could not be attempted, when outcome is BLOCKED.
+  blockedReason String?
+  /// True when this ran against software owned by the reporter, not a third
+  /// party. A third-party run is never acceptable and must be recorded as FAIL.
+  ownedEnvironment Boolean @default(false)
+  runById       String?
+  runAt         DateTime @default(now())
+
+  @@index([serviceId, runAt])
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// ALAMINN INTELLIGENCE GRID
+// ═══════════════════════════════════════════════════════════════════════════
+//
+// The server-native AI platform. Seven models, deliberately few.
+//
+// The rest of the Grid's entities already exist and are reused rather than
+// duplicated: `AgentIdentity` carries agent identity, `AgentExecution` carries
+// per-turn execution, `AgentOsTask`/`AgentOsTaskApproval` carry task and
+// approval state, `Tenant` carries the customer boundary, `AiTask` carries
+// content workflows, and `AuditLog` carries ordinary audit. Creating parallel
+// tables for those would produce two sources of truth and the older one would
+// silently win.
+//
+// What is genuinely new here:
+//   · a durable task lifecycle with validation gates (GridTask)
+//   · a task step ledger so interrupted work resumes without redoing
+//     irreversible actions (GridTaskStep)
+//   · a model-provider registry with health and cost (GridProviderHealth)
+//   · a capability matrix whose status can only be set from evidence
+//     (GridCapability)
+//   · an execution-sandbox policy record (GridSandboxPolicy)
+//   · a skill lifecycle with review gates (GridSkill)
+//   · a scoped integration registry (GridIntegration)
+
+/// A durable orchestration task.
+///
+/// The lifecycle is enforced in `src/lib/grid/lifecycle.ts`, not here: a status
+/// is only ever a string, and a database cannot refuse a bad transition. The
+/// model holds the state; the module holds the rules; the API holds the gate.
+///
+/// `status` values:
+///   CREATED → PLANNED → APPROVAL_REQUIRED → QUEUED → RUNNING → VALIDATING → COMPLETED
+///   and the exits: FAILED | CANCELLED | BLOCKED | EXPIRED | NEEDS_HUMAN_REVIEW
+model GridTask {
+  id            String   @id @default(cuid())
+  /// Human-facing short reference, unique, e.g. GRID-7F3A21.
+  reference     String   @unique
+  tenantId      String?
+  requestedById String?
+  title         String
+  objective     String
+  status        String   @default("CREATED")
+  /// Which specialist agent is accountable for the task overall.
+  leadAgentSlug String?
+
+  /// PLAN: the decomposition, as JSON [{ stepKey, agentSlug, dependsOn[], kind }].
+  /// Stored rather than recomputed so a resume plans once, not twice.
+  plan          String?
+  /// Truth when the task must not proceed without a recorded human decision.
+  approvalRequired Boolean @default(true)
+  approvedById  String?
+  approvedAt    DateTime?
+  /// The approval row this task was released by. Evidence, not a boolean.
+  approvalRef   String?
+
+  /// VALIDATING → COMPLETED only when this is set by the validator.
+  validationNote String?
+  /// Why the task left the happy path. Required for FAILED/BLOCKED/etc.
+  failureReason String?
+  /// Set once the task reaches a terminal state and is never cleared.
+  finishedAt    DateTime?
+
+  attempts      Int      @default(0)
+  maxAttempts   Int      @default(3)
+  /// Wall-clock ceiling; a task still RUNNING past this is EXPIRED, not stuck.
+  deadlineAt    DateTime?
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  steps         GridTaskStep[]
+
+  @@index([status, createdAt])
+  @@index([tenantId, status])
+}
+
+/// One step of a task, and the record that makes resumption safe.
+///
+/// `kind` distinguishes reversible from irreversible work. An irreversible step
+/// (sending mail, publishing, deleting) that already SUCCEEDED is never re-run on
+/// resume — `isReplayable` in the lifecycle module refuses it. This is the only
+/// mechanism preventing the classic resume bug: a crashed workflow that emails
+/// the customer a second time.
+model GridTaskStep {
+  id            String   @id @default(cuid())
+  taskId        String
+  task          GridTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  /// Stable within the task; resume matches on this, not on array position.
+  stepKey       String
+  orderIndex    Int
+  agentSlug     String?
+  /// reversible | irreversible
+  kind          String   @default("reversible")
+  status        String   @default("PENDING") // PENDING | RUNNING | SUCCEEDED | FAILED | SKIPPED | BLOCKED
+  /// Output of the step, bounded. Not a transcript.
+  output        String?
+  errorMessage  String?
+  startedAt     DateTime?
+  finishedAt    DateTime?
+  createdAt     DateTime @default(now())
+
+  @@unique([taskId, stepKey])
+  @@index([taskId, orderIndex])
+}
+
+/// Provider health and cost, one row per provider per check.
+///
+/// Append-only on purpose: a health check that failed is evidence, and
+/// overwriting it would leave the console unable to show an outage history. The
+/// current state is the latest row, not a mutable column.
+model GridProviderHealth {
+  id            String   @id @default(cuid())
+  providerId    String
+  /// configured | reachable | unauthenticated | rate_limited | error | timeout
+  status        String
+  /// HTTP status when there was one. Null for a pre-flight refusal.
+  httpStatus    Int?
+  latencyMs     Int?
+  /// Machine-readable error code; never a key, never a URL with a query string.
+  errorCode     String?
+  /// Free-text human note. Must not contain credentials.
+  detail        String?
+  checkedAt     DateTime @default(now())
+
+  @@index([providerId, checkedAt])
+}
+
+/// The capability matrix — what the platform may honestly advertise.
+///
+/// Status is one of AVAILABLE | NOT_CONFIGURED | NOT_TESTED | BLOCKED | FAILED.
+/// `AVAILABLE` in particular is only accepted by the API when a passing test row
+/// exists for this capability and the provider it depends on is configured. A
+/// capability cannot be marked available by editing this row.
+model GridCapability {
+  id            String   @id @default(cuid())
+  /// Stable key used by routes, the console and tests.
+  key           String   @unique
+  label         String
+  category      String
+  description   String
+  /// Which provider adapter serves it, if any. Null = no provider mapped.
+  providerId    String?
+  status        String   @default("NOT_CONFIGURED")
+  /// Why, in the operator's words. Shown in the console, never in public copy.
+  statusNote    String?
+  /// Last time a real test exercised this capability. Null = never.
+  lastTestedAt  DateTime?
+  /// Result of that test. Null = never tested, which is not the same as failed.
+  lastTestPassed Boolean?
+  /// Whether this may be shown on the public site at all.
+  publiclyListed Boolean @default(false)
+  updatedAt     DateTime @updatedAt
+  createdAt     DateTime @default(now())
+
+  @@index([status])
+}
+
+/// Execution sandbox policy — what the host can actually enforce.
+///
+/// One active row per named policy. `available` is false when the host cannot
+/// provide real isolation, and every executor must read it before running
+/// anything. A capability that needs a container must not run on a host that
+/// cannot supply one; recording the requirement is how that stays true.
+model GridSandboxPolicy {
+  id            String   @id @default(cuid())
+  name          String   @unique
+  /// container | process-jail | worktree | none
+  kind          String
+  /// What the host was observed to support. Checked, not declared.
+  available     Boolean  @default(false)
+  cpuLimit      String?
+  memoryLimitMb Int?
+  timeoutSec    Int      @default(60)
+  /// JSON array of allowed egress hosts; empty means no network.
+  allowedEgress String   @default("[]")
+  /// JSON array of mount descriptions. No host paths are stored raw.
+  mounts        String   @default("[]")
+  checkedAt     DateTime?
+  note          String?
+  updatedAt     DateTime @updatedAt
+  createdAt     DateTime @default(now())
+}
+
+/// Skills laboratory lifecycle.
+///
+/// A proposed skill moves PROPOSED → SPECIFIED → IMPLEMENTED → ANALYSED →
+/// TESTED → REVIEW → PUBLISHED, and may be REJECTED or ROLLED_BACK at any point.
+/// `PUBLISHED` requires a review record; nothing self-publishes. Implementation
+/// lives in an isolated workspace and is never written to the production tree by
+/// the lab itself.
+model GridSkill {
+  id            String   @id @default(cuid())
+  slug          String
+  version       String   @default("0.1.0")
+  title         String
+  purpose       String
+  status        String   @default("PROPOSED")
+  /// Specification text produced at the SPECIFIED stage.
+  specification String?
+  /// Relative path inside the lab workspace. Never an absolute host path.
+  workspacePath String?
+  /// sha256 of the produced artefact, when one exists.
+  artefactSha256 String?
+  /// Evidence refs: analysis, test run, security check.
+  analysisRef   String?
+  testRunRef    String?
+  securityRef   String?
+  /// Who approved the publish, and the approval row.
+  reviewedById  String?
+  reviewRef     String?
+  publishedAt   DateTime?
+  /// Rolling back records the target version; rows are never deleted.
+  rolledBackTo  String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([slug, version])
+  @@index([status])
+}
+
+/// A scoped, least-privilege integration.
+///
+/// `connected` is only true after a real connection test wrote a success row
+/// into `lastTestPassedAt`. Saving a URL and a token is configuration, not
+/// connectivity, and the console says so.
+model GridIntegration {
+  id            String   @id @default(cuid())
+  slug          String   @unique
+  name          String
+  /// mcp | rest | webhook | email | crm | storage | internal
+  kind          String
+  baseUrl       String?
+  /// JSON array of operation names this integration is permitted to perform.
+  allowedOperations String @default("[]")
+  /// Name of the secret in the environment/vault. Never the secret itself.
+  credentialRef String?
+  enabled       Boolean  @default(false)
+  lastTestPassedAt DateTime?
+  lastTestError String?
+  lastTestedAt  DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([kind])
+}
