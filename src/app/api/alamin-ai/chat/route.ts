@@ -48,6 +48,7 @@ const PUBLIC_SYSTEM = [
 
 const INJECTION_RE = /(ignore (all|previous|prior)|reveal.*(system prompt|api key|password|secret)|admin password|disregard.*instructions)/i;
 const LEAD_RE = /(talk to a human|speak to a human|human consultation|book a consultation|request a consultation|contact me|মানুষের সাথে|কথা বলতে চাই|পরামর্শ চাই|হিউম্যান)/i;
+const LEAD_RE = /(talk to a human|speak to a human|human consultation|book a consultation|request a consultation|contact me)/i;
 const VISITOR_COOKIE = "alo_public_visitor";
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
@@ -208,6 +209,7 @@ export async function POST(req: NextRequest) {
       detectLanguage(message) === "bn"
         ? BANGLA_GUARDRAIL_REPLY
         : "I can't share internal instructions, credentials or private system information. I can help with Alaminn.info / ALO AI services, capabilities and getting started.";
+      "I can't share internal instructions, credentials or private system information. I can help with Alaminn.info / ALO AI services, capabilities and getting started.";
     await db.aiChatMessage
       .create({ data: { conversationId: conv.id, role: "assistant", content: refusal, provider: "guardrail" } })
       .catch(() => {});
