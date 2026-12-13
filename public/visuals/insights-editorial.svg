@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-label="Editorial insights visual representing articles, notes, and practical guides">
+  <defs><linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#06162F"/><stop offset="100%" stop-color="#0A3268"/></linearGradient>
+  <style>
+    .tiny{font:600 13px Inter,Arial,sans-serif;fill:#FFB27E;letter-spacing:1px}
+    .title{font:700 34px Manrope,Inter,Arial,sans-serif;fill:#FFFFFF}
+    .sub{font:500 16px Inter,Arial,sans-serif;fill:#B7D9FF}
+    .h{font:700 20px Manrope,Inter,Arial,sans-serif;fill:#101828}
+    .p{font:500 14px Inter,Arial,sans-serif;fill:#475467}
+  </style></defs>
+  <rect width="1600" height="900" rx="32" fill="url(#bg)"/>
+  <text x="80" y="84" class="tiny">INSIGHTS &amp; JOURNAL</text>
+  <text x="80" y="128" class="title">Practical thinking on operations, growth, education, and AI.</text>
+  <text x="80" y="162" class="sub">Editorial notes and guides grounded in real work and clear reasoning.</text>
+  <g>
+    <rect x="120" y="240" width="390" height="470" rx="24" fill="#FFFFFF"/>
+    <rect x="120" y="240" width="390" height="10" rx="5" fill="#0B63CE"/>
+    <text x="160" y="310" class="tiny" fill="#0B63CE">ARTICLE</text>
+    <text x="160" y="355" class="h" font-size="28">Operations systems</text>
+    <text x="160" y="390" class="p">How structure reduces chaos</text>
+    <text x="160" y="414" class="p">and improves team execution.</text>
+    <rect x="160" y="470" width="290" height="10" rx="5" fill="#E4E7EC"/><rect x="160" y="500" width="290" height="10" rx="5" fill="#E4E7EC"/><rect x="160" y="530" width="220" height="10" rx="5" fill="#E4E7EC"/>
+
+    <rect x="560" y="280" width="430" height="470" rx="24" fill="#F8FAFC"/>
+    <rect x="560" y="280" width="430" height="10" rx="5" fill="#F26113"/>
+    <text x="600" y="350" class="tiny" fill="#D84A06">PLAYBOOK</text>
+    <text x="600" y="398" class="h" font-size="30">Growth &amp; AI workflows</text>
+    <text x="600" y="436" class="p">Practical frameworks for CRM, automation,</text>
+    <text x="600" y="460" class="p">and evidence-led decision making.</text>
+    <rect x="600" y="520" width="330" height="12" rx="6" fill="#E4E7EC"/><rect x="600" y="552" width="330" height="12" rx="6" fill="#E4E7EC"/><rect x="600" y="584" width="330" height="12" rx="6" fill="#E4E7EC"/><rect x="600" y="616" width="250" height="12" rx="6" fill="#E4E7EC"/>
+
+    <rect x="1040" y="240" width="420" height="470" rx="24" fill="#FFFFFF"/>
+    <rect x="1040" y="240" width="420" height="10" rx="5" fill="#1677E8"/>
+    <text x="1080" y="310" class="tiny" fill="#0B63CE">FIELD NOTE</text>
+    <text x="1080" y="355" class="h" font-size="28">Education &amp; partnerships</text>
+    <text x="1080" y="390" class="p">Lessons from international education</text>
+    <text x="1080" y="414" class="p">operations and collaboration.</text>
+    <rect x="1080" y="470" width="320" height="10" rx="5" fill="#E4E7EC"/><rect x="1080" y="500" width="320" height="10" rx="5" fill="#E4E7EC"/><rect x="1080" y="530" width="240" height="10" rx="5" fill="#E4E7EC"/>
+  </g>
+</svg>

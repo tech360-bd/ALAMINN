@@ -204,14 +204,6 @@ export const GALLERY_ITEMS: GalleryItem[] = [
     category: "Portrait",
     span: "default",
   },
-  {
-    src: "/gallery/dashboard.jpg",
-    alt: "Project dashboard screenshot",
-    caption: "Project dashboard — systems in action",
-    category: "Project",
-    // Landscape shot: takes a wide cell on the last row.
-    span: "wide",
-  },
 ];
 
 // ────────────────────────────────────────────────────────────────────────────

@@ -52,8 +52,8 @@ export const FAMILY_DEFAULTS: FamilyContent = {
   subtitle: "The people behind the work.",
   intro:
     "A personal page for family moments, milestones and updates. Al Aminn maintains it from the admin console.",
-  heroImage: "/gallery/professional-lifestyle.jpg",
-  heroAlt: "Al Aminn in a blue suit beside a pool at a resort",
+  heroImage: null,
+  heroAlt: null,
   visibility: "public",
   noIndex: true,
   members: [],

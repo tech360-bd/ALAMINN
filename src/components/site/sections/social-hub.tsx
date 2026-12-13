@@ -12,8 +12,7 @@ import { motion } from "framer-motion";
 import { CheckCircle2, ArrowUpRight, ShieldCheck } from "lucide-react";
 import { SOCIAL_LINKS } from "@/lib/site-data";
 import { BRAND_ICONS } from "@/components/site/brand-icons";
-import { SECTION_IMAGES } from "@/lib/section-images";
-import { SectionImage } from "./section-primitives";
+
 import { cn } from "@/lib/utils";
 import { GB_LABEL, GB_META_DARK, TONE_PILL_DARK } from "../gridbox";
 
@@ -91,12 +90,6 @@ export function SocialHub() {
           </motion.p>
         </div>
 
-        <SectionImage
-          {...SECTION_IMAGES.socialHub}
-          sizes="(max-width: 768px) 100vw, 768px"
-          dark
-          className="mt-10"
-        />
 
         {/* Social cards grid */}
         <motion.div

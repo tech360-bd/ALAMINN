@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 1200 900" role="img" aria-label="Community connection map showing groups, discussions, and shared resources">
+  <defs><linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#0A3268"/><stop offset="100%" stop-color="#06162F"/></linearGradient>
+  <style>
+    .tiny{font:600 12px Inter,Arial,sans-serif;fill:#9CC7FF;letter-spacing:1px}
+    .title{font:700 30px Manrope,Inter,Arial,sans-serif;fill:#FFFFFF}
+    .sub{font:500 15px Inter,Arial,sans-serif;fill:#B7D9FF}
+    .h{font:700 18px Manrope,Inter,Arial,sans-serif;fill:#FFFFFF}
+    .p{font:500 13px Inter,Arial,sans-serif;fill:#D6E8FF}
+    .box{fill:rgba(255,255,255,0.06);stroke:rgba(183,217,255,0.28);stroke-width:1.5}
+  </style></defs>
+  <rect width="1200" height="900" rx="32" fill="url(#bg)"/>
+  <text x="70" y="72" class="tiny">COMMUNITY</text>
+  <text x="70" y="112" class="title">A space for useful ideas, groups, and collaboration.</text>
+  <text x="70" y="142" class="sub">People connect through groups, discussions, and shared resources.</text>
+  <g stroke="#75B5FF" stroke-width="2" stroke-dasharray="8 8" opacity="0.7">
+    <line x1="600" y1="430" x2="260" y2="300"/><line x1="600" y1="430" x2="940" y2="300"/><line x1="600" y1="430" x2="260" y2="620"/><line x1="600" y1="430" x2="940" y2="620"/>
+  </g>
+  <circle cx="600" cy="430" r="120" fill="rgba(242,97,19,0.14)" stroke="#F26113" stroke-width="2"/>
+  <text x="600" y="418" text-anchor="middle" font-family="Manrope,Inter,Arial,sans-serif" font-size="28" font-weight="700" fill="#FFFFFF">Community</text>
+  <text x="600" y="448" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="14" fill="#B7D9FF">Learn. Share. Build.</text>
+  <g>
+    <rect x="120" y="240" width="220" height="120" rx="20" class="box"/><rect x="860" y="240" width="220" height="120" rx="20" class="box"/>
+    <rect x="120" y="560" width="220" height="120" rx="20" class="box"/><rect x="860" y="560" width="220" height="120" rx="20" class="box"/>
+  </g>
+  <g>
+    <text x="150" y="292" class="h">Groups</text><text x="150" y="320" class="p">Focused topics and members</text>
+    <text x="890" y="292" class="h">Discussions</text><text x="890" y="320" class="p">Questions and practical ideas</text>
+    <text x="150" y="612" class="h">Resources</text><text x="150" y="640" class="p">Guides and useful links</text>
+    <text x="890" y="612" class="h">Events</text><text x="890" y="640" class="p">Sessions and opportunities</text>
+  </g>
+</svg>

@@ -43,7 +43,7 @@ export default function MediaPage() {
           image={PAGE_IMAGES.mediaHero}
         />
 
-        <div className="grid lg:grid-cols-2 gap-6 mb-12">
+        <div className="grid gap-6 md:grid-cols-2 mb-12">
           <Card>
             <CardHeader><CardTitle className="text-lg flex items-center gap-2"><Mic className="h-5 w-5 text-primary" /> Interview Topics</CardTitle></CardHeader>
             <CardContent>

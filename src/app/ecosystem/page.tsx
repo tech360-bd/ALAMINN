@@ -78,7 +78,7 @@ export default async function EcosystemPage() {
           image={PAGE_IMAGES.ecosystemHero}
         />
 
-        <div className="grid lg:grid-cols-3 gap-6 mb-12">
+        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 mb-12">
           {ECOSYSTEM.map((e) => (
             <Card key={e.slug} className="h-full">
               <CardHeader>

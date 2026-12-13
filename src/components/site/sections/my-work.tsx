@@ -19,8 +19,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { MY_WORK_HIGHLIGHTS, type WorkHighlight } from "@/lib/site-data";
-import { SECTION_IMAGES } from "@/lib/section-images";
-import { SectionImage } from "./section-primitives";
+
 import { GB_ACTION, TONE_DOT, TONE_LABEL } from "../gridbox";
 
 const ICONS: Record<WorkHighlight["icon"], LucideIcon> = {
@@ -50,9 +49,8 @@ export function MyWork() {
       />
 
       <div className="relative mx-auto max-w-[1320px] px-4 sm:px-6">
-        {/* Heading. On desktop it shares a row with the picture. */}
-        <div className="lg:grid lg:grid-cols-12 lg:items-center lg:gap-12">
-        <div className="mx-auto max-w-2xl text-center lg:col-span-7 lg:mx-0 lg:text-left">
+        {/* Heading */}
+        <div className="mx-auto max-w-2xl text-center">
           <motion.div
             initial={{ opacity: 0, y: 12 }}
             whileInView={{ opacity: 1, y: 0 }}
@@ -82,18 +80,6 @@ export function MyWork() {
             Systems across operations, education, AI, CRM, growth and
             partnerships — each with structured outcomes, not vanity metrics.
           </motion.p>
-        </div>
-
-          {/* The picture shares the heading row on desktop and stacks under
-              the copy on phones. A centred banner between a centred heading
-              and the grid left two voids, and hiding it outright left an
-              <img> that never loaded. */}
-          <div className="mt-10 lg:col-span-5 lg:mt-0">
-            <SectionImage
-              {...SECTION_IMAGES.myWork}
-              sizes="(max-width: 1023px) 100vw, 520px"
-            />
-          </div>
         </div>
 
         {/* Cards grid */}

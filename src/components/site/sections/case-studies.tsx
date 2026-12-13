@@ -13,7 +13,6 @@ import {
 import { SectionHeading, SectionWrap } from "./section-primitives";
 import { DetailModal, ModalField } from "../detail-modal";
 import { JournalCover } from "../journal-cover";
-import { SECTION_IMAGES } from "@/lib/section-images";
 import {
   BitBox,
   GB_ACTION,
@@ -58,7 +57,6 @@ export function CaseStudies({ items }: { items: CaseStudyItem[] }) {
   return (
     <SectionWrap id="case-studies" className="bg-blue-50/40 dark:bg-blue-950/20">
       <SectionHeading
-        image={SECTION_IMAGES.caseStudies}
         eyebrow="Featured Case Studies"
         title={
           <>
@@ -69,7 +67,7 @@ export function CaseStudies({ items }: { items: CaseStudyItem[] }) {
         description="Three verified engagements where structure replaced chaos — the context, what was done, and the measurable result. Click a card to read the full story."
       />
 
-      <div className="gb-grid mt-8 grid gap-4 lg:grid-cols-3">
+      <div className="gb-grid mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((c, i) => {
           return (
             <motion.button

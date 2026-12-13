@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 1200 900" role="img" aria-label="Four audience pathways for businesses, students, universities, and teams">
+  <defs><linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="100%" stop-color="#F3F8FF"/></linearGradient>
+  <style>
+    .tiny{font:600 12px Inter,Arial,sans-serif;fill:#0B63CE;letter-spacing:1px}
+    .title{font:700 30px Manrope,Inter,Arial,sans-serif;fill:#101828}
+    .sub{font:500 15px Inter,Arial,sans-serif;fill:#475467}
+    .h{font:700 20px Manrope,Inter,Arial,sans-serif;fill:#101828}
+    .p{font:500 13px Inter,Arial,sans-serif;fill:#475467}
+    .box{fill:#fff;stroke:#D7E3F2;stroke-width:1.5}
+  </style></defs>
+  <rect width="1200" height="900" rx="32" fill="url(#bg)"/>
+  <text x="70" y="72" class="tiny">AUDIENCE PATHWAYS</text>
+  <text x="70" y="112" class="title">Four clear entry points. One structured conversation.</text>
+  <text x="70" y="142" class="sub">Each audience gets a relevant path based on real services and goals.</text>
+  <g>
+    <rect x="70" y="210" width="250" height="470" rx="24" class="box"/><rect x="70" y="210" width="250" height="8" rx="4" fill="#0B63CE"/><text x="100" y="270" class="h">Businesses</text><text x="100" y="305" class="p">Operations, sales,</text><text x="100" y="325" class="p">CRM, and growth systems.</text><text x="100" y="620" class="tiny">OUTCOME</text><text x="100" y="646" class="p">Clearer execution</text>
+    <rect x="350" y="210" width="250" height="470" rx="24" class="box"/><rect x="350" y="210" width="250" height="8" rx="4" fill="#1677E8"/><text x="380" y="270" class="h">Students</text><text x="380" y="305" class="p">Higher study guidance</text><text x="380" y="325" class="p">and English learning path.</text><text x="380" y="620" class="tiny">OUTCOME</text><text x="380" y="646" class="p">Informed next step</text>
+    <rect x="630" y="210" width="250" height="470" rx="24" class="box"/><rect x="630" y="210" width="250" height="8" rx="4" fill="#F26113"/><text x="660" y="270" class="h">Universities</text><text x="660" y="305" class="p">Partnerships, outreach,</text><text x="660" y="325" class="p">and market collaboration.</text><text x="660" y="620" class="tiny">OUTCOME</text><text x="660" y="646" class="p">Structured partnership</text>
+    <rect x="910" y="210" width="220" height="470" rx="24" class="box"/><rect x="910" y="210" width="220" height="8" rx="4" fill="#0A3268"/><text x="940" y="270" class="h">Teams</text><text x="940" y="305" class="p">Training, workflows,</text><text x="940" y="325" class="p">and AI adoption support.</text><text x="940" y="620" class="tiny">OUTCOME</text><text x="940" y="646" class="p">Capable delivery</text>
+  </g>
+  <path d="M195 520H1005" stroke="#B7D9FF" stroke-width="2" stroke-dasharray="8 8"/>
+  <circle cx="195" cy="520" r="8" fill="#0B63CE"/><circle cx="475" cy="520" r="8" fill="#1677E8"/><circle cx="755" cy="520" r="8" fill="#F26113"/><circle cx="1020" cy="520" r="8" fill="#0A3268"/>
+</svg>

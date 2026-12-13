@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 1200 900" role="img" aria-label="ALO ecosystem map showing Alaminn.info, ALO Education, ALO Labs, and TECH360 connected by governed workflows">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#06162F"/>
+      <stop offset="55%" stop-color="#0A3268"/>
+      <stop offset="100%" stop-color="#0B63CE"/>
+    </linearGradient>
+    <linearGradient id="orange" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#D84A06"/>
+      <stop offset="100%" stop-color="#F26113"/>
+    </linearGradient>
+    <filter id="glow"><feGaussianBlur stdDeviation="3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <style>
+      .title{font:700 28px Manrope,Inter,Arial,sans-serif;fill:#F3F8FF}
+      .sub{font:500 15px Inter,Arial,sans-serif;fill:#B7D9FF}
+      .label{font:700 20px Manrope,Inter,Arial,sans-serif;fill:#FFFFFF}
+      .small{font:500 14px Inter,Arial,sans-serif;fill:#D6E8FF}
+      .tiny{font:600 12px Inter,Arial,sans-serif;fill:#9CC7FF;letter-spacing:1px}
+      .node{fill:rgba(255,255,255,0.06);stroke:rgba(183,217,255,0.35);stroke-width:1.5}
+      .core{fill:rgba(242,97,19,0.12);stroke:#F26113;stroke-width:2}
+    </style>
+  </defs>
+  <rect width="1200" height="900" rx="32" fill="url(#bg)"/>
+  <g opacity="0.18" stroke="#75B5FF" stroke-width="1">
+    <path d="M0 150H1200M0 300H1200M0 450H1200M0 600H1200M0 750H1200M150 0V900M300 0V900M450 0V900M600 0V900M750 0V900M900 0V900M1050 0V900"/>
+  </g>
+  <circle cx="980" cy="140" r="180" fill="#1677E8" opacity="0.10"/>
+  <circle cx="180" cy="760" r="220" fill="#F26113" opacity="0.08"/>
+
+  <text x="70" y="72" class="tiny">ALAMINN.INFO ECOSYSTEM</text>
+  <text x="70" y="112" class="title">One ecosystem. Focused platforms. Governed collaboration.</text>
+  <text x="70" y="142" class="sub">Each platform has a clear role. Collaboration happens through defined workflows and approval boundaries.</text>
+
+  <!-- connection lines -->
+  <g stroke="#75B5FF" stroke-width="2" stroke-dasharray="8 8" opacity="0.7">
+    <line x1="600" y1="430" x2="280" y2="300"/>
+    <line x1="600" y1="430" x2="920" y2="300"/>
+    <line x1="600" y1="430" x2="280" y2="650"/>
+    <line x1="600" y1="430" x2="920" y2="650"/>
+    <line x1="280" y1="300" x2="920" y2="300"/>
+    <line x1="280" y1="650" x2="920" y2="650"/>
+  </g>
+  <g fill="#FF914D" filter="url(#glow)">
+    <circle cx="440" cy="365" r="5"/><circle cx="760" cy="365" r="5"/>
+    <circle cx="440" cy="540" r="5"/><circle cx="760" cy="540" r="5"/>
+    <circle cx="600" cy="300" r="5"/><circle cx="600" cy="650" r="5"/>
+  </g>
+
+  <!-- core -->
+  <rect x="430" y="360" width="340" height="150" rx="24" class="core"/>
+  <text x="600" y="418" text-anchor="middle" class="tiny" fill="#FFB27E">EXECUTIVE AUTHORITY HUB</text>
+  <text x="600" y="452" text-anchor="middle" class="label" font-size="28">Alaminn.info</text>
+  <text x="600" y="482" text-anchor="middle" class="small">Strategy · Operations · Growth · Trust</text>
+
+  <!-- ALO Education -->
+  <rect x="110" y="220" width="340" height="160" rx="22" class="node"/>
+  <rect x="110" y="220" width="340" height="6" rx="3" fill="#3B91F5"/>
+  <text x="140" y="268" class="tiny" fill="#9CC7FF">EDUCATION PLATFORM</text>
+  <text x="140" y="302" class="label">ALO Education</text>
+  <text x="140" y="330" class="small">Counselling · admissions · student journey</text>
+  <text x="140" y="354" class="small">University partnerships · referrals</text>
+
+  <!-- ALO Labs -->
+  <rect x="750" y="220" width="340" height="160" rx="22" class="node"/>
+  <rect x="750" y="220" width="340" height="6" rx="3" fill="#F26113"/>
+  <text x="780" y="268" class="tiny" fill="#FFB27E">AI / GOVERNANCE</text>
+  <text x="780" y="302" class="label">ALO Labs</text>
+  <text x="780" y="330" class="small">Agents · workflows · approvals</text>
+  <text x="780" y="354" class="small">Audit trails · controlled automation</text>
+
+  <!-- TECH360 -->
+  <rect x="110" y="570" width="340" height="160" rx="22" class="node"/>
+  <rect x="110" y="570" width="340" height="6" rx="3" fill="#1677E8"/>
+  <text x="140" y="618" class="tiny" fill="#9CC7FF">TECHNOLOGY DELIVERY</text>
+  <text x="140" y="652" class="label">TECH360</text>
+  <text x="140" y="680" class="small">Websites · CRM · automation</text>
+  <text x="140" y="704" class="small">Systems · reporting · support</text>
+
+  <!-- Growth / products -->
+  <rect x="750" y="570" width="340" height="160" rx="22" class="node"/>
+  <rect x="750" y="570" width="340" height="6" rx="3" fill="#75B5FF"/>
+  <text x="780" y="618" class="tiny" fill="#9CC7FF">ECOSYSTEM PRODUCTS</text>
+  <text x="780" y="652" class="label">Products &amp; Programs</text>
+  <text x="780" y="680" class="small">English AI · ICLA Global Academy</text>
+  <text x="780" y="704" class="small">Future tools built on shared systems</text>
+
+  <!-- legend -->
+  <rect x="70" y="790" width="1060" height="64" rx="16" fill="rgba(255,255,255,0.05)" stroke="rgba(183,217,255,0.18)"/>
+  <circle cx="110" cy="822" r="6" fill="#F26113"/><text x="126" y="827" class="small">Governed workflow</text>
+  <circle cx="330" cy="822" r="6" fill="#75B5FF"/><text x="346" y="827" class="small">Platform connection</text>
+  <text x="620" y="827" class="small">Diagram shows intended platform roles and collaboration boundaries, not fabricated live metrics.</text>
+</svg>

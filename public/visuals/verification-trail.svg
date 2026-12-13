@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 1200 900" role="img" aria-label="Verification trail showing evidence, validation, review, and approval">
+  <defs><linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#F8FAFC"/><stop offset="100%" stop-color="#EEF4FF"/></linearGradient>
+  <style>
+    .tiny{font:600 12px Inter,Arial,sans-serif;fill:#0B63CE;letter-spacing:1px}
+    .title{font:700 30px Manrope,Inter,Arial,sans-serif;fill:#101828}
+    .sub{font:500 15px Inter,Arial,sans-serif;fill:#475467}
+    .h{font:700 20px Manrope,Inter,Arial,sans-serif;fill:#101828}
+    .p{font:500 13px Inter,Arial,sans-serif;fill:#475467}
+    .box{fill:#fff;stroke:#D7E3F2;stroke-width:1.5}
+  </style></defs>
+  <rect width="1200" height="900" rx="32" fill="url(#bg)"/>
+  <text x="70" y="72" class="tiny">VERIFICATION TRAIL</text>
+  <text x="70" y="112" class="title">Evidence is checked before it becomes a public claim.</text>
+  <text x="70" y="142" class="sub">A simple control flow for publishing trustworthy information.</text>
+  <path d="M220 430H980" stroke="#B7D9FF" stroke-width="3" stroke-dasharray="10 8"/>
+  <g>
+    <circle cx="180" cy="430" r="110" class="box"/><text x="180" y="398" text-anchor="middle" class="tiny">STEP 1</text><text x="180" y="432" text-anchor="middle" class="h">Evidence</text><text x="180" y="458" text-anchor="middle" class="p">Source material</text><text x="180" y="478" text-anchor="middle" class="p">is collected</text>
+    <circle cx="460" cy="430" r="110" class="box"/><text x="460" y="398" text-anchor="middle" class="tiny">STEP 2</text><text x="460" y="432" text-anchor="middle" class="h">Validation</text><text x="460" y="458" text-anchor="middle" class="p">Facts and context</text><text x="460" y="478" text-anchor="middle" class="p">are checked</text>
+    <circle cx="740" cy="430" r="110" class="box"/><text x="740" y="398" text-anchor="middle" class="tiny">STEP 3</text><text x="740" y="432" text-anchor="middle" class="h">Review</text><text x="740" y="458" text-anchor="middle" class="p">Claims are edited</text><text x="740" y="478" text-anchor="middle" class="p">for accuracy</text>
+    <circle cx="1020" cy="430" r="110" fill="#FFF7F1" stroke="#F26113" stroke-width="2"/><text x="1020" y="398" text-anchor="middle" class="tiny" fill="#D84A06">STEP 4</text><text x="1020" y="432" text-anchor="middle" class="h">Approval</text><text x="1020" y="458" text-anchor="middle" class="p">Only verified claims</text><text x="1020" y="478" text-anchor="middle" class="p">are published</text>
+  </g>
+  <rect x="90" y="650" width="1020" height="150" rx="22" fill="#06162F"/>
+  <text x="130" y="705" class="tiny" fill="#FFB27E">PUBLISHING RULE</text>
+  <text x="130" y="745" font-family="Manrope,Inter,Arial,sans-serif" font-size="24" font-weight="700" fill="#FFFFFF">No fabricated metrics. No invented testimonials. No misleading screenshots.</text>
+</svg>

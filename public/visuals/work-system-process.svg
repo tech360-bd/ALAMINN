@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 1200 900" role="img" aria-label="Eight-stage work system from discovery to scale">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F8FAFC"/><stop offset="100%" stop-color="#EAF2FF"/>
+    </linearGradient>
+    <style>
+      .tiny{font:600 12px Inter,Arial,sans-serif;fill:#0B63CE;letter-spacing:1px}
+      .title{font:700 30px Manrope,Inter,Arial,sans-serif;fill:#101828}
+      .sub{font:500 15px Inter,Arial,sans-serif;fill:#475467}
+      .n{font:700 14px Manrope,Inter,Arial,sans-serif;fill:#F26113}
+      .h{font:700 18px Manrope,Inter,Arial,sans-serif;fill:#101828}
+      .p{font:500 13px Inter,Arial,sans-serif;fill:#475467}
+      .box{fill:#FFFFFF;stroke:#D6E4F5;stroke-width:1.5}
+    </style>
+  </defs>
+  <rect width="1200" height="900" rx="32" fill="url(#bg)"/>
+  <text x="70" y="72" class="tiny">WORK SYSTEM</text>
+  <text x="70" y="112" class="title">Eight stages. Clear ownership. Measurable outcomes.</text>
+  <text x="70" y="142" class="sub">A practical operating flow used to move from diagnosis to delivery and scale.</text>
+  <g stroke="#B7D9FF" stroke-width="2.5" fill="none" stroke-linecap="round">
+    <path d="M310 260H360M610 260H660M910 260H960"/>
+    <path d="M310 470H360M610 470H660M910 470H960"/>
+    <path d="M1050 560V640H150V700"/>
+  </g>
+  <g>
+    <rect x="70" y="190" width="240" height="140" rx="18" class="box"/><text x="95" y="225" class="n">01</text><text x="95" y="255" class="h">Discover</text><text x="95" y="282" class="p">Understand goals, context,</text><text x="95" y="302" class="p">constraints and stakeholders.</text>
+    <rect x="360" y="190" width="250" height="140" rx="18" class="box"/><text x="385" y="225" class="n">02</text><text x="385" y="255" class="h">Diagnose</text><text x="385" y="282" class="p">Map bottlenecks, risks,</text><text x="385" y="302" class="p">and current-state gaps.</text>
+    <rect x="660" y="190" width="250" height="140" rx="18" class="box"/><text x="685" y="225" class="n">03</text><text x="685" y="255" class="h">Design</text><text x="685" y="282" class="p">Define the operating model,</text><text x="685" y="302" class="p">workflow and ownership.</text>
+    <rect x="960" y="190" width="170" height="140" rx="18" class="box"/><text x="985" y="225" class="n">04</text><text x="985" y="255" class="h">Build</text><text x="985" y="282" class="p">Set up systems,</text><text x="985" y="302" class="p">tools and SOPs.</text>
+
+    <rect x="70" y="400" width="240" height="140" rx="18" class="box"/><text x="95" y="435" class="n">05</text><text x="95" y="465" class="h">Implement</text><text x="95" y="492" class="p">Launch workflows with</text><text x="95" y="512" class="p">clear roles and handoffs.</text>
+    <rect x="360" y="400" width="250" height="140" rx="18" class="box"/><text x="385" y="435" class="n">06</text><text x="385" y="465" class="h">Train</text><text x="385" y="492" class="p">Enable the team with</text><text x="385" y="512" class="p">guides, cadence and support.</text>
+    <rect x="660" y="400" width="250" height="140" rx="18" class="box"/><text x="685" y="435" class="n">07</text><text x="685" y="465" class="h">Measure</text><text x="685" y="492" class="p">Review outcomes, quality,</text><text x="685" y="512" class="p">and operational signals.</text>
+    <rect x="960" y="400" width="170" height="140" rx="18" class="box"/><text x="985" y="435" class="n">08</text><text x="985" y="465" class="h">Scale</text><text x="985" y="492" class="p">Refine and</text><text x="985" y="512" class="p">expand safely.</text>
+  </g>
+  <rect x="70" y="700" width="1060" height="130" rx="22" fill="#06162F"/>
+  <text x="110" y="750" class="tiny" fill="#FFB27E">OUTCOME</text>
+  <text x="110" y="786" font-family="Manrope,Inter,Arial,sans-serif" font-size="24" font-weight="700" fill="#FFFFFF">Structured delivery: clearer decisions, accountable execution, and systems teams can actually run.</text>
+</svg>

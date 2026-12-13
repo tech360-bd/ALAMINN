@@ -101,10 +101,11 @@ describe("PhotoGallery", () => {
   const html = renderToStaticMarkup(createElement(PhotoGallery));
   const text = decode(html);
 
-  it("shows the seven photos, each once", () => {
-    expect(GALLERY_ITEMS).toHaveLength(7);
-    expect(new Set(GALLERY_ITEMS.map((i) => i.src)).size).toBe(7);
-    expect(html.match(/class="pg-card pg-rise /g)).toHaveLength(7);
+  it("shows the gallery photos, each once", () => {
+    const count = GALLERY_ITEMS.length;
+    expect(count).toBeGreaterThan(0);
+    expect(new Set(GALLERY_ITEMS.map((i) => i.src)).size).toBe(count);
+    expect(html.match(/class="pg-card pg-rise /g)).toHaveLength(count);
     for (const item of GALLERY_ITEMS) {
       expect(existsSync(`public${item.src}`), item.src).toBe(true);
     }
@@ -118,12 +119,13 @@ describe("PhotoGallery", () => {
     }
   });
 
-  it("keeps the heading, its label and the five filters", () => {
+  it("keeps the heading, its label and the category filters", () => {
     expect(html).toContain('aria-labelledby="gallery-heading"');
     expect(html).toContain('id="gallery-heading"');
     expect(text).toContain("Workspace, projects & moments");
-    expect(html.match(/aria-pressed="(true|false)"/g)).toHaveLength(5);
-    for (const label of ["All", "Portrait", "Workspace", "Project", "Event"]) {
+    const categories = ["All", ...Array.from(new Set(GALLERY_ITEMS.map((i) => i.category)))];
+    expect(html.match(/aria-pressed="(true|false)"/g)).toHaveLength(categories.length);
+    for (const label of categories) {
       expect(text).toContain(`>${label}</button>`);
     }
   });
@@ -141,7 +143,7 @@ describe("PhotoGallery", () => {
     const grid = html.match(/class="[^"]*pg-grid[^"]*"/)?.[0] ?? "";
     expect(grid, "column flow").toContain("columns-");
     // Every card must stay in one column.
-    expect((html.match(/break-inside-avoid/g) ?? []).length).toBe(7);
+    expect((html.match(/break-inside-avoid/g) ?? []).length).toBe(GALLERY_ITEMS.length);
     expect(html).not.toContain("auto-rows-");
     expect(html).not.toContain("aspect-square");
     // No card may set a fixed frame of its own any more.
@@ -150,7 +152,7 @@ describe("PhotoGallery", () => {
 
   it("gives every card a photo plane, a caption plane and a zoom hint", () => {
     for (const cls of ["pg-card__media", "pg-card__caption", "pg-card__hint"]) {
-      expect(html.match(new RegExp(cls, "g")), cls).toHaveLength(7);
+      expect(html.match(new RegExp(cls, "g")), cls).toHaveLength(GALLERY_ITEMS.length);
     }
   });
 

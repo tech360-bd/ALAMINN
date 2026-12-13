@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 1200 900" role="img" aria-label="Case study evidence framework showing context, challenge, role, intervention, system, and outcome">
+  <defs><linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#F8FAFC"/><stop offset="100%" stop-color="#EEF4FF"/></linearGradient>
+  <style>
+    .tiny{font:600 12px Inter,Arial,sans-serif;fill:#0B63CE;letter-spacing:1px}
+    .title{font:700 30px Manrope,Inter,Arial,sans-serif;fill:#101828}
+    .sub{font:500 15px Inter,Arial,sans-serif;fill:#475467}
+    .h{font:700 18px Manrope,Inter,Arial,sans-serif;fill:#101828}
+    .p{font:500 13px Inter,Arial,sans-serif;fill:#475467}
+    .box{fill:#fff;stroke:#D7E3F2;stroke-width:1.5}
+  </style></defs>
+  <rect width="1200" height="900" rx="32" fill="url(#bg)"/>
+  <text x="70" y="72" class="tiny">CASE STUDY FRAMEWORK</text>
+  <text x="70" y="112" class="title">Real work, documented clearly.</text>
+  <text x="70" y="142" class="sub">A structure for presenting context, action, and verified outcomes without exaggeration.</text>
+  <g>
+    <rect x="70" y="210" width="320" height="150" rx="20" class="box"/><text x="100" y="255" class="tiny">01</text><text x="100" y="285" class="h">Context</text><text x="100" y="312" class="p">Who, where, and what the</text><text x="100" y="332" class="p">starting situation was.</text>
+    <rect x="440" y="210" width="320" height="150" rx="20" class="box"/><text x="470" y="255" class="tiny">02</text><text x="470" y="285" class="h">Challenge</text><text x="470" y="312" class="p">The operational or growth</text><text x="470" y="332" class="p">problem to solve.</text>
+    <rect x="810" y="210" width="320" height="150" rx="20" class="box"/><text x="840" y="255" class="tiny">03</text><text x="840" y="285" class="h">Role</text><text x="840" y="312" class="p">What Al Aminn was</text><text x="840" y="332" class="p">responsible for.</text>
+    <rect x="70" y="420" width="320" height="150" rx="20" class="box"/><text x="100" y="465" class="tiny">04</text><text x="100" y="495" class="h">Intervention</text><text x="100" y="522" class="p">Actions taken, systems</text><text x="100" y="542" class="p">designed, decisions made.</text>
+    <rect x="440" y="420" width="320" height="150" rx="20" class="box"/><text x="470" y="465" class="tiny">05</text><text x="470" y="495" class="h">System built</text><text x="470" y="522" class="p">The workflow, tool, or</text><text x="470" y="542" class="p">operating structure delivered.</text>
+    <rect x="810" y="420" width="320" height="150" rx="20" fill="#FFF7F1" stroke="#F26113" stroke-width="1.5"/><text x="840" y="465" class="tiny" fill="#D84A06">06</text><text x="840" y="495" class="h">Verified outcome</text><text x="840" y="522" class="p">Documented result with</text><text x="840" y="542" class="p">evidence status noted.</text>
+  </g>
+  <rect x="70" y="660" width="1060" height="140" rx="22" fill="#06162F"/>
+  <text x="110" y="715" class="tiny" fill="#FFB27E">EVIDENCE RULE</text>
+  <text x="110" y="755" font-family="Manrope,Inter,Arial,sans-serif" font-size="24" font-weight="700" fill="#FFFFFF">Show the work. Label the evidence. Never invent metrics or client stories.</text>
+</svg>
