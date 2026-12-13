@@ -260,15 +260,16 @@ describe("Redis RESP adapter (fake TCP server)", () => {
   beforeEach(async () => {
     counts = new Map();
     server = net.createServer((socket) => {
-      let buf = Buffer.alloc(0);
-      socket.on("data", (chunk) => {
-        buf = Buffer.concat([buf, chunk]);
-        const parse = (b: Buffer): { args: string[]; rest: Buffer } | null => {
+      let buf: Buffer<ArrayBufferLike> = Buffer.alloc(0);
+      socket.on("data", (chunk: Buffer | string) => {
+        const data = typeof chunk === "string" ? Buffer.from(chunk) : chunk;
+        buf = Buffer.concat([buf, data]);
+        const parse = (b: Buffer<ArrayBufferLike>): { args: string[]; rest: Buffer<ArrayBufferLike> } | null => {
           if (b.length === 0 || String.fromCharCode(b[0]) !== "*") return null;
           const lineEnd = b.indexOf("\r\n");
           if (lineEnd === -1) return null;
           const count = Number.parseInt(b.subarray(1, lineEnd).toString("utf8"), 10);
-          let cur = b.subarray(lineEnd + 2);
+          let cur: Buffer<ArrayBufferLike> = b.subarray(lineEnd + 2);
           const args: string[] = [];
           for (let i = 0; i < count; i++) {
             if (cur.length === 0 || String.fromCharCode(cur[0]) !== "$") return null;
