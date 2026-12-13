@@ -26,7 +26,12 @@ export async function POST(req: NextRequest) {
   if (counter === null || counter <= record.lastCounter) {
     return NextResponse.json({ error: "Invalid or already-used code" }, { status: 400 });
   }
-  await saveMfaRecord(kind, session.accountId, { enc: record.enc, enabled: true, lastCounter: counter });
+  await saveMfaRecord(kind, session.accountId, {
+    enc: record.enc,
+    enabled: true,
+    lastCounter: counter,
+    recoveryHashes: record.recoveryHashes ?? [],
+  });
   await db.uciAuditLog
     .create({
       data: { actor: session.email, action: "auth.mfa_enabled", entity: "Mfa", entityId: session.accountId, detail: JSON.stringify({ kind }) },

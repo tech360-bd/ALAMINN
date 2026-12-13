@@ -66,6 +66,7 @@ import { db } from "@/lib/db";
 import { rolesForPath } from "@/lib/auth/rbac";
 import { normalizeProxyIpHeaders } from "@/lib/auth/ratelimit";
 import { checkCsrf } from "@/lib/security/csrf";
+import { generateNonce } from "@/lib/security/nonce";
 import {
   isPublicProject,
   sessionMayPreviewProjects,
@@ -308,7 +309,9 @@ const SECURITY_HEADERS: Record<string, string> = {
   ].join("; "),
 };
 
-function applySecurityHeaders(response: NextResponse): NextResponse {
+function applySecurityHeaders(response: NextResponse, nonce?: string): NextResponse {
+  const withNonce = (csp: string): string =>
+    nonce ? csp.replace("script-src 'self'", `script-src 'self' 'nonce-${nonce}'`) : csp;
   if (process.env.NODE_ENV !== "production") {
     const headers = { ...SECURITY_HEADERS };
     headers["X-Frame-Options"] = "SAMEORIGIN";
@@ -322,6 +325,7 @@ function applySecurityHeaders(response: NextResponse): NextResponse {
         "frame-ancestors 'self' https://*.e2b.app https://*.space-z.ai"
       )
       .replace("; upgrade-insecure-requests", "");
+    headers["Content-Security-Policy"] = withNonce(headers["Content-Security-Policy"]);
     for (const [key, value] of Object.entries(headers)) {
       response.headers.set(key, value);
     }
@@ -329,7 +333,7 @@ function applySecurityHeaders(response: NextResponse): NextResponse {
   }
 
   for (const [key, value] of Object.entries(SECURITY_HEADERS)) {
-    response.headers.set(key, value);
+    response.headers.set(key, key === "Content-Security-Policy" ? withNonce(value) : value);
   }
   response.headers.set(
     "Strict-Transport-Security",
@@ -339,6 +343,9 @@ function applySecurityHeaders(response: NextResponse): NextResponse {
 }
 
 export async function proxy(req: NextRequest) {
+  // Per-response CSP nonce (migration: 'unsafe-inline' retained until every
+  // inline script carries its nonce; see @/lib/security/nonce).
+  const nonce = generateNonce();
   // ── CSRF gate (cookie-authenticated mutations) ─────────────────────
   // Runs before any database work so a forged request is cheap to reject.
   const csrf = checkCsrf(req);
@@ -355,19 +362,20 @@ export async function proxy(req: NextRequest) {
         },
         { status: 403, headers: { "cache-control": "no-store" } },
       ),
+      nonce,
     );
   }
 
   // ── Command Center JWT gate (/admin, /api/v1/*/admin/*) ─────────────
   const adminDenied = await adminGate(req);
   if (adminDenied) {
-    return applySecurityHeaders(adminDenied);
+    return applySecurityHeaders(adminDenied, nonce);
   }
 
   // ── Staff RBAC gate (ALO Education dashboards, UCI/UMC APIs) ────────
   const gated = await staffGate(req);
   if (gated) {
-    return applySecurityHeaders(gated);
+    return applySecurityHeaders(gated, nonce);
   }
 
   // ── Request counter (read by /api/health/deep) ─────────────────────
@@ -385,12 +393,13 @@ export async function proxy(req: NextRequest) {
   // the caller-controlled prefix that Nginx appends to its header.
   const requestHeaders = normalizeProxyIpHeaders(req.headers);
   requestHeaders.set("x-request-id", requestId);
+  requestHeaders.set("x-nonce", nonce);
 
   // ── Project routes: a project a visitor may not see answers 404 ─────
   const projectMissing = await projectGate(req);
   if (projectMissing) {
     projectMissing.headers.set("x-request-id", requestId);
-    return applySecurityHeaders(projectMissing);
+    return applySecurityHeaders(projectMissing, nonce);
   }
 
   const response = NextResponse.next({
@@ -400,7 +409,7 @@ export async function proxy(req: NextRequest) {
   // ── Echo the request ID back on the response ───────────────────────
   response.headers.set("x-request-id", requestId);
 
-  return applySecurityHeaders(response);
+  return applySecurityHeaders(response, nonce);
 }
 
 export const config = {

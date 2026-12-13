@@ -150,6 +150,8 @@ export async function POST(req: NextRequest) {
       const mfaChallenge = await createMfaChallenge("admin", user.id);
       return ok({ mfaRequired: true, mfaChallenge }, "MFA required.");
     }
+    // Enrollment transition for SUPER_ADMINs (no lockout; flagged for setup).
+    const mfaEnrollmentRequired = role === "SUPER_ADMIN";
 
     // Reset failure count on success
     loginAttempts.delete(hash);
@@ -206,6 +208,7 @@ export async function POST(req: NextRequest) {
           name: user.name,
           role,
         },
+        ...(mfaEnrollmentRequired ? { mfaEnrollmentRequired: true } : {}),
         expiresAt: Math.floor(Date.now() / 1000) + TOKEN_TTL_SECONDS,
       },
       "Signed in."
