@@ -66,6 +66,7 @@ import { db } from "@/lib/db";
 import { rolesForPath } from "@/lib/auth/rbac";
 import { normalizeProxyIpHeaders } from "@/lib/auth/ratelimit";
 import { checkCsrf } from "@/lib/security/csrf";
+import { generateNonce } from "@/lib/security/nonce";
 import {
   isPublicProject,
   sessionMayPreviewProjects,

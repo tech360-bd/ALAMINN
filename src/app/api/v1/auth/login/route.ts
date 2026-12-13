@@ -166,6 +166,15 @@ export async function POST(req: NextRequest) {
       return fail("Account has an invalid role. Contact an administrator.", ["role_invalid"], 403);
     }
 
+    // MFA second factor: correct password alone does not issue a session.
+    const mfa = await getMfaRecord("admin", user.id);
+    if (mfa?.enabled) {
+      const mfaChallenge = await createMfaChallenge("admin", user.id);
+      return ok({ mfaRequired: true, mfaChallenge }, "MFA required.");
+    }
+    // Enrollment transition for SUPER_ADMINs (no lockout; flagged for setup).
+    const mfaEnrollmentRequired = role === "SUPER_ADMIN";
+
     // Reset failure count on success
     loginAttempts.delete(hash);
 

@@ -9,6 +9,14 @@
  */
 import { useCallback, useRef, useState } from "react";
 import AloHuman, { type AloHumanState } from "./AloHuman";
+import {
+  BANGLA_GREETING,
+  BANGLA_SUGGESTIONS,
+  detectLanguage,
+  pickVoiceForLanguage,
+  speechLangFor,
+  type AssistantLanguage,
+} from "@/lib/alamin-ai/language";
 
 type Msg = { role: "user" | "assistant"; content: string; time: string };
 
@@ -38,20 +46,27 @@ export default function PublicChat() {
   const [busy, setBusy] = useState(false);
   const [humanState, setHumanState] = useState<AloHumanState>("idle");
   const [speakOn, setSpeakOn] = useState(false);
+  const [lang, setLang] = useState<AssistantLanguage>("en");
   const [leadEmail, setLeadEmail] = useState("");
   const [leadPending, setLeadPending] = useState<string | null>(null);
   const [meta, setMeta] = useState("");
+  const [conversationId, setConversationId] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
   const speak = useCallback(
     (text: string) => {
       if (!speakOn || !("speechSynthesis" in window)) return;
       const u = new SpeechSynthesisUtterance(text.slice(0, 600));
+      // Speak Bangla replies in Bangla even if the toggle is EN (auto-detect).
+      const replyLang: AssistantLanguage = detectLanguage(text) === "bn" ? "bn" : lang;
+      u.lang = speechLangFor(replyLang);
+      const voice = pickVoiceForLanguage(window.speechSynthesis.getVoices(), replyLang);
+      if (voice) u.voice = voice as SpeechSynthesisVoice;
       u.onend = () => setHumanState("idle");
       window.speechSynthesis.cancel();
       window.speechSynthesis.speak(u);
     },
-    [speakOn],
+    [speakOn, lang],
   );
 
   const send = useCallback(
@@ -84,6 +99,7 @@ export default function PublicChat() {
           return;
         }
         setMessages((m) => [...m, { role: "assistant", content: data.reply, time: nowTime() }]);
+        if (data.conversationId) setConversationId(data.conversationId);
         setMeta(
           `via ${data.providerName || "ALO AI"}${data.modelUsed ? " · " + data.modelUsed : ""}${
             data.leadReference ? ` · consultation ${data.leadReference} recorded` : ""
@@ -105,7 +121,7 @@ export default function PublicChat() {
         abortRef.current = null;
       }
     },
-    [busy, messages, speak, speakOn],
+    [busy, conversationId, speak, speakOn],
   );
 
   const startMic = () => {
@@ -120,7 +136,7 @@ export default function PublicChat() {
       return;
     }
     const rec = new SR();
-    rec.lang = "en-US";
+    rec.lang = speechLangFor(lang);
     setHumanState("listening");
     rec.onresult = (ev: any) => {
       const transcript = ev.results?.[0]?.[0]?.transcript ?? "";
@@ -150,6 +166,27 @@ export default function PublicChat() {
             >
               Voice replies: {speakOn ? "ON" : "OFF"}
             </button>
+            <span className="inline-flex overflow-hidden rounded-lg border border-slate-600 text-xs">
+              <button
+                type="button"
+                onClick={() => setLang("en")}
+                aria-pressed={lang === "en"}
+                className={lang === "en" ? "bg-cyan-500 px-3 py-1.5 font-medium text-black" : "px-3 py-1.5 text-slate-300"}
+              >
+                EN
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setLang("bn");
+                  setMessages((m) => [...m, { role: "assistant", content: BANGLA_GREETING, time: nowTime() }]);
+                }}
+                aria-pressed={lang === "bn"}
+                className={lang === "bn" ? "bg-cyan-500 px-3 py-1.5 font-medium text-black" : "px-3 py-1.5 text-slate-300"}
+              >
+                বাংলা
+              </button>
+            </span>
             <button
               type="button"
               onClick={() => {
@@ -161,6 +198,25 @@ export default function PublicChat() {
             >
               Stop
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                setConversationId(null);
+                setLeadPending(null);
+                setMeta("");
+                setMessages([
+                  {
+                    role: "assistant",
+                    content:
+                      "Hello, I'm the Alaminn.info AI representative. Ask me about our services, automation, or apps — or say “talk to a human” and I'll record a consultation request.",
+                    time: nowTime(),
+                  },
+                ]);
+              }}
+              className="rounded-lg border border-slate-600 px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-800"
+            >
+              New chat
+            </button>
           </div>
         </div>
 
@@ -171,7 +227,7 @@ export default function PublicChat() {
             credentials, keys or private data.
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
-            {SUGGESTIONS.map((q) => (
+            {(lang === "bn" ? BANGLA_SUGGESTIONS : SUGGESTIONS).map((q) => (
               <button
                 key={q}
                 type="button"
@@ -248,6 +304,7 @@ export default function PublicChat() {
             <button
               type="button"
               onClick={startMic}
+              title={lang === "bn" ? "বাংলায় বলুন (bn-BD)" : "Speak your question (en-US)"}
               aria-label="Speak your question"
               className="rounded-lg border border-slate-600 px-3 py-2 text-slate-200 hover:bg-slate-800"
             >
@@ -256,7 +313,11 @@ export default function PublicChat() {
             <input
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask about ALO AI services, automation, apps…"
+              placeholder={
+                lang === "bn"
+                  ? "ALO AI-কে বাংলায় প্রশ্ন করুন… (microphone-এ বাংলায় বলুন)"
+                  : "Ask about ALO AI services, automation, apps…"
+              }
               maxLength={4000}
               className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder:text-slate-500"
             />
