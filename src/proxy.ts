@@ -277,68 +277,76 @@ function projectNotFound(req: NextRequest): NextResponse {
 // Note: proxy.ts always runs on the Node.js runtime in Next.js 16,
 // so `export const runtime = "nodejs"` is not needed (and not allowed).
 
-const SECURITY_HEADERS: Record<string, string> = {
-  "X-Content-Type-Options": "nosniff",
-  "X-Frame-Options": "DENY",
-  "Referrer-Policy": "strict-origin-when-cross-origin",
-  // COOP (popups still allowed for OAuth/external links) + no legacy cross-domain policies.
-  "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
-  "X-Permitted-Cross-Domain-Policies": "none",
-  // Lock down client-side feature APIs; allow same-origin microphone for Admin AI Studio STT.
-  // Format: feature=(allowlist) — empty allowlist = disabled.
-  "Permissions-Policy":
-    "camera=(), microphone=(self), geolocation=()",
-  // Content-Security-Policy — baseline restriction against XSS/data exfiltration.
-  // Staged hardening (Finding 3): production removes 'unsafe-eval'. 'unsafe-inline'
-  // remains for Next.js inline scripts/styles until nonce/hash CSP is rolled out.
-  // Remaining exception: script-src/style-src 'unsafe-inline' — removal requires
-  // nonce propagation through Next.js rendering pipeline; track as follow-up.
-  "Content-Security-Policy": [
+function buildContentSecurityPolicy(nonce: string, isProd: boolean): string {
+  // Nonce-based script CSP (Next.js applies the nonce to its inline scripts when
+  // the x-nonce request header is present). 'strict-dynamic' allows trusted
+  // nonce-bearing scripts to load dependencies; host allowlists are kept as
+  // fallback for legacy browsers. 'unsafe-inline' is ignored by modern browsers
+  // when a nonce is present (kept only as legacy fallback). Style-src remains
+  // inline because Next.js style injection is not fully nonce-propagated here.
+  const scriptSrc = isProd
+    ? `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://static.cloudflareinsights.com 'unsafe-inline'`
+    : `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' 'unsafe-eval' https://static.cloudflareinsights.com 'unsafe-inline'`;
+  const frameAncestors = isProd
+    ? "frame-ancestors 'none'"
+    : "frame-ancestors 'self' https://*.e2b.app https://*.space-z.ai";
+  const parts = [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com",
+    scriptSrc,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: https:",
     "font-src 'self' data:",
     "connect-src 'self' https://cloudflareinsights.com",
-    "frame-ancestors 'none'",
+    frameAncestors,
     "base-uri 'self'",
     "form-action 'self'",
     "object-src 'none'",
-    "upgrade-insecure-requests",
-  ].join("; "),
+  ];
+  if (isProd) parts.push("upgrade-insecure-requests");
+  return parts.join("; ");
+}
+
+const STATIC_SECURITY_HEADERS: Record<string, string> = {
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
+  "X-Permitted-Cross-Domain-Policies": "none",
+  "Permissions-Policy": "camera=(), microphone=(self), geolocation=()",
 };
 
-function applySecurityHeaders(response: NextResponse): NextResponse {
-  if (process.env.NODE_ENV !== "production") {
-    const headers = { ...SECURITY_HEADERS };
+function applySecurityHeaders(response: NextResponse, nonce: string): NextResponse {
+  const isProd = process.env.NODE_ENV === "production";
+  const headers = { ...STATIC_SECURITY_HEADERS };
+  headers["Content-Security-Policy"] = buildContentSecurityPolicy(nonce, isProd);
+  if (!isProd) {
     headers["X-Frame-Options"] = "SAMEORIGIN";
-    headers["Content-Security-Policy"] = headers["Content-Security-Policy"]
-      .replace(
-        "script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com",
-        "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://static.cloudflareinsights.com"
-      )
-      .replace(
-        "frame-ancestors 'none'",
-        "frame-ancestors 'self' https://*.e2b.app https://*.space-z.ai"
-      )
-      .replace("; upgrade-insecure-requests", "");
-    for (const [key, value] of Object.entries(headers)) {
-      response.headers.set(key, value);
-    }
-    return response;
   }
-
-  for (const [key, value] of Object.entries(SECURITY_HEADERS)) {
+  for (const [key, value] of Object.entries(headers)) {
     response.headers.set(key, value);
   }
-  response.headers.set(
-    "Strict-Transport-Security",
-    "max-age=63072000; includeSubDomains; preload"
-  );
+  if (isProd) {
+    response.headers.set(
+      "Strict-Transport-Security",
+      "max-age=63072000; includeSubDomains; preload"
+    );
+  }
+  response.headers.set("x-nonce", nonce);
   return response;
 }
 
+function makeNonce(): string {
+  // Per-response nonce for CSP. Node 22+/Web Crypto available in Next proxy runtime.
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  let binary = "";
+  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+  return btoa(binary);
+}
+
 export async function proxy(req: NextRequest) {
+  const nonce = makeNonce();
+
   // ── CSRF gate (cookie-authenticated mutations) ─────────────────────
   // Runs before any database work so a forged request is cheap to reject.
   const csrf = checkCsrf(req);
@@ -355,19 +363,20 @@ export async function proxy(req: NextRequest) {
         },
         { status: 403, headers: { "cache-control": "no-store" } },
       ),
+      nonce,
     );
   }
 
   // ── Command Center JWT gate (/admin, /api/v1/*/admin/*) ─────────────
   const adminDenied = await adminGate(req);
   if (adminDenied) {
-    return applySecurityHeaders(adminDenied);
+    return applySecurityHeaders(adminDenied, nonce);
   }
 
   // ── Staff RBAC gate (ALO Education dashboards, UCI/UMC APIs) ────────
   const gated = await staffGate(req);
   if (gated) {
-    return applySecurityHeaders(gated);
+    return applySecurityHeaders(gated, nonce);
   }
 
   // ── Request counter (read by /api/health/deep) ─────────────────────
@@ -385,12 +394,14 @@ export async function proxy(req: NextRequest) {
   // the caller-controlled prefix that Nginx appends to its header.
   const requestHeaders = normalizeProxyIpHeaders(req.headers);
   requestHeaders.set("x-request-id", requestId);
+  // Pass nonce to Next.js so it can attach it to inline scripts/framework chunks.
+  requestHeaders.set("x-nonce", nonce);
 
   // ── Project routes: a project a visitor may not see answers 404 ─────
   const projectMissing = await projectGate(req);
   if (projectMissing) {
     projectMissing.headers.set("x-request-id", requestId);
-    return applySecurityHeaders(projectMissing);
+    return applySecurityHeaders(projectMissing, nonce);
   }
 
   const response = NextResponse.next({
@@ -400,7 +411,7 @@ export async function proxy(req: NextRequest) {
   // ── Echo the request ID back on the response ───────────────────────
   response.headers.set("x-request-id", requestId);
 
-  return applySecurityHeaders(response);
+  return applySecurityHeaders(response, nonce);
 }
 
 export const config = {

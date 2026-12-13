@@ -39,6 +39,7 @@ ALAMINN_CRON_BASE_URL=http://127.0.0.1:3056
 
 # ── Daily ───────────────────────────────────────────────────────────
 15 3 * * *  $ALAMINN_APP_DIR/cron/run-cron.sh session-cleanup 120
+20 3 * * *  $ALAMINN_APP_DIR/cron/run-cron.sh public-chat-cleanup 120
 0 4 * * *   $ALAMINN_APP_DIR/cron/run-cron.sh temp-cleanup 300
 0 6 * * *   $ALAMINN_APP_DIR/cron/run-cron.sh phd-deadlines 300
 0 6 * * *   $ALAMINN_APP_DIR/cron/run-cron.sh scholarship-deadlines 300

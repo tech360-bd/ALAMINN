@@ -4,7 +4,8 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { verifyPasswordWithDummy, PasswordBusyError } from "@/lib/auth/password";
 import { createSession, setSessionCookie } from "@/lib/auth/session";
-import { clientIp, rateLimit } from "@/lib/auth/ratelimit";
+import { clientIp } from "@/lib/auth/ratelimit";
+import { consumeCriticalRateLimit } from "@/lib/security/rate-limit-distributed";
 
 export const dynamic = "force-dynamic";
 
@@ -19,11 +20,11 @@ export async function POST(req: NextRequest) {
   }
   const email = parsed.data.email.trim().toLowerCase();
 
-  const rl = rateLimit({ key: `login:${ip}:${email}`, limit: 10, windowMs: 5 * 60_000 });
-  if (!rl.ok) {
+  const distributed = await consumeCriticalRateLimit({ key: `login:${ip}:${email}`, limit: 10, windowMs: 5 * 60_000 });
+  if (!distributed.allowed) {
     return NextResponse.json(
-      { error: `Too many failed logins. Try again in ${rl.retryAfterSec}s.` },
-      { status: 429, headers: { "retry-after": String(rl.retryAfterSec) } },
+      { error: distributed.degraded ? "Login is temporarily unavailable. Please try again shortly." : `Too many failed logins. Try again in ${distributed.retryAfterSec}s.` },
+      { status: distributed.degraded ? 503 : 429, headers: { "retry-after": String(distributed.retryAfterSec) } },
     );
   }
 

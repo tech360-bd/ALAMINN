@@ -22,6 +22,12 @@ model User {
   passwordResetExpiresAt DateTime?
   sessionVersion         Int          @default(1)
   passwordChangedAt      DateTime?
+  mfaEnabled                Boolean   @default(false)
+  mfaSecretEncrypted        String?   @db.Text
+  mfaPendingSecretEncrypted String?   @db.Text
+  mfaRecoveryCodesHash      String?   @db.Text
+  mfaEnrolledAt             DateTime?
+  mfaLastUsedStep           Int?
   lastLoginAt            DateTime?
   createdAt              DateTime     @default(now())
   updatedAt              DateTime     @updatedAt
@@ -4451,3 +4457,37 @@ model GridIntegration {
   @@index([kind])
 }
 
+
+/// Server-owned public AI chat conversation (anonymous visitor session).
+/// Ownership is proven by a hashed session token in an httpOnly cookie, never
+/// by conversation id alone (prevents enumeration/session hijacking).
+model PublicAiChatConversation {
+  id               String   @id @default(cuid()) @db.VarChar(191)
+  channel          String   @default("alamin-ai-public") @db.VarChar(60)
+  sessionTokenHash String   @unique @db.Char(64)
+  visitorIpHash    String?  @db.Char(64)
+  messageCount     Int      @default(0)
+  lastMessageAt    DateTime?
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  messages         PublicAiChatMessage[]
+
+  @@index([channel, updatedAt])
+  @@index([expiresAt])
+}
+
+/// Server-controlled public AI chat message. Roles are restricted to user/assistant.
+model PublicAiChatMessage {
+  id             String   @id @default(cuid()) @db.VarChar(191)
+  conversationId String   @db.VarChar(191)
+  conversation   PublicAiChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           String   @db.VarChar(20) // user | assistant (server-controlled only)
+  content        String   @db.LongText
+  provider       String?  @db.VarChar(120)
+  model          String?  @db.VarChar(191)
+  createdAt      DateTime @default(now())
+
+  @@index([conversationId, createdAt])
+}

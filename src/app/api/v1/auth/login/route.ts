@@ -14,6 +14,9 @@ import { normalizeRole, ALL_ROLES } from "@/lib/rbac";
 import { createHash, randomUUID } from "crypto";
 import { BoundedRateLimitMap } from "@/lib/auth/rate-limit";
 import { clientIp } from "@/lib/auth/ratelimit";
+import { createMfaChallengeToken, setMfaChallengeCookie } from "@/lib/auth/mfa-challenge";
+import { consumeCriticalRateLimit, isDistributedRateLimitEnabled } from "@/lib/security/rate-limit-distributed";
+import { getSuperAdminMfaPolicy } from "@/lib/auth/mfa-policy";
 
 export const dynamic = "force-dynamic";
 
@@ -61,6 +64,26 @@ export async function POST(req: NextRequest) {
         ["rate_limited_locked"],
         429
       );
+    }
+
+    // When a shared Redis/Valkey limiter is configured, enforce it on every attempt
+    // and fail closed on backend errors. In single-instance mode, the local
+    // failure-counting limiter below preserves the original success-does-not-count behavior.
+    if (isDistributedRateLimitEnabled()) {
+      const distributed = await consumeCriticalRateLimit({
+        key: `admin-login:${hash}`,
+        limit: MAX_ATTEMPTS,
+        windowMs: WINDOW_MS,
+      });
+      if (!distributed.allowed) {
+        return fail(
+          distributed.degraded
+            ? "Authentication is temporarily unavailable. Please try again shortly."
+            : `Too many failed attempts. Try again in ${distributed.retryAfterSec}s.`,
+          [distributed.degraded ? "rate_limit_backend_unavailable" : "rate_limited"],
+          distributed.degraded ? 503 : 429
+        );
+      }
     }
 
     const body = await readBoundedJsonOrThrow(req).catch(() => null);
@@ -146,16 +169,113 @@ export async function POST(req: NextRequest) {
     // Reset failure count on success
     loginAttempts.delete(hash);
 
-    // Lock/recheck the credential used for verification before creating a
-    // session. Password reset/update locks this same user row and removes
-    // sessions in its transaction; an old password cannot race a reset.
-    const sessionId = randomUUID();
-    const expiresAt = new Date(Date.now() + TOKEN_TTL_SECONDS * 1000);
     // Upgrade legacy bcrypt/scrypt hashes to the current policy now that the
     // plaintext is available. A failed upgrade must not block the login.
     const rehash = needsPasswordRehash(user.passwordHash)
       ? await hashPassword(password).catch(() => undefined)
       : undefined;
+
+    // MFA enforcement for SUPER_ADMIN accounts.
+    // - MFA enabled: password is verified, but a second factor is required before
+    //   any admin session is created.
+    // - MFA not enabled: allow login (migration-safe, no lockout) but report that
+    //   MFA setup is required so the admin can enroll immediately.
+    const isSuperAdmin = role === "SUPER_ADMIN";
+    const mfaEnabled = Boolean((user as { mfaEnabled?: boolean }).mfaEnabled);
+    if (isSuperAdmin && mfaEnabled) {
+      const updated = await db.$transaction(async (tx) => {
+        const changed = await tx.user.updateMany({
+          where: { id: user.id, passwordHash: user.passwordHash, role: user.role, status: "active" },
+          data: { lastLoginAt: new Date(), ...(rehash ? { passwordHash: rehash } : {}) },
+        });
+        return changed.count === 1;
+      });
+      if (!updated) return fail("Invalid email or password.", ["credentials_invalid"], 401);
+
+      const challenge = await createMfaChallengeToken({
+        userId: user.id,
+        email: user.email,
+        role,
+      });
+      try {
+        await db.auditLog.create({
+          data: {
+            actorId: user.id,
+            action: "auth.mfa_challenge_required",
+            resource: "user",
+            resourceId: user.id,
+            meta: JSON.stringify({ role }),
+            ipHash: hash,
+          },
+        });
+      } catch {
+        // no-op
+      }
+
+      const res = ok(
+        {
+          mfaRequired: true,
+          challengeExpiresAt: challenge.expiresAt.toISOString(),
+          user: {
+            id: user.id,
+            email: user.email,
+            name: user.name,
+            role,
+          },
+        },
+        "MFA verification required.",
+      );
+      setMfaChallengeCookie(res, challenge.token, challenge.expiresAt);
+      return res;
+    }
+
+    // SUPER_ADMIN without MFA: controlled rollout.
+    // Default policy is warn (no lockout) but flags setup as required.
+    // When enforcement is required (env or deadline), block session issuance.
+    const mfaPolicy = isSuperAdmin ? getSuperAdminMfaPolicy() : null;
+    if (isSuperAdmin && !mfaEnabled && mfaPolicy?.required) {
+      try {
+        await db.auditLog.create({
+          data: {
+            actorId: user.id,
+            action: "auth.mfa_enrollment_required_block",
+            resource: "user",
+            resourceId: user.id,
+            meta: JSON.stringify({ role, mode: mfaPolicy.mode, deadline: mfaPolicy.deadline }),
+            ipHash: hash,
+          },
+        });
+      } catch {
+        // no-op
+      }
+      return fail(
+        "Multi-factor authentication enrollment is required for this SUPER_ADMIN account. Enroll MFA using the documented recovery procedure or contact a system administrator.",
+        ["mfa_enrollment_required"],
+        403
+      );
+    }
+    if (isSuperAdmin && !mfaEnabled) {
+      try {
+        await db.auditLog.create({
+          data: {
+            actorId: user.id,
+            action: "auth.mfa_setup_required",
+            resource: "user",
+            resourceId: user.id,
+            meta: JSON.stringify({ role, mode: mfaPolicy?.mode ?? "warn", deadline: mfaPolicy?.deadline ?? null }),
+            ipHash: hash,
+          },
+        });
+      } catch {
+        // no-op
+      }
+    }
+
+    // Lock/recheck the credential used for verification before creating a
+    // session. Password reset/update locks this same user row and removes
+    // sessions in its transaction; an old password cannot race a reset.
+    const sessionId = randomUUID();
+    const expiresAt = new Date(Date.now() + TOKEN_TTL_SECONDS * 1000);
     const issued = await db.$transaction(async (tx) => {
       const changed = await tx.user.updateMany({
         where: { id: user.id, passwordHash: user.passwordHash, role: user.role, status: "active" },
@@ -182,7 +302,7 @@ export async function POST(req: NextRequest) {
           action: "auth.login_success",
           resource: "user",
           resourceId: user.id,
-          meta: JSON.stringify({ role }),
+          meta: JSON.stringify({ role, mfaEnabled: isSuperAdmin ? mfaEnabled : undefined }),
           ipHash: hash,
         },
       });
@@ -198,6 +318,7 @@ export async function POST(req: NextRequest) {
           name: user.name,
           role,
         },
+        mfaSetupRequired: isSuperAdmin && !mfaEnabled,
         expiresAt: Math.floor(Date.now() / 1000) + TOKEN_TTL_SECONDS,
       },
       "Signed in."

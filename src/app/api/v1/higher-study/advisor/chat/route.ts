@@ -65,10 +65,9 @@ const ChatTurnSchema = z.object({
 
 const ChatRequestSchema = z.object({
   message: z.string().min(1).max(2000),
+  // Accepted for backward compatibility but NEVER trusted/used (history injection risk).
   history: z.array(ChatTurnSchema).max(8).default([]),
 });
-
-type ChatTurn = { role: "user" | "assistant"; content: string };
 
 // ─── Grounding ───────────────────────────────────────────────────────
 
@@ -296,7 +295,12 @@ export async function POST(req: NextRequest) {
   }
 
   const message = parsed.message.trim();
-  const history: ChatTurn[] = parsed.history.slice(-8);
+  // SECURITY: client-submitted history is untrusted and MUST NOT be forwarded to the
+  // model. A malicious browser can inject fabricated assistant/system turns to steer
+  // the model or exfiltrate context. This public route is stateless; only the
+  // current user message is sent. (Server-side persisted history requires a session
+  // ownership design; see public AI chat route for the full pattern.)
+  void parsed.history;
 
   // 3. Retrieve grounding context from the verified catalogue.
   let groundingRecords: GroundingRecord[] = [];
@@ -316,7 +320,6 @@ export async function POST(req: NextRequest) {
     routerResult = await runFreeAiRouter({
       systemPrompt: fullSystemPrompt,
       messages: [
-        ...history.map((h) => ({ role: h.role, content: h.content })),
         { role: "user" as const, content: message },
       ],
       tier: "auto",

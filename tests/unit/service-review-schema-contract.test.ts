@@ -164,12 +164,25 @@ describe("Sections 3 & 4 — Canonical ServiceReview Schema, Migration Ordering,
       const sorted = [...entries].sort();
       expect(entries.sort()).toEqual(sorted);
       expect(sorted[0]).toBe("00000000000000_initial");
-      expect(sorted.at(-6)).toBe("20261201000000_admin_sessions");
-      expect(sorted.at(-5)).toBe("20261202000000_first_party_community_comment_centers");
-      expect(sorted.at(-4)).toBe("20261203000000_service_review_and_governance");
-      expect(sorted.at(-3)).toBe("20261206000000_family_page");
-      expect(sorted.at(-2)).toBe("20261207000000_journal_visibility_and_covers");
-      expect(sorted.at(-1)).toBe("20261208000000_project_case_study_fields");
+
+      // Critical migrations must exist in monotonic order (positions may advance as new migrations land).
+      const required = [
+        "20261201000000_admin_sessions",
+        "20261202000000_first_party_community_comment_centers",
+        "20261203000000_service_review_and_governance",
+        "20261206000000_family_page",
+        "20261207000000_journal_visibility_and_covers",
+        "20261208000000_project_case_study_fields",
+        "20261212210000_public_ai_chat_conversations",
+        "20261212213000_admin_mfa_totp",
+      ];
+      let lastIdx = -1;
+      for (const name of required) {
+        const idx = sorted.indexOf(name);
+        expect(idx, `missing migration ${name}`).toBeGreaterThan(-1);
+        expect(idx, `migration out of order: ${name}`).toBeGreaterThan(lastIdx);
+        lastIdx = idx;
+      }
 
       // Verify monotonic numeric prefix across all migrations
       let prevPrefix = BigInt(-1);

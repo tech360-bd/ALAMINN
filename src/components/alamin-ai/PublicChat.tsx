@@ -42,11 +42,6 @@ export default function PublicChat() {
   const [leadPending, setLeadPending] = useState<string | null>(null);
   const [meta, setMeta] = useState("");
   const abortRef = useRef<AbortController | null>(null);
-  const visitorRef = useRef<string>(
-    typeof crypto !== "undefined" && "randomUUID" in crypto
-      ? crypto.randomUUID().slice(0, 32)
-      : Math.random().toString(36).slice(2, 18),
-  );
 
   const speak = useCallback(
     (text: string) => {
@@ -70,14 +65,14 @@ export default function PublicChat() {
       const controller = new AbortController();
       abortRef.current = controller;
       try {
-        const history = messages.slice(-8).map((m) => ({ role: m.role, content: m.content }));
+        // Conversation history is server-owned via an httpOnly session cookie.
+        // Do not send client-side history; the server ignores it for security.
         const res = await fetch("/api/alamin-ai/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
           body: JSON.stringify({
             message: text,
-            history,
-            visitorId: visitorRef.current,
             ...(emailOverride ? { leadEmail: emailOverride } : {}),
           }),
           signal: controller.signal,

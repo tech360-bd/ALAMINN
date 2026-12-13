@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  DEBUG-ONLY network policy.
+  Allows cleartext ONLY for the Android emulator loopback host (10.0.2.2)
+  and localhost so local development can reach a developer machine backend.
+  This file lives under src/debug and is NEVER merged into release builds.
+  Release builds use src/main/res/xml/network_security_config.xml (HTTPS only).
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <!-- Android emulator alias to host machine loopback -->
+        <domain includeSubdomains="false">10.0.2.2</domain>
+        <domain includeSubdomains="false">localhost</domain>
+        <domain includeSubdomains="false">127.0.0.1</domain>
+    </domain-config>
+</network-security-config>

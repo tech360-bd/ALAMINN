@@ -11,6 +11,7 @@ import { PageHeader, ErrorState } from "@/components/admin/page-primitives";
 import { adminFetch } from "@/components/admin/lib";
 import { toast } from "sonner";
 import { Save, Loader2 } from "lucide-react";
+import { MfaSettingsCard } from "@/components/admin/mfa-settings-card";
 
 type Settings = Record<string, string>;
 
@@ -106,6 +107,7 @@ export default function AdminSettingsPage() {
       />
 
       <div className="grid gap-6 lg:grid-cols-2">
+        <MfaSettingsCard />
         <Card>
           <CardHeader><CardTitle className="text-base">Site</CardTitle></CardHeader>
           <CardContent className="space-y-3">
