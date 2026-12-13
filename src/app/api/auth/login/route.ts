@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { verifyPasswordWithDummy, PasswordBusyError } from "@/lib/auth/password";
 import { createSession, setSessionCookie } from "@/lib/auth/session";
 import { clientIp, rateLimit } from "@/lib/auth/ratelimit";
+import { createMfaChallenge, getMfaRecord } from "@/lib/auth/mfa";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +47,13 @@ export async function POST(req: NextRequest) {
   }
   if (!account.isActive) {
     return NextResponse.json({ error: "This account is deactivated. Contact an administrator." }, { status: 403 });
+  }
+
+  // MFA second factor: correct password alone does not issue a session.
+  const mfa = await getMfaRecord("staff", account.id);
+  if (mfa?.enabled) {
+    const mfaChallenge = await createMfaChallenge("staff", account.id);
+    return NextResponse.json({ ok: false, mfaRequired: true, mfaChallenge });
   }
 
   // Lock and recheck the credential used for verification before issuing a
