@@ -32,6 +32,16 @@ export async function POST(req: NextRequest) {
   const ok = await verifyPasswordWithDummy(parsed.data.password, passwordHash).catch(() => false);
   if (!ok) return NextResponse.json({ error: "Password is incorrect" }, { status: 401 });
 
+  // Revoke every OTHER session for this account (security-sensitive change).
+  if (kind === "staff") {
+    await db.staffSession
+      .deleteMany({ where: { accountId: session.accountId, id: { not: session.sessionId } } })
+      .catch(() => {});
+  } else {
+    await db.adminSession
+      .deleteMany({ where: { userId: session.accountId, id: { not: session.sessionId } } })
+      .catch(() => {});
+  }
   await clearMfaRecord(kind, session.accountId);
   await db.uciAuditLog
     .create({

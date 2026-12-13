@@ -4,7 +4,9 @@ import { getSessionUser } from "@/lib/auth/session";
 import { clientIp, rateLimit } from "@/lib/auth/ratelimit";
 import {
   encryptTotpSecret,
+  generateRecoveryCodes,
   generateTotpSecret,
+  hashRecoveryCode,
   otpauthUrl,
   saveMfaRecord,
   type MfaKind,
@@ -36,7 +38,13 @@ export async function POST(req: NextRequest) {
   if (!kind) return NextResponse.json({ error: "Account not found" }, { status: 404 });
 
   const secret = generateTotpSecret();
-  await saveMfaRecord(kind, session.accountId, { enc: encryptTotpSecret(secret), enabled: false, lastCounter: -1 });
+  const recoveryCodes = generateRecoveryCodes(8);
+  await saveMfaRecord(kind, session.accountId, {
+    enc: encryptTotpSecret(secret),
+    enabled: false,
+    lastCounter: -1,
+    recoveryHashes: recoveryCodes.map(hashRecoveryCode),
+  });
   await db.uciAuditLog
     .create({
       data: {
@@ -49,5 +57,6 @@ export async function POST(req: NextRequest) {
     })
     .catch(() => {});
 
-  return NextResponse.json({ secret, otpauthUrl: otpauthUrl(session.email, secret), kind });
+  // recoveryCodes are shown exactly once here; only their hashes are stored.
+  return NextResponse.json({ secret, otpauthUrl: otpauthUrl(session.email, secret), kind, recoveryCodes });
 }

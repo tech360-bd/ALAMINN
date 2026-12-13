@@ -8,6 +8,7 @@ import { createToken, setSessionCookie as setAdminCookie, TOKEN_TTL_SECONDS } fr
 import { createSession, setSessionCookie as setStaffCookie } from "@/lib/auth/session";
 import { normalizeRole, ALL_ROLES } from "@/lib/rbac";
 import {
+  consumeRecoveryCode,
   decryptTotpSecret,
   getMfaRecord,
   saveMfaRecord,
@@ -18,7 +19,8 @@ import {
 export const dynamic = "force-dynamic";
 
 const bodySchema = z.object({
-  code: z.string().min(6).max(8),
+  // 6-digit TOTP code, or a one-time recovery code (XXXX-XXXX).
+  code: z.string().min(6).max(16),
   challenge: z.string().min(10).max(2000),
 });
 
@@ -41,11 +43,27 @@ export async function POST(req: NextRequest) {
   const record = await getMfaRecord(challenge.kind, challenge.accountId);
   if (!record?.enabled) return NextResponse.json({ error: "MFA is not enabled for this account" }, { status: 400 });
 
-  const counter = verifyTotp(decryptTotpSecret(record.enc), parsed.data.code);
-  if (counter === null || counter <= record.lastCounter) {
-    return NextResponse.json({ error: "Invalid or already-used code" }, { status: 401 });
+  const recoveryRemaining = consumeRecoveryCode(record, parsed.data.code);
+  if (recoveryRemaining !== null) {
+    await saveMfaRecord(challenge.kind, challenge.accountId, { ...record, recoveryHashes: recoveryRemaining });
+    await db.uciAuditLog
+      .create({
+        data: {
+          actor: `mfa:${challenge.kind}:${challenge.accountId}`,
+          action: "auth.mfa_recovery_used",
+          entity: "Mfa",
+          entityId: challenge.accountId,
+          detail: JSON.stringify({ kind: challenge.kind, ip, remaining: recoveryRemaining.length }),
+        },
+      })
+      .catch(() => {});
+  } else {
+    const counter = verifyTotp(decryptTotpSecret(record.enc), parsed.data.code);
+    if (counter === null || counter <= record.lastCounter) {
+      return NextResponse.json({ error: "Invalid or already-used code" }, { status: 401 });
+    }
+    await saveMfaRecord(challenge.kind, challenge.accountId, { ...record, lastCounter: counter });
   }
-  await saveMfaRecord(challenge.kind, challenge.accountId, { ...record, lastCounter: counter });
 
   if (challenge.kind === "staff") {
     const account = await db.staffAccount.findUnique({ where: { id: challenge.accountId } });

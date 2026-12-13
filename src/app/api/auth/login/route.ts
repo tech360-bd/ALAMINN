@@ -55,6 +55,9 @@ export async function POST(req: NextRequest) {
     const mfaChallenge = await createMfaChallenge("staff", account.id);
     return NextResponse.json({ ok: false, mfaRequired: true, mfaChallenge });
   }
+  // Enrollment transition: SUPER_ADMINs without MFA still sign in (no lockout),
+  // but the response flags that enrollment is required at next opportunity.
+  const mfaEnrollmentRequired = String(account.role) === "SUPER_ADMIN";
 
   // Lock and recheck the credential used for verification before issuing a
   // session. Reset and administrative password changes lock the same row.
@@ -73,5 +76,9 @@ export async function POST(req: NextRequest) {
   if (!issued) return NextResponse.json({ error: "Invalid email or password" }, { status: 401 });
   await setSessionCookie(issued.token, issued.expiresAt);
 
-  return NextResponse.json({ ok: true, account: { email: account.email, name: account.name, role: account.role } });
+  return NextResponse.json({
+    ok: true,
+    account: { email: account.email, name: account.name, role: account.role },
+    ...(mfaEnrollmentRequired ? { mfaEnrollmentRequired: true } : {}),
+  });
 }
