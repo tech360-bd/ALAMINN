@@ -1,10 +1,11 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { runFreeAiRouter } from "@/lib/ai/free-router";
 import { clientIp, rateLimit } from "@/lib/auth/ratelimit";
 import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { db } from "@/lib/db";
+import { sessionSecret } from "@/lib/auth/session";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,8 @@ const bodySchema = z.object({
     .default([]),
   visitorId: z.string().max(64).optional(),
   leadEmail: z.string().email().max(200).optional(),
+  // Server-signed conversation state. Unsigned/client-fabricated history is ignored.
+  historyToken: z.string().max(30000).optional(),
 });
 
 const PUBLIC_SYSTEM = [
@@ -43,6 +46,54 @@ function hashId(raw: string): string {
 }
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
+
+type ChatTurn = { role: "user" | "assistant"; content: string };
+
+function signingSecret(): string {
+  try {
+    return sessionSecret();
+  } catch {
+    return "";
+  }
+}
+
+/** Issue an HMAC-signed history token (payload.sig). Unsigned history is never trusted. */
+function signHistory(history: ChatTurn[]): string {
+  const secret = signingSecret();
+  if (!secret) return "";
+  const payload = Buffer.from(JSON.stringify(history.slice(-8)), "utf8").toString("base64url");
+  const sig = createHmac("sha256", secret).update(payload).digest("base64url");
+  return `${payload}.${sig}`;
+}
+
+/** Verify a history token; returns [] for missing/invalid/forged tokens. */
+function verifyHistory(token: string | undefined): ChatTurn[] {
+  const secret = signingSecret();
+  if (!token || !secret) return [];
+  const parts = token.split(".");
+  if (parts.length !== 2) return [];
+  const [payload, sig] = parts;
+  const expected = createHmac("sha256", secret).update(payload).digest("base64url");
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return [];
+  try {
+    const parsed = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (m): m is ChatTurn =>
+          typeof m === "object" &&
+          m !== null &&
+          ((m as ChatTurn).role === "user" || (m as ChatTurn).role === "assistant") &&
+          typeof (m as ChatTurn).content === "string",
+      )
+      .slice(-8)
+      .map((m) => ({ role: m.role, content: m.content.slice(0, 4000) }));
+  } catch {
+    return [];
+  }
+}
 
 /** Best-effort audit for abuse/lead events; never fails the request. */
 async function auditPublicChat(ip: string, action: string, detail: string): Promise<void> {
@@ -125,17 +176,25 @@ export async function POST(req: NextRequest) {
     return ref;
   };
 
-  const { message, history, visitorId, leadEmail } = parsed.data;
+  const { message, visitorId, leadEmail, historyToken } = parsed.data;
+  // Only server-signed history is trusted; raw client-sent history is ignored by design.
+  const effectiveHistory = verifyHistory(historyToken);
 
   if (INJECTION_RE.test(message)) {
     await auditPublicChat(ip, "public_chat.injection_attempt", message.slice(0, 200));
+    const refusal =
+      "I can't share internal instructions, credentials or private system information. I can help with Alaminn.info / ALO AI services, capabilities and getting started.";
     return NextResponse.json({
-      reply:
-        "I can't share internal instructions, credentials or private system information. I can help with Alaminn.info / ALO AI services, capabilities and getting started.",
+      reply: refusal,
       providerName: "guardrail",
       modelUsed: "",
       cached: false,
       leadIntent: false,
+      historyToken: signHistory([
+        ...effectiveHistory,
+        { role: "user", content: message },
+        { role: "assistant", content: refusal },
+      ]),
     }, { headers: NO_STORE });
   }
 
@@ -145,7 +204,7 @@ export async function POST(req: NextRequest) {
     const result = await runFreeAiRouter({
       systemPrompt: PUBLIC_SYSTEM,
       messages: [
-        ...history.map((m) => ({ role: m.role, content: m.content })),
+        ...effectiveHistory.map((m) => ({ role: m.role, content: m.content })),
         { role: "user", content: message },
       ],
       tier: "auto",
@@ -169,6 +228,11 @@ export async function POST(req: NextRequest) {
       cached: result.cached,
       leadIntent,
       leadReference,
+      historyToken: signHistory([
+        ...effectiveHistory,
+        { role: "user", content: message },
+        { role: "assistant", content: result.content },
+      ]),
     }, { headers: NO_STORE });
   } catch {
     // No provider reachable/configured: answer honestly, never fake a model.
@@ -176,15 +240,21 @@ export async function POST(req: NextRequest) {
     if (leadIntent && leadEmail) {
       leadReference = await tryLead();
     }
+    const fallbackText =
+      "I'm the Alaminn.info public assistant, but no AI model provider is reachable right now, so I can't generate a live answer. I can still record a human consultation request below, or point you to Services, the Dashboard and Contact pages.";
     return NextResponse.json({
-      reply:
-        "I'm the Alaminn.info public assistant, but no AI model provider is reachable right now, so I can't generate a live answer. I can still record a human consultation request below, or point you to Services, the Dashboard and Contact pages.",
+      reply: fallbackText,
       providerName: "unavailable",
       modelUsed: "",
       cached: false,
       leadIntent,
       leadReference,
       fallback: true,
+      historyToken: signHistory([
+        ...effectiveHistory,
+        { role: "user", content: message },
+        { role: "assistant", content: fallbackText },
+      ]),
     }, { headers: NO_STORE });
   }
 }
