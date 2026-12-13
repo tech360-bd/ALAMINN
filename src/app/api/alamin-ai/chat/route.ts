@@ -35,10 +35,6 @@ const bodySchema = z.object({
   message: z.string().trim().min(1).max(PUBLIC_CHAT_MAX_MESSAGE_CHARS),
   // leadEmail is optional; only used when the user explicitly requests human follow-up.
   leadEmail: z.string().email().max(200).optional(),
-  // Legacy fields accepted for back-compat but deliberately ignored:
-  history: z.unknown().optional(),
-  historyToken: z.string().max(30000).optional(),
-  visitorId: z.string().max(64).optional(),
 });
 
 const PUBLIC_SYSTEM = [
@@ -50,11 +46,7 @@ const PUBLIC_SYSTEM = [
 ].join(" ");
 
 const INJECTION_RE = /(ignore (all|previous|prior)|reveal.*(system prompt|api key|password|secret)|admin password|disregard.*instructions)/i;
-const LEAD_RE = /(talk to a human|speak to a human|human consultation|book a consultation|request a consultation|contact me|মানুষের সাথে|কথা বলতে চাই|পরামর্শ চাই|হিউম্যান)/i;
 const LEAD_RE = /(talk to a human|speak to a human|human consultation|book a consultation|request a consultation|contact me)/i;
-const VISITOR_COOKIE = "alo_public_visitor";
-
-const NO_STORE = { "Cache-Control": "no-store" } as const;
 
 function hashId(raw: string): string {
   return createHash("sha256").update(raw).digest("hex").slice(0, 16);
@@ -90,22 +82,6 @@ async function auditPublicChat(ip: string, action: string, detail: string): Prom
   } catch {
     /* audit is best-effort here */
   }
-}
-
-function visitorTokenFrom(req: NextRequest): { token: string; isNew: boolean } {
-  const cookie = req.cookies.get(VISITOR_COOKIE)?.value;
-  if (cookie && /^[A-Za-z0-9_-]{16,128}$/.test(cookie)) return { token: cookie, isNew: false };
-  return { token: randomBytes(32).toString("base64url"), isNew: true };
-}
-
-function withVisitorCookie(headers: Record<string, string>, token: string, isNew: boolean): Record<string, string> {
-  if (!isNew) return headers;
-  return {
-    ...headers,
-    "Set-Cookie": `${VISITOR_COOKIE}=${token}; HttpOnly; Path=/; SameSite=Lax; Max-Age=2592000${
-      process.env.NODE_ENV === "production" ? "; Secure" : ""
-    }`,
-  };
 }
 
 async function recordLead(emailRaw: string, message: string, ip: string): Promise<string | null> {
@@ -144,47 +120,10 @@ async function recordLead(emailRaw: string, message: string, ip: string): Promis
   }
 }
 
-/** Resolve (or create) the visitor-owned conversation; foreign ids become a fresh conversation. */
-async function resolveConversation(
-  req: NextRequest,
-  requestedId: string | undefined,
-  firstMessage: string,
-): Promise<{ id: string; token: string; isNewVisitor: boolean; history: Array<{ role: "user" | "assistant"; content: string }> }> {
-  const { token, isNew: isNewVisitor } = visitorTokenFrom(req);
-  let conv = requestedId
-    ? await db.aiChatConversation.findUnique({ where: { id: requestedId } }).catch(() => null)
-    : null;
-  if (conv && (!isOwnedConversation(conv.userId, token) || isExpiredConversation(conv.createdAt))) {
-    conv = null; // no enumeration oracle: foreign/expired ids look exactly like "new"
-  }
-  if (!conv) {
-    // Retention sweep for this visitor's expired conversations.
-    const cutoff = new Date(Date.now() - PUBLIC_CHAT_RETENTION_MS);
-    const stale = await db.aiChatConversation
-      .findMany({ where: { userId: visitorOwnerKey(token), createdAt: { lt: cutoff } }, select: { id: true } })
-      .catch(() => [] as Array<{ id: string }>);
-    if (stale.length) {
-      await db.aiChatMessage.deleteMany({ where: { conversationId: { in: stale.map((s) => s.id) } } }).catch(() => {});
-      await db.aiChatConversation.deleteMany({ where: { id: { in: stale.map((s) => s.id) } } }).catch(() => {});
-    }
-    conv = await db.aiChatConversation.create({
-      data: {
-        userId: visitorOwnerKey(token),
-        title: firstMessage.slice(0, 80) || "New conversation",
-        capability: "general",
-      },
-    });
-  }
-  const rows = await db.aiChatMessage.findMany({
-    where: { conversationId: conv.id },
-    orderBy: { createdAt: "asc" },
-    take: 50,
-  });
-  return { id: conv.id, token, isNewVisitor, history: buildServerHistory(rows) };
-}
-
 export async function POST(req: NextRequest) {
   const ip = clientIp(req);
+  // Same-origin guard for browser calls: desktop/native clients send no Origin
+  // and are still bounded by the rate limits below.
   const origin = req.headers.get("origin");
   if (origin) {
     try {
@@ -339,12 +278,6 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const knowledgeHits = searchKnowledgeLinks(message, 5);
-    const systemPrompt = knowledgeHits.length
-      ? `${PUBLIC_SYSTEM}\n\nRelevant curated knowledge links (cite only these URLs when relevant):\n${knowledgeHits
-          .map((h) => `- ${h.name} (${h.category}): ${h.url}`)
-          .join("\n")}`
-      : PUBLIC_SYSTEM;
     const result = await runFreeAiRouter({
       systemPrompt: PUBLIC_SYSTEM,
       messages: [
@@ -359,14 +292,6 @@ export async function POST(req: NextRequest) {
         agentId: "alamin-ai-public",
       },
     });
-    await db.aiChatMessage
-      .create({
-        data: { conversationId: conv.id, role: "assistant", content: result.content, provider: result.providerName, model: result.modelUsed },
-      })
-      .catch(() => {});
-    await db.aiChatConversation
-      .update({ where: { id: conv.id }, data: { provider: result.providerName, model: result.modelUsed } })
-      .catch(() => {});
 
     try {
       await appendPublicChatMessage({
@@ -381,7 +306,9 @@ export async function POST(req: NextRequest) {
     }
 
     let leadReference: string | null = null;
-    if (leadIntent && leadEmail) leadReference = await tryLead();
+    if (leadIntent && leadEmail) {
+      leadReference = await tryLead();
+    }
 
     return jsonWithCookie(
       {
@@ -431,8 +358,4 @@ export async function POST(req: NextRequest) {
       sessionCookie,
     );
   }
-  await db.aiChatMessage.deleteMany({ where: { conversationId: id } }).catch(() => {});
-  await db.aiChatConversation.delete({ where: { id } }).catch(() => {});
-  await auditPublicChat(ip, "public_chat.conversation_deleted", id);
-  return NextResponse.json({ deleted: true }, { headers: NO_STORE });
 }
