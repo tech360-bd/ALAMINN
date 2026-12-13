@@ -41,7 +41,7 @@ export default function PublicChat() {
   const [leadEmail, setLeadEmail] = useState("");
   const [leadPending, setLeadPending] = useState<string | null>(null);
   const [meta, setMeta] = useState("");
-  const [historyToken, setHistoryToken] = useState<string | null>(null);
+  const [conversationId, setConversationId] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const visitorRef = useRef<string>(
     typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -77,8 +77,9 @@ export default function PublicChat() {
           body: JSON.stringify({
             message: text,
             visitorId: visitorRef.current,
-            // Server-signed conversation state — the server ignores unsigned history.
-            ...(historyToken ? { historyToken } : {}),
+            // Server-side conversation: ownership comes from the HttpOnly cookie;
+            // the server only trusts history it stored itself.
+            ...(conversationId ? { conversationId } : {}),
             ...(emailOverride ? { leadEmail: emailOverride } : {}),
           }),
           signal: controller.signal,
@@ -90,7 +91,7 @@ export default function PublicChat() {
           return;
         }
         setMessages((m) => [...m, { role: "assistant", content: data.reply, time: nowTime() }]);
-        if (data.historyToken) setHistoryToken(data.historyToken);
+        if (data.conversationId) setConversationId(data.conversationId);
         setMeta(
           `via ${data.providerName || "ALO AI"}${data.modelUsed ? " · " + data.modelUsed : ""}${
             data.leadReference ? ` · consultation ${data.leadReference} recorded` : ""
@@ -112,7 +113,7 @@ export default function PublicChat() {
         abortRef.current = null;
       }
     },
-    [busy, historyToken, speak, speakOn],
+    [busy, conversationId, speak, speakOn],
   );
 
   const startMic = () => {
@@ -167,6 +168,25 @@ export default function PublicChat() {
               className="rounded-lg border border-rose-500/40 px-3 py-1.5 text-xs text-rose-300 hover:bg-rose-500/10"
             >
               Stop
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setConversationId(null);
+                setLeadPending(null);
+                setMeta("");
+                setMessages([
+                  {
+                    role: "assistant",
+                    content:
+                      "Hello, I'm the Alaminn.info AI representative. Ask me about our services, automation, or apps — or say “talk to a human” and I'll record a consultation request.",
+                    time: nowTime(),
+                  },
+                ]);
+              }}
+              className="rounded-lg border border-slate-600 px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-800"
+            >
+              New chat
             </button>
           </div>
         </div>

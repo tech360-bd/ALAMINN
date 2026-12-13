@@ -11,7 +11,7 @@ import java.net.CookieHandler
 // ALO AI Android — independent client for the ALO AI backend (same API as web/desktop).
 // Build: JDK 17 + Android SDK 35, then ./gradlew assembleDebug (see README in alo-platform/).
 class MainActivity : Activity() {
-    private val base = "http://10.0.2.2:8080" // emulator -> host backend; change for device (https/local IP)
+    private val base = "http://10.0.2.2:8080" // DEBUG/emulator only (src/debug cleartext allowance). Release builds MUST use an https:// base URL — enforced by network_security_config.xml + check-cleartext.mjs.
     private val cookies = CookieManager()
     override fun onCreate(b: Bundle?) {
         super.onCreate(b); CookieHandler.setDefault(cookies)

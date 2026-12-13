@@ -19,6 +19,45 @@ export interface MfaRecord {
   enc: string;
   enabled: boolean;
   lastCounter: number;
+  /** SHA-256 hashes (peppered) of one-time recovery codes; consumed on use. */
+  recoveryHashes?: string[];
+}
+
+const RECOVERY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+export function normalizeRecoveryCode(code: string): string {
+  return code.replace(/[^A-Z0-9]/gi, "").toUpperCase();
+}
+
+export function hashRecoveryCode(code: string): string {
+  return createHash("sha256")
+    .update(`mfa-recovery:${sessionSecret()}:${normalizeRecoveryCode(code)}`)
+    .digest("hex");
+}
+
+/** Generate one-time recovery codes (shown once to the user, stored only as hashes). */
+export function generateRecoveryCodes(count = 8): string[] {
+  const codes: string[] = [];
+  for (let i = 0; i < count; i++) {
+    let raw = "";
+    for (const byte of randomBytes(8)) raw += RECOVERY_ALPHABET[byte % RECOVERY_ALPHABET.length];
+    codes.push(`${raw.slice(0, 4)}-${raw.slice(4)}`);
+  }
+  return codes;
+}
+
+/** Returns remaining hashes (matched code consumed) or null when no code matches. */
+export function consumeRecoveryCode(record: MfaRecord, code: string): string[] | null {
+  const hashes = record.recoveryHashes ?? [];
+  if (!hashes.length) return null;
+  const presented = Buffer.from(hashRecoveryCode(code), "hex");
+  for (let i = 0; i < hashes.length; i++) {
+    const expected = Buffer.from(hashes[i], "hex");
+    if (expected.length === presented.length && timingSafeEqual(expected, presented)) {
+      return hashes.filter((_, idx) => idx !== i);
+    }
+  }
+  return null;
 }
 
 function storageKey(kind: MfaKind, accountId: string): string {
@@ -121,7 +160,12 @@ export async function getMfaRecord(kind: MfaKind, accountId: string): Promise<Mf
   try {
     const parsed = JSON.parse(row.value) as MfaRecord;
     if (typeof parsed.enc !== "string") return null;
-    return { enc: parsed.enc, enabled: parsed.enabled === true, lastCounter: Number(parsed.lastCounter ?? -1) };
+    return {
+      enc: parsed.enc,
+      enabled: parsed.enabled === true,
+      lastCounter: Number(parsed.lastCounter ?? -1),
+      recoveryHashes: Array.isArray(parsed.recoveryHashes) ? parsed.recoveryHashes.filter((h) => typeof h === "string") : [],
+    };
   } catch {
     return null;
   }
