@@ -41,6 +41,7 @@ export default function PublicChat() {
   const [leadEmail, setLeadEmail] = useState("");
   const [leadPending, setLeadPending] = useState<string | null>(null);
   const [meta, setMeta] = useState("");
+  const [historyToken, setHistoryToken] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const visitorRef = useRef<string>(
     typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -70,14 +71,14 @@ export default function PublicChat() {
       const controller = new AbortController();
       abortRef.current = controller;
       try {
-        const history = messages.slice(-8).map((m) => ({ role: m.role, content: m.content }));
         const res = await fetch("/api/alamin-ai/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             message: text,
-            history,
             visitorId: visitorRef.current,
+            // Server-signed conversation state — the server ignores unsigned history.
+            ...(historyToken ? { historyToken } : {}),
             ...(emailOverride ? { leadEmail: emailOverride } : {}),
           }),
           signal: controller.signal,
@@ -89,6 +90,7 @@ export default function PublicChat() {
           return;
         }
         setMessages((m) => [...m, { role: "assistant", content: data.reply, time: nowTime() }]);
+        if (data.historyToken) setHistoryToken(data.historyToken);
         setMeta(
           `via ${data.providerName || "ALO AI"}${data.modelUsed ? " · " + data.modelUsed : ""}${
             data.leadReference ? ` · consultation ${data.leadReference} recorded` : ""
@@ -110,7 +112,7 @@ export default function PublicChat() {
         abortRef.current = null;
       }
     },
-    [busy, messages, speak, speakOn],
+    [busy, historyToken, speak, speakOn],
   );
 
   const startMic = () => {

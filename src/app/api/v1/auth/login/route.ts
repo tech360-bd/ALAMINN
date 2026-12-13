@@ -14,6 +14,7 @@ import { normalizeRole, ALL_ROLES } from "@/lib/rbac";
 import { createHash, randomUUID } from "crypto";
 import { BoundedRateLimitMap } from "@/lib/auth/rate-limit";
 import { clientIp } from "@/lib/auth/ratelimit";
+import { createMfaChallenge, getMfaRecord } from "@/lib/auth/mfa";
 
 export const dynamic = "force-dynamic";
 
@@ -141,6 +142,13 @@ export async function POST(req: NextRequest) {
     const role = normalizeRole(user.role);
     if (!role || !ALL_ROLES.includes(role)) {
       return fail("Account has an invalid role. Contact an administrator.", ["role_invalid"], 403);
+    }
+
+    // MFA second factor: correct password alone does not issue a session.
+    const mfa = await getMfaRecord("admin", user.id);
+    if (mfa?.enabled) {
+      const mfaChallenge = await createMfaChallenge("admin", user.id);
+      return ok({ mfaRequired: true, mfaChallenge }, "MFA required.");
     }
 
     // Reset failure count on success
