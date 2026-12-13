@@ -12,6 +12,7 @@ import {
   PUBLIC_CHAT_RETENTION_MS,
   visitorOwnerKey,
 } from "@/lib/alamin-ai/public-chat";
+import { searchKnowledgeLinks } from "@/lib/alamin-ai/knowledge-links";
 
 export const dynamic = "force-dynamic";
 
@@ -213,8 +214,14 @@ export async function POST(req: NextRequest) {
   }
 
   try {
+    const knowledgeHits = searchKnowledgeLinks(message, 5);
+    const systemPrompt = knowledgeHits.length
+      ? `${PUBLIC_SYSTEM}\n\nRelevant curated knowledge links (cite only these URLs when relevant):\n${knowledgeHits
+          .map((h) => `- ${h.name} (${h.category}): ${h.url}`)
+          .join("\n")}`
+      : PUBLIC_SYSTEM;
     const result = await runFreeAiRouter({
-      systemPrompt: PUBLIC_SYSTEM,
+      systemPrompt,
       messages: [...conv.history, { role: "user", content: message }],
       tier: "auto",
       maxTokens: 900,
