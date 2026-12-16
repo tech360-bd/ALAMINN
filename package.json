@@ -73,7 +73,7 @@
     "@dnd-kit/utilities": "^3.2.2",
     "@hookform/resolvers": "^7.0.10",
     "@libsql/client": "^0.18.0",
-    "@mdxeditor/editor": "^4.5.0",
+    "@mdxeditor/editor": "^4.6.2",
     "@prisma/adapter-libsql": "7.10.1",
     "@prisma/adapter-mariadb": "7.10.1",
     "@prisma/client": "7.10.1",
