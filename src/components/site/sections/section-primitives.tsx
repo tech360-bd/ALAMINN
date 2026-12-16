@@ -60,6 +60,8 @@ export function SectionImage({
   fill?: boolean;
   className?: string;
 }) {
+  const isSvg = src.toLowerCase().endsWith(".svg");
+
   if (shape === "circle") {
     return (
       <div
@@ -79,6 +81,7 @@ export function SectionImage({
               fill
               sizes={sizes}
               priority={priority}
+              unoptimized={isSvg}
               className="object-cover"
               style={{ objectPosition: focus }}
             />
@@ -96,6 +99,7 @@ export function SectionImage({
         FRAME[shape].aspect,
         !fill && FRAME[shape].width,
         dark ? "imgf--dark" : "border-ink-200 dark:border-blue-800/30",
+        isSvg && "bg-ink-50/40 dark:bg-blue-950/20",
         className,
       )}
     >
@@ -106,10 +110,11 @@ export function SectionImage({
         <Image
           src={src}
           alt={alt}
-          width={1200}
-          height={1200}
+          width={1600}
+          height={1000}
           sizes={sizes}
           priority={priority}
+          unoptimized={isSvg}
           className="block h-auto max-h-[30rem] w-full object-contain"
           style={{ objectPosition: focus }}
         />
@@ -120,7 +125,8 @@ export function SectionImage({
           fill
           sizes={sizes}
           priority={priority}
-          className="object-cover"
+          unoptimized={isSvg}
+          className={isSvg ? "object-contain p-2 sm:p-3" : "object-cover"}
           style={{ objectPosition: focus }}
         />
       )}
@@ -193,15 +199,10 @@ export function SectionHeading({
       >
         <div className="min-w-0 lg:col-span-7">{copy}</div>
         <div className="lg:col-span-5">
-          {/* Keep the picture's own frame. Forcing every image into the
-              16:10 landscape frame cropped 58–65% out of the owner's
-              portrait-oriented art (and 79% out of the lifestyle shot),
-              cutting the subject's head off. Only the treatment changes
-              now: a disc for the hero portrait, the native frame for
-              everything else. */}
+          {/* Respect the mapped shape. Shapes are chosen to fit each asset's
+              real proportions (see src/lib/section-images.ts). */}
           <SectionImage
             {...image}
-            shape={image.shape === "circle" ? "circle" : "native"}
             sizes="(max-width: 1023px) 100vw, 40vw"
             dark={dark}
           />

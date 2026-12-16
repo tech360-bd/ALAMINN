@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Production: cleartext denied everywhere. Credentials/session cookies can never travel over HTTP. -->
+<!--
+  Release/default network policy: HTTPS only.
+  No cleartext traffic is permitted. Production credentials and session tokens
+  must never traverse plaintext HTTP.
+-->
 <network-security-config>
     <base-config cleartextTrafficPermitted="false">
         <trust-anchors>

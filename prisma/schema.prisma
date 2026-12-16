@@ -22,6 +22,12 @@ model User {
   passwordResetExpiresAt DateTime?
   sessionVersion         Int          @default(1)
   passwordChangedAt      DateTime?
+  mfaEnabled                Boolean   @default(false)
+  mfaSecretEncrypted        String?
+  mfaPendingSecretEncrypted String?
+  mfaRecoveryCodesHash      String?
+  mfaEnrolledAt             DateTime?
+  mfaLastUsedStep           Int?
   lastLoginAt            DateTime?
   createdAt              DateTime     @default(now())
   updatedAt              DateTime     @updatedAt
@@ -4477,4 +4483,38 @@ model GridIntegration {
   updatedAt     DateTime @updatedAt
 
   @@index([kind])
+}
+
+/// Server-owned public AI chat conversation (anonymous visitor session).
+/// Ownership is proven by a hashed session token in an httpOnly cookie, never
+/// by conversation id alone (prevents enumeration/session hijacking).
+model PublicAiChatConversation {
+  id               String   @id @default(cuid())
+  channel          String   @default("alamin-ai-public")
+  sessionTokenHash String   @unique
+  visitorIpHash    String?
+  messageCount     Int      @default(0)
+  lastMessageAt    DateTime?
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  messages         PublicAiChatMessage[]
+
+  @@index([channel, updatedAt])
+  @@index([expiresAt])
+}
+
+/// Server-controlled public AI chat message. Roles are restricted to user/assistant.
+model PublicAiChatMessage {
+  id             String   @id @default(cuid())
+  conversationId String
+  conversation   PublicAiChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           String // user | assistant (server-controlled only)
+  content        String
+  provider       String?
+  model          String?
+  createdAt      DateTime @default(now())
+
+  @@index([conversationId, createdAt])
 }

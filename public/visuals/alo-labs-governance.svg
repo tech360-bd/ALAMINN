@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 1200 900" role="img" aria-label="ALO Labs governed AI workflow with human approval and audit logging">
+  <defs><linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#06162F"/><stop offset="100%" stop-color="#0A3268"/></linearGradient>
+  <style>
+    .tiny{font:600 12px Inter,Arial,sans-serif;fill:#9CC7FF;letter-spacing:1px}
+    .title{font:700 30px Manrope,Inter,Arial,sans-serif;fill:#FFFFFF}
+    .sub{font:500 15px Inter,Arial,sans-serif;fill:#B7D9FF}
+    .h{font:700 18px Manrope,Inter,Arial,sans-serif;fill:#FFFFFF}
+    .p{font:500 13px Inter,Arial,sans-serif;fill:#D6E8FF}
+    .box{fill:rgba(255,255,255,0.06);stroke:rgba(183,217,255,0.28);stroke-width:1.5}
+  </style></defs>
+  <rect width="1200" height="900" rx="32" fill="url(#bg)"/>
+  <text x="70" y="72" class="tiny">ALO LABS / GOVERNED AI</text>
+  <text x="70" y="112" class="title">AI workflows with human approval and audit control.</text>
+  <text x="70" y="142" class="sub">Conceptual operating model: useful automation without uncontrolled actions.</text>
+  <g stroke="#75B5FF" stroke-width="2" stroke-dasharray="8 8" fill="none">
+    <path d="M260 320H430M620 320H790M260 560H430M620 560H790M525 390V490"/>
+  </g>
+  <rect x="70" y="250" width="190" height="140" rx="20" class="box"/><text x="95" y="295" class="h">Input</text><text x="95" y="322" class="p">Request or task</text><text x="95" y="342" class="p">from a workflow</text>
+  <rect x="430" y="250" width="190" height="140" rx="20" class="box"/><text x="455" y="295" class="h">AI Agent</text><text x="455" y="322" class="p">Drafts, classifies,</text><text x="455" y="342" class="p">or prepares output</text>
+  <rect x="790" y="250" width="190" height="140" rx="20" class="box"/><text x="815" y="295" class="h">Output</text><text x="815" y="322" class="p">Useful result</text><text x="815" y="342" class="p">with context</text>
+
+  <rect x="430" y="490" width="190" height="140" rx="20" fill="rgba(242,97,19,0.12)" stroke="#F26113" stroke-width="2"/><text x="455" y="535" class="h">Human Approval</text><text x="455" y="562" class="p">Sensitive actions</text><text x="455" y="582" class="p">require review</text>
+  <rect x="70" y="490" width="190" height="140" rx="20" class="box"/><text x="95" y="535" class="h">Permissions</text><text x="95" y="562" class="p">Role-based access</text><text x="95" y="582" class="p">and boundaries</text>
+  <rect x="790" y="490" width="190" height="140" rx="20" class="box"/><text x="815" y="535" class="h">Audit Log</text><text x="815" y="562" class="p">Traceable actions</text><text x="815" y="582" class="p">and decisions</text>
+
+  <rect x="70" y="700" width="1060" height="120" rx="22" fill="rgba(255,255,255,0.05)" stroke="rgba(183,217,255,0.2)"/>
+  <text x="110" y="750" class="tiny" fill="#FFB27E">SAFETY PRINCIPLE</text>
+  <text x="110" y="786" font-family="Manrope,Inter,Arial,sans-serif" font-size="24" font-weight="700" fill="#FFFFFF">Automate the routine. Keep people in control of high-impact decisions.</text>
+</svg>

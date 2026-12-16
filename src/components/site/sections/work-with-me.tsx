@@ -140,7 +140,7 @@ export function WorkWithMe() {
         description="Eight focused ways to engage, each with its audience, common challenge, expected output and how to start. Engagement details are discussed after an initial review of your requirements. Click any card to review the brief."
       />
 
-      <div className="gb-grid mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="gb-grid mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {ENGAGEMENTS.map((e, i) => (
           <motion.button
             key={e.id}

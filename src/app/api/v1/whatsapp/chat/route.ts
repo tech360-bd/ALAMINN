@@ -82,16 +82,16 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // SECURITY: do not trust client-submitted history. A malicious caller can fabricate
+  // assistant/system turns to influence the agent. This web-preview endpoint is stateless;
+  // only the current user message is evaluated.
+  void body.history;
+
   // Process via the AI agent (don't send via WhatsApp — return the response)
   const response = await processAgentMessage({
     message,
     from: "web-preview", // not a real WhatsApp number
-    history: Array.isArray(body.history)
-      ? (body.history as { role: "user" | "assistant"; content: string }[])
-          .filter((m) => m && typeof m.content === "string")
-          .slice(-6)
-          .map((m) => ({ role: m.role, content: m.content }))
-      : [],
+    history: [],
     conversationRef: `web-${Date.now().toString(36)}`,
   });
 

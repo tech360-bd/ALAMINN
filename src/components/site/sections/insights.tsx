@@ -18,7 +18,6 @@ import {
 } from "lucide-react";
 import { SectionHeading, SectionWrap } from "./section-primitives";
 import { DetailModal, ModalField } from "../detail-modal";
-import { SECTION_IMAGES } from "@/lib/section-images";
 import { GB_LABEL, TONE_DOT, TONE_LABEL, TONE_PILL } from "../gridbox";
 import { cn } from "@/lib/utils";
 
@@ -240,7 +239,6 @@ export function Insights({ items }: { items: ArticleItem[] }) {
   return (
     <SectionWrap id="insights" className="bg-blue-50/40 dark:bg-blue-950/20">
       <SectionHeading
-        image={SECTION_IMAGES.insights}
         eyebrow="Thought Leadership"
         title={
           <>

@@ -76,10 +76,21 @@ function pngSize(buffer: Buffer): [number, number] | null {
   return [buffer.readUInt32BE(16), buffer.readUInt32BE(20)];
 }
 
+function svgSize(buffer: Buffer): [number, number] | null {
+  const text = buffer.toString("utf8", 0, Math.min(buffer.length, 4096));
+  if (!/<svg[\s>]/i.test(text)) return null;
+  const width = text.match(/\bwidth=["']([0-9]+(?:\.[0-9]+)?)/i);
+  const height = text.match(/\bheight=["']([0-9]+(?:\.[0-9]+)?)/i);
+  if (width && height) return [Number(width[1]), Number(height[1])];
+  const viewBox = text.match(/\bviewBox=["']\s*[0-9.+-]+\s+[0-9.+-]+\s+([0-9.]+)\s+([0-9.]+)/i);
+  if (viewBox) return [Number(viewBox[1]), Number(viewBox[2])];
+  return null;
+}
+
 function imageSize(file: string): [number, number] {
   const buffer = readFileSync(file);
-  const size = pngSize(buffer) ?? jpegSize(buffer);
-  expect(size, `${file} is a PNG or JPEG`).not.toBeNull();
+  const size = pngSize(buffer) ?? jpegSize(buffer) ?? svgSize(buffer);
+  expect(size, `${file} is a PNG, JPEG, or SVG with dimensions`).not.toBeNull();
   return size as [number, number];
 }
 
@@ -138,9 +149,10 @@ describe("section images", () => {
   });
 
   it("name a frame that is one of the standard frames", () => {
+    const allowed = new Set([...Object.keys(FRAMES), "native"]);
     for (const [key, image] of all) {
       if (image.shape !== undefined) {
-        expect(Object.keys(FRAMES), key).toContain(image.shape);
+        expect([...allowed], key).toContain(image.shape);
       }
     }
   });
@@ -167,5 +179,36 @@ describe("section images", () => {
       if (image.shape !== "circle") continue;
       expect(image.src, key).toMatch(/portrait|professional-lifestyle/);
     }
+  });
+
+  it("never maps banned fake-person or misleading section images", () => {
+    const banned = new Set([
+      "/sections/owner-profile-tech.jpg",
+      "/sections/impact.jpg",
+      "/sections/recommendations.jpg",
+      "/sections/insights.jpg",
+      "/sections/resources.jpg",
+      "/sections/faq.jpg",
+      "/sections/newsletter.jpg",
+      "/sections/case-studies.jpg",
+      "/sections/work-with-me.jpg",
+      "/sections/hero.jpg",
+      "/sections/alo-labs.jpg",
+      "/sections/audience-pathways.jpg",
+      "/sections/latest-updates.jpg",
+      "/sections/my-work.jpg",
+      "/sections/work-system.jpg",
+    ]);
+    for (const [key, image] of all) {
+      expect(banned.has(image.src), `${key} maps banned fake-person image ${image.src}`).toBe(false);
+      const alt = image.alt.toLowerCase();
+      expect(alt.includes("al aminn") && image.src.startsWith("/sections/"), `${key} must not present an AI-generated person as Al Aminn`).toBe(false);
+    }
+  });
+
+  it("keeps the media press-kit and work-with-me hero on genuine professional imagery", () => {
+    expect(PAGE_IMAGES.mediaPressKit.src).toBe("/gallery/professional-portrait.jpg");
+    expect(PAGE_IMAGES.workWithMeHero.src).toBe("/gallery/professional-portrait.jpg");
+    expect(SECTION_IMAGES.workWithMe.src).toBe("/gallery/professional-portrait.jpg");
   });
 });

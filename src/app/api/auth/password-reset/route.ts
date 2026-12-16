@@ -5,7 +5,8 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { hashPassword } from "@/lib/auth/password";
 import { hashResetCode, newResetCode } from "@/lib/auth/session";
-import { clientIp, rateLimit } from "@/lib/auth/ratelimit";
+import { clientIp } from "@/lib/auth/ratelimit";
+import { consumeCriticalRateLimit } from "@/lib/security/rate-limit-distributed";
 import { isEmailConfigured, sendEmail } from "@/lib/email/transport";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/auth/password-policy";
 
@@ -27,8 +28,13 @@ export async function POST(req: NextRequest) {
   const ip = clientIp(req);
   const limit = input.action === "request" ? 5 : 10;
   for (const key of [`pwreset:${input.action}:ip:${ip}`, `pwreset:${input.action}:email:${input.email}`]) {
-    const result = rateLimit({ key, limit, windowMs: TTL });
-    if (!result.ok) return NextResponse.json({ error: "Too many attempts. Try again later." }, { status: 429, headers: { ...headers, "Retry-After": String(result.retryAfterSec) } });
+    const distributed = await consumeCriticalRateLimit({ key, limit, windowMs: TTL });
+    if (!distributed.allowed) {
+      return NextResponse.json(
+        { error: distributed.degraded ? "Password reset is temporarily unavailable. Please try again shortly." : "Too many attempts. Try again later." },
+        { status: distributed.degraded ? 503 : 429, headers: { ...headers, "Retry-After": String(distributed.retryAfterSec) } }
+      );
+    }
   }
 
   if (input.action === "request" && !isEmailConfigured()) {

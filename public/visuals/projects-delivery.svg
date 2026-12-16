@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 1200 900" role="img" aria-label="Project delivery visual showing strategy, build, launch, and support">
+  <defs><linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="100%" stop-color="#EEF5FF"/></linearGradient>
+  <style>
+    .tiny{font:600 12px Inter,Arial,sans-serif;fill:#0B63CE;letter-spacing:1px}
+    .title{font:700 30px Manrope,Inter,Arial,sans-serif;fill:#101828}
+    .sub{font:500 15px Inter,Arial,sans-serif;fill:#475467}
+    .h{font:700 20px Manrope,Inter,Arial,sans-serif;fill:#101828}
+    .p{font:500 13px Inter,Arial,sans-serif;fill:#475467}
+    .box{fill:#fff;stroke:#D7E3F2;stroke-width:1.5}
+  </style></defs>
+  <rect width="1200" height="900" rx="32" fill="url(#bg)"/>
+  <text x="70" y="72" class="tiny">PROJECT DELIVERY</text>
+  <text x="70" y="112" class="title">From strategy to working systems.</text>
+  <text x="70" y="142" class="sub">A practical delivery model used across web, CRM, automation, and operations projects.</text>
+  <g>
+    <rect x="70" y="230" width="250" height="180" rx="22" class="box"/><text x="100" y="280" class="h">Strategy</text><text x="100" y="312" class="p">Goals, scope,</text><text x="100" y="332" class="p">and success criteria.</text>
+    <rect x="350" y="230" width="250" height="180" rx="22" class="box"/><text x="380" y="280" class="h">Design</text><text x="380" y="312" class="p">UX, workflow,</text><text x="380" y="332" class="p">and system structure.</text>
+    <rect x="630" y="230" width="250" height="180" rx="22" class="box"/><text x="660" y="280" class="h">Build</text><text x="660" y="312" class="p">Development,</text><text x="660" y="332" class="p">integration, QA.</text>
+    <rect x="910" y="230" width="220" height="180" rx="22" class="box"/><text x="940" y="280" class="h">Launch</text><text x="940" y="312" class="p">Deploy, train,</text><text x="940" y="332" class="p">and support.</text>
+  </g>
+  <path d="M320 320H350M600 320H630M880 320H910" stroke="#0B63CE" stroke-width="3" stroke-linecap="round"/>
+  <rect x="70" y="500" width="1060" height="280" rx="26" fill="#06162F"/>
+  <text x="110" y="560" class="tiny" fill="#FFB27E">WHAT CLIENTS GET</text>
+  <text x="110" y="605" font-family="Manrope,Inter,Arial,sans-serif" font-size="24" font-weight="700" fill="#FFFFFF">Clear scope · usable systems · documentation · handover · measurable next steps</text>
+  <text x="110" y="650" font-family="Inter,Arial,sans-serif" font-size="15" fill="#B7D9FF">This is a process visual, not a claim of specific client outcomes or metrics.</text>
+  <g fill="rgba(255,255,255,0.06)" stroke="rgba(183,217,255,0.2)">
+    <rect x="110" y="690" width="220" height="56" rx="14"/><rect x="350" y="690" width="220" height="56" rx="14"/><rect x="590" y="690" width="220" height="56" rx="14"/><rect x="830" y="690" width="220" height="56" rx="14"/>
+  </g>
+  <g font-family="Inter,Arial,sans-serif" font-size="14" fill="#E5F1FF">
+    <text x="145" y="724">Web &amp; product</text><text x="392" y="724">CRM &amp; ops</text><text x="632" y="724">Automation</text><text x="878" y="724">Reporting</text>
+  </g>
+</svg>

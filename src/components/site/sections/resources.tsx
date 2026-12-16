@@ -19,7 +19,6 @@ import {
 } from "lucide-react";
 import { SectionHeading, SectionWrap } from "./section-primitives";
 import { DetailModal, ModalField } from "../detail-modal";
-import { SECTION_IMAGES } from "@/lib/section-images";
 import {
   GB_ACTION,
   GB_LABEL,
@@ -148,7 +147,6 @@ export function Resources({ items }: { items: ResourceItem[] }) {
   return (
     <SectionWrap id="resources" className="bg-white dark:bg-ink-900/50">
       <SectionHeading
-        image={SECTION_IMAGES.resources}
         eyebrow="Resource Center"
         title={
           <>

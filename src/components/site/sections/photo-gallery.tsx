@@ -20,8 +20,8 @@ import { GALLERY_ITEMS, type GalleryItem } from "@/lib/site-data";
 import { Lightbox, LightboxZoomHint, type LightboxImage } from "@/components/site/lightbox";
 import { cn } from "@/lib/utils";
 
-const CATEGORIES = ["All", "Portrait", "Workspace", "Project", "Event"] as const;
-type CategoryFilter = (typeof CATEGORIES)[number];
+const CATEGORIES = ["All", ...Array.from(new Set(GALLERY_ITEMS.map((i) => i.category)))] as const;
+type CategoryFilter = string;
 
 export function PhotoGallery() {
   const [filter, setFilter] = useState<CategoryFilter>("All");

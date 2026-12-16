@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-label="Evidence-led impact framework showing baseline, intervention, measurement, and review">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#06162F"/><stop offset="100%" stop-color="#0A3268"/></linearGradient>
+    <style>
+      .tiny{font:600 13px Inter,Arial,sans-serif;fill:#FFB27E;letter-spacing:1px}
+      .title{font:700 34px Manrope,Inter,Arial,sans-serif;fill:#FFFFFF}
+      .sub{font:500 16px Inter,Arial,sans-serif;fill:#B7D9FF}
+      .h{font:700 22px Manrope,Inter,Arial,sans-serif;fill:#FFFFFF}
+      .p{font:500 15px Inter,Arial,sans-serif;fill:#D6E8FF}
+      .box{fill:rgba(255,255,255,0.06);stroke:rgba(183,217,255,0.28);stroke-width:1.5}
+    </style>
+  </defs>
+  <rect width="1600" height="900" rx="32" fill="url(#bg)"/>
+  <text x="80" y="84" class="tiny">IMPACT FRAMEWORK</text>
+  <text x="80" y="128" class="title">Evidence before claims. Measured change over vanity metrics.</text>
+  <text x="80" y="162" class="sub">This visual shows the method used to evaluate work. It does not invent performance numbers.</text>
+  <g stroke="#75B5FF" stroke-width="2.5" fill="none"><path d="M420 360H520M860 360H960M420 640H520M860 640H960"/></g>
+  <rect x="120" y="250" width="300" height="220" rx="22" class="box"/><text x="150" y="300" class="tiny" fill="#9CC7FF">01 BASELINE</text><text x="150" y="340" class="h">Document the starting point</text><text x="150" y="378" class="p">Capture the workflow, constraints,</text><text x="150" y="402" class="p">owners, and pain points before change.</text>
+  <rect x="520" y="250" width="340" height="220" rx="22" class="box"/><text x="550" y="300" class="tiny" fill="#9CC7FF">02 INTERVENTION</text><text x="550" y="340" class="h">Implement the system</text><text x="550" y="378" class="p">Apply process, tooling, training, and</text><text x="550" y="402" class="p">governance aligned to the problem.</text>
+  <rect x="960" y="250" width="300" height="220" rx="22" class="box"/><text x="990" y="300" class="tiny" fill="#9CC7FF">03 MEASUREMENT</text><text x="990" y="340" class="h">Track observable signals</text><text x="990" y="378" class="p">Use agreed indicators: cycle time,</text><text x="990" y="402" class="p">quality, adoption, response flow.</text>
+  <rect x="1300" y="250" width="180" height="220" rx="22" class="box"/><text x="1325" y="300" class="tiny" fill="#9CC7FF">04 REVIEW</text><text x="1325" y="340" class="h">Validate</text><text x="1325" y="378" class="p">Keep what works.</text><text x="1325" y="402" class="p">Fix what doesn't.</text>
+
+  <rect x="120" y="560" width="1360" height="220" rx="24" fill="rgba(242,97,19,0.10)" stroke="#F26113" stroke-width="1.5"/>
+  <text x="160" y="620" class="tiny">WHAT COUNTS AS IMPACT</text>
+  <text x="160" y="665" class="h">Documented delivery. Clearer workflows. Better accountability. Safer automation.</text>
+  <text x="160" y="705" class="p">Public claims should be tied to verified project records, real screenshots, or documented case-study evidence. No fabricated percentages or invented client outcomes.</text>
+</svg>

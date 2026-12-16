@@ -93,7 +93,6 @@ export default async function InsightsPage() {
           <PageSectionHeader
             className="mb-6"
             title={<span className="flex items-center gap-2"><Newspaper className="h-5 w-5 text-primary" /> Articles</span>}
-            image={PAGE_IMAGES.insightsArticles}
           />
           {articles.length === 0 ? (
             <Card>
@@ -141,7 +140,6 @@ export default async function InsightsPage() {
           <PageSectionHeader
             className="mb-6"
             title={<span className="flex items-center gap-2"><Library className="h-5 w-5 text-primary" /> Resources</span>}
-            image={PAGE_IMAGES.insightsResources}
           />
           {resources.length === 0 ? (
             <Card>

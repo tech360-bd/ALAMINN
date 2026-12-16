@@ -9,6 +9,7 @@ import { clientIp } from "@/lib/auth/ratelimit";
 import { validatePassword } from "@/lib/auth/password-policy";
 import { hashResetToken } from "@/lib/auth/reset-token";
 import { isTransientDbError, withDbRetry } from "@/lib/db-retry";
+import { consumeCriticalRateLimit, isDistributedRateLimitEnabled } from "@/lib/security/rate-limit-distributed";
 
 export const dynamic = "force-dynamic";
 
@@ -66,6 +67,22 @@ export async function POST(req: NextRequest) {
         ["rate_limited"],
         429
       );
+    }
+    if (isDistributedRateLimitEnabled()) {
+      const distributed = await consumeCriticalRateLimit({
+        key: `reset-password:${ip}`,
+        limit: RESET_LIMIT,
+        windowMs: RESET_WINDOW_MS,
+      });
+      if (!distributed.allowed) {
+        return fail(
+          distributed.degraded
+            ? "Password reset is temporarily unavailable. Please try again shortly."
+            : "Too many password-reset attempts. Please try again later.",
+          [distributed.degraded ? "rate_limit_backend_unavailable" : "rate_limited"],
+          distributed.degraded ? 503 : 429
+        );
+      }
     }
 
     const body = await readBoundedJsonOrThrow(req).catch(() => null);

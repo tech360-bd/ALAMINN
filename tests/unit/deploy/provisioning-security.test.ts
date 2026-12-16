@@ -66,6 +66,24 @@ describe("Task 01, 08, 10, 14, 15, 16 — Provisioning, CI, Portability & Repo H
     const ci = readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8");
     const deploy = readFileSync(join(ROOT, ".github/workflows/deploy.yml"), "utf8");
     const supplyChain = readFileSync(join(ROOT, ".github/workflows/supply-chain.yml"), "utf8");
+<<<<<<< HEAD
+    // Node 24-compatible major versions (v7/v8/v3 as applicable), pinned to immutable SHAs.
+    expect(ci).toMatch(/actions\/checkout@[0-9a-f]{40}\s+#\s*v7/);
+    expect(ci).toMatch(/actions\/setup-node@[0-9a-f]{40}\s+#\s*v7/);
+    expect(ci).toMatch(/actions\/setup-python@[0-9a-f]{40}\s+#\s*v7/);
+    expect(ci).toMatch(/actions\/upload-artifact@[0-9a-f]{40}\s+#\s*v7/);
+    expect(deploy).toMatch(/actions\/upload-artifact@[0-9a-f]{40}\s+#\s*v7/);
+    expect(deploy).toMatch(/actions\/download-artifact@[0-9a-f]{40}\s+#\s*v8/);
+    expect(supplyChain).toMatch(/gitleaks\/gitleaks-action@[0-9a-f]{40}\s+#\s*v3/);
+    // All non-local workflow action refs must be SHA-pinned.
+    for (const [name, content] of [["ci", ci], ["deploy", deploy], ["supply-chain", supplyChain]] as const) {
+      const uses = [...content.matchAll(/^\s*-?\s*uses:\s*([^\s#]+)/gm)].map((m) => m[1]);
+      for (const ref of uses) {
+        if (ref.startsWith("./")) continue;
+        expect(ref, `${name} workflow uses unpinned ref: ${ref}`).toMatch(/@[0-9a-f]{40}$/);
+      }
+    }
+=======
     const hasPinnedOrTag = (content: string, action: string, major: string) =>
       new RegExp(`${action.replace("/", "\\/")}@(?:[0-9a-f]{40}\\s+#\\s*v${major}\\b|v${major}\\b)`).test(content);
 
@@ -76,6 +94,7 @@ describe("Task 01, 08, 10, 14, 15, 16 — Provisioning, CI, Portability & Repo H
     expect(hasPinnedOrTag(deploy, "actions/upload-artifact", "7")).toBe(true);
     expect(hasPinnedOrTag(deploy, "actions/download-artifact", "8")).toBe(true);
     expect(hasPinnedOrTag(supplyChain, "gitleaks/gitleaks-action", "3")).toBe(true);
+>>>>>>> origin/main
     expect(ci).toContain("SQLite Prisma migrate diff failed with exit code");
     expect(ci).toContain("MariaDB Prisma migrate diff failed with exit code");
     expect(ci).not.toContain("::warning::SQLite Prisma catalog drift detected");

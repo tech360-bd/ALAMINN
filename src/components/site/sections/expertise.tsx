@@ -19,9 +19,9 @@ import {
 import { SectionHeading, SectionWrap } from "./section-primitives";
 import { EXPERTISE_MODULES, type ExpertiseModule } from "@/lib/site-data";
 import { DetailModal, ModalField } from "../detail-modal";
-import { SECTION_IMAGES } from "@/lib/section-images";
 import { StatCard } from "./cards";
 import { StackDeck } from "../stack-deck";
+import { ExpertiseArchitecture } from "../visuals/expertise-architecture";
 
 const ICONS: Record<string, LucideIcon> = {
   Workflow,
@@ -40,7 +40,6 @@ export function Expertise() {
   return (
     <SectionWrap id="expertise" className="bg-blue-50/40 dark:bg-blue-950/20">
       <SectionHeading
-        image={SECTION_IMAGES.expertise}
         eyebrow="Expertise modules"
         title={
           <>
@@ -57,6 +56,30 @@ export function Expertise() {
           </>
         }
       />
+
+      <div className="mt-10 grid gap-6 lg:grid-cols-12 lg:items-start">
+        <div className="lg:col-span-5">
+          <ExpertiseArchitecture />
+        </div>
+        <div className="lg:col-span-7">
+          <p className="text-sm leading-relaxed text-ink-600 dark:text-blue-200">
+            The architecture below is the practical map behind the work: each capability area is
+            connected so strategy, execution, communication, and accountability stay aligned.
+          </p>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            {[
+              "Clear ownership and operating rhythm",
+              "Evidence before public claims",
+              "Human approval for sensitive AI actions",
+              "Systems designed for handover and scale",
+            ].map((item) => (
+              <div key={item} className="rounded-xl border border-blue-100 bg-white/80 px-4 py-3 text-sm text-ink-700 shadow-soft dark:border-blue-800/30 dark:bg-ink-900/60 dark:text-blue-100">
+                {item}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
 
       {/* Eight modules used to sit side by side in a four-column grid: all
           eight competed for the same glance and every one of them had to be

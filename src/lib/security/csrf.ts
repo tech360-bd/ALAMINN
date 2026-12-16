@@ -30,7 +30,14 @@ import { SESSION_COOKIE } from "@/lib/auth/token";
 export const SAFE_METHODS: ReadonlySet<string> = new Set(["GET", "HEAD", "OPTIONS"]);
 
 /** Cookies that make a request "ambiently authorized". */
-export const SESSION_COOKIE_NAMES: readonly string[] = [AUTH_COOKIE, SESSION_COOKIE, "alaminn_session"];
+export const SESSION_COOKIE_NAMES: readonly string[] = [
+  AUTH_COOKIE,
+  SESSION_COOKIE,
+  "alaminn_session",
+  "admin_mfa_challenge",
+  "alamin_public_chat",
+  "__Host-alamin_public_chat",
+];
 
 export type CsrfVerdict =
   | { ok: true; reason: "safe_method" | "no_session_cookie" | "same_origin" | "no_browser_headers" }

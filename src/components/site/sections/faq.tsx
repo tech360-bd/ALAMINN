@@ -19,9 +19,8 @@ import {
   AccordionContent,
 } from "@/components/ui/accordion";
 import { Input } from "@/components/ui/input";
-import { SectionImage, SectionHeading, SectionWrap } from "./section-primitives";
+import { SectionHeading, SectionWrap } from "./section-primitives";
 import { cn } from "@/lib/utils";
-import { SECTION_IMAGES } from "@/lib/section-images";
 import { GB_META, TONE_ICON, TONE_PILL } from "../gridbox";
 
 type Category =
@@ -316,11 +315,6 @@ export function Faq() {
             description="The most common questions about how Al Aminn operates, how the ALO ecosystem fits together, and what happens when you reach out. If your situation isn't covered here, start a conversation."
           />
 
-          <SectionImage
-            {...SECTION_IMAGES.faq}
-            sizes="(max-width: 1023px) 100vw, 33vw"
-            className="mt-7"
-          />
 
           {/* Primary CTA — left column */}
           <motion.div

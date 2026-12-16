@@ -130,7 +130,7 @@ export default function WorkWithMePage() {
             description="Four ways to work together — each with a clear audience, scope and outcome."
             image={PAGE_IMAGES.workWithMeEngagements}
           />
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-6">
             {ENGAGEMENT_TYPES.map((e) => {
               const Icon = e.icon;
               return (
@@ -194,7 +194,7 @@ export default function WorkWithMePage() {
             description="A structured four-step process — from discovery to handover."
             image={PAGE_IMAGES.workWithMeProcess}
           />
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-6">
             {COLLABORATION.map((c) => (
               <Card key={c.step} className="h-full">
                 <CardContent className="p-6">
