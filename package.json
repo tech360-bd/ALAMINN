@@ -150,7 +150,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.2",
+    "@playwright/test": "^1.66.0",
     "@sparticuz/chromium": "103.0.0",
     "@tailwindcss/postcss": "^4",
     "@testing-library/jest-dom": "^8.0.0",
