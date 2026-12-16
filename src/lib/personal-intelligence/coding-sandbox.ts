@@ -162,11 +162,52 @@ export interface IsolatedWorkspaceRunResult {
   cleanedUp: boolean;
 }
 
+const VITEST_TARGET_RE = /^tests\/[A-Za-z0-9_./-]+\.(?:test|spec)\.[cm]?[jt]sx?$/;
+
+/**
+ * Minimal allowlisted environment for isolated sandbox test execution.
+ * NEVER passes host `process.env` secrets (JWT_SECRET, DATABASE_URL, SMTP, API keys).
+ */
+export function buildSandboxEnv(workspaceDir: string): NodeJS.ProcessEnv {
+  return {
+    PATH: process.env.PATH || "/usr/local/bin:/usr/bin:/bin",
+    HOME: workspaceDir,
+    TMPDIR: workspaceDir,
+    TMP: workspaceDir,
+    TEMP: workspaceDir,
+    NODE_ENV: "test",
+    CI: "1",
+    NO_COLOR: "1",
+    LANG: "C.UTF-8",
+  };
+}
+
+function cleanupWorktree(repoRoot: string, workspaceDir: string): boolean {
+  let removed = false;
+  try {
+    execFileSync("git", ["worktree", "remove", "--force", workspaceDir], {
+      cwd: repoRoot,
+      stdio: "pipe",
+      timeout: 10_000,
+    });
+    removed = true;
+  } catch {
+    removed = false;
+  }
+  try {
+    rmSync(workspaceDir, { recursive: true, force: true });
+  } catch {
+    // checked via existsSync below
+  }
+  return removed && !existsSync(workspaceDir);
+}
+
 /**
  * Creates a real isolated git worktree (`git worktree add --detach`), applies
  * allowlisted file edits inside the isolated worktree ONLY, optionally runs an
- * allowlisted Vitest test file, captures `git diff`, and detaches/cleans the
- * temporary worktree so the live checkout remains untouched until owner approval.
+ * allowlisted Vitest test file with a stripped environment, captures `git diff`,
+ * and detaches/cleans the temporary worktree so the live checkout remains
+ * untouched until owner approval.
  */
 export function executeIsolatedWorktreeProposal(input: {
   edits: Array<{ path: string; newContent: string }>;
@@ -187,14 +228,18 @@ export function executeIsolatedWorktreeProposal(input: {
   }
   if (input.vitestTarget) {
     assertAuthorizedRepoPath(input.vitestTarget, repoRoot);
-    if (!input.vitestTarget.startsWith("tests/")) {
-      throw new Error("`vitestTarget` must reside under `tests/`.");
+    if (!VITEST_TARGET_RE.test(input.vitestTarget)) {
+      throw new Error("`vitestTarget` must be a safe test/spec file path under `tests/`.");
     }
   }
 
   const workspaceDir = mkdtempSync(join(tmpdir(), "alaminn-coding-wt-"));
   const workspaceId = `wt-${Date.now().toString(36)}`;
-  let cleanedUp = false;
+  let modifiedFiles: string[] = [];
+  let diffPatch = "";
+  let testPassed = true;
+  let testOutput = "No test target requested; static path & diff checks succeeded.";
+  let cleanupOutcome = false;
 
   try {
     execFileSync("git", ["worktree", "add", "--detach", workspaceDir, "HEAD"], {
@@ -203,7 +248,7 @@ export function executeIsolatedWorktreeProposal(input: {
       timeout: 15_000,
     });
 
-    const modifiedFiles: string[] = [];
+    modifiedFiles = [];
     for (const edit of input.edits) {
       const targetFull = assertAuthorizedRepoPath(edit.path, workspaceDir);
       mkdirSync(dirname(targetFull), { recursive: true });
@@ -216,26 +261,25 @@ export function executeIsolatedWorktreeProposal(input: {
       modifiedFiles.push(edit.path);
     }
 
-    const diffPatch = execFileSync("git", ["diff", "--", ...modifiedFiles], {
+    diffPatch = execFileSync("git", ["diff", "--", ...modifiedFiles], {
       cwd: workspaceDir,
       encoding: "utf8",
       timeout: 10_000,
+      maxBuffer: 1024 * 1024,
     });
-
-    let testPassed = true;
-    let testOutput = "No test target requested; static path & diff checks succeeded.";
 
     if (input.vitestTarget) {
       const vitestBin = join(repoRoot, "node_modules", "vitest", "vitest.mjs");
       try {
         const out = execFileSync(
           process.execPath,
-          [vitestBin, "run", input.vitestTarget],
+          [vitestBin, "run", "--", input.vitestTarget],
           {
             cwd: workspaceDir,
             encoding: "utf8",
             timeout: 30_000,
-            env: { ...process.env, CI: "1" },
+            maxBuffer: 1024 * 1024,
+            env: buildSandboxEnv(workspaceDir),
           }
         );
         testPassed = true;
@@ -247,33 +291,24 @@ export function executeIsolatedWorktreeProposal(input: {
         testOutput = `${stdout}\n${stderr}`.trim().slice(-2_000) || "Vitest run failed.";
       }
     }
-
-    return {
-      workspaceId,
-      isolatedDir: workspaceDir,
-      modifiedFiles,
-      diffPatch: diffPatch.slice(0, 24_000),
-      testPassed,
-      testOutput,
-      rollbackInstruction: `Changes ran exclusively inside detached worktree ${workspaceId}; main working tree untouched. To revert after applying: git checkout -- ${modifiedFiles.join(" ")}`,
-      cleanedUp: true,
-    };
   } finally {
-    try {
-      execFileSync("git", ["worktree", "remove", "--force", workspaceDir], {
-        cwd: repoRoot,
-        stdio: "pipe",
-        timeout: 10_000,
-      });
-      cleanedUp = true;
-    } catch {
-      // Fallback filesystem cleanup
+    // Always attempt cleanup; capture true result below when returning normally.
+    const cleaned = cleanupWorktree(repoRoot, workspaceDir);
+    if (!cleaned) {
+      testOutput = `${testOutput}\n[warning] isolated worktree cleanup did not fully complete`.trim().slice(-2_000);
     }
-    try {
-      rmSync(workspaceDir, { recursive: true, force: true });
-      cleanedUp = true;
-    } catch {
-      void cleanedUp;
-    }
+    // Store on symbol-free local flag via outer variable below.
+    cleanupOutcome = cleaned;
   }
+
+  return {
+    workspaceId,
+    isolatedDir: workspaceDir,
+    modifiedFiles,
+    diffPatch: diffPatch.slice(0, 24_000),
+    testPassed,
+    testOutput,
+    rollbackInstruction: `Changes ran exclusively inside detached worktree ${workspaceId}; main working tree untouched. To revert after applying: git checkout -- ${modifiedFiles.join(" ")}`,
+    cleanedUp: cleanupOutcome,
+  };
 }

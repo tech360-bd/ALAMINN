@@ -14,7 +14,7 @@ import { normalizeRole, ALL_ROLES } from "@/lib/rbac";
 import { createHash, randomUUID } from "crypto";
 import { BoundedRateLimitMap } from "@/lib/auth/rate-limit";
 import { clientIp } from "@/lib/auth/ratelimit";
-import { createMfaChallenge, getMfaRecord } from "@/lib/auth/mfa";
+import { createMfaChallenge, getMfaRecord, MfaCorruptError } from "@/lib/auth/mfa";
 
 export const dynamic = "force-dynamic";
 
@@ -145,9 +145,21 @@ export async function POST(req: NextRequest) {
     }
 
     // MFA second factor: correct password alone does not issue a session.
-    const mfa = await getMfaRecord("admin", user.id);
+    // Fail closed if the stored MFA record is corrupted.
+    let mfa;
+    try {
+      mfa = await getMfaRecord("admin", user.id);
+    } catch (error) {
+      if (error instanceof MfaCorruptError) {
+        return fail("MFA configuration unavailable. Contact an administrator.", ["mfa_unavailable"], 503);
+      }
+      throw error;
+    }
     if (mfa?.enabled) {
-      const mfaChallenge = await createMfaChallenge("admin", user.id);
+      const mfaChallenge = await createMfaChallenge("admin", user.id, {
+        passwordHash: user.passwordHash,
+        sessionVersion: user.sessionVersion,
+      });
       return ok({ mfaRequired: true, mfaChallenge }, "MFA required.");
     }
     // Enrollment transition for SUPER_ADMINs (no lockout; flagged for setup).

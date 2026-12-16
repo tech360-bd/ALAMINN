@@ -17,8 +17,11 @@ export async function POST(req: NextRequest) {
   const session = await getSessionUser();
   if (!session) return NextResponse.json({ error: "Authentication required" }, { status: 401 });
   const ip = clientIp(req);
-  const rl = rateLimit({ key: `mfa-disable:${ip}:${session.accountId}`, limit: 5, windowMs: 60 * 60_000 });
-  if (!rl.ok) return NextResponse.json({ error: "Too many attempts. Try again later." }, { status: 429 });
+  const ipRl = rateLimit({ key: `mfa-disable:ip:${ip}`, limit: 15, windowMs: 60 * 60_000 });
+  const acctRl = rateLimit({ key: `mfa-disable:acct:${session.accountId}`, limit: 5, windowMs: 60 * 60_000 });
+  if (!ipRl.ok || !acctRl.ok) {
+    return NextResponse.json({ error: "Too many attempts. Try again later." }, { status: 429 });
+  }
   const parsed = bodySchema.safeParse(await readBoundedJsonOrThrow(req).catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Password is required" }, { status: 400 });
 
@@ -32,16 +35,21 @@ export async function POST(req: NextRequest) {
   const ok = await verifyPasswordWithDummy(parsed.data.password, passwordHash).catch(() => false);
   if (!ok) return NextResponse.json({ error: "Password is incorrect" }, { status: 401 });
 
-  // Revoke every OTHER session for this account (security-sensitive change).
-  if (kind === "staff") {
-    await db.staffSession
-      .deleteMany({ where: { accountId: session.accountId, id: { not: session.sessionId } } })
-      .catch(() => {});
-  } else {
-    await db.adminSession
-      .deleteMany({ where: { userId: session.accountId, id: { not: session.sessionId } } })
-      .catch(() => {});
+  // Fail closed: do NOT disable MFA unless every other session is revoked.
+  try {
+    if (kind === "staff") {
+      await db.staffSession.deleteMany({
+        where: { accountId: session.accountId, id: { not: session.sessionId } },
+      });
+    } else {
+      await db.adminSession.deleteMany({
+        where: { userId: session.accountId, id: { not: session.sessionId } },
+      });
+    }
+  } catch {
+    return NextResponse.json({ error: "Could not revoke active sessions. MFA remains enabled." }, { status: 500 });
   }
+
   await clearMfaRecord(kind, session.accountId);
   await db.uciAuditLog
     .create({

@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { verifyPasswordWithDummy, PasswordBusyError } from "@/lib/auth/password";
 import { createSession, setSessionCookie } from "@/lib/auth/session";
 import { clientIp, rateLimit } from "@/lib/auth/ratelimit";
-import { createMfaChallenge, getMfaRecord } from "@/lib/auth/mfa";
+import { createMfaChallenge, getMfaRecord, MfaCorruptError } from "@/lib/auth/mfa";
 
 export const dynamic = "force-dynamic";
 
@@ -50,14 +50,25 @@ export async function POST(req: NextRequest) {
   }
 
   // MFA second factor: correct password alone does not issue a session.
-  const mfa = await getMfaRecord("staff", account.id);
+  // Corrupted MFA state fails closed (503) rather than bypassing MFA.
+  let mfa;
+  try {
+    mfa = await getMfaRecord("staff", account.id);
+  } catch (error) {
+    if (error instanceof MfaCorruptError) {
+      return NextResponse.json({ error: "MFA configuration unavailable. Contact an administrator." }, { status: 503 });
+    }
+    throw error;
+  }
   if (mfa?.enabled) {
-    const mfaChallenge = await createMfaChallenge("staff", account.id);
+    const mfaChallenge = await createMfaChallenge("staff", account.id, {
+      passwordHash: account.passwordHash,
+    });
     return NextResponse.json({ ok: false, mfaRequired: true, mfaChallenge });
   }
-  // Enrollment transition: SUPER_ADMINs without MFA still sign in (no lockout),
-  // but the response flags that enrollment is required at next opportunity.
-  const mfaEnrollmentRequired = String(account.role) === "SUPER_ADMIN";
+  // Enrollment transition: staff ADMIN accounts without MFA still sign in
+  // (no lockout), but the response flags that enrollment is required.
+  const mfaEnrollmentRequired = String(account.role) === "ADMIN";
 
   // Lock and recheck the credential used for verification before issuing a
   // session. Reset and administrative password changes lock the same row.

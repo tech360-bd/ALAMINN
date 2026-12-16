@@ -23,6 +23,19 @@ import { db } from "@/lib/db";
 import { ensureCanonicalAgentIdentity } from "@/lib/agent/identity";
 import { retrieveHybridKnowledge, type RetrievedCitation } from "./knowledge-library";
 import { runFreeAiRouter } from "@/lib/ai/free-router";
+import { resolveAuthSecret } from "@/lib/auth/secret";
+
+function voiceHmacKey(): string {
+  return `alo-voice:${resolveAuthSecret()}`;
+}
+
+export function publicVoiceVisitorKey(token: string): string {
+  return `pub_vis:${createHmac("sha256", voiceHmacKey()).update(token).digest("hex").slice(0, 48)}`;
+}
+
+function hashVisitorIp(ip: string): string {
+  return createHmac("sha256", voiceHmacKey()).update(`ip:${ip}`).digest("hex").slice(0, 32);
+}
 
 const PUBLIC_DISCLOSURE_EN =
   "AI Representative Notice: I am Al Aminn's automated AI representative, not Al Aminn personally.";
@@ -81,6 +94,7 @@ function mintShortLivedLiveKitJwt(params: {
 export async function createVoiceAvatarSession(input: {
   trustBoundary: "public_visitor" | "private_owner";
   userId?: string | null;
+  visitorToken?: string | null;
   visitorIp?: string;
   requestedMode: "avatar_sandbox" | "voice_only" | "text_only";
   languagePref?: "bn" | "en" | "bn-en";
@@ -152,14 +166,16 @@ export async function createVoiceAvatarSession(input: {
   const tokenDigest = ephemeralClientToken
     ? createHash("sha256").update(ephemeralClientToken).digest("hex")
     : null;
-  const visitorIpHash = input.visitorIp
-    ? createHash("sha256").update(input.visitorIp).digest("hex").slice(0, 32)
-    : null;
+  const visitorIpHash = input.visitorIp ? hashVisitorIp(input.visitorIp) : null;
+  const ownerKey =
+    input.trustBoundary === "public_visitor" && input.visitorToken
+      ? publicVoiceVisitorKey(input.visitorToken)
+      : input.userId || null;
 
   const session = await db.voiceAvatarSession.create({
     data: {
       agentIdentityId: identity.id,
-      userId: input.userId || null,
+      userId: ownerKey,
       trustBoundary: input.trustBoundary,
       visitorIpHash,
       transportProvider,
@@ -196,7 +212,34 @@ export async function createVoiceAvatarSession(input: {
   };
 }
 
-export async function terminateVoiceAvatarSession(sessionId: string) {
+export type TerminateVoiceSessionScope =
+  | { trustBoundary: "public_visitor"; visitorToken: string }
+  | { trustBoundary: "private_owner"; userId: string };
+
+export async function terminateVoiceAvatarSession(
+  sessionId: string,
+  scope?: TerminateVoiceSessionScope,
+): Promise<boolean> {
+  if (scope) {
+    const ownerKey =
+      scope.trustBoundary === "public_visitor"
+        ? publicVoiceVisitorKey(scope.visitorToken)
+        : scope.userId;
+    if (!ownerKey) return false;
+    const updated = await db.voiceAvatarSession.updateMany({
+      where: {
+        id: sessionId,
+        trustBoundary: scope.trustBoundary,
+        userId: ownerKey,
+      },
+      data: {
+        status: "revoked",
+        endedAt: new Date(),
+      },
+    });
+    return updated.count === 1;
+  }
+
   const existing = await db.voiceAvatarSession.findUnique({ where: { id: sessionId } });
   if (!existing) return false;
   await db.voiceAvatarSession.update({
