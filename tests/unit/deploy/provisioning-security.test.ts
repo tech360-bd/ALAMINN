@@ -66,13 +66,16 @@ describe("Task 01, 08, 10, 14, 15, 16 — Provisioning, CI, Portability & Repo H
     const ci = readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8");
     const deploy = readFileSync(join(ROOT, ".github/workflows/deploy.yml"), "utf8");
     const supplyChain = readFileSync(join(ROOT, ".github/workflows/supply-chain.yml"), "utf8");
-    expect(ci).toContain("actions/checkout@v7");
-    expect(ci).toContain("actions/setup-node@v7");
-    expect(ci).toContain("actions/setup-python@v7");
-    expect(ci).toContain("actions/upload-artifact@v7");
-    expect(deploy).toContain("actions/upload-artifact@v7");
-    expect(deploy).toContain("actions/download-artifact@v8");
-    expect(supplyChain).toContain("gitleaks/gitleaks-action@v3");
+    const hasPinnedOrTag = (content: string, action: string, major: string) =>
+      new RegExp(`${action.replace("/", "\\/")}@(?:[0-9a-f]{40}\\s+#\\s*v${major}\\b|v${major}\\b)`).test(content);
+
+    expect(hasPinnedOrTag(ci, "actions/checkout", "7")).toBe(true);
+    expect(hasPinnedOrTag(ci, "actions/setup-node", "7")).toBe(true);
+    expect(hasPinnedOrTag(ci, "actions/setup-python", "7")).toBe(true);
+    expect(hasPinnedOrTag(ci, "actions/upload-artifact", "7")).toBe(true);
+    expect(hasPinnedOrTag(deploy, "actions/upload-artifact", "7")).toBe(true);
+    expect(hasPinnedOrTag(deploy, "actions/download-artifact", "8")).toBe(true);
+    expect(hasPinnedOrTag(supplyChain, "gitleaks/gitleaks-action", "3")).toBe(true);
     expect(ci).toContain("SQLite Prisma migrate diff failed with exit code");
     expect(ci).toContain("MariaDB Prisma migrate diff failed with exit code");
     expect(ci).not.toContain("::warning::SQLite Prisma catalog drift detected");

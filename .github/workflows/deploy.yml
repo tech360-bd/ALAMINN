@@ -71,6 +71,9 @@ concurrency:
   group: alaminn-production-release
   cancel-in-progress: false
 
+env:
+  NODE_OPTIONS: "--max-old-space-size=3072"
+
 jobs:
   guard:
     name: Verify deploy gate + CI status
@@ -336,18 +339,29 @@ jobs:
           --health-interval=5s --health-timeout=5s --health-retries=15
     env:
       NODE_ENV: production
+      DATABASE_PROVIDER: sqlite
       DATABASE_URL: file:${{ github.workspace }}/db/build-only.db
       NEXT_PUBLIC_SITE_URL: https://alaminn.info
       NEXTAUTH_URL: https://alaminn.info
       EMAIL_FROM: build@example.invalid
-      AUTH_SECRET: ci-build-only-not-used-in-prod-0123456789abcdef
-      CRON_SECRET: ci-build-only-not-used-in-prod-0123456789abcdef
     steps:
       - name: Checkout target SHA
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ needs.guard.outputs.sha }}
           fetch-depth: 1
+
+      - name: Generate ephemeral build-only secrets
+        run: |
+          {
+            echo "JWT_SECRET=$(openssl rand -hex 32)"
+            echo "AUTH_SECRET=$(openssl rand -hex 32)"
+            echo "SESSION_SECRET=$(openssl rand -hex 32)"
+            echo "CRON_SECRET=$(openssl rand -hex 32)"
+            echo "INTEGRATION_ENCRYPTION_KEY=$(openssl rand -hex 32)"
+            echo "MFA_ENCRYPTION_KEY=$(openssl rand -hex 32)"
+            echo "INTERNAL_SERVICE_SECRET=$(openssl rand -hex 32)"
+          } >> "$GITHUB_ENV"
 
       - name: Setup project Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
@@ -364,14 +378,20 @@ jobs:
           PROVIDER: ${{ vars.DEPLOY_DATABASE_PROVIDER || 'mysql' }}
         run: |
           case "$PROVIDER" in
-            sqlite) mkdir -p db; npm run db:migrate:deploy ;;
+            sqlite)
+              export DATABASE_PROVIDER=sqlite
+              mkdir -p db
+              npm run db:migrate:deploy
+              ;;
             mysql)
+              export DATABASE_PROVIDER=mysql
               export DATABASE_URL='mysql://root:build-only-mariadb-password@127.0.0.1:3306/alaminn_build'
               npm run db:migrate:deploy -- --config prisma.config.mysql.ts
               echo "DATABASE_URL=$DATABASE_URL" >> "$GITHUB_ENV"
               ;;
             *) echo 'Invalid release database provider'; exit 1 ;;
           esac
+          echo "DATABASE_PROVIDER=$PROVIDER" >> "$GITHUB_ENV"
           npm run db:generate -- "$PROVIDER"
 
       - name: Production build
@@ -552,7 +572,7 @@ jobs:
             mkdir -p "\$RELEASE_DIR"
             tar -xzf "\$TARBALL" -C "\$RELEASE_DIR"
             rm -f "\$TARBALL"
-            for f in server.js .next/static public prisma/schema.prisma RELEASE-INFO prisma.release.config.mjs release-backup.mjs backup-retention.mjs database-catalog.mjs; do
+            for f in server.js .next/static public prisma/schema.prisma prisma/schema.mysql.prisma RELEASE-INFO prisma.release.config.mjs release-backup.mjs backup-retention.mjs database-catalog.mjs; do
               if [ ! -e "\$RELEASE_DIR/\$f" ]; then
                 echo "::error::Release missing required file: \$f"
                 exit 1
@@ -616,7 +636,7 @@ jobs:
                 if [ -d "\$PREV" ]; then
                   ln -sfn "\$PREV" "\$CURRENT_LINK.new"
                   mv -Tf "\$CURRENT_LINK.new" "\$CURRENT_LINK"
-                  if ! pm2 reload alaminn || ! curl --retry 10 --retry-delay 1 --retry-all-errors -fsS http://127.0.0.1:3056/api/health/ready >/dev/null; then
+                  if ! pm2 reload alaminn --update-env || ! curl --retry 10 --retry-delay 1 --retry-all-errors -fsS http://127.0.0.1:3056/api/health/ready >/dev/null; then
                     echo "::error::Rollback reload or database readiness failed. MANUAL INTERVENTION REQUIRED."
                     exit 1
                   fi

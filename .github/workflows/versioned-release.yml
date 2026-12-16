@@ -39,6 +39,9 @@ concurrency:
   group: versioned-release-${{ github.ref }}
   cancel-in-progress: false
 
+env:
+  NODE_OPTIONS: "--max-old-space-size=3072"
+
 jobs:
   tag:
     name: Tag commit after green CI (deterministic release id)
@@ -203,7 +206,7 @@ jobs:
             activate() {
               ln -sfn "\$1" "\$APP_DIR/current.new"
               mv -Tf "\$APP_DIR/current.new" "\$APP_DIR/current"
-              pm2 reload alaminn || pm2 restart alaminn
+              pm2 reload alaminn --update-env || pm2 restart alaminn --update-env
             }
             recover() {
               trap - ERR
@@ -213,7 +216,7 @@ jobs:
             }
             trap recover ERR
             activate "\$TARGET"
-            curl --retry 20 --retry-delay 1 --retry-all-errors --max-time 5 -fsS http://127.0.0.1:3056/api/health >/dev/null
+            curl --retry 20 --retry-delay 1 --retry-all-errors --max-time 5 -fsS http://127.0.0.1:3056/api/health/ready >/dev/null
             printf '%s\n' "\$TARGET" > "\$LGG.new"
             printf '%s\n' "\$CURRENT_BEFORE" > "\$PREVIOUS.new"
             mv -Tf "\$LGG.new" "\$LGG"

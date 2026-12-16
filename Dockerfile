@@ -34,8 +34,19 @@ COPY . .
 
 # Build Next.js (standalone output) using an ephemeral initialized SQLite schema for static generation.
 ENV NEXT_TELEMETRY_DISABLED=1
-RUN export NODE_ENV="development" DATABASE_URL="file:/tmp/build.db" JWT_SECRET="$(openssl rand -hex 32)" && \
-    npx prisma@7.10.1 migrate deploy --config prisma.release.config.mjs && \
+RUN set -eu; \
+    export NODE_ENV="development" \
+      NODE_OPTIONS="--max-old-space-size=3072" \
+      DATABASE_PROVIDER="sqlite" \
+      DATABASE_URL="file:/tmp/build.db" \
+      JWT_SECRET="$(openssl rand -hex 32)" \
+      AUTH_SECRET="$(openssl rand -hex 32)" \
+      SESSION_SECRET="$(openssl rand -hex 32)" \
+      CRON_SECRET="$(openssl rand -hex 32)" \
+      INTEGRATION_ENCRYPTION_KEY="$(openssl rand -hex 32)" \
+      MFA_ENCRYPTION_KEY="$(openssl rand -hex 32)" \
+      INTERNAL_SERVICE_SECRET="$(openssl rand -hex 32)"; \
+    npx --no-install prisma migrate deploy --config prisma.release.config.mjs && \
     NODE_ENV=production npm run build && \
     rm -f /tmp/build.db /tmp/build.db-journal /tmp/build.db-wal /tmp/build.db-shm
 
