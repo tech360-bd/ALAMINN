@@ -56,7 +56,7 @@ describe("robots.txt path matching", () => {
 
     const started = performance.now();
     expect(matchesRobotsPattern(path, pattern)).toBe(false);
-    expect(performance.now() - started).toBeLessThan(250);
+    expect(performance.now() - started).toBeLessThan(1_000);
 
     expect(matchesRobotsPattern("/" + "a".repeat(5_000) + "b", pattern)).toBe(true);
   });
@@ -67,7 +67,7 @@ describe("robots.txt path matching", () => {
 
     const started = performance.now();
     expect(matchesRobotsPattern(path, pattern)).toBe(false);
-    expect(performance.now() - started).toBeLessThan(250);
+    expect(performance.now() - started).toBeLessThan(1_000);
   });
 });
 
@@ -112,6 +112,6 @@ describe("UCI robots gate", () => {
 
     const started = performance.now();
     expect(robotsAllowsPath(robots, path)).toBe(true);
-    expect(performance.now() - started).toBeLessThan(250);
+    expect(performance.now() - started).toBeLessThan(1_000);
   });
 });

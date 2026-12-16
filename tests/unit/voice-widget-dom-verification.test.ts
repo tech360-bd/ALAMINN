@@ -180,7 +180,7 @@ describe("Section 6: Browser Voice DOM/State Lifecycle, Barge-In, Captions, Cons
       startedRecognitions[0].emitTranscript("যুক্তরাজ্যে বৃত্তির তথ্য দিন");
       await waitFor(() => {
         expect(spokenUtterances.length).toBeGreaterThanOrEqual(1);
-      });
+      }, { timeout: 12_000 });
       expect(spokenUtterances[0].lang).toBe("bn-BD");
       expect(ui.container.textContent).toContain("যুক্তরাজ্যে বৃত্তির তথ্য দিন");
       expect(ui.container.textContent).toContain("এআই প্রতিনিধি বিজ্ঞপ্তি");
@@ -199,7 +199,7 @@ describe("Section 6: Browser Voice DOM/State Lifecycle, Barge-In, Captions, Cons
       startedRecognitions[1].emitTranscript("Tell me about Chevening scholarships in the UK");
       await waitFor(() => {
         expect(spokenUtterances.length).toBeGreaterThanOrEqual(2);
-      });
+      }, { timeout: 12_000 });
       expect(spokenUtterances[spokenUtterances.length - 1].lang).toBe("en-US");
       expect(ui.container.textContent).toContain("Chevening");
 

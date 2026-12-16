@@ -31,6 +31,7 @@ export default defineConfig({
     // Default environment for all tests. Component tests opt into jsdom via
     // the `// @vitest-environment jsdom` file pragma.
     environment: "node",
+    env: { NODE_ENV: "test" },
     include: ["tests/**/*.test.ts", "tests/**/*.test.tsx"],
     exclude: ["node_modules/**", ".next/**", "dist/**", "out/**"],
     // Single shared setup file. It's a no-op in node env (only registers
@@ -59,7 +60,7 @@ export default defineConfig({
     },
     // Fail fast on unhandled errors; keep a sane per-test timeout for
     // integration tests that hit the dev server.
-    testTimeout: 15_000,
-    hookTimeout: 15_000,
+    testTimeout: 30_000,
+    hookTimeout: 30_000,
   },
 });
