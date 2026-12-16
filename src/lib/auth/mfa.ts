@@ -672,3 +672,13 @@ export async function consumeMfaChallengeOnce(
     throw err;
   }
 }
+
+export const generateMfaSecret = generateTotpSecret;
+export const encryptMfaSecret = encryptTotpSecret;
+export const decryptMfaSecret = (enc: string | null | undefined): string | null => { if (!enc) return null; try { return decryptTotpSecret(enc); } catch { return null; } };
+export const buildOtpAuthUri = (secret: string, email: string) => otpauthUrl(email, secret);
+export const verifyTotpDetailed = (secret: string, code: string) => { const step = verifyTotp(secret, code); return { ok: step !== null, matchedStep: step }; };
+export const hashRecoveryCodes = (codes: string[]) => codes.map(hashRecoveryCode);
+export const parseRecoveryCodeHashes = (raw: string | null | undefined): string[] => { if (!raw) return []; try { const p = JSON.parse(raw); return Array.isArray(p) ? p.map(String) : []; } catch { return []; } };
+export const serializeRecoveryCodeHashes = (hashes: string[]) => JSON.stringify(hashes);
+export const verifyAndConsumeRecoveryCode = (hashes: string[], code: string) => { const h = hashRecoveryCode(code); const idx = hashes.indexOf(h); return idx === -1 ? { ok: false, remainingHashes: hashes } : { ok: true, remainingHashes: hashes.filter((_, i) => i !== idx) }; };
