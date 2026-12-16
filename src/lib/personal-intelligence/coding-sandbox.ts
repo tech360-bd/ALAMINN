@@ -64,12 +64,12 @@ export function assertAuthorizedRepoPath(relPath: string, repoRoot = process.cwd
   );
   if (!matchesAllowedPrefix) {
     throw Object.assign(
-      new Error(`Path '${normalized}' is outside allowlisted repository prefixes (${ALLOWED_TOP_PREFIXES.join(", ")}).`),
+      new Error(`Path '${normalized}' is outside allowlisted repository prefixes (${ALLOWED_TOP_PREFIXES.join(/*turbopackIgnore: true*/ ", ")}).`),
       { code: "PREFIX_NOT_ALLOWLISTED" }
     );
   }
-  const full = resolve(repoRoot, normalized);
-  const relCheck = relative(resolve(repoRoot), full).replace(/\\/g, "/");
+  const full = resolve(/*turbopackIgnore: true*/ repoRoot, normalized);
+  const relCheck = relative(resolve(/*turbopackIgnore: true*/ repoRoot), full).replace(/\\/g, "/");
   if (relCheck.startsWith("..") || relCheck !== normalized) {
     throw Object.assign(new Error(`Resolved path escaped root: '${relPath}'`), {
       code: "PATH_DISALLOWED",
@@ -77,13 +77,13 @@ export function assertAuthorizedRepoPath(relPath: string, repoRoot = process.cwd
   }
 
   // Symlink escape guard: inspect every existing path segment and final realpath
-  const resolvedRoot = existsSync(repoRoot) ? realpathSync(repoRoot) : resolve(repoRoot);
+  const resolvedRoot = existsSync(/*turbopackIgnore: true*/ repoRoot) ? realpathSync(/*turbopackIgnore: true*/ repoRoot) : resolve(/*turbopackIgnore: true*/ repoRoot);
   const parts = normalized.split("/");
-  let cursor = resolve(repoRoot);
+  let cursor = resolve(/*turbopackIgnore: true*/ repoRoot);
   for (const seg of parts) {
-    cursor = join(cursor, seg);
+    cursor = join(/*turbopackIgnore: true*/ cursor, seg);
     try {
-      const lst = lstatSync(cursor);
+      const lst = lstatSync(/*turbopackIgnore: true*/ cursor);
       if (lst.isSymbolicLink()) {
         throw Object.assign(new Error(`Symlink access inside repository sandbox is forbidden: '${relPath}'`), {
           code: "SYMLINK_BLOCKED",
@@ -95,8 +95,8 @@ export function assertAuthorizedRepoPath(relPath: string, repoRoot = process.cwd
       break;
     }
   }
-  if (existsSync(full)) {
-    const realTarget = realpathSync(full);
+  if (existsSync(/*turbopackIgnore: true*/ full)) {
+    const realTarget = realpathSync(/*turbopackIgnore: true*/ full);
     const realRel = relative(resolvedRoot, realTarget).replace(/\\/g, "/");
     if (realRel.startsWith("..") || realRel.startsWith("/")) {
       throw Object.assign(new Error(`Realpath escapes repository boundary: '${relPath}'`), {
@@ -120,15 +120,15 @@ export function assertAllowlistedCommand(commandId: string): AllowlistedCheckCom
 
 export function inspectAuthorizedFile(relPath: string, maxLines = 180, repoRoot = process.cwd()) {
   const full = assertAuthorizedRepoPath(relPath, repoRoot);
-  if (!existsSync(full) || !statSync(full).isFile()) {
+  if (!existsSync(/*turbopackIgnore: true*/ full) || !statSync(/*turbopackIgnore: true*/ full).isFile()) {
     throw new Error(`Authorized file not found: ${relPath}`);
   }
-  const content = readFileSync(full, "utf8");
+  const content = readFileSync(/*turbopackIgnore: true*/ full, "utf8");
   const lines = content.split("\n");
   return {
     path: relPath,
     totalLines: lines.length,
-    excerpt: lines.slice(0, Math.min(maxLines, 400)).join("\n"),
+    excerpt: lines.slice(0, Math.min(maxLines, 400)).join(/*turbopackIgnore: true*/ "\n"),
   };
 }
 
@@ -136,7 +136,7 @@ export function listAuthorizedDirectory(relDir = "src/lib", repoRoot = process.c
   const cleaned = relDir.replace(/\/+$/, "");
   const full = assertAuthorizedRepoPath(`${cleaned}/index.ts`, repoRoot);
   const dirPath = dirname(full);
-  if (!existsSync(dirPath) || !statSync(dirPath).isDirectory()) {
+  if (!existsSync(/*turbopackIgnore: true*/ dirPath) || !statSync(/*turbopackIgnore: true*/ dirPath).isDirectory()) {
     throw new Error(`Authorized directory not found: ${relDir}`);
   }
   const entries = readdirSync(dirPath, { withFileTypes: true })
