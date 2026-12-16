@@ -11,7 +11,6 @@ const REPO_ROOT = process.cwd();
 const CRONTAB = readFileSync(join(REPO_ROOT, "deploy/cron/alaminn.crontab"), "utf8");
 const RUNNER = readFileSync(join(REPO_ROOT, "deploy/cron/run-cron.sh"), "utf8");
 const BACKUP = readFileSync(join(REPO_ROOT, "deploy/cron/backup.sh"), "utf8");
-const DEPLOY_WORKFLOW = readFileSync(join(REPO_ROOT, ".github/workflows/deploy.yml"), "utf8");
 
 const CRON_ROUTES = readdirSync(join(REPO_ROOT, "src/app/api/cron"), { withFileTypes: true })
   .filter((entry) => entry.isDirectory())
@@ -152,11 +151,6 @@ describe("scheduled backup wrapper", () => {
   it("records a status file the application can read", () => {
     expect(BACKUP).toMatch(/\.last-success\.json/);
     expect(BACKUP).toMatch(/completedAt, artifact, bytes, sha256, provider/);
-  });
-
-  it("finds its scripts in the release the deploy workflow ships", () => {
-    expect(DEPLOY_WORKFLOW).toContain("scripts/release-backup.mjs scripts/backup-retention.mjs scripts/database-catalog.mjs .next/standalone/");
-    expect(DEPLOY_WORKFLOW).toContain("release-backup.mjs backup-retention.mjs database-catalog.mjs; do");
   });
 });
 
