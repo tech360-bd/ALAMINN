@@ -126,7 +126,7 @@ export async function POST(req: NextRequest) {
   // Real call. This is the only place provider health is earned.
   const started = Date.now();
   let status: "reachable" | "unauthenticated" | "rate_limited" | "error" | "timeout" = "error";
-  let httpStatus: number | null = null;
+  const httpStatus: number | null = null;
   let errorCode: string | null = null;
   let detail = "";
 

@@ -1,11 +1,10 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   createPlan,
   finaliseRun,
   parsePlanJson,
   runPlan,
   type ModelCall,
-  type PlanStep,
   type TaskPlan,
 } from "@/lib/grid/orchestrator";
 

@@ -38,6 +38,7 @@ export function SourcesView() {
     setSources(d.sources);
     setLoading(false);
   };
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load(); }, []);
 
   const runCheck = async (sourceKey: string, targetUrl: string) => {

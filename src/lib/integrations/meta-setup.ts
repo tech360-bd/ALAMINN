@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { decryptStoredAiSecret, encryptStoredAiSecret } from "@/lib/ai/free-providers";
-import { decryptToken, encryptToken, getTokenCryptoHealth, isEncryptedTokenPayload } from "@/lib/social/crypto";
+import { decryptToken, getTokenCryptoHealth, isEncryptedTokenPayload } from "@/lib/social/crypto";
 import { META_GRAPH_VERSION } from "@/lib/social/meta-setup";
 
 const PREFIX = "integration_oauth:meta:setup:";
@@ -13,7 +13,7 @@ const APPROVAL_VALUES = ["unknown", "pending", "approved", "rejected", "not_appl
 const BUSINESS_VALUES = ["unknown", "pending", "verified", "rejected", "not_required"] as const;
 
 type ChecklistKey = typeof CHECKLIST_KEYS[number];
-type MetaCredentialSource = "environment" | "dashboard" | "missing";
+type _MetaCredentialSource = "environment" | "dashboard" | "missing";
 interface StoredMetaConfig { appId: string; appSecret: string; webhookVerifyToken: string; map: Map<string, string> }
 export interface MetaSetupWrite {
   appId?: string;
