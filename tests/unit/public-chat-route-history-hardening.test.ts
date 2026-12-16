@@ -9,14 +9,14 @@ function read(rel: string): string {
 describe("public chat history hardening", () => {
   it("alamin-ai public chat does not accept or forward client-supplied history", () => {
     const route = read("src/app/api/alamin-ai/chat/route.ts");
-    expect(route).not.toMatch(/history\s*:\s*z\./);
+    // Accepts `history: z.unknown().optional()` solely for backward compatibility and ignores it.
+    expect(route).not.toMatch(/history\s*:\s*z\.array/);
     expect(route).not.toMatch(/body\.history/);
     expect(route).not.toMatch(/parsed\.data\.history/);
-    expect(route).toContain("Client-supplied history/roles are NEVER trusted");
-    expect(route).toContain("getOrCreatePublicConversation");
-    expect(route).toContain("loadServerChatHistory");
-    expect(route).toContain("appendPublicChatMessage");
-    expect(route).toContain("setPublicChatCookie");
+    expect(route).toContain("the browser never supplies prior messages");
+    expect(route).toContain("visitorOwnerKey");
+    expect(route).toContain("buildServerHistory");
+    expect(route).toContain("alo_public_visitor");
   });
 
   it("alamin-ai public chat persists only server-controlled user/assistant roles", () => {
@@ -45,6 +45,6 @@ describe("public chat history hardening", () => {
     const ui = read("src/components/alamin-ai/PublicChat.tsx");
     expect(ui).not.toMatch(/history,\s*\n\s*visitorId/);
     expect(ui).not.toMatch(/const history = messages\.slice/);
-    expect(ui).toContain("Conversation history is server-owned");
+    expect(ui).toContain("Server-side conversation: ownership comes from the HttpOnly cookie");
   });
 });

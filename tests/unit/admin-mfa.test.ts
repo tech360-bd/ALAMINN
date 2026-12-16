@@ -32,10 +32,10 @@ describe("admin MFA (TOTP + recovery codes)", () => {
   it("rejects invalid TOTP format/codes", () => {
     const secret = "JBSWY3DPEHPK3PXP";
     const now = 1700000000000;
-    expect(verifyTotp(secret, "000000", now)).toBe(false);
-    expect(verifyTotp(secret, "abcdef", now)).toBe(false);
-    expect(verifyTotp(secret, "12345", now)).toBe(false);
-    expect(verifyTotp(secret, "1234567", now)).toBe(false);
+    expect(verifyTotp(secret, "000000", now)).toBeNull();
+    expect(verifyTotp(secret, "abcdef", now)).toBeNull();
+    expect(verifyTotp(secret, "12345", now)).toBeNull();
+    expect(verifyTotp(secret, "1234567", now)).toBeNull();
     const detail = verifyTotpDetailed(secret, "000000", now);
     expect(detail.ok).toBe(false);
     expect(detail.matchedStep).toBeNull();
@@ -46,12 +46,12 @@ describe("admin MFA (TOTP + recovery codes)", () => {
     const now = 1700000000000;
     const code = totp(secret, now);
     expect(code).toMatch(/^\d{6}$/);
-    expect(verifyTotp(secret, code, now)).toBe(true);
-    expect(verifyTotp(secret, "000000", now)).toBe(false);
+    expect(verifyTotp(secret, code, now)).not.toBeNull();
+    expect(verifyTotp(secret, "000000", now)).toBeNull();
     // clock skew within window
-    expect(verifyTotp(secret, code, now + 30_000)).toBe(true);
+    expect(verifyTotp(secret, code, now + 30_000)).not.toBeNull();
     // outside window
-    expect(verifyTotp(secret, code, now + 90_000)).toBe(false);
+    expect(verifyTotp(secret, code, now + 90_000)).toBeNull();
   });
 
   it("reports matched step for replay protection", () => {
@@ -72,12 +72,13 @@ describe("admin MFA (TOTP + recovery codes)", () => {
   });
 
   it("generates, hashes, verifies and consumes recovery codes once", () => {
+    vi.stubEnv("MFA_ENCRYPTION_KEY", "test-mfa-encryption-key-0123456789abcdef0123456789abcdef");
     const codes = generateRecoveryCodes(8);
     expect(codes).toHaveLength(8);
     expect(new Set(codes).size).toBe(8);
     const hashes = hashRecoveryCodes(codes);
     expect(hashes).toHaveLength(8);
-    expect(hashes[0]).toMatch(/^[a-f0-9]{64}$/);
+    expect(hashes[0]).toMatch(/^(?:v2d?:[a-f0-9]{8}:)?[a-f0-9]{64}$/);
 
     const first = verifyAndConsumeRecoveryCode(hashes, codes[0]);
     expect(first.ok).toBe(true);
@@ -94,6 +95,7 @@ describe("admin MFA (TOTP + recovery codes)", () => {
   });
 
   it("serializes and parses recovery code hashes", () => {
+    vi.stubEnv("MFA_ENCRYPTION_KEY", "test-mfa-encryption-key-0123456789abcdef0123456789abcdef");
     const hashes = hashRecoveryCodes(generateRecoveryCodes(3));
     const serialized = serializeRecoveryCodeHashes(hashes);
     expect(parseRecoveryCodeHashes(serialized)).toEqual(hashes);
@@ -102,7 +104,7 @@ describe("admin MFA (TOTP + recovery codes)", () => {
   });
 
   it("encrypts and decrypts MFA secrets (envelope)", () => {
-    vi.stubEnv("AUTH_SECRET", "test-auth-secret-0123456789abcdef0123456789abcdef");
+    vi.stubEnv("MFA_ENCRYPTION_KEY", "test-mfa-encryption-key-0123456789abcdef0123456789abcdef");
     vi.stubEnv("NODE_ENV", "test");
     const secret = generateMfaSecret();
     const encrypted = encryptMfaSecret(secret);

@@ -15,6 +15,7 @@ export default function AdminLoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [mfaCode, setMfaCode] = useState("");
+  const [mfaChallenge, setMfaChallenge] = useState<string | null>(null);
   const [mfaRequired, setMfaRequired] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -37,6 +38,7 @@ export default function AdminLoginPage() {
         throw new Error(json.message || "Login failed.");
       }
       if (json.data?.mfaRequired) {
+        setMfaChallenge(typeof json.data.mfaChallenge === "string" ? json.data.mfaChallenge : null);
         setMfaRequired(true);
         setNotice("Enter the 6-digit code from your authenticator app, or a recovery code.");
         return;
@@ -55,15 +57,22 @@ export default function AdminLoginPage() {
     setError(null);
     setLoading(true);
     try {
-      const res = await fetch("/api/v1/auth/mfa/challenge", {
-        method: "POST",
-        credentials: "include",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ code: mfaCode }),
-      });
+      const res = mfaChallenge
+        ? await fetch("/api/auth/mfa/verify", {
+            method: "POST",
+            credentials: "include",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ code: mfaCode, challenge: mfaChallenge }),
+          })
+        : await fetch("/api/v1/auth/mfa/challenge", {
+            method: "POST",
+            credentials: "include",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ code: mfaCode }),
+          });
       const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.message || "MFA verification failed.");
+      if (!res.ok || json.success === false) {
+        throw new Error(json.message || json.error || "MFA verification failed.");
       }
       router.replace("/admin");
       router.refresh();

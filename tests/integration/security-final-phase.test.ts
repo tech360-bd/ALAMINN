@@ -6,6 +6,7 @@ const dbMock = {
   user: { findUnique: vi.fn(), findFirst: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
   adminSession: { create: vi.fn(), deleteMany: vi.fn(), findFirst: vi.fn() },
   auditLog: { create: vi.fn() },
+  setting: { findUnique: vi.fn(), upsert: vi.fn(), updateMany: vi.fn(), deleteMany: vi.fn(), create: vi.fn() },
   publicAiChatConversation: { findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn(), update: vi.fn(), findMany: vi.fn(), deleteMany: vi.fn() },
   publicAiChatMessage: { create: vi.fn(), findMany: vi.fn(), count: vi.fn() },
   aiChatConversation: { findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn(), update: vi.fn() },
@@ -55,6 +56,7 @@ describe("security final phase integration", () => {
     vi.resetModules();
     vi.clearAllMocks();
     dbMock.auditLog.create.mockResolvedValue({});
+    dbMock.setting.findUnique.mockResolvedValue(null);
     dbMock.adminSession.create.mockResolvedValue({});
     dbMock.adminSession.deleteMany.mockResolvedValue({ count: 1 });
     dbMock.publicAiChatMessage.create.mockResolvedValue({});
@@ -78,6 +80,10 @@ describe("security final phase integration", () => {
     const password = "CorrectHorseBatteryStaple!123";
     const passwordHash = await hashPassword(password);
     dbMock.user.findUnique.mockResolvedValue(makeSuperAdmin({ passwordHash, mfaEnabled: true, mfaSecretEncrypted: "enc" }));
+    dbMock.setting.findUnique.mockResolvedValue({
+      key: "mfa_totp:admin:u-super",
+      value: JSON.stringify({ enc: "v2:deadbeef:iv:tag:ct", enabled: true, lastCounter: -1, recoveryHashes: [] }),
+    });
     dbMock.user.updateMany.mockResolvedValue({ count: 1 });
 
     const res = await POST(req("http://localhost/api/v1/auth/login", {
@@ -90,9 +96,9 @@ describe("security final phase integration", () => {
     expect(res.status).toBe(200);
     expect(body.success).toBe(true);
     expect(body.data.mfaRequired).toBe(true);
+    expect(body.data.mfaChallenge).toBeTruthy();
     expect(body.data.token).toBeUndefined();
     const setCookie = res.headers.get("set-cookie") || "";
-    expect(setCookie).toContain("admin_mfa_challenge=");
     expect(setCookie).not.toContain("admin_session=");
   });
 
