@@ -8,7 +8,7 @@
                 # service (alaminn-info.service) both listen on port 3000.
                 # See deploy/alaminn-info.service:Environment=PORT=3000 and
                 # deploy/nginx-alaminn-info.conf (127.0.0.1:3000).
-                reverse_proxy localhost:3000 {
+                reverse_proxy localhost:3056 {
                         header_up Host {host}
                         header_up X-Forwarded-For {remote_host}
                         header_up X-Forwarded-Proto {scheme}
