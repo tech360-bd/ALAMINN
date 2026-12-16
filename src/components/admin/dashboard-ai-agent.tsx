@@ -176,6 +176,7 @@ export function DashboardAiAgentBannerAndDrawer() {
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [messagesByAgent, setMessagesByAgent] = useState<Record<string, ChatMessage[]>>({});
+  const [conversationIdsByAgent, setConversationIdsByAgent] = useState<Record<string, string>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
   const [listening, setListening] = useState(false);
@@ -193,6 +194,10 @@ export function DashboardAiAgentBannerAndDrawer() {
       if (savedMsgs) {
         setMessagesByAgent(JSON.parse(savedMsgs));
       }
+      const savedConversations = localStorage.getItem("alaminn.agentConversationIds.v1");
+      if (savedConversations) {
+        setConversationIdsByAgent(JSON.parse(savedConversations));
+      }
     } catch {
       // ignore storage errors
     }
@@ -205,6 +210,18 @@ export function DashboardAiAgentBannerAndDrawer() {
     } catch {
       // ignore quota errors
     }
+  }, []);
+
+  const persistConversationId = useCallback((agentId: string, conversationId: string) => {
+    setConversationIdsByAgent((prev) => {
+      const next = { ...prev, [agentId]: conversationId };
+      try {
+        localStorage.setItem("alaminn.agentConversationIds.v1", JSON.stringify(next));
+      } catch {
+        // ignore quota errors
+      }
+      return next;
+    });
   }, []);
 
   const currentMessages = useMemo(
@@ -241,19 +258,20 @@ export function DashboardAiAgentBannerAndDrawer() {
       setSending(true);
 
       try {
-        const env = await adminFetch<ChatApiResult>("/api/v1/admin/ai-agent/chat", {
+        const env = await adminFetch<ChatApiResult & { conversationId?: string }>("/api/v1/admin/ai-agent/chat", {
           method: "POST",
           body: JSON.stringify({
             agentId: target.id,
             pathname,
             message: trimmed,
-            history: prevList.slice(-8).map((m) => ({ role: m.role, content: m.content })),
+            conversationId: conversationIdsByAgent[target.id],
             preferredProvider: provider,
             tier,
           }),
         });
 
         const d = env.data;
+        if (d.conversationId) persistConversationId(target.id, d.conversationId);
         const assistantMsg: ChatMessage = {
           id: `a_${Date.now()}`,
           role: "assistant",
@@ -277,7 +295,7 @@ export function DashboardAiAgentBannerAndDrawer() {
         setSending(false);
       }
     },
-    [activeAgent, messagesByAgent, pathname, persistMessages, provider, sending, tier]
+    [activeAgent, conversationIdsByAgent, messagesByAgent, pathname, persistConversationId, persistMessages, provider, sending, tier]
   );
 
   // Global keyboard shortcut (Cmd/Ctrl + J) & custom event listener
