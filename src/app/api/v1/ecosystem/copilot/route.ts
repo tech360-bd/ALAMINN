@@ -6,6 +6,7 @@ import { runFreeAiRouter } from "@/lib/ai/free-router";
 import { readBoundedBytes } from "@/lib/http/bounded-body";
 import type { ApiKeyScope } from "@/lib/api-platform/keys";
 import { serverErrorId } from "@/lib/http/safe-error";
+import { assertSafeOutboundUrl } from "@/lib/security/ssrf";
 
 export const dynamic = "force-dynamic";
 
@@ -69,6 +70,11 @@ export async function POST(req: NextRequest) {
     const baseUrl = (cfg.baseUrl || "").replace(/\/+$/, "");
     const masterKey = cfg.masterKey || cfg.apiKey || "";
     if (baseUrl && masterKey && cfg.__enabled === "true") {
+      // Validate configured LiteLLM endpoint with DNS-resolving SSRF guard before outbound fetch.
+      await assertSafeOutboundUrl(`${baseUrl}/v1/chat/completions`, {
+        requireHttps: process.env.NODE_ENV === "production",
+        allowLoopbackInDev: true,
+      });
       const model = cfg.model || "gpt-4o-mini";
       const res = await fetch(`${baseUrl}/v1/chat/completions`, {
         method: "POST",
@@ -81,6 +87,7 @@ export async function POST(req: NextRequest) {
             { role: "user", content: userMessage },
           ],
         }),
+        redirect: "error",
         signal: AbortSignal.timeout(LITELLM_TIMEOUT_MS),
       });
       if (res.ok) {

@@ -53,9 +53,16 @@ export default function PublicChat() {
   const [conversationId, setConversationId] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const visitorRef = useRef<string>(
-    typeof crypto !== "undefined" && "randomUUID" in crypto
-      ? crypto.randomUUID().slice(0, 32)
-      : Math.random().toString(36).slice(2, 18),
+    (() => {
+      const c = typeof globalThis !== "undefined" ? globalThis.crypto : undefined;
+      if (c && typeof c.randomUUID === "function") return c.randomUUID().slice(0, 32);
+      if (c && typeof c.getRandomValues === "function") {
+        const bytes = new Uint8Array(12);
+        c.getRandomValues(bytes);
+        return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+      }
+      return "";
+    })(),
   );
 
   const speak = useCallback(

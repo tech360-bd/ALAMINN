@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import { resolveDatabaseUrl } from "./database-url";
 import { PrismaLibSql } from "@prisma/adapter-libsql";
 import { PrismaMariaDb } from "@prisma/adapter-mariadb";
@@ -39,11 +40,23 @@ export function resolveAcquireTimeoutMs(
   return Math.min(parsed, 60_000);
 }
 
+function resolveMysqlSsl(): { ca?: string; rejectUnauthorized: boolean } | undefined {
+  const mode = process.env.DATABASE_SSL?.trim().toLowerCase();
+  const caPath = process.env.MYSQL_SSL_CA?.trim();
+  if (!caPath && mode !== "true" && mode !== "required" && mode !== "1") return undefined;
+  const ssl: { ca?: string; rejectUnauthorized: boolean } = { rejectUnauthorized: true };
+  if (caPath) {
+    ssl.ca = fs.readFileSync(caPath, "utf8");
+  }
+  return ssl;
+}
+
 /** Build the driver adapter matching the given (or ambient) DATABASE_URL. */
 export function createDriverAdapter(rawUrl?: string): DriverAdapter {
   const raw = resolveDatabaseUrl(rawUrl);
   if (isMysqlUrl(raw)) {
     const u = new URL(raw);
+    const ssl = resolveMysqlSsl();
     return new PrismaMariaDb({
       host: u.hostname.replace(/^\[|\]$/g, ""),
       port: u.port ? Number(u.port) : 3306,
@@ -56,6 +69,7 @@ export function createDriverAdapter(rawUrl?: string): DriverAdapter {
       acquireTimeout: resolveAcquireTimeoutMs(),
       socketTimeout: 20_000,
       queryTimeout: 15_000,
+      ...(ssl ? { ssl } : {}),
     });
   }
   return new PrismaLibSql({ url: raw });

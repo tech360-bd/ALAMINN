@@ -40,6 +40,10 @@ function ipHash(req: NextRequest) {
   return createHash("sha256").update(clientIp(req)).digest("hex").slice(0, 16);
 }
 
+function attemptKey(ipDigest: string, email: string) {
+  return `${ipDigest}:${createHash("sha256").update(email).digest("hex").slice(0, 16)}`;
+}
+
 /**
  * POST /api/v1/auth/login
  * Body: { email, password }
@@ -52,11 +56,11 @@ export async function POST(req: NextRequest) {
   try {
     const hash = ipHash(req);
     const now = Date.now();
-    const entry = loginAttempts.get(hash);
+    const ipEntry = loginAttempts.get(`ip:${hash}`);
 
-    // Enforce lockout
-    if (entry?.locked && typeof entry.lockUntil === "number" && now < entry.lockUntil) {
-      const minsLeft = Math.ceil((entry.lockUntil - now) / 60_000);
+    // Loose IP-wide ceiling so shared NAT users are not locked out by 5 typos.
+    if (ipEntry?.locked && typeof ipEntry.lockUntil === "number" && now < ipEntry.lockUntil) {
+      const minsLeft = Math.ceil((ipEntry.lockUntil - now) / 60_000);
       return fail(
         `Too many failed attempts. Try again in ${minsLeft} minute(s).`,
         ["rate_limited_locked"],
@@ -73,6 +77,21 @@ export async function POST(req: NextRequest) {
     if (!email || !password) return fail("Email and password are required.", ["credentials_required"], 422);
     if (password.length > 1024) return fail("Invalid input.", ["input_too_long"], 422);
 
+    const compositeKey = attemptKey(hash, email);
+    const acctKey = `acct:${createHash("sha256").update(email).digest("hex").slice(0, 16)}`;
+    const compositeEntry = loginAttempts.get(compositeKey);
+    const acctEntry = loginAttempts.get(acctKey);
+    for (const candidate of [compositeEntry, acctEntry]) {
+      if (candidate?.locked && typeof candidate.lockUntil === "number" && now < candidate.lockUntil) {
+        const minsLeft = Math.ceil((candidate.lockUntil - now) / 60_000);
+        return fail(
+          `Too many failed attempts. Try again in ${minsLeft} minute(s).`,
+          ["rate_limited_locked"],
+          429
+        );
+      }
+    }
+
     // Find the user
     const user = await db.user.findUnique({ where: { email } });
     // Always run a verification at the current cost, even for unknown accounts,
@@ -88,14 +107,20 @@ export async function POST(req: NextRequest) {
     }
 
     if (!user || !user.passwordHash || !valid || user.status !== "active") {
-      // Increment failure count
-      const current = entry && now < entry.reset ? entry : { count: 0, reset: now + WINDOW_MS, locked: false, lockUntil: 0 };
-      current.count += 1;
-      if (current.count >= MAX_ATTEMPTS) {
-        current.locked = true;
-        current.lockUntil = now + LOCK_MS;
-      }
-      loginAttempts.set(hash, current);
+      const bump = (key: string, max: number) => {
+        const prev = loginAttempts.get(key);
+        const cur = prev && now < prev.reset ? prev : { count: 0, reset: now + WINDOW_MS, locked: false, lockUntil: 0 };
+        cur.count += 1;
+        if (cur.count >= max) {
+          cur.locked = true;
+          cur.lockUntil = now + LOCK_MS;
+        }
+        loginAttempts.set(key, cur);
+        return cur;
+      };
+      const current = bump(compositeKey, MAX_ATTEMPTS);
+      bump(acctKey, MAX_ATTEMPTS * 3);
+      bump(`ip:${hash}`, MAX_ATTEMPTS * 6);
 
       // Audit log (failed login) — actor unknown
       try {
@@ -112,9 +137,8 @@ export async function POST(req: NextRequest) {
         // no-op — audit log failure must not block login-failure handling
       }
 
-      // Send a security alert to the account owner after 3+ failed attempts
-      // on a known email. Email failure never crashes the login flow.
-      if (user && current.count >= 3) {
+      // Send a security alert only for active accounts after 3+ failed attempts.
+      if (user && user.status === "active" && current.count >= 3) {
         const { sendTransactional } = await import("@/lib/email");
         await sendTransactional(
           "securityAlert",
@@ -165,8 +189,8 @@ export async function POST(req: NextRequest) {
     // Enrollment transition for SUPER_ADMINs (no lockout; flagged for setup).
     const mfaEnrollmentRequired = role === "SUPER_ADMIN";
 
-    // Reset failure count on success
-    loginAttempts.delete(hash);
+    // Reset composite failure count on success
+    loginAttempts.delete(compositeKey);
 
     // Lock/recheck the credential used for verification before creating a
     // session. Password reset/update locks this same user row and removes

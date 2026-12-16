@@ -1,5 +1,5 @@
 /** Verified Meta WhatsApp webhook. Inbound events are persisted through the account-scoped social inbox pipeline. */
-import { createHash } from "crypto";
+import { createHash, timingSafeEqual } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { verifyMetaSignature } from "@/lib/social/classifier";
@@ -17,6 +17,13 @@ export function resolveWhatsappWebhookSecret(): string | null {
   return secret || null;
 }
 
+function safeTokenEqual(provided: string | null, expected: string): boolean {
+  if (!provided) return false;
+  const a = Buffer.from(provided, "utf8");
+  const b = Buffer.from(expected, "utf8");
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
 export async function GET(req: NextRequest) {
   const url = new URL(req.url);
   const mode = url.searchParams.get("hub.mode");
@@ -24,7 +31,7 @@ export async function GET(req: NextRequest) {
   const challenge = url.searchParams.get("hub.challenge");
   const cfg = whatsappConfig();
   if (!cfg.webhookVerifyToken) return new NextResponse("Webhook verify token not configured", { status: 503 });
-  if (mode === "subscribe" && token === cfg.webhookVerifyToken) return new NextResponse(challenge || "", { status: 200 });
+  if (mode === "subscribe" && safeTokenEqual(token, cfg.webhookVerifyToken)) return new NextResponse(challenge || "", { status: 200 });
   return new NextResponse("Forbidden", { status: 403 });
 }
 
