@@ -28,9 +28,9 @@ CREATE TABLE `GridTask` (
     `attempts` INTEGER NOT NULL DEFAULT 0,
     `maxAttempts` INTEGER NOT NULL DEFAULT 3,
     `deadlineAt` DATETIME,
-    `createdAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    `updatedAt` DATETIME NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updatedAt` DATETIME(3) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 CREATE UNIQUE INDEX `GridTask_reference_key` ON `GridTask`(`reference`);
 CREATE INDEX `GridTask_status_createdAt_idx` ON `GridTask`(`status`, `createdAt`);
 CREATE INDEX `GridTask_tenantId_status_idx` ON `GridTask`(`tenantId`, `status`);
@@ -47,9 +47,9 @@ CREATE TABLE `GridTaskStep` (
     `errorMessage` LONGTEXT,
     `startedAt` DATETIME,
     `finishedAt` DATETIME,
-    `createdAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     CONSTRAINT `GridTaskStep_taskId_fkey` FOREIGN KEY (`taskId`) REFERENCES `GridTask` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 CREATE UNIQUE INDEX `GridTaskStep_taskId_stepKey_key` ON `GridTaskStep`(`taskId`, `stepKey`);
 CREATE INDEX `GridTaskStep_taskId_orderIndex_idx` ON `GridTaskStep`(`taskId`, `orderIndex`);
 
@@ -61,8 +61,8 @@ CREATE TABLE `GridProviderHealth` (
     `latencyMs` INTEGER,
     `errorCode` VARCHAR(191),
     `detail` LONGTEXT,
-    `checkedAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
+    `checkedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 CREATE INDEX `GridProviderHealth_providerId_checkedAt_idx` ON `GridProviderHealth`(`providerId`, `checkedAt`);
 
 CREATE TABLE `GridCapability` (
@@ -77,9 +77,9 @@ CREATE TABLE `GridCapability` (
     `lastTestedAt` DATETIME,
     `lastTestPassed` TINYINT(1),
     `publiclyListed` TINYINT(1) NOT NULL DEFAULT 0,
-    `updatedAt` DATETIME NOT NULL,
-    `createdAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    `updatedAt` DATETIME(3) NOT NULL,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 CREATE UNIQUE INDEX `GridCapability_key_key` ON `GridCapability`(`key`);
 CREATE INDEX `GridCapability_status_idx` ON `GridCapability`(`status`);
 
@@ -95,9 +95,9 @@ CREATE TABLE `GridSandboxPolicy` (
     `mounts` LONGTEXT NOT NULL DEFAULT '[]',
     `checkedAt` DATETIME,
     `note` LONGTEXT,
-    `updatedAt` DATETIME NOT NULL,
-    `createdAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    `updatedAt` DATETIME(3) NOT NULL,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 CREATE UNIQUE INDEX `GridSandboxPolicy_name_key` ON `GridSandboxPolicy`(`name`);
 
 CREATE TABLE `GridSkill` (
@@ -117,9 +117,9 @@ CREATE TABLE `GridSkill` (
     `reviewRef` VARCHAR(191),
     `publishedAt` DATETIME,
     `rolledBackTo` VARCHAR(191),
-    `createdAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    `updatedAt` DATETIME NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updatedAt` DATETIME(3) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 CREATE UNIQUE INDEX `GridSkill_slug_version_key` ON `GridSkill`(`slug`, `version`);
 CREATE INDEX `GridSkill_status_idx` ON `GridSkill`(`status`);
 
@@ -135,8 +135,8 @@ CREATE TABLE `GridIntegration` (
     `lastTestPassedAt` DATETIME,
     `lastTestError` LONGTEXT,
     `lastTestedAt` DATETIME,
-    `updatedAt` DATETIME NOT NULL,
-    `createdAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    `updatedAt` DATETIME(3) NOT NULL,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 CREATE UNIQUE INDEX `GridIntegration_slug_key` ON `GridIntegration`(`slug`);
 CREATE INDEX `GridIntegration_kind_idx` ON `GridIntegration`(`kind`);

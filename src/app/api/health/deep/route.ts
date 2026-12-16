@@ -1,7 +1,10 @@
+import { accessSync, constants } from "node:fs";
 import { NextResponse, type NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
 import { getRequestCount } from "@/lib/request-context";
+import { resolveUploadStorageDir } from "@/lib/upload-storage";
+import pkg from "../../../../../package.json";
 
 export const dynamic = "force-dynamic";
 
@@ -43,12 +46,11 @@ export const dynamic = "force-dynamic";
  * are operational signals for external monitoring, not user data or
  * secrets. Memory values are in bytes.
  */
-function runtimeMetrics() {
+function runtimeMetrics(includeInternalDetails: boolean) {
   const mem = process.memoryUsage();
   return {
     uptimeSeconds: Math.round(process.uptime()),
-    pid: process.pid,
-    nodeVersion: process.version,
+    ...(includeInternalDetails ? { pid: process.pid, nodeVersion: process.version } : {}),
     memory: {
       rss: mem.rss,
       heapUsed: mem.heapUsed,
@@ -60,27 +62,29 @@ function runtimeMetrics() {
 }
 
 function publicPayload(status: "ok" | "degraded", environment: string) {
-  return NextResponse.json({
-    success: true,
-    message: "Deep health check complete.",
-    data: {
-      application: "Alaminn.info",
-      environment,
-      version: "5.0.0",
-      status,
-      timestamp: new Date().toISOString(),
-      // Public-facing service availability (NOT internal infrastructure details)
-      services: {
-        website: "available" as const,
-        contactForm: "available" as const,
-        newsletter: "available" as const,
+  return NextResponse.json(
+    {
+      success: status === "ok",
+      message: "Deep health check complete.",
+      data: {
+        application: "Alaminn.info",
+        environment,
+        version: pkg.version,
+        status,
+        timestamp: new Date().toISOString(),
+        // Public-facing service availability (NOT internal infrastructure details)
+        services: {
+          website: "available" as const,
+          contactForm: "available" as const,
+          newsletter: "available" as const,
+        },
+        runtime: runtimeMetrics(false),
       },
-      // Non-sensitive runtime metrics for external monitoring.
-      runtime: runtimeMetrics(),
+      meta: { tier: "public" },
+      errors: status === "ok" ? [] : ["database_unavailable"],
     },
-    meta: { tier: "public" },
-    errors: [],
-  });
+    { status: status === "ok" ? 200 : 503 },
+  );
 }
 
 export async function GET(req: NextRequest) {
@@ -119,11 +123,12 @@ export async function GET(req: NextRequest) {
     checks.migrations = { status: "degraded", message: "schema check failed" };
   }
 
-  // Storage (writable check — best effort)
+  // Storage (real directory accessibility check)
   try {
-    checks.storage = { status: "ok", message: "filesystem accessible" };
+    accessSync(resolveUploadStorageDir(), constants.R_OK | constants.W_OK);
+    checks.storage = { status: "ok", message: "upload storage readable and writable" };
   } catch {
-    checks.storage = { status: "degraded", message: "storage unavailable" };
+    checks.storage = { status: "degraded", message: "upload storage unavailable or not writable" };
   }
 
   // SMTP — check if env is configured (without exposing the value)
@@ -197,11 +202,16 @@ export async function GET(req: NextRequest) {
     checks.privateCounts = { status: "degraded", message: "count failed" };
   }
 
-  // Security posture (auditor-only — does not expose secret values)
+  // Security posture (auditor-only — verifies presence without exposing values)
+  const jwtOrAuthSet = Boolean(process.env.JWT_SECRET?.trim() || process.env.AUTH_SECRET?.trim());
+  const sessionSet = Boolean(process.env.SESSION_SECRET?.trim());
+  const dedicatedEncSet = Boolean(process.env.INTEGRATION_ENCRYPTION_KEY?.trim());
   checks.security = {
-    status: "ok",
+    status: jwtOrAuthSet ? "ok" : "degraded",
     message: [
-      "AUTH_SECRET set",
+      jwtOrAuthSet ? "JWT/AUTH signing secret configured" : "JWT/AUTH signing secret missing",
+      sessionSet ? "SESSION_SECRET configured" : "SESSION_SECRET fallback active",
+      dedicatedEncSet ? "INTEGRATION_ENCRYPTION_KEY configured" : "INTEGRATION_ENCRYPTION_KEY not set",
       "session cookies HttpOnly+SameSite",
       "RBAC enforced server-side",
       "rate-limit on auth + writes",
@@ -214,29 +224,30 @@ export async function GET(req: NextRequest) {
   const degraded = new Set(["not_configured", "degraded"]);
   const hasDegraded = Object.values(checks).some((c) => degraded.has(c.status));
   const hasFailed = Object.values(checks).some((c) => !healthy.has(c.status) && !degraded.has(c.status));
-  const overall = hasFailed ? "degraded" : hasDegraded ? "partial" : "ok";
+  const overall = !dbOk || hasFailed ? "degraded" : hasDegraded ? "partial" : "ok";
 
-  return NextResponse.json({
-    success: true,
-    message: "Deep health check complete.",
-    data: {
-      application: "Alaminn.info",
-      environment,
-      version: "5.0.0",
-      status: overall,
-      timestamp: new Date().toISOString(),
-      checks,
-      session: {
-        userId: guard.session.userId,
-        role: guard.session.role,
-        email: guard.session.email,
+  return NextResponse.json(
+    {
+      success: dbOk,
+      message: "Deep health check complete.",
+      data: {
+        application: "Alaminn.info",
+        environment,
+        version: pkg.version,
+        status: overall,
+        timestamp: new Date().toISOString(),
+        checks,
+        session: {
+          userId: guard.session.userId,
+          role: guard.session.role,
+          email: guard.session.email,
+        },
+        // Runtime metrics for monitoring (internal details limited to auditor tier).
+        runtime: runtimeMetrics(true),
       },
-      // Runtime metrics for monitoring (also present on the public tier).
-      runtime: runtimeMetrics(),
-      // Never exposed: credentials, API key values, tokens, private IPs,
-      // raw exceptions, DB schema, user PII, secret names with values.
+      meta: { tier: "authenticated" },
+      errors: dbOk ? [] : ["database_unavailable"],
     },
-    meta: { tier: "authenticated" },
-    errors: [],
-  });
+    { status: dbOk ? 200 : 503 },
+  );
 }

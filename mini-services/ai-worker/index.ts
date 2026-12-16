@@ -125,8 +125,17 @@ export async function handleAiWorkerRequest(req: Request): Promise<Response> {
   try {
     if (path === "/process" && req.method === "POST") {
       const rawBody = await req.text();
-      const parsed = rawBody ? (JSON.parse(rawBody) as { limit?: number }) : {};
-      const summary = await runAiWorkerCycle(parsed.limit ?? 5);
+      let parsed: { limit?: number } = {};
+      if (rawBody.trim()) {
+        try {
+          parsed = JSON.parse(rawBody) as { limit?: number };
+        } catch {
+          return json({ success: false, error: "Invalid JSON body" }, 400);
+        }
+      }
+      const rawLimit = typeof parsed.limit === "number" && Number.isFinite(parsed.limit) ? Math.floor(parsed.limit) : 5;
+      const limit = Math.max(1, Math.min(25, rawLimit));
+      const summary = await runAiWorkerCycle(limit);
       return json({ success: true, data: summary });
     }
     return json({ error: "Not found" }, 404);
@@ -137,14 +146,14 @@ export async function handleAiWorkerRequest(req: Request): Promise<Response> {
   }
 }
 
+let stopRequested = false;
+
 async function loop() {
   console.log(`[ai-worker] Started canonical AgentWorkflowJob consumer on 127.0.0.1:${PORT} (poll=${POLL_MS}ms).`);
-  while (true) {
+  while (!stopRequested) {
     try {
       const res = await runAiWorkerCycle(5);
-      if (res.claimed === 0) {
-        await new Promise((r) => setTimeout(r, POLL_MS));
-      }
+      await new Promise((r) => setTimeout(r, res.claimed === 0 ? POLL_MS : 100));
     } catch (e) {
       console.error("[ai-worker] Loop error:", e);
       await new Promise((r) => setTimeout(r, POLL_MS));
@@ -153,6 +162,13 @@ async function loop() {
 }
 
 if (process.env.MINI_SERVICE_NO_LISTEN !== "1") {
-  void Bun_.serve({ port: PORT, fetch: handleAiWorkerRequest });
+  const server = await Bun_.serve({ port: PORT, fetch: handleAiWorkerRequest });
   void loop();
+  const shutdown = () => {
+    stopRequested = true;
+    server.stop(true);
+    process.exit(0);
+  };
+  process.on("SIGTERM", shutdown);
+  process.on("SIGINT", shutdown);
 }

@@ -13,6 +13,6 @@
     "start:node": "npx tsx index.ts"
   },
   "dependencies": {
-    "@prisma/client": "^6.11.1"
+    "@prisma/client": "7.10.1"
   }
 }

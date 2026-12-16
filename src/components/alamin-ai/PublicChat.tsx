@@ -52,6 +52,18 @@ export default function PublicChat() {
   const [meta, setMeta] = useState("");
   const [conversationId, setConversationId] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const visitorRef = useRef<string>(
+    (() => {
+      const c = typeof globalThis !== "undefined" ? globalThis.crypto : undefined;
+      if (c && typeof c.randomUUID === "function") return c.randomUUID().slice(0, 32);
+      if (c && typeof c.getRandomValues === "function") {
+        const bytes = new Uint8Array(12);
+        c.getRandomValues(bytes);
+        return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+      }
+      return "";
+    })(),
+  );
 
   const speak = useCallback(
     (text: string) => {
@@ -80,14 +92,15 @@ export default function PublicChat() {
       const controller = new AbortController();
       abortRef.current = controller;
       try {
-        // Conversation history is server-owned via an httpOnly session cookie.
-        // Do not send client-side history; the server ignores it for security.
         const res = await fetch("/api/alamin-ai/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          credentials: "same-origin",
           body: JSON.stringify({
             message: text,
+            visitorId: visitorRef.current,
+            // Server-side conversation: ownership comes from the HttpOnly cookie;
+            // the server only trusts history it stored itself.
+            ...(conversationId ? { conversationId } : {}),
             ...(emailOverride ? { leadEmail: emailOverride } : {}),
           }),
           signal: controller.signal,

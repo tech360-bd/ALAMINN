@@ -1,8 +1,10 @@
+import { randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { rateLimitKey } from "@/lib/auth/ratelimit";
 import { createRateLimiter } from "@/lib/security/rate-limit";
+import { verifySameOrigin } from "@/lib/security/csrf";
 import {
   createVoiceAvatarSession,
   handlePublicRepresentativeTurn,
@@ -12,12 +14,32 @@ import {
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-// Strict per-IP rate limiting (24 requests / 10 minutes)
+const VOICE_VISITOR_COOKIE = "alo_voice_visitor";
+
+// Separate rate limit buckets: chat turns vs session creation/termination.
 const publicRepLimiter = createRateLimiter({
   limit: 24,
   windowMs: 10 * 60_000,
   maxKeys: 5_000,
 });
+
+const startSessionLimiter = createRateLimiter({
+  limit: 10,
+  windowMs: 10 * 60_000,
+  maxKeys: 5_000,
+});
+
+function readVoiceVisitorToken(req: NextRequest): string | null {
+  const cookie = req.cookies.get(VOICE_VISITOR_COOKIE)?.value;
+  if (cookie && /^[A-Za-z0-9_-]{24,128}$/.test(cookie)) return cookie;
+  return null;
+}
+
+function voiceCookieHeader(token: string): string {
+  return `${VOICE_VISITOR_COOKIE}=${token}; HttpOnly; Path=/; SameSite=Lax; Max-Age=3600${
+    process.env.NODE_ENV === "production" ? "; Secure" : ""
+  }`;
+}
 
 const ChatActionSchema = z.object({
   action: z.literal("chat").default("chat"),
@@ -57,19 +79,15 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const ip = rateLimitKey(req);
-  const rl = publicRepLimiter.consume(ip);
-  if (!rl.allowed) {
-    const retrySec = Math.max(1, Math.ceil((rl.resetAt - Date.now()) / 1000));
+  const sameOrigin = verifySameOrigin(req.headers, { requestUrl: req.nextUrl, strict: false });
+  if (!sameOrigin.ok) {
     return NextResponse.json(
-      {
-        success: false,
-        message: "Rate limit exceeded. Please wait before sending more messages.",
-        errors: ["rate_limited"],
-      },
-      { status: 429, headers: { "Retry-After": String(retrySec), "Cache-Control": "no-store" } }
+      { success: false, message: "Cross-origin requests are not allowed.", errors: ["cross_origin"] },
+      { status: 403, headers: { "Cache-Control": "no-store" } }
     );
   }
+
+  const ip = rateLimitKey(req);
 
   let raw: Record<string, unknown>;
   try {
@@ -84,6 +102,15 @@ export async function POST(req: NextRequest) {
   const action = typeof raw?.action === "string" ? raw.action : "chat";
 
   if (action === "start_session") {
+    const startRl = startSessionLimiter.consume(ip);
+    if (!startRl.allowed) {
+      const retrySec = Math.max(1, Math.ceil((startRl.resetAt - Date.now()) / 1000));
+      return NextResponse.json(
+        { success: false, message: "Too many voice session requests.", errors: ["rate_limited"] },
+        { status: 429, headers: { "Retry-After": String(retrySec), "Cache-Control": "no-store" } }
+      );
+    }
+
     const parsed = StartSessionSchema.safeParse(raw);
     if (!parsed.success) {
       return NextResponse.json(
@@ -95,20 +122,22 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
+    const existingToken = readVoiceVisitorToken(req);
+    const visitorToken = existingToken ?? randomBytes(32).toString("base64url");
     try {
       const session = await createVoiceAvatarSession({
         trustBoundary: "public_visitor",
         userId: null,
+        visitorToken,
         visitorIp: ip,
         requestedMode: parsed.data.requestedMode,
         languagePref: parsed.data.languagePref,
         micConsentVerified: parsed.data.micConsentVerified,
         consentNote: parsed.data.consentNote,
       });
-      return NextResponse.json(
-        { success: true, data: { session } },
-        { status: 201, headers: { "Cache-Control": "no-store" } }
-      );
+      const headers: Record<string, string> = { "Cache-Control": "no-store" };
+      if (!existingToken) headers["Set-Cookie"] = voiceCookieHeader(visitorToken);
+      return NextResponse.json({ success: true, data: { session } }, { status: 201, headers });
     } catch (e) {
       const code = (e as { code?: string })?.code || "session_rejected";
       return NextResponse.json(
@@ -123,6 +152,14 @@ export async function POST(req: NextRequest) {
   }
 
   if (action === "end_session") {
+    const rl = publicRepLimiter.consume(ip);
+    if (!rl.allowed) {
+      const retrySec = Math.max(1, Math.ceil((rl.resetAt - Date.now()) / 1000));
+      return NextResponse.json(
+        { success: false, message: "Rate limit exceeded.", errors: ["rate_limited"] },
+        { status: 429, headers: { "Retry-After": String(retrySec), "Cache-Control": "no-store" } }
+      );
+    }
     const parsed = EndSessionSchema.safeParse(raw);
     if (!parsed.success) {
       return NextResponse.json(
@@ -130,10 +167,29 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
-    const ended = await terminateVoiceAvatarSession(parsed.data.sessionId);
+    const visitorToken = readVoiceVisitorToken(req);
+    const ended = visitorToken
+      ? await terminateVoiceAvatarSession(parsed.data.sessionId, {
+          trustBoundary: "public_visitor",
+          visitorToken,
+        })
+      : false;
     return NextResponse.json(
       { success: true, data: { ended } },
       { status: 200, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+
+  const rl = publicRepLimiter.consume(ip);
+  if (!rl.allowed) {
+    const retrySec = Math.max(1, Math.ceil((rl.resetAt - Date.now()) / 1000));
+    return NextResponse.json(
+      {
+        success: false,
+        message: "Rate limit exceeded. Please wait before sending more messages.",
+        errors: ["rate_limited"],
+      },
+      { status: 429, headers: { "Retry-After": String(retrySec), "Cache-Control": "no-store" } }
     );
   }
 

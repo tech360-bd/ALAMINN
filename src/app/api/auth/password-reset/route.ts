@@ -42,7 +42,15 @@ export async function POST(req: NextRequest) {
   }
   const account = await db.staffAccount.findUnique({ where: { email: input.email }, select: { id: true, email: true, isActive: true } });
   if (input.action === "request") {
-    if (!account?.isActive) return NextResponse.json(generic, { headers });
+    const startedAt = Date.now();
+    const padTiming = async () => {
+      const remaining = 250 - (Date.now() - startedAt);
+      if (remaining > 0) await new Promise((resolve) => setTimeout(resolve, remaining));
+    };
+    if (!account?.isActive) {
+      await padTiming();
+      return NextResponse.json(generic, { headers });
+    }
     const code = newResetCode();
     const reset = await db.$transaction(async (tx) => {
       // Serialize requests for this account; concurrent requests cannot leave
@@ -54,7 +62,10 @@ export async function POST(req: NextRequest) {
       await tx.uciAuditLog.create({ data: { actor: account.email, action: "auth.password_reset_requested", entity: "StaffAccount", entityId: account.id } });
       return row;
     });
-    if (!reset) return NextResponse.json(generic, { headers });
+    if (!reset) {
+      await padTiming();
+      return NextResponse.json(generic, { headers });
+    }
     const result = await sendEmail({
       to: account.email,
       subject: "Staff password reset code",
@@ -65,6 +76,7 @@ export async function POST(req: NextRequest) {
       await db.passwordResetCode.deleteMany({ where: { id: reset.id, usedAt: null } });
       console.warn("[staff-reset] delivery failed");
     }
+    await padTiming();
     return NextResponse.json(generic, { headers });
   }
 

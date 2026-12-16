@@ -196,15 +196,9 @@ export default function AloHuman({ state }: { state: AloHumanState }) {
       init2D();
     };
 
-    if (window.THREE) {
-      boot();
-    } else {
-      const s = document.createElement("script");
-      s.src = "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js";
-      s.onload = boot;
-      s.onerror = () => init2D();
-      document.head.appendChild(s);
-    }
+    // Render locally without loading unpinned external CDN scripts (blocked by CSP
+    // and lacking SRI). Uses window.THREE if already bundled locally, otherwise 2D canvas.
+    boot();
 
     return () => {
       disposed = true;

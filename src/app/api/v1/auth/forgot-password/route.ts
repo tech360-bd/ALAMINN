@@ -96,6 +96,11 @@ export async function POST(req: NextRequest) {
     const email = String(body.email || "").trim().toLowerCase();
     if (!email) return fail("Email is required.", ["email_required"], 422);
 
+    const startedAt = Date.now();
+    const padTiming = async () => {
+      const remaining = 250 - (Date.now() - startedAt);
+      if (remaining > 0) await new Promise((resolve) => setTimeout(resolve, remaining));
+    };
     const user = await db.user.findUnique({ where: { email } }).catch(() => null);
 
     if (user) {
@@ -181,6 +186,7 @@ export async function POST(req: NextRequest) {
         } catch {
           // no-op
         }
+        await padTiming();
         return ok("If the email exists, a reset link has been sent.");
       }
 
@@ -207,7 +213,8 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Same response whether or not the email matched — never leak.
+    // Same response & minimum timing floor whether or not the email matched.
+    await padTiming();
     return ok("If the email exists, a reset link has been sent.");
   } catch (e) {
     console.error("[auth/forgot-password] error", e);

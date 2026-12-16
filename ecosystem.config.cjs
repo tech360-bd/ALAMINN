@@ -2,9 +2,9 @@
  * Canonical PM2 Ecosystem Configuration — ALAMINN.INFO
  * ----------------------------------------------------
  * Single canonical PM2 process contract shared by local VPS runs,
- * versioned releases (`/home/<user>/alaminn/current`), and `deploy.yml`:
- *   - Canonical PM2 app name: `alaminn` (override via `PM2_APP_NAME`)
- *   - Canonical port:         `3056` (override via `PORT` in `.env.config`)
+ * versioned releases (`<APP_DIR>/current`), and `deploy.yml`:
+ *   - Default PM2 app name: `alaminn-info` (override via `PM2_APP_NAME`)
+ *   - Canonical port:       `3056` (override via `PORT` in `.env.config`)
  *   - Canonical entry script: `server.js` (runtime wrapper validating env &
  *                             handing off to `.next/standalone/server.js` or
  *                             `server.standalone.js`)
@@ -53,7 +53,7 @@ for (const [key, value] of Object.entries(fileEnv)) {
   if (process.env[key] === undefined) inherited[key] = value;
 }
 
-const appName = process.env.PM2_APP_NAME || inherited.PM2_APP_NAME || "alaminn";
+const appName = process.env.PM2_APP_NAME || inherited.PM2_APP_NAME || "alaminn-info";
 const port = Number(process.env.PORT || inherited.PORT || 3056);
 const logDir = process.env.ALAMINN_LOG_DIR || path.join(appRoot, "storage", "logs");
 

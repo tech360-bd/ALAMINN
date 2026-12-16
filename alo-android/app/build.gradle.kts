@@ -25,15 +25,12 @@ android {
 
     buildTypes {
         debug {
-            // Debug-only emulator loopback. This value is NOT packaged into release builds.
-            // It is paired with src/debug/res/xml/network_security_config.xml which permits
-            // cleartext ONLY for 10.0.2.2/localhost.
-            buildConfigField("String", "ALO_API_BASE_URL", "\"http://10.0.2.2:8080\"")
+            // Debug-only emulator loopback. Never packaged into release builds.
+            buildConfigField("String", "ALO_API_BASE_URL", "\"http://10.0.2.2:3000\"")
             buildConfigField("boolean", "ALLOW_CLEARTEXT_DEV_ENDPOINT", "true")
         }
         release {
             isMinifyEnabled = false
-            // Explicitly restate release security defaults so they cannot inherit debug values.
             buildConfigField("String", "ALO_API_BASE_URL", "\"https://alaminn.info\"")
             buildConfigField("boolean", "ALLOW_CLEARTEXT_DEV_ENDPOINT", "false")
         }

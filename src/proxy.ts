@@ -278,76 +278,87 @@ function projectNotFound(req: NextRequest): NextResponse {
 // Note: proxy.ts always runs on the Node.js runtime in Next.js 16,
 // so `export const runtime = "nodejs"` is not needed (and not allowed).
 
-function buildContentSecurityPolicy(nonce: string, isProd: boolean): string {
-  // Nonce-based script CSP (Next.js applies the nonce to its inline scripts when
-  // the x-nonce request header is present). 'strict-dynamic' allows trusted
-  // nonce-bearing scripts to load dependencies; host allowlists are kept as
-  // fallback for legacy browsers. 'unsafe-inline' is ignored by modern browsers
-  // when a nonce is present (kept only as legacy fallback). Style-src remains
-  // inline because Next.js style injection is not fully nonce-propagated here.
-  const scriptSrc = isProd
-    ? `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://static.cloudflareinsights.com 'unsafe-inline'`
-    : `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' 'unsafe-eval' https://static.cloudflareinsights.com 'unsafe-inline'`;
-  const frameAncestors = isProd
-    ? "frame-ancestors 'none'"
-    : "frame-ancestors 'self' https://*.e2b.app https://*.space-z.ai";
-  const parts = [
+const SECURITY_HEADERS: Record<string, string> = {
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  // COOP (popups still allowed for OAuth/external links) + no legacy cross-domain policies.
+  "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
+  "X-Permitted-Cross-Domain-Policies": "none",
+  // Lock down client-side feature APIs; allow same-origin microphone for Admin AI Studio STT.
+  // Format: feature=(allowlist) — empty allowlist = disabled.
+  "Permissions-Policy":
+    "camera=(), microphone=(self), geolocation=()",
+  // Content-Security-Policy — baseline restriction against XSS/data exfiltration.
+  // Staged hardening (Finding 3): production removes 'unsafe-eval'. 'unsafe-inline'
+  // remains for Next.js inline scripts/styles until nonce/hash CSP is rolled out.
+  // Remaining exception: script-src/style-src 'unsafe-inline' — removal requires
+  // nonce propagation through Next.js rendering pipeline; track as follow-up.
+  "Content-Security-Policy": [
     "default-src 'self'",
-    scriptSrc,
+    "script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: https:",
     "font-src 'self' data:",
     "connect-src 'self' https://cloudflareinsights.com",
-    frameAncestors,
+    "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",
     "object-src 'none'",
-  ];
-  if (isProd) parts.push("upgrade-insecure-requests");
-  return parts.join("; ");
-}
-
-const STATIC_SECURITY_HEADERS: Record<string, string> = {
-  "X-Content-Type-Options": "nosniff",
-  "X-Frame-Options": "DENY",
-  "Referrer-Policy": "strict-origin-when-cross-origin",
-  "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
-  "X-Permitted-Cross-Domain-Policies": "none",
-  "Permissions-Policy": "camera=(), microphone=(self), geolocation=()",
+    "upgrade-insecure-requests",
+  ].join("; "),
 };
 
-function applySecurityHeaders(response: NextResponse, nonce: string): NextResponse {
-  const isProd = process.env.NODE_ENV === "production";
-  const headers = { ...STATIC_SECURITY_HEADERS };
-  headers["Content-Security-Policy"] = buildContentSecurityPolicy(nonce, isProd);
-  if (!isProd) {
-    headers["X-Frame-Options"] = "SAMEORIGIN";
+function buildCsp(nonce?: string): string {
+  const isDev = process.env.NODE_ENV !== "production";
+  let csp = SECURITY_HEADERS["Content-Security-Policy"];
+  if (isDev) {
+    csp = csp
+      .replace(
+        "script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com",
+        "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://static.cloudflareinsights.com",
+      )
+      .replace(
+        "frame-ancestors 'none'",
+        "frame-ancestors 'self' https://*.e2b.app https://*.space-z.ai",
+      )
+      .replace("; upgrade-insecure-requests", "");
   }
-  for (const [key, value] of Object.entries(headers)) {
-    response.headers.set(key, value);
-  }
-  if (isProd) {
-    response.headers.set(
-      "Strict-Transport-Security",
-      "max-age=63072000; includeSubDomains; preload"
+  if (nonce) {
+    // Nonce replaces 'unsafe-inline' in script-src (browsers ignore 'unsafe-inline'
+    // whenever a nonce is present, so leaving it gives false assurance).
+    csp = csp.replace(
+      /script-src 'self' 'unsafe-inline'/,
+      `script-src 'self' 'nonce-${nonce}'`,
     );
   }
-  response.headers.set("x-nonce", nonce);
+  return csp;
+}
+
+function applySecurityHeaders(response: NextResponse, nonce?: string): NextResponse {
+  const csp = buildCsp(nonce);
+  if (process.env.NODE_ENV !== "production") {
+    for (const [key, value] of Object.entries(SECURITY_HEADERS)) {
+      response.headers.set(key, key === "Content-Security-Policy" ? csp : value);
+    }
+    response.headers.set("X-Frame-Options", "SAMEORIGIN");
+    return response;
+  }
+
+  for (const [key, value] of Object.entries(SECURITY_HEADERS)) {
+    response.headers.set(key, key === "Content-Security-Policy" ? csp : value);
+  }
+  response.headers.set(
+    "Strict-Transport-Security",
+    "max-age=63072000; includeSubDomains; preload"
+  );
   return response;
 }
 
-function makeNonce(): string {
-  // Per-response nonce for CSP. Node 22+/Web Crypto available in Next proxy runtime.
-  const bytes = new Uint8Array(16);
-  crypto.getRandomValues(bytes);
-  let binary = "";
-  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
-  return btoa(binary);
-}
-
 export async function proxy(req: NextRequest) {
-  const nonce = makeNonce();
-
+  // Per-response CSP nonce (migration: 'unsafe-inline' retained until every
+  // inline script carries its nonce; see @/lib/security/nonce).
+  const nonce = generateNonce();
   // ── CSRF gate (cookie-authenticated mutations) ─────────────────────
   // Runs before any database work so a forged request is cheap to reject.
   const csrf = checkCsrf(req);
@@ -395,8 +406,9 @@ export async function proxy(req: NextRequest) {
   // the caller-controlled prefix that Nginx appends to its header.
   const requestHeaders = normalizeProxyIpHeaders(req.headers);
   requestHeaders.set("x-request-id", requestId);
-  // Pass nonce to Next.js so it can attach it to inline scripts/framework chunks.
   requestHeaders.set("x-nonce", nonce);
+  // Forward CSP on request headers so Next.js stamps its inline scripts with the nonce.
+  requestHeaders.set("Content-Security-Policy", buildCsp(nonce));
 
   // ── Project routes: a project a visitor may not see answers 404 ─────
   const projectMissing = await projectGate(req);

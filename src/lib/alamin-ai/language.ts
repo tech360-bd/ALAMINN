@@ -25,7 +25,7 @@ export function detectLanguage(text: string): AssistantLanguage {
   const tokens = text.toLowerCase().split(/[^a-z]+/).filter(Boolean);
   let hits = 0;
   for (const t of tokens) {
-    if (BANGLISH_TOKENS.has(t) && t !== "services") hits++;
+    if (BANGLISH_TOKENS.has(t)) hits++;
   }
   return hits >= 2 ? "bn" : "en";
 }

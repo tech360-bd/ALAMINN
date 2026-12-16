@@ -793,9 +793,11 @@ describe("FINAL VERIFICATION DIRECTIVE — Independent End-to-End Capability Aud
     const {
       assertAllowlistedCommand,
       assertAuthorizedRepoPath,
-      executeIsolatedWorktreeProposal,
       inspectAuthorizedFile,
     } = await import("@/lib/personal-intelligence/coding-sandbox");
+    const { executeIsolatedWorktreeProposal } = await import(
+      "../../scripts/coding-sandbox-worker"
+    );
     const { decideAndResumeOrchestrationRun, executeOrchestrationRun } = await import(
       "@/lib/personal-intelligence/orchestrator"
     );

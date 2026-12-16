@@ -218,7 +218,7 @@ export function DashboardAiAgentBannerAndDrawer() {
       try {
         localStorage.setItem("alaminn.agentConversationIds.v1", JSON.stringify(next));
       } catch {
-        // ignore
+        // ignore quota errors
       }
       return next;
     });

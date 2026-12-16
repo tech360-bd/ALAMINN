@@ -92,12 +92,23 @@ export async function requestApproval(db: Client, secret: string, req: ApprovalR
 export async function decideApproval(db: Client, secret: string, d: ApprovalDecision, now = new Date()): Promise<ApprovalGrant | null> {
   if (!d || !/^[a-zA-Z0-9_-]{1,100}$/.test(d.decidedBy || '') ||
       (d.decision !== 'approved' && d.decision !== 'denied')) throw new Error('Unsupported or invalid approval decision')
-  return atomic(db, async tx => {
+  const outcome = await atomic(db, async tx => {
     const row = (await tx.execute({
       sql: `SELECT nonce, payloadDigest, expiresAt FROM AgentOsApproval WHERE id = ? AND decision = 'pending'`,
       args: [d.approvalId],
     })).rows[0]
     if (!row) throw new Error('Approval already decided or unknown')
+    const expiresAtMs = Date.parse(String(row.expiresAt ?? ''))
+    if (!Number.isFinite(expiresAtMs) || expiresAtMs <= now.getTime()) {
+      await tx.execute({
+        sql: `UPDATE AgentOsApproval SET decision = 'expired', decidedBy = ? WHERE id = ? AND decision = 'pending'`,
+        args: [d.decidedBy, d.approvalId],
+      })
+      await appendAudit(tx, secret, JSON.stringify({
+        type: 'approval.expired', approvalId: d.approvalId, attemptedBy: d.decidedBy, at: now.toISOString(),
+      }))
+      return { expired: true as const }
+    }
     await tx.execute({
       sql: `UPDATE AgentOsApproval SET decision = ?, decidedBy = ? WHERE id = ? AND decision = 'pending'`,
       args: [d.decision, d.decidedBy, d.approvalId],
@@ -105,11 +116,13 @@ export async function decideApproval(db: Client, secret: string, d: ApprovalDeci
     await appendAudit(tx, secret, JSON.stringify({
       type: 'approval.decided', approvalId: d.approvalId, decision: d.decision, decidedBy: d.decidedBy, at: now.toISOString(),
     }))
-    if (d.decision !== 'approved') return null
+    if (d.decision !== 'approved') return { expired: false as const, grant: null }
     const nonce = String(row.nonce), digest = String(row.payloadDigest)
     ensureHex64(digest, 'stored payload')
-    return { approvalId: d.approvalId, approvalToken: mintToken(secret, d.approvalId, nonce, digest) }
+    return { expired: false as const, grant: { approvalId: d.approvalId, approvalToken: mintToken(secret, d.approvalId, nonce, digest) } }
   })
+  if (outcome.expired) throw new Error('Approval request has expired')
+  return outcome.grant
 }
 
 /**

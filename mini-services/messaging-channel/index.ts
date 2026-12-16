@@ -12,6 +12,7 @@ import { initRealtime } from './src/lib/realtime';
 import { startScheduler } from './src/lib/scheduler';
 import { handleApi } from './src/lib/routes';
 import { db } from './src/db';
+import { resolveBindHostname } from '../_shared/bun-shim';
 
 // Bind the engine into the MessagingChannel adapter (adapter principle:
 // everything enters through one audited send path).
@@ -43,6 +44,9 @@ const httpServer = createServer(async (req, res) => {
     }
     const headers = new Headers({ 'content-type': 'application/json' });
     if (req.headers.cookie) headers.set('cookie', req.headers.cookie);
+    if (typeof req.headers.origin === 'string') headers.set('origin', req.headers.origin);
+    if (typeof req.headers['x-real-ip'] === 'string') headers.set('x-real-ip', req.headers['x-real-ip']);
+    if (typeof req.headers['x-request-id'] === 'string') headers.set('x-request-id', req.headers['x-request-id']);
     const upstream = new Request(`http://local${url.pathname}${url.search}`, {
       method, headers, body: size && method !== 'GET' && method !== 'HEAD' ? Buffer.concat(chunks).toString('utf8') : undefined,
     });
@@ -53,9 +57,12 @@ const httpServer = createServer(async (req, res) => {
       'X-Content-Type-Options': 'nosniff',
     });
     res.end(await result.text());
-  } catch {
-    if (!res.headersSent) res.writeHead(400);
-    res.end();
+  } catch (err) {
+    console.error('[umc] request error', err instanceof Error ? err.message : String(err));
+    if (!res.headersSent) {
+      res.writeHead(500, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    }
+    res.end(JSON.stringify({ error: 'Internal server error' }));
   }
 });
 
@@ -67,7 +74,7 @@ initRealtime(httpServer);
 
 async function boot(): Promise<void> {
   if (process.env.MINI_SERVICE_NO_LISTEN === '1') return;
-  const host = (process.env.MINI_SERVICE_HOST || '127.0.0.1').trim() || '127.0.0.1';
+  const host = resolveBindHostname(process.env.MINI_SERVICE_HOST || process.env.MINI_SERVICE_BIND_HOST || '127.0.0.1');
   await adapters.messaging.start();
   await db.$connect();
   httpServer.listen(config.port, host, () => {
@@ -76,6 +83,13 @@ async function boot(): Promise<void> {
     console.log(`[umc] providers: messaging=${adapters.messaging.provider} moderation=${adapters.moderation.provider} console=${adapters.console.provider} telephony=${adapters.telephony.provider} translation=${config.translationProvider}`);
     console.log('[umc] telephony transport: none configured (dial attempts are refused, never simulated)');
   });
+  const shutdown = () => {
+    httpServer.close(() => {
+      void db.$disconnect().finally(() => process.exit(0));
+    });
+  };
+  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', shutdown);
 }
 
 boot().catch((err) => {

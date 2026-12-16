@@ -178,9 +178,20 @@ describe("Task 07 — Proxy Dual-Auth Gating, RBAC, Security Headers & Secret En
 
     expect(() => resolveAuthSecret()).toThrow(/at least 32 bytes/i);
     expect(resolveStaffSecret()).toBeNull();
-    expect(() => encryptToken("sensitive-oauth-token")).toThrow(/at least 32 bytes/i);
+    expect(() => encryptToken("sensitive-oauth-token")).toThrow(/INTEGRATION_ENCRYPTION_KEY|at least 32 bytes/i);
 
     process.env.AUTH_SECRET = "a".repeat(32);
+    // In production, v2d: fallback to AUTH_SECRET is disabled unless explicitly opted in.
+    delete process.env.ALLOW_LEGACY_INTEGRATION_KEY_FALLBACK;
+    expect(() => encryptToken("sensitive-oauth-token")).toThrow(/INTEGRATION_ENCRYPTION_KEY/);
+
+    process.env.ALLOW_LEGACY_INTEGRATION_KEY_FALLBACK = "true";
+    const legacyCipher = encryptToken("sensitive-oauth-token");
+    expect(decryptToken(legacyCipher)).toBe("sensitive-oauth-token");
+
+    // Dedicated key works without any legacy fallback flag.
+    delete process.env.ALLOW_LEGACY_INTEGRATION_KEY_FALLBACK;
+    process.env.INTEGRATION_ENCRYPTION_KEY = "b".repeat(32);
     const cipher = encryptToken("sensitive-oauth-token");
     expect(decryptToken(cipher)).toBe("sensitive-oauth-token");
   });

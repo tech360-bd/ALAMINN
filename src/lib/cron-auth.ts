@@ -39,6 +39,13 @@ export function verifyCronAuth(request: NextRequest): CronAuthResult {
       error: "CRON_SECRET not configured",
     };
   }
+  if (process.env.NODE_ENV === "production" && secret.length < 16) {
+    return {
+      ok: false,
+      status: 503,
+      error: "CRON_SECRET must be at least 16 characters in production",
+    };
+  }
 
   // Explicitly reject query-parameter secrets even if someone supplies them.
   if (request.nextUrl.searchParams.has("secret")) {

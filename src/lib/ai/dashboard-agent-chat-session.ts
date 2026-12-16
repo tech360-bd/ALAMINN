@@ -10,12 +10,18 @@ function sanitize(content: string): string {
   return content.trim().slice(0, DASHBOARD_AGENT_MAX_CONTENT_CHARS);
 }
 
+export function dashboardConversationTitle(agentId: string): string {
+  const safe = agentId.replace(/[^a-z0-9:_-]+/gi, "-").slice(0, 60) || "dashboard";
+  return `Dashboard Agent: ${safe}`;
+}
+
 export async function resolveDashboardAgentConversation(params: {
   userId: string;
   agentId: string;
   requestedConversationId?: string | null;
 }): Promise<{ conversationId: string }> {
   const requested = params.requestedConversationId?.trim();
+  const expectedTitle = dashboardConversationTitle(params.agentId);
   if (requested) {
     const existing = await db.aiChatConversation.findFirst({
       where: {
@@ -25,21 +31,15 @@ export async function resolveDashboardAgentConversation(params: {
       },
       select: { id: true, title: true },
     });
-    if (!existing) {
-      throw Object.assign(new Error("Conversation not found."), { code: "conversation_not_found" });
-    }
-    // Ensure conversation belongs to the same dashboard agent context.
-    const expectedTitle = dashboardConversationTitle(params.agentId);
-    if (existing.title !== expectedTitle) {
+    if (!existing || existing.title !== expectedTitle) {
       throw Object.assign(new Error("Conversation not found."), { code: "conversation_not_found" });
     }
     return { conversationId: existing.id };
   }
 
   // Reuse latest active conversation for this user+agent to preserve continuity.
-  const title = dashboardConversationTitle(params.agentId);
   const existing = await db.aiChatConversation.findFirst({
-    where: { userId: params.userId, title, archived: false },
+    where: { userId: params.userId, title: expectedTitle, archived: false },
     orderBy: { updatedAt: "desc" },
     select: { id: true },
   });
@@ -48,7 +48,7 @@ export async function resolveDashboardAgentConversation(params: {
   const created = await db.aiChatConversation.create({
     data: {
       userId: params.userId,
-      title,
+      title: expectedTitle,
       provider: "auto",
       model: "",
       archived: false,
@@ -59,12 +59,9 @@ export async function resolveDashboardAgentConversation(params: {
   return { conversationId: created.id };
 }
 
-export function dashboardConversationTitle(agentId: string): string {
-  const safe = agentId.replace(/[^a-z0-9:_-]+/gi, "-").slice(0, 60) || "dashboard";
-  return `Dashboard Agent: ${safe}`;
-}
-
-export async function loadDashboardAgentHistory(conversationId: string): Promise<DashboardAgentHistoryItem[]> {
+export async function loadDashboardAgentHistory(
+  conversationId: string
+): Promise<DashboardAgentHistoryItem[]> {
   const rows = await db.aiChatMessage.findMany({
     where: { conversationId },
     orderBy: { createdAt: "desc" },

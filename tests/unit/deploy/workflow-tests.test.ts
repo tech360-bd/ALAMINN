@@ -84,19 +84,19 @@ describe("deploy.yml — production CI/CD spec compliance", () => {
   });
 
   describe("spec §6 — correct PM2 app name + port", () => {
-    it("uses PM2 app name 'alaminn' (not 'alaminn-info')", () => {
-      expect(DEPLOY_YML).toContain("pm2 reload alaminn");
-      expect(DEPLOY_YML).toContain("pm2 restart alaminn");
-      expect(stripComments(DEPLOY_YML)).not.toMatch(/pm2\s+(reload|restart|start|stop)\s+alaminn-info\b/);
+    it("parameterizes PM2 app name via PM2_APP_NAME defaulting to 'alaminn-info'", () => {
+      expect(DEPLOY_YML).toContain("PM2_APP_NAME: ${{ vars.DEPLOY_PM2_APP || 'alaminn-info' }}");
+      expect(DEPLOY_YML).toContain('pm2 reload "\\$PM2_APP_NAME" --update-env');
+      expect(DEPLOY_YML).toContain('pm2 restart "\\$PM2_APP_NAME" --update-env');
+      expect(stripComments(DEPLOY_YML)).not.toMatch(/pm2\s+(reload|restart|start|stop)\s+alaminn\b/);
     });
     it("uses port 3056 for health checks (not 3076)", () => {
       expect(DEPLOY_YML).toContain("127.0.0.1:3056");
       expect(stripComments(DEPLOY_YML)).not.toContain("127.0.0.1:3076");
       expect(stripComments(DEPLOY_YML)).not.toMatch(/curl.*3076/);
     });
-    it("uses correct application directory /home/alamin/alaminn", () => {
-      expect(DEPLOY_YML).toContain("/home/");
-      expect(DEPLOY_YML).toContain("alaminn");
+    it("parameterizes application directory defaulting to /home/alamin/alolabs-projects/alaminn.info", () => {
+      expect(DEPLOY_YML).toContain("APP_DIR: ${{ vars.DEPLOY_APP_DIR || '/home/alamin/alolabs-projects/alaminn.info' }}");
       expect(DEPLOY_YML).not.toContain("/var/www/alaminn-info");
     });
   });
@@ -204,10 +204,12 @@ describe("versioned-release.yml — tag generation + rollback (spec §15)", () =
       expect(VERSIONED_RELEASE_YML).toContain(".last-good-release");
       expect(VERSIONED_RELEASE_YML).not.toMatch(/ls -1dt.*head -3.*tail -1/);
     });
-    it("uses PM2 app name 'alaminn' (not 'alaminn-info')", () => {
-      expect(VERSIONED_RELEASE_YML).toContain("pm2 reload alaminn");
+    it("parameterizes PM2 app name via PM2_APP_NAME defaulting to 'alaminn-info'", () => {
+      expect(VERSIONED_RELEASE_YML).toContain("PM2_APP_NAME: ${{ vars.DEPLOY_PM2_APP || 'alaminn-info' }}");
+      expect(VERSIONED_RELEASE_YML).toContain('pm2 reload "\\$PM2_APP_NAME" --update-env');
+      expect(VERSIONED_RELEASE_YML).toContain('pm2 restart "\\$PM2_APP_NAME" --update-env');
       const noComments = stripComments(VERSIONED_RELEASE_YML);
-      expect(noComments).not.toMatch(/pm2\s+(reload|restart|start|stop)\s+alaminn-info\b/);
+      expect(noComments).not.toMatch(/pm2\s+(reload|restart|start|stop)\s+alaminn\b/);
     });
     it("uses port 3056 for health checks (not 3076)", () => {
       expect(VERSIONED_RELEASE_YML).toContain("127.0.0.1:3056");

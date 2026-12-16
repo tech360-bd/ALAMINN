@@ -8,13 +8,13 @@ import java.net.CookieHandler
 import java.net.CookieManager
 import java.net.HttpURLConnection
 import java.net.URI
-import java.net.URL
 
 // ALO AI Android — independent client for the ALO AI backend (same API as web/desktop).
 // Build: JDK 17 + Android SDK 35, then ./gradlew assembleDebug (see README in alo-platform/).
 class MainActivity : Activity() {
     private val base = resolveBaseUrl()
     private val cookies = CookieManager()
+    @Volatile private var conversationId: String? = null
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -43,18 +43,19 @@ class MainActivity : Activity() {
                         .toString(),
                     allowCredentials = true,
                 )
-                runOnUiThread { log.text = r.optString("user") + r.optString("error") }
+                val identity = r.optString("account").ifEmpty { r.optString("user") }
+                runOnUiThread { log.text = identity.ifEmpty { r.optString("error", "Sign-in response received") } }
             }.start()
         }
 
         send.setOnClickListener {
             Thread {
-                val r = call(
-                    "/api/alamin-ai/chat",
-                    JSONObject().put("message", chat.text.toString()).toString(),
-                    allowCredentials = false,
-                )
-                runOnUiThread { log.text = r.optString("reply") + r.optString("error") }
+                val payload = JSONObject().put("message", chat.text.toString())
+                conversationId?.let { payload.put("conversationId", it) }
+                val r = call("/api/alamin-ai/chat", payload.toString(), allowCredentials = false)
+                val cid = r.optString("conversationId")
+                if (cid.isNotEmpty()) conversationId = cid
+                runOnUiThread { log.text = r.optString("reply").ifEmpty { r.optString("error", "No reply") } }
             }.start()
         }
     }
@@ -73,7 +74,6 @@ class MainActivity : Activity() {
         }
         val scheme = (uri.scheme ?: "").lowercase()
         val host = (uri.host ?: "").lowercase()
-
         val isHttps = scheme == "https"
         val isDebugLoopbackHttp = BuildConfig.ALLOW_CLEARTEXT_DEV_ENDPOINT &&
             scheme == "http" &&
@@ -100,20 +100,21 @@ class MainActivity : Activity() {
             if (!isHttps && !isDebugLoopbackHttp) {
                 return JSONObject().put("error", "Blocked insecure endpoint (HTTPS required).")
             }
-            // Credentials/session tokens must never be sent over plaintext transport.
             if (allowCredentials && !isHttps) {
                 return JSONObject().put("error", "Blocked credential transmission over insecure transport.")
             }
 
             val c = endpoint.toURL().openConnection() as HttpURLConnection
+            c.connectTimeout = 15_000
+            c.readTimeout = 30_000
             c.requestMethod = "POST"
             c.setRequestProperty("Content-Type", "application/json")
+            c.setRequestProperty("Origin", base)
             c.doOutput = true
-            c.outputStream.use { it.write(json.toByteArray()) }
+            c.outputStream.use { it.write(json.toByteArray(Charsets.UTF_8)) }
             val stream = if (c.responseCode < 400) c.inputStream else c.errorStream
-            val text = stream?.bufferedReader()?.readText() ?: ""
-            if (text.isBlank()) return JSONObject().put("error", "Empty response")
-            JSONObject(text)
+            val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: "{}"
+            JSONObject(text.ifBlank { "{}" })
         } catch (e: Exception) {
             JSONObject().put("error", e.message ?: "network error")
         }

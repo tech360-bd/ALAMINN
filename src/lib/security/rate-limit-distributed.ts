@@ -2,16 +2,15 @@
  * Optional shared rate-limit backend (Redis/Valkey-compatible).
  *
  * Default: in-memory fixed-window counters (single-instance safe, bounded).
- * When REDIS_URL is configured, uses atomic INCR + PEXPIRE via a minimal RESP
- * client over TCP (no extra dependency). This keeps single-instance deploys
- * functional without Redis while allowing shared enforcement when deployed
- * behind multiple app instances.
+ * When REDIS_URL or RATE_LIMIT_REDIS_URL is configured, uses INCR + PTTL + PEXPIRE
+ * via a minimal RESP client over TCP (`redis://`) or TLS (`rediss://`) with zero
+ * extra runtime dependencies.
  *
- * Fail mode: if REDIS_URL is configured but Redis is unreachable, callers get
- * an explicit error so critical auth endpoints can fail closed; callers may
- * choose to fall back to memory for non-critical limits.
+ * Fail mode: when Redis is configured but unreachable, callers receive an explicit
+ * error so critical auth endpoints fail closed (`allowed: false, degraded: true`).
  */
 import net from "node:net";
+import tls from "node:tls";
 import { hitSharedWindow } from "./rate-limit";
 
 export type DistributedRateLimitResult = {
@@ -26,7 +25,7 @@ type RespValue = string | number | null | RespValue[] | Error;
 function encodeResp(args: string[]): string {
   let out = `*${args.length}\r\n`;
   for (const arg of args) {
-    const buf = Buffer.from(String(arg));
+    const buf = Buffer.from(String(arg), "utf8");
     out += `$${buf.length}\r\n${buf.toString("binary")}\r\n`;
   }
   return out;
@@ -64,22 +63,30 @@ function parseResp(buffer: Buffer): { value: RespValue; rest: Buffer } | null {
   return null;
 }
 
-// sendRespCommand removed: use sendRespCommands for correct multi-reply handling.
-
-async function sendRespCommands(urlString: string, commands: string[][], timeoutMs = 1500): Promise<RespValue[]> {
+async function sendRespCommands(
+  urlString: string,
+  commands: string[][],
+  timeoutMs = 1500
+): Promise<RespValue[]> {
   const url = new URL(urlString);
+  const useTls = url.protocol === "rediss:";
   const host = url.hostname;
   const port = url.port ? Number(url.port) : 6379;
+  if (!host || !Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error("Invalid Redis host or port");
+  }
   const username = url.username ? decodeURIComponent(url.username) : "";
   const password = url.password ? decodeURIComponent(url.password) : "";
   const db = url.pathname && url.pathname !== "/" ? Number(url.pathname.slice(1)) : 0;
   const all: string[][] = [];
   if (password) all.push(username ? ["AUTH", username, password] : ["AUTH", password]);
-  if (Number.isFinite(db) && db > 0) all.push(["SELECT", String(db)]);
+  if (Number.isInteger(db) && db > 0) all.push(["SELECT", String(db)]);
   all.push(...commands);
 
   return await new Promise<RespValue[]>((resolve, reject) => {
-    const socket = net.createConnection({ host, port });
+    const socket: net.Socket | tls.TLSSocket = useTls
+      ? tls.connect({ host, port, servername: host, rejectUnauthorized: true })
+      : net.createConnection({ host, port });
     let buf: Buffer = Buffer.alloc(0);
     let settled = false;
     const done = (err?: Error, value?: RespValue[]) => {
@@ -89,6 +96,9 @@ async function sendRespCommands(urlString: string, commands: string[][], timeout
       socket.destroy();
       if (err) reject(err);
       else resolve(value as RespValue[]);
+    };
+    const writeCommands = () => {
+      socket.write(all.map(encodeResp).join(""), "binary");
     };
     socket.setTimeout(timeoutMs);
     socket.on("timeout", () => done(new Error("Redis timeout")));
@@ -103,16 +113,20 @@ async function sendRespCommands(urlString: string, commands: string[][], timeout
         values.push(parsed.value);
         cur = parsed.rest;
       }
-      if (values.length >= all.length) done(undefined, values.slice(all.length - commands.length));
+      if (values.length >= all.length) {
+        done(undefined, values.slice(all.length - commands.length));
+      }
     });
-    socket.on("connect", () => {
-      socket.write(all.map(encodeResp).join(""), "binary");
-    });
+    if (useTls) {
+      socket.on("secureConnect", writeCommands);
+    } else {
+      socket.on("connect", writeCommands);
+    }
   });
 }
 
 export function getRedisUrl(): string | null {
-  const raw = process.env.REDIS_URL?.trim() || process.env.RATE_LIMIT_REDIS_URL?.trim() || "";
+  const raw = process.env.RATE_LIMIT_REDIS_URL?.trim() || process.env.REDIS_URL?.trim() || "";
   if (!raw) return null;
   if (!/^rediss?:\/\//i.test(raw)) return null;
   return raw;
@@ -122,16 +136,10 @@ export function isDistributedRateLimitEnabled(): boolean {
   return getRedisUrl() !== null;
 }
 
-/**
- * Fixed-window counter in Redis. Atomicity: INCR + PEXPIRE are separate commands
- * but acceptable for rate limiting (a crash between them may leave a key without
- * expiry; we set expiry on every increment as a safeguard). For stronger
- * atomicity, replace with a Lua script/EVAL during rollout.
- */
 export async function consumeDistributedWindow(
   key: string,
   limit: number,
-  windowMs: number,
+  windowMs: number
 ): Promise<DistributedRateLimitResult> {
   const redisUrl = getRedisUrl();
   if (!redisUrl) throw new Error("REDIS_URL is not configured");
@@ -158,8 +166,13 @@ export async function consumeDistributedWindow(
   };
 }
 
-export function parseRespForTest(buffer: Buffer) { return parseResp(buffer); }
-export function encodeRespForTest(args: string[]) { return encodeResp(args); }
+export function parseRespForTest(buffer: Buffer) {
+  return parseResp(buffer);
+}
+
+export function encodeRespForTest(args: string[]) {
+  return encodeResp(args);
+}
 
 /**
  * Critical-endpoint rate limit wrapper.
@@ -177,7 +190,6 @@ export async function consumeCriticalRateLimit(params: {
       const result = await consumeDistributedWindow(params.key, params.limit, params.windowMs);
       return { ...result, backend: "redis" };
     } catch {
-      // Fail closed for critical auth limits when distributed limiter is configured but unavailable.
       return {
         allowed: false,
         remaining: 0,
@@ -192,7 +204,12 @@ export async function consumeCriticalRateLimit(params: {
     ? params.memoryFallback()
     : (() => {
         const r = hitSharedWindow(params.key, params.limit, params.windowMs);
-        return { allowed: r.allowed, remaining: r.remaining, resetAt: r.resetAt, retryAfterSec: r.retryAfterSec };
+        return {
+          allowed: r.allowed,
+          remaining: r.remaining,
+          resetAt: r.resetAt,
+          retryAfterSec: r.retryAfterSec,
+        };
       })();
   return { ...fallback, backend: "memory" };
 }

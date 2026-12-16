@@ -12,6 +12,7 @@ describe("Android release cleartext hardening", () => {
     expect(manifest).toContain('android:usesCleartextTraffic="false"');
     expect(manifest).not.toMatch(/android:usesCleartextTraffic\s*=\s*"true"/);
     expect(manifest).toContain('android:networkSecurityConfig="@xml/network_security_config"');
+    expect(manifest).toContain('android:allowBackup="false"');
   });
 
   it("release/default network security config denies cleartext traffic", () => {
@@ -26,21 +27,26 @@ describe("Android release cleartext hardening", () => {
     expect(cfg).toContain(">10.0.2.2<");
     expect(cfg).toContain(">localhost<");
     expect(cfg).toContain(">127.0.0.1<");
-    // Must not allow arbitrary domains.
     expect(cfg).not.toMatch(/<base-config[^>]*cleartextTrafficPermitted="true"/);
   });
 
   it("Gradle release build does not enable cleartext and defaults to HTTPS endpoint", () => {
     const gradle = read("alo-android/app/build.gradle.kts");
-    // Release/default must point at HTTPS and disable dev cleartext.
-    // Kotlin buildConfigField string literals are escaped as "\"https://...\"".
-    expect(gradle).toMatch(/buildConfigField\("String",\s*"ALO_API_BASE_URL",\s*"\\"https:\/\/[^"\\]+\\""\)/);
-    expect(gradle).toMatch(/buildConfigField\("boolean",\s*"ALLOW_CLEARTEXT_DEV_ENDPOINT",\s*"false"\)/);
-    // Debug-only cleartext flag must be true only in debug block context.
-    expect(gradle).toMatch(/debug\s*\{[\s\S]*?buildConfigField\("boolean",\s*"ALLOW_CLEARTEXT_DEV_ENDPOINT",\s*"true"\)/);
-    expect(gradle).toMatch(/release\s*\{[\s\S]*?buildConfigField\("boolean",\s*"ALLOW_CLEARTEXT_DEV_ENDPOINT",\s*"false"\)/);
-    // Release must not point to an http:// endpoint.
-    expect(gradle).not.toMatch(/release\s*\{[\s\S]*?buildConfigField\("String",\s*"ALO_API_BASE_URL",\s*"\\"http:\/\/[^"\\]+\\""\)/);
+    expect(gradle).toMatch(
+      /buildConfigField\("String",\s*"ALO_API_BASE_URL",\s*"\\"https:\/\/[^"\\]+\\""\)/
+    );
+    expect(gradle).toMatch(
+      /buildConfigField\("boolean",\s*"ALLOW_CLEARTEXT_DEV_ENDPOINT",\s*"false"\)/
+    );
+    expect(gradle).toMatch(
+      /debug\s*\{[\s\S]*?buildConfigField\("boolean",\s*"ALLOW_CLEARTEXT_DEV_ENDPOINT",\s*"true"\)/
+    );
+    expect(gradle).toMatch(
+      /release\s*\{[\s\S]*?buildConfigField\("boolean",\s*"ALLOW_CLEARTEXT_DEV_ENDPOINT",\s*"false"\)/
+    );
+    expect(gradle).not.toMatch(
+      /release\s*\{[\s\S]*?buildConfigField\("String",\s*"ALO_API_BASE_URL",\s*"\\"http:\/\/[^"\\]+\\""\)/
+    );
   });
 
   it("MainActivity refuses credential transmission over insecure transport", () => {

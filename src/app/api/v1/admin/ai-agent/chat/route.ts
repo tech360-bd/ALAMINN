@@ -95,13 +95,21 @@ export async function POST(req: NextRequest) {
     if (code === "conversation_not_found") {
       return fail("Conversation not found.", ["conversation_not_found"], 404);
     }
-    return fail("Unable to resolve conversation.", [serverErrorId(e, "v1/admin/ai-agent/chat.resolve")], 500);
+    return fail(
+      "Unable to resolve conversation.",
+      [serverErrorId(e, "v1/admin/ai-agent/chat.resolve")],
+      500
+    );
   }
 
   try {
     const count = await countDashboardAgentMessages(conversationId);
     if (count >= DASHBOARD_AGENT_MAX_MESSAGES) {
-      return fail("This agent conversation has reached its message limit.", ["conversation_limit_reached"], 429);
+      return fail(
+        "This agent conversation has reached its message limit.",
+        ["conversation_limit_reached"],
+        429
+      );
     }
   } catch {
     // best-effort limit check; continue with bounded history load
@@ -121,7 +129,11 @@ export async function POST(req: NextRequest) {
       content: data.message,
     });
   } catch (e) {
-    return fail("Unable to persist message.", [serverErrorId(e, "v1/admin/ai-agent/chat.persist-user")], 500);
+    return fail(
+      "Unable to persist message.",
+      [serverErrorId(e, "v1/admin/ai-agent/chat.persist-user")],
+      500
+    );
   }
 
   try {

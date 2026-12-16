@@ -79,6 +79,7 @@ describe("env() — development fallbacks", () => {
 
   it("uses an explicitly-set AUTH_SECRET when provided in development", () => {
     setDev();
+    clearAuthSecret();
     process.env.AUTH_SECRET = "a".repeat(48);
     const e = env();
     expect(e.authSecret).toBe("a".repeat(48));

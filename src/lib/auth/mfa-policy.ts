@@ -2,12 +2,12 @@
  * SUPER_ADMIN MFA rollout policy.
  *
  * Default is "warn" to avoid lockout during migration: SUPER_ADMINs can log in
- * but receive mfaSetupRequired and must enroll. Operators move to required mode
- * after confirming every active SUPER_ADMIN has enrolled.
+ * but receive mfaSetupRequired and are prompted to enroll. Operators move to
+ * required mode after confirming every active SUPER_ADMIN has enrolled.
  *
  * Env:
  * - SUPER_ADMIN_MFA_ENFORCEMENT=warn|required   (default: warn)
- * - SUPER_ADMIN_MFA_REQUIRED_AFTER=<ISO8601>    optional deadline; when past, MFA is required
+ * - SUPER_ADMIN_MFA_REQUIRED_AFTER=<ISO8601>    optional deadline; once past, MFA is required
  */
 export type SuperAdminMfaPolicy = {
   mode: "warn" | "required";
@@ -21,9 +21,9 @@ export function getSuperAdminMfaPolicy(now = new Date()): SuperAdminMfaPolicy {
   const deadlineRaw = (process.env.SUPER_ADMIN_MFA_REQUIRED_AFTER || "").trim();
   let deadline: Date | null = null;
   if (deadlineRaw) {
-    const d = new Date(deadlineRaw);
-    if (!Number.isNaN(d.getTime())) deadline = d;
+    const parsed = new Date(deadlineRaw);
+    if (!Number.isNaN(parsed.getTime())) deadline = parsed;
   }
-  const required = mode === "required" || (deadline != null && now >= deadline);
+  const required = mode === "required" || (deadline !== null && now >= deadline);
   return { mode, deadline: deadline?.toISOString() ?? null, required };
 }

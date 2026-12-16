@@ -19,7 +19,7 @@
  *    and emergency disconnect).
  */
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { execFileSync } from "node:child_process";
 import { createServer, type Server } from "node:http";
 import {
@@ -30,6 +30,21 @@ import {
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+
+// Keep Phase 2 offline and deterministic: prevent 84 benchmark queries from
+// making live HTTP attempts to external free-tier AI providers.
+vi.mock("@/lib/ai/free-router", () => ({
+  runFreeAiRouter: vi.fn(async () => ({
+    content: "",
+    providerUsed: "local-grounded",
+    providerName: "Local Grounded",
+    modelUsed: "offline-test-stub",
+    tierUsed: "fast",
+    cached: false,
+    latencyMs: 0,
+    toolTraces: [],
+  })),
+}));
 
 describe("ALAMIN AI — Phase 1–5 CAGE Governance, 256D Bilingual RAG & MLX Companion Suite", () => {
   let tempDir = "";

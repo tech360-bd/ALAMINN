@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createHash } from "crypto";
+import { createHash, timingSafeEqual } from "crypto";
 import { verifyMetaSignature } from "@/lib/social/classifier";
 import { processSocialEvent } from "@/lib/social/pipeline";
 import { ingestSocialCommentEvent } from "@/lib/social/comments";
@@ -14,6 +14,14 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 type Context = { params: Promise<{ platform: string }> };
 const PLATFORMS = new Set(["facebook", "instagram", "whatsapp"]);
+const MAX_WEBHOOK_AGE_MS = 15 * 60 * 1000;
+
+function safeVerifyTokenEqual(provided: string | null, expected: string): boolean {
+  if (!provided) return false;
+  const a = Buffer.from(provided, "utf8");
+  const b = Buffer.from(expected, "utf8");
+  return a.length === b.length && timingSafeEqual(a, b);
+}
 
 /** GET: Meta challenge verification. The platform's signed POST is independent. */
 export async function GET(req: NextRequest, ctx: Context) {
@@ -26,7 +34,7 @@ export async function GET(req: NextRequest, ctx: Context) {
     ? env().whatsappWebhookVerifyToken || env().metaWebhookVerifyToken
     : envVerifyToken || metaSecrets?.verifyToken;
   if (!verifyToken) return new NextResponse("verify token not configured", { status: 503 });
-  if (url.searchParams.get("hub.mode") === "subscribe" && url.searchParams.get("hub.verify_token") === verifyToken) {
+  if (url.searchParams.get("hub.mode") === "subscribe" && safeVerifyTokenEqual(url.searchParams.get("hub.verify_token"), verifyToken)) {
     if (platform === "facebook" || platform === "instagram") await recordMetaWebhookChallenge(platform).catch(() => undefined);
     return new NextResponse(url.searchParams.get("hub.challenge") || "", { status: 200 });
   }
@@ -53,8 +61,15 @@ export async function POST(req: NextRequest, ctx: Context) {
   const results: string[] = [];
 
   if (platform === "whatsapp") {
+    const now = Date.now();
     for (const inbound of parseInboundWebhookEvents(payload)) {
       if (!inbound.text.trim() || !inbound.accountExternalId) continue;
+      // Reject stale/future-skewed webhook timestamps (replay defense).
+      const tsSec = Number(inbound.timestamp);
+      if (Number.isFinite(tsSec) && tsSec > 0 && Math.abs(now - tsSec * 1000) > MAX_WEBHOOK_AGE_MS) {
+        results.push("stale_ignored");
+        continue;
+      }
       const providerEventId = inbound.messageId || createHash("sha256").update(`${inbound.accountExternalId}:${inbound.from}:${inbound.timestamp}:${inbound.text}`).digest("hex").slice(0, 32);
       const result = await processSocialEvent({ platform, providerEventId, accountExternalId: inbound.accountExternalId, participantId: inbound.from, participantName: inbound.participantName, text: inbound.text, kind: inbound.type });
       results.push(result.outcome);

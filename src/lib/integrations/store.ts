@@ -81,11 +81,11 @@ export async function saveConnection(id: string, input: { enabled?: boolean; val
       upserts.push({ key: settingKey(id, f.key), value: encryptStoredAiSecret(trimmed) });
     } else {
       if (trimmed.length > 2000) throw new Error(`Value for ${f.label} is too long.`);
-      if (trimmed && f.key.toLowerCase().includes("url")) {
+      if (trimmed && /(url|uri|endpoint|basehost)$/i.test(f.key)) {
         const allowDevLoopback = isSelfHosted && !hasSecretFields;
         assertSafeOutboundUrlSync(trimmed, {
           requireHttps: hasSecretFields || !isSelfHosted,
-          allowLoopbackInDev: allowDevLoopback || isSelfHosted,
+          allowLoopbackInDev: allowDevLoopback,
         });
       }
       upserts.push({ key: settingKey(id, f.key), value: trimmed });

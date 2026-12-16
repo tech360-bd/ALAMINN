@@ -1,20 +1,22 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { verifyCronAuth } from "@/lib/cron-auth";
+import { db } from "@/lib/db";
 import { serverErrorId } from "@/lib/http/safe-error";
-import { pruneExpiredPublicChatConversations } from "@/lib/ai/public-chat-session";
+import { PUBLIC_CHAT_RETENTION_MS } from "@/lib/alamin-ai/public-chat";
 
 export const dynamic = "force-dynamic";
 
 /**
  * GET /api/cron/public-chat-cleanup
  *
- * Deletes expired public AI chat conversations/messages (retention enforcement).
- * Messages are removed by DB cascade. Active (non-expired) conversations are untouched.
+ * Deletes expired anonymous public AI chat conversations (`AiChatConversation`
+ * rows owned by `public:<sha256>` keys from `src/lib/alamin-ai/public-chat.ts`)
+ * along with their associated `AiChatMessage` rows inside a bounded batch.
+ * Authenticated user/admin conversations are never touched.
  *
  * Config:
- * - PUBLIC_CHAT_RETENTION_HOURS (default 24, min 1, max 168) — used as a safety cap
- *   only; primary expiry is the per-conversation expiresAt set at creation/use.
- * - PUBLIC_CHAT_CLEANUP_BATCH_LIMIT (default 500, min 1, max 5000) — max rows per run.
+ * - PUBLIC_CHAT_RETENTION_HOURS (default: 720h / 30d matching PUBLIC_CHAT_RETENTION_MS, min 1, max 2160)
+ * - PUBLIC_CHAT_CLEANUP_BATCH_LIMIT (default: 500, min 1, max 5000)
  *
  * Auth: x-cron-secret / Authorization: Bearer CRON_SECRET.
  */
@@ -29,38 +31,47 @@ export async function GET(request: NextRequest) {
 
   const now = new Date();
   try {
-    const retentionHoursRaw = Number(process.env.PUBLIC_CHAT_RETENTION_HOURS ?? "24");
+    const defaultHours = Math.max(1, Math.floor(PUBLIC_CHAT_RETENTION_MS / (60 * 60 * 1000)));
+    const retentionHoursRaw = Number(process.env.PUBLIC_CHAT_RETENTION_HOURS ?? String(defaultHours));
     const retentionHours = Number.isFinite(retentionHoursRaw)
-      ? Math.min(168, Math.max(1, Math.floor(retentionHoursRaw)))
-      : 24;
+      ? Math.min(2160, Math.max(1, Math.floor(retentionHoursRaw)))
+      : defaultHours;
     const limitRaw = Number(process.env.PUBLIC_CHAT_CLEANUP_BATCH_LIMIT ?? "500");
-    const limit = Number.isFinite(limitRaw) ? Math.min(5000, Math.max(1, Math.floor(limitRaw))) : 500;
+    const limit = Number.isFinite(limitRaw)
+      ? Math.min(5000, Math.max(1, Math.floor(limitRaw)))
+      : 500;
 
-    // Primary cleanup: expired conversations (expiresAt <= now).
-    const expiredDeleted = await pruneExpiredPublicChatConversations(now);
+    const cutoff = new Date(now.getTime() - retentionHours * 60 * 60 * 1000);
 
-    // Safety cap: also prune rows far beyond configured retention in case expiresAt was malformed.
-    // This is bounded and only affects old rows.
-    const hardCutoff = new Date(now.getTime() - retentionHours * 60 * 60 * 1000);
-    const { db } = await import("@/lib/db");
-    const stale = await db.publicAiChatConversation.findMany({
-      where: { updatedAt: { lte: hardCutoff } },
+    const expired = await db.aiChatConversation.findMany({
+      where: {
+        userId: { startsWith: "public:" },
+        updatedAt: { lte: cutoff },
+      },
       select: { id: true },
+      orderBy: { updatedAt: "asc" },
       take: limit,
     });
-    let staleDeleted = 0;
-    if (stale.length > 0) {
-      const res = await db.publicAiChatConversation.deleteMany({
-        where: { id: { in: stale.map((r) => r.id) }, updatedAt: { lte: hardCutoff } },
-      });
-      staleDeleted = res.count;
+
+    let messagesDeleted = 0;
+    let conversationsDeleted = 0;
+    if (expired.length > 0) {
+      const ids = expired.map((r) => r.id);
+      const [msgRes, convRes] = await db.$transaction([
+        db.aiChatMessage.deleteMany({ where: { conversationId: { in: ids } } }),
+        db.aiChatConversation.deleteMany({
+          where: { id: { in: ids }, userId: { startsWith: "public:" } },
+        }),
+      ]);
+      messagesDeleted = msgRes.count;
+      conversationsDeleted = convRes.count;
     }
 
     return NextResponse.json({
       success: true,
       message: "Public chat cleanup completed.",
-      data: { expiredDeleted, staleDeleted, retentionHours, limit },
-      meta: { scannedAt: now.toISOString() },
+      data: { conversationsDeleted, messagesDeleted, retentionHours, limit },
+      meta: { scannedAt: now.toISOString(), cutoff: cutoff.toISOString() },
       errors: [],
     });
   } catch (error) {

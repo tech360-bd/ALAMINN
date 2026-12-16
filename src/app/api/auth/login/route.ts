@@ -4,8 +4,8 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { verifyPasswordWithDummy, PasswordBusyError } from "@/lib/auth/password";
 import { createSession, setSessionCookie } from "@/lib/auth/session";
-import { clientIp } from "@/lib/auth/ratelimit";
-import { consumeCriticalRateLimit } from "@/lib/security/rate-limit-distributed";
+import { clientIp, rateLimit } from "@/lib/auth/ratelimit";
+import { createMfaChallenge, getMfaRecord, MfaCorruptError } from "@/lib/auth/mfa";
 
 export const dynamic = "force-dynamic";
 
@@ -20,11 +20,11 @@ export async function POST(req: NextRequest) {
   }
   const email = parsed.data.email.trim().toLowerCase();
 
-  const distributed = await consumeCriticalRateLimit({ key: `login:${ip}:${email}`, limit: 10, windowMs: 5 * 60_000 });
-  if (!distributed.allowed) {
+  const rl = rateLimit({ key: `login:${ip}:${email}`, limit: 10, windowMs: 5 * 60_000 });
+  if (!rl.ok) {
     return NextResponse.json(
-      { error: distributed.degraded ? "Login is temporarily unavailable. Please try again shortly." : `Too many failed logins. Try again in ${distributed.retryAfterSec}s.` },
-      { status: distributed.degraded ? 503 : 429, headers: { "retry-after": String(distributed.retryAfterSec) } },
+      { error: `Too many failed logins. Try again in ${rl.retryAfterSec}s.` },
+      { status: 429, headers: { "retry-after": String(rl.retryAfterSec) } },
     );
   }
 
@@ -49,6 +49,27 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "This account is deactivated. Contact an administrator." }, { status: 403 });
   }
 
+  // MFA second factor: correct password alone does not issue a session.
+  // Corrupted MFA state fails closed (503) rather than bypassing MFA.
+  let mfa;
+  try {
+    mfa = await getMfaRecord("staff", account.id);
+  } catch (error) {
+    if (error instanceof MfaCorruptError) {
+      return NextResponse.json({ error: "MFA configuration unavailable. Contact an administrator." }, { status: 503 });
+    }
+    throw error;
+  }
+  if (mfa?.enabled) {
+    const mfaChallenge = await createMfaChallenge("staff", account.id, {
+      passwordHash: account.passwordHash,
+    });
+    return NextResponse.json({ ok: false, mfaRequired: true, mfaChallenge });
+  }
+  // Enrollment transition: staff ADMIN accounts without MFA still sign in
+  // (no lockout), but the response flags that enrollment is required.
+  const mfaEnrollmentRequired = String(account.role) === "ADMIN";
+
   // Lock and recheck the credential used for verification before issuing a
   // session. Reset and administrative password changes lock the same row.
   const issued = await db.$transaction(async (tx) => {
@@ -66,5 +87,9 @@ export async function POST(req: NextRequest) {
   if (!issued) return NextResponse.json({ error: "Invalid email or password" }, { status: 401 });
   await setSessionCookie(issued.token, issued.expiresAt);
 
-  return NextResponse.json({ ok: true, account: { email: account.email, name: account.name, role: account.role } });
+  return NextResponse.json({
+    ok: true,
+    account: { email: account.email, name: account.name, role: account.role },
+    ...(mfaEnrollmentRequired ? { mfaEnrollmentRequired: true } : {}),
+  });
 }
