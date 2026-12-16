@@ -9,6 +9,7 @@
  *   - Requires `INTERNAL_SERVICE_SECRET` on `/notify` and `/notifications`.
  */
 
+import { randomBytes } from "node:crypto";
 import {
   Bun_,
   internalJsonResponse,
@@ -41,7 +42,7 @@ function uptimeSeconds(): number {
 }
 
 function genId(): string {
-  return `ntf_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+  return `ntf_${Date.now().toString(36)}_${randomBytes(6).toString("hex")}`;
 }
 
 function json(body: unknown, status = 200, extraHeaders: Record<string, string> = {}): Response {

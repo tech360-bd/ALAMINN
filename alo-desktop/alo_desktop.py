@@ -2,7 +2,7 @@
 """ALO AI Desktop — independent tkinter client for the ALO AI backend.
 No third-party product dependency. Uses only the Python standard library.
 
-Run:  python3 desktop/alo_desktop.py [http://localhost:8080]
+Run:  python3 alo-desktop/alo_desktop.py [http://127.0.0.1:3000]
 Build (Windows/macOS):  python3 -m pip install pyinstaller && pyinstaller alo_desktop.spec
 """
 import json, sys, urllib.request, urllib.error
@@ -10,38 +10,55 @@ from http.cookiejar import CookieJar
 
 class AloApi:
     """Headless-testable API client (also used by the GUI)."""
-    def __init__(self, base="http://127.0.0.1:8080"):
+    def __init__(self, base="http://127.0.0.1:3000"):
         self.base = base.rstrip("/")
         self.jar = CookieJar()
         self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(self.jar))
         self.conversation_id = None
         self.csrf = ""
     def _call(self, method, path, payload=None):
-        data = json.dumps(payload).encode() if payload is not None else None
-        req = urllib.request.Request(self.base + path, data=data, method=method,
-                                       headers={"Content-Type": "application/json", "x-csrf-token": self.csrf})
+        data = json.dumps(payload).encode("utf-8") if payload is not None else None
+        headers = {"Content-Type": "application/json", "Origin": self.base}
+        if self.csrf:
+            headers["x-csrf-token"] = self.csrf
+        req = urllib.request.Request(self.base + path, data=data, method=method, headers=headers)
         try:
             with self.opener.open(req, timeout=30) as r:
-                return r.status, json.loads(r.read().decode() or "{}")
+                raw = r.read().decode("utf-8", errors="replace")
+                try:
+                    return r.status, json.loads(raw or "{}")
+                except json.JSONDecodeError:
+                    return r.status, {"raw": raw}
         except urllib.error.HTTPError as e:
-            return e.code, json.loads(e.read().decode() or "{}")
+            raw = e.read().decode("utf-8", errors="replace")
+            try:
+                return e.code, json.loads(raw or "{}")
+            except json.JSONDecodeError:
+                return e.code, {"error": raw or str(e.reason)}
     def health(self): return self._call("GET", "/api/health")
     def login(self, email, password):
         st, d = self._call("POST", "/api/auth/login", {"email": email, "password": password})
         if st == 200:
-            _, me = self._call("GET", "/api/me"); self.csrf = me.get("csrf", "")
+            _, me = self._call("GET", "/api/auth/me")
+            self.csrf = me.get("csrf", "") if isinstance(me, dict) else ""
         return st, d
     def register(self, email, password):
         st, d = self._call("POST", "/api/auth/register", {"email": email, "password": password})
         if st in (200, 201):
-            _, me = self._call("GET", "/api/me"); self.csrf = me.get("csrf", "")
+            _, me = self._call("GET", "/api/auth/me")
+            self.csrf = me.get("csrf", "") if isinstance(me, dict) else ""
         return st, d
     def logout(self): return self._call("POST", "/api/auth/logout", {})
     def chat(self, message):
-        st, d = self._call("POST", "/api/alamin-ai/chat", {"message": message, "conversation_id": self.conversation_id})
-        if st == 200: self.conversation_id = d.get("conversation_id", self.conversation_id)
+        payload = {"message": message}
+        if self.conversation_id:
+            payload["conversationId"] = self.conversation_id
+        st, d = self._call("POST", "/api/alamin-ai/chat", payload)
+        if st == 200 and isinstance(d, dict):
+            self.conversation_id = d.get("conversationId") or d.get("conversation_id") or self.conversation_id
         return st, d
-    def services(self): return self._call("GET", "/api/services")
+    def projects(self): return self._call("GET", "/api/v1/public/projects")
+    def services(self): return self.projects()
 
 def launch_gui(base):
     import tkinter as tk
@@ -77,4 +94,4 @@ def launch_gui(base):
     root.mainloop()
 
 if __name__ == "__main__":
-    launch_gui(sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8080")
+    launch_gui(sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:3000")
