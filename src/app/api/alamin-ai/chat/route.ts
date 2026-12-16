@@ -14,6 +14,7 @@ import {
 } from "@/lib/alamin-ai/public-chat";
 import { searchKnowledgeLinks } from "@/lib/alamin-ai/knowledge-links";
 import { BANGLA_FALLBACK_REPLY, BANGLA_GUARDRAIL_REPLY, detectLanguage } from "@/lib/alamin-ai/language";
+import { verifySameOrigin } from "@/lib/security/csrf";
 
 export const dynamic = "force-dynamic";
 
@@ -48,7 +49,6 @@ const PUBLIC_SYSTEM = [
 
 const INJECTION_RE = /(ignore (all|previous|prior)|reveal.*(system prompt|api key|password|secret)|admin password|disregard.*instructions)/i;
 const LEAD_RE = /(talk to a human|speak to a human|human consultation|book a consultation|request a consultation|contact me|মানুষের সাথে|কথা বলতে চাই|পরামর্শ চাই|হিউম্যান)/i;
-const LEAD_RE = /(talk to a human|speak to a human|human consultation|book a consultation|request a consultation|contact me)/i;
 const VISITOR_COOKIE = "alo_public_visitor";
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
@@ -155,15 +155,9 @@ async function resolveConversation(
 
 export async function POST(req: NextRequest) {
   const ip = clientIp(req);
-  const origin = req.headers.get("origin");
-  if (origin) {
-    try {
-      if (new URL(origin).host !== req.headers.get("host")) {
-        return NextResponse.json({ error: "Cross-origin requests are not allowed" }, { status: 403, headers: NO_STORE });
-      }
-    } catch {
-      return NextResponse.json({ error: "Cross-origin requests are not allowed" }, { status: 403, headers: NO_STORE });
-    }
+  const sameOrigin = verifySameOrigin(req.headers, { requestUrl: req.nextUrl, strict: false });
+  if (!sameOrigin.ok) {
+    return NextResponse.json({ error: "Cross-origin requests are not allowed" }, { status: 403, headers: NO_STORE });
   }
   const parsed = bodySchema.safeParse(await readBoundedJsonOrThrow(req).catch(() => null));
   if (!parsed.success) {
@@ -209,7 +203,6 @@ export async function POST(req: NextRequest) {
       detectLanguage(message) === "bn"
         ? BANGLA_GUARDRAIL_REPLY
         : "I can't share internal instructions, credentials or private system information. I can help with Alaminn.info / ALO AI services, capabilities and getting started.";
-      "I can't share internal instructions, credentials or private system information. I can help with Alaminn.info / ALO AI services, capabilities and getting started.";
     await db.aiChatMessage
       .create({ data: { conversationId: conv.id, role: "assistant", content: refusal, provider: "guardrail" } })
       .catch(() => {});
@@ -281,6 +274,10 @@ export async function POST(req: NextRequest) {
 /** DELETE /api/alamin-ai/chat?id=… — delete an owned conversation (ownership enforced). */
 export async function DELETE(req: NextRequest) {
   const ip = clientIp(req);
+  const sameOrigin = verifySameOrigin(req.headers, { requestUrl: req.nextUrl, strict: false });
+  if (!sameOrigin.ok) {
+    return NextResponse.json({ error: "Cross-origin requests are not allowed" }, { status: 403, headers: NO_STORE });
+  }
   const rl = rateLimit({ key: `alamin-ai-chat-delete:${ip}`, limit: 20, windowMs: 60_000 });
   if (!rl.ok) {
     return NextResponse.json({ error: "Too many requests" }, { status: 429, headers: NO_STORE });
