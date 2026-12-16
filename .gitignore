@@ -16,6 +16,9 @@ bun.lockb
 .env.config.local
 .env.config.*.local
 .env.prod-secrets
+.env.bak*
+.env*.bak*
+.env.config.bak*
 *.pem
 *.key
 
@@ -28,6 +31,7 @@ next-env.d.ts
 
 # ─── Databases (dev SQLite files, backups) ──────────────────────────
 db/*.db
+db/*.db.bak*
 db/*.db-journal
 db/*.db-wal
 db/*.db-shm

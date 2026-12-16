@@ -164,20 +164,15 @@ describe("Sections 3 & 4 — Canonical ServiceReview Schema, Migration Ordering,
       const sorted = [...entries].sort();
       expect(entries.sort()).toEqual(sorted);
       expect(sorted[0]).toBe("00000000000000_initial");
-<<<<<<< HEAD
 
       // Critical migrations must exist in monotonic order (positions may advance as new migrations land).
       const required = [
-=======
-      const milestoneOrder = [
->>>>>>> origin/main
         "20261201000000_admin_sessions",
         "20261202000000_first_party_community_comment_centers",
         "20261203000000_service_review_and_governance",
         "20261206000000_family_page",
         "20261207000000_journal_visibility_and_covers",
         "20261208000000_project_case_study_fields",
-<<<<<<< HEAD
         "20261212210000_public_ai_chat_conversations",
         "20261212213000_admin_mfa_totp",
       ];
@@ -187,13 +182,6 @@ describe("Sections 3 & 4 — Canonical ServiceReview Schema, Migration Ordering,
         expect(idx, `missing migration ${name}`).toBeGreaterThan(-1);
         expect(idx, `migration out of order: ${name}`).toBeGreaterThan(lastIdx);
         lastIdx = idx;
-=======
-      ];
-      const milestoneIndexes = milestoneOrder.map((name) => sorted.indexOf(name));
-      expect(milestoneIndexes.every((idx) => idx > 0)).toBe(true);
-      for (let i = 1; i < milestoneIndexes.length; i++) {
-        expect(milestoneIndexes[i]).toBeGreaterThan(milestoneIndexes[i - 1]);
->>>>>>> origin/main
       }
 
       // Verify monotonic numeric prefix across all migrations

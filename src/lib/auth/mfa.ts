@@ -297,12 +297,11 @@ export function reencryptTotpSecret(enc: string): string {
 
 const B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 
-export function generateTotpSecret(): string {
-  const bytes = randomBytes(20);
+export function base32Encode(buf: Buffer): string {
   let bits = 0;
   let value = 0;
   let out = "";
-  for (const byte of bytes) {
+  for (const byte of buf) {
     value = (value << 8) | byte;
     bits += 8;
     while (bits >= 5) {
@@ -310,10 +309,19 @@ export function generateTotpSecret(): string {
       bits -= 5;
     }
   }
+  if (bits > 0) {
+    out += B32[(value << (5 - bits)) & 31];
+  }
   return out;
 }
 
-function base32Decode(secret: string): Buffer {
+export function generateTotpSecret(): string {
+  return base32Encode(randomBytes(20));
+}
+
+export const generateMfaSecret = generateTotpSecret;
+
+export function base32Decode(secret: string): Buffer {
   const clean = secret.replace(/[^A-Z2-7]/gi, "").toUpperCase();
   let bits = 0;
   let value = 0;
@@ -345,6 +353,10 @@ function hotp(secretBase32: string, counter: number): string {
   return String(binary % 1_000_000).padStart(6, "0");
 }
 
+export function totp(secretBase32: string, atMs = Date.now()): string {
+  return hotp(secretBase32, Math.floor(atMs / 30_000));
+}
+
 /** Returns the matched counter (now-step ±1) or null. Caller enforces replay via lastCounter. */
 export function verifyTotp(secretBase32: string, code: string, atMs = Date.now()): number | null {
   const clean = code.replace(/\s/g, "");
@@ -360,9 +372,63 @@ export function verifyTotp(secretBase32: string, code: string, atMs = Date.now()
   return null;
 }
 
+export function verifyTotpDetailed(
+  secretBase32: string,
+  code: string,
+  atMs = Date.now(),
+): { ok: boolean; matchedStep: number | null } {
+  const matchedStep = verifyTotp(secretBase32, code, atMs);
+  return { ok: matchedStep !== null, matchedStep };
+}
+
 export function otpauthUrl(email: string, secretBase32: string): string {
   const label = encodeURIComponent(`Alaminn.info:${email}`);
   return `otpauth://totp/${label}?secret=${secretBase32}&issuer=Alaminn.info&algorithm=SHA1&digits=6&period=30`;
+}
+
+export function buildOtpAuthUri(secretBase32: string, email: string, issuer = "ALAMINN"): string {
+  const label = encodeURIComponent(`${issuer}:${email}`);
+  return `otpauth://totp/${label}?secret=${secretBase32}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA1&digits=6&period=30`;
+}
+
+export function encryptMfaSecret(secretBase32: string): string {
+  return encryptSecret(secretBase32);
+}
+
+export function decryptMfaSecret(enc: string | null | undefined): string | null {
+  if (!enc) return null;
+  try {
+    return decryptSecret(enc);
+  } catch {
+    return null;
+  }
+}
+
+export function hashRecoveryCodes(codes: string[]): string[] {
+  return codes.map((c) => hashRecoveryCode(c));
+}
+
+export function serializeRecoveryCodeHashes(hashes: string[]): string {
+  return JSON.stringify(hashes);
+}
+
+export function parseRecoveryCodeHashes(raw: string | null | undefined): string[] {
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) && parsed.every((h) => typeof h === "string") ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function verifyAndConsumeRecoveryCode(
+  hashes: string[],
+  code: string,
+): { ok: boolean; remainingHashes: string[] } {
+  const remaining = consumeRecoveryCode({ enc: "", enabled: true, lastCounter: -1, recoveryHashes: hashes }, code);
+  if (remaining === null) return { ok: false, remainingHashes: hashes };
+  return { ok: true, remainingHashes: remaining };
 }
 
 function parseMfaRecord(rawValue: string): { ok: true; record: MfaRecord } | { ok: false; reason: string } {

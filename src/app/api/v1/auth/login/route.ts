@@ -15,6 +15,7 @@ import { createHash, randomUUID } from "crypto";
 import { BoundedRateLimitMap } from "@/lib/auth/rate-limit";
 import { clientIp } from "@/lib/auth/ratelimit";
 import { createMfaChallenge, getMfaRecord, MfaCorruptError } from "@/lib/auth/mfa";
+import { getSuperAdminMfaPolicy } from "@/lib/auth/mfa-policy";
 
 export const dynamic = "force-dynamic";
 
@@ -186,8 +187,30 @@ export async function POST(req: NextRequest) {
       });
       return ok({ mfaRequired: true, mfaChallenge }, "MFA required.");
     }
-    // Enrollment transition for SUPER_ADMINs (no lockout; flagged for setup).
+    // Enrollment policy for SUPER_ADMINs (warn default; blocks when required or past deadline).
+    const mfaPolicy = getSuperAdminMfaPolicy();
     const mfaEnrollmentRequired = role === "SUPER_ADMIN";
+    if (mfaEnrollmentRequired && mfaPolicy.required) {
+      try {
+        await db.auditLog.create({
+          data: {
+            actorId: user.id,
+            action: "auth.mfa_enrollment_required_block",
+            resource: "user",
+            resourceId: user.id,
+            meta: JSON.stringify({ role, mode: mfaPolicy.mode, deadline: mfaPolicy.deadline }),
+            ipHash: hash,
+          },
+        });
+      } catch {
+        // best-effort audit
+      }
+      return fail(
+        "MFA enrollment is required for SUPER_ADMIN accounts before signing in.",
+        ["mfa_enrollment_required"],
+        403
+      );
+    }
 
     // Reset composite failure count on success
     loginAttempts.delete(compositeKey);
@@ -244,7 +267,7 @@ export async function POST(req: NextRequest) {
           name: user.name,
           role,
         },
-        ...(mfaEnrollmentRequired ? { mfaEnrollmentRequired: true } : {}),
+        ...(mfaEnrollmentRequired ? { mfaEnrollmentRequired: true, mfaSetupRequired: true } : {}),
         expiresAt: Math.floor(Date.now() / 1000) + TOKEN_TTL_SECONDS,
       },
       "Signed in."
