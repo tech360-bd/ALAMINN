@@ -55,7 +55,6 @@ jobs:
 
       - name: Generate per-run secrets
         run: |
-          echo "JWT_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
           echo "AUTH_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
           echo "SESSION_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
           echo "CRON_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
@@ -109,9 +108,12 @@ jobs:
       - name: Production build
         env:
           NODE_ENV: production
+          JWT_SECRET: ${{ env.AUTH_SECRET }}
         run: npm run build
 
       - name: Standalone artifact smoke test
+        env:
+          JWT_SECRET: ${{ env.AUTH_SECRET }}
         run: |
           PORT=3100 HOSTNAME=0.0.0.0 NODE_ENV=production node .next/standalone/server.js > /tmp/standalone.log 2>&1 &
           SRV=$!

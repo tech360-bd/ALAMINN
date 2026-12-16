@@ -1,5 +1,9 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { migrationDatabaseUrl, resolveDatabaseUrl } from '@/lib/database-url';
+beforeEach(() => {
+  // Isolate from CI runner DATABASE_PROVIDER so URL validation tests exercise their own branch.
+  vi.stubEnv('DATABASE_PROVIDER', undefined);
+});
 afterEach(() => vi.unstubAllEnvs());
 it('resolves relative local SQLite but requires an explicit stable production path', () => {
   vi.stubEnv('DATABASE_URL', undefined);
