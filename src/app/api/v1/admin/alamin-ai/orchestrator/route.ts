@@ -10,7 +10,7 @@ import {
 } from "@/lib/personal-intelligence/orchestrator";
 import { getUnifiedProviderIntelligenceRegistry } from "@/lib/personal-intelligence/provider-intelligence";
 import {
-  executeIsolatedWorktreeProposal,
+  dispatchIsolatedWorktreeProposal,
   inspectAuthorizedFile,
   listAuthorizedDirectory,
 } from "@/lib/personal-intelligence/coding-sandbox";
@@ -132,7 +132,7 @@ export async function POST(req: NextRequest) {
     const parsed = CodingWorktreeSchema.safeParse(raw);
     if (!parsed.success) return fail("Invalid coding_worktree payload.", ["invalid_worktree"], 400);
     try {
-      const worktreeResult = executeIsolatedWorktreeProposal({
+      const worktreeResult = await dispatchIsolatedWorktreeProposal({
         edits: parsed.data.edits,
         vitestTarget: parsed.data.vitestTarget,
       });
@@ -149,7 +149,11 @@ export async function POST(req: NextRequest) {
       return ok({ worktreeResult }, "Isolated worktree diff and verification completed (main tree untouched).");
     } catch (e) {
       const code = (e as { code?: string })?.code || "worktree_blocked";
-      return fail(e instanceof Error ? e.message : "Worktree proposal blocked.", [code], 403);
+      return fail(
+        e instanceof Error ? e.message : "Worktree proposal blocked.",
+        [code],
+        code === "SANDBOX_WORKER_UNAVAILABLE" ? 503 : 403
+      );
     }
   }
 

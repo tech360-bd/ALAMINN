@@ -406,8 +406,11 @@ function parseMfaRecord(rawValue: string): { ok: true; record: MfaRecord } | { o
   };
 }
 
-async function readMfaStateByKey(key: string): Promise<MfaState> {
-  const row = await db.setting.findUnique({ where: { key } });
+async function readMfaStateByKey(
+  key: string,
+  client: Pick<typeof db, "setting"> = db,
+): Promise<MfaState> {
+  const row = await client.setting.findUnique({ where: { key } });
   if (!row) return { status: "none" };
   const parsed = parseMfaRecord(row.value);
   if (!parsed.ok) return { status: "corrupt", reason: parsed.reason };
@@ -475,7 +478,7 @@ export async function updateMfaRecordAtomic<T>(
   ) =>
     | { commit: false; result: T }
     | { commit: true; next: MfaRecord; result: T },
-  options: { maxAttempts?: number } = {},
+  options: { maxAttempts?: number; tx?: Pick<typeof db, "setting"> } = {},
 ): Promise<
   | { status: "none" }
   | { status: "corrupt"; reason: string }
@@ -483,16 +486,17 @@ export async function updateMfaRecordAtomic<T>(
   | { status: "ok"; committed: boolean; result: T }
 > {
   const key = storageKey(kind, accountId);
-  const maxAttempts = options.maxAttempts ?? 6;
+  const client = options.tx ?? db;
+  const maxAttempts = options.tx ? 1 : (options.maxAttempts ?? 6);
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
-    const state = await readMfaStateByKey(key);
+    const state = await readMfaStateByKey(key, client);
     if (state.status !== "ok") return state;
     const outcome = updater(state.record);
     if (!outcome.commit) {
       return { status: "ok", committed: false, result: outcome.result };
     }
     const nextValue = JSON.stringify(outcome.next);
-    const updated = await db.setting.updateMany({
+    const updated = await client.setting.updateMany({
       where: { key, value: state.rawValue },
       data: { value: nextValue },
     });

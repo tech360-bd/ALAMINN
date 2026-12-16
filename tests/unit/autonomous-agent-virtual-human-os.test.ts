@@ -296,8 +296,10 @@ describe("Alamin AI Autonomous Agent & Virtual Human OS — Master Acceptance Ma
     const {
       assertAuthorizedRepoPath,
       assertAllowlistedCommand,
-      executeIsolatedWorktreeProposal,
     } = await import("@/lib/personal-intelligence/coding-sandbox");
+    const { executeIsolatedWorktreeProposal } = await import(
+      "../../scripts/coding-sandbox-worker"
+    );
     const { readFileSync } = await import("node:fs");
 
     expect(() => assertAuthorizedRepoPath(".env")).toThrow(/forbidden/i);

@@ -189,8 +189,11 @@ const { POST: mfaEnable } = await import("@/app/api/auth/mfa/enable/route");
 const { POST: mfaVerify } = await import("@/app/api/auth/mfa/verify/route");
 const { POST: mfaDisable } = await import("@/app/api/auth/mfa/disable/route");
 const { POST: mfaRecovery } = await import("@/app/api/auth/mfa/recovery/route");
-const { buildSandboxEnv, executeIsolatedWorktreeProposal } = await import(
+const { buildSandboxEnv } = await import(
   "@/lib/personal-intelligence/coding-sandbox"
+);
+const { executeIsolatedWorktreeProposal } = await import(
+  "../../scripts/coding-sandbox-worker"
 );
 const { createVoiceAvatarSession, terminateVoiceAvatarSession } = await import(
   "@/lib/personal-intelligence/voice-avatar-session"

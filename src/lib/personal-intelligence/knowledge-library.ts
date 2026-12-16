@@ -28,6 +28,7 @@
 import { createHash } from "node:crypto";
 import { request as httpsRequest } from "node:https";
 import { db } from "@/lib/db";
+import { PUBLIC_PROJECT_WHERE } from "@/lib/projects/visibility";
 import { ensureCanonicalAgentIdentity } from "@/lib/agent/identity";
 import { isDisallowedHostname, isPublicIpAddress } from "@/lib/security/ssrf";
 import { lookup } from "node:dns/promises";
@@ -994,7 +995,7 @@ export async function retrieveHybridKnowledge(input: {
         .findMany({
           where: {
             status: "active",
-            visibility: "public",
+            ...PUBLIC_PROJECT_WHERE,
             OR: [
               { name: { contains: firstTerm } },
               { shortDescription: { contains: firstTerm } },
