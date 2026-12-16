@@ -11,8 +11,9 @@ import java.net.CookieHandler
 // ALO AI Android — independent client for the ALO AI backend (same API as web/desktop).
 // Build: JDK 17 + Android SDK 35, then ./gradlew assembleDebug (see README in alo-platform/).
 class MainActivity : Activity() {
-    private val base = "http://10.0.2.2:8080" // DEBUG/emulator only (src/debug cleartext allowance). Release builds MUST use an https:// base URL — enforced by network_security_config.xml + check-cleartext.mjs.
+    private val base = "http://10.0.2.2:3000" // DEBUG/emulator only (src/debug cleartext allowance). Release builds MUST use an https:// base URL — enforced by network_security_config.xml + check-cleartext.mjs.
     private val cookies = CookieManager()
+    @Volatile private var conversationId: String? = null
     override fun onCreate(b: Bundle?) {
         super.onCreate(b); CookieHandler.setDefault(cookies)
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(32, 48, 32, 32) }
@@ -24,16 +25,37 @@ class MainActivity : Activity() {
         val log = TextView(this)
         listOf(email, pass, login, chat, send, log).forEach { root.addView(it) }
         setContentView(root)
-        login.setOnClickListener { Thread { val r = call("/api/auth/login", JSONObject().put("email", email.text.toString()).put("password", pass.text.toString()).toString()); runOnUiThread { log.text = r.optString("user") + r.optString("error") } }.start() }
-        send.setOnClickListener { Thread { val r = call("/api/alamin-ai/chat", JSONObject().put("message", chat.text.toString()).toString()); runOnUiThread { log.text = r.optString("reply") + r.optString("error") } }.start() }
+        login.setOnClickListener {
+            Thread {
+                val r = call("/api/auth/login", JSONObject().put("email", email.text.toString()).put("password", pass.text.toString()).toString())
+                val identity = r.optString("account").ifEmpty { r.optString("user") }
+                runOnUiThread { log.text = identity.ifEmpty { r.optString("error", "Sign-in response received") } }
+            }.start()
+        }
+        send.setOnClickListener {
+            Thread {
+                val payload = JSONObject().put("message", chat.text.toString())
+                conversationId?.let { payload.put("conversationId", it) }
+                val r = call("/api/alamin-ai/chat", payload.toString())
+                val cid = r.optString("conversationId")
+                if (cid.isNotEmpty()) conversationId = cid
+                runOnUiThread { log.text = r.optString("reply").ifEmpty { r.optString("error", "No reply") } }
+            }.start()
+        }
     }
     private fun call(path: String, json: String): JSONObject {
         return try {
             val c = URL(base + path).openConnection() as HttpURLConnection
-            c.requestMethod = "POST"; c.setRequestProperty("Content-Type", "application/json"); c.doOutput = true
-            c.outputStream.use { it.write(json.toByteArray()) }
-            val text = (if (c.responseCode < 400) c.inputStream else c.errorStream).bufferedReader().readText()
-            JSONObject(text)
+            c.connectTimeout = 15_000
+            c.readTimeout = 30_000
+            c.requestMethod = "POST"
+            c.setRequestProperty("Content-Type", "application/json")
+            c.setRequestProperty("Origin", base)
+            c.doOutput = true
+            c.outputStream.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+            val stream = (if (c.responseCode < 400) c.inputStream else c.errorStream)
+            val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: "{}"
+            JSONObject(text.ifBlank { "{}" })
         } catch (e: Exception) { JSONObject().put("error", e.message ?: "network error") }
     }
 }

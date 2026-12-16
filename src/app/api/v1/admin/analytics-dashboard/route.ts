@@ -57,7 +57,8 @@ async function queryDailyAnalyticsRollup(
     }
     const distinctSessions = Number(sessionCountRows?.[0]?.cnt ?? 0);
     return { rows: map, distinctSessions };
-  } catch {
+  } catch (err) {
+    console.error("[analytics-dashboard] daily rollup query failed:", err instanceof Error ? err.message : err);
     return { rows: new Map(), distinctSessions: 0 };
   }
 }

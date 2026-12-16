@@ -175,7 +175,6 @@ export const WORKSPACES: Workspace[] = [
       { href: "/admin/case-studies", label: "Case Studies" },
       { href: "/admin/endorsements", label: "Endorsements" },
       { href: "/admin/media", label: "Media" },
-      { href: "/admin/images", label: "Image Library" },
       { href: "/admin/documents", label: "Documents" },
       { href: "/admin/video-studio", label: "Video Studio / AI Storyboards" },
       { href: "/admin/video-studio#youtube-channels", label: "YouTube Channels & Uploads" },
@@ -278,8 +277,6 @@ export const PLATFORM_SECTIONS: NavSection[] = [
     icon: Layers,
     links: [
       { href: "/admin/intelligence-grid", label: "Intelligence Grid" },
-      { href: "/admin/platform/ai-services", label: "AI Services" },
-      { href: "/admin/projects/brahma-ai-evo", label: "Desktop Intelligence listing" },
     ],
   },
   {

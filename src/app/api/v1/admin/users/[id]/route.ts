@@ -126,25 +126,30 @@ export async function PUT(req: NextRequest, ctx: RouteCtx) {
       );
     }
 
-    const target = await db.user.findUnique({
-      where: { id },
-      select: { id: true, role: true, status: true },
-    });
-    if (!target) return fail("User not found.", ["not_found"], 404);
-
-    const targetRole = normalizeRole(target.role) ?? ("VIEWER" as UserRole);
-    if (ROLE_RANK[targetRole] > ROLE_RANK[session.role]) {
-      return forbidden("Cannot modify a user with higher authority than your own.", "insufficient_role_rank");
-    }
-
     try {
       const outcome = await db.$transaction(async (tx) => {
+        const target = await tx.user.findUnique({
+          where: { id },
+          select: { id: true, role: true, status: true },
+        });
+        if (!target) return { ok: false as const, status: 404 as const, message: "User not found.", code: "not_found" };
+
+        const targetRole = normalizeRole(target.role) ?? ("VIEWER" as UserRole);
+        if (ROLE_RANK[targetRole] > ROLE_RANK[session.role]) {
+          return {
+            ok: false as const,
+            status: 403 as const,
+            message: "Cannot modify a user with higher authority than your own.",
+            code: "insufficient_role_rank",
+          };
+        }
+
         if (normalizedRole !== "OWNER" && normalizedRole !== "SUPER_ADMIN") {
           const guardResult = await assertNotLastPrivilegedAdmin(tx, target);
-          if (!guardResult.ok) return guardResult;
+          if (!guardResult.ok) return { ok: false as const, status: 409 as const, message: guardResult.message, code: guardResult.code };
         } else if (target.role === "OWNER" && normalizedRole !== "OWNER") {
           const guardResult = await assertNotLastPrivilegedAdmin(tx, target);
-          if (!guardResult.ok) return guardResult;
+          if (!guardResult.ok) return { ok: false as const, status: 409 as const, message: guardResult.message, code: guardResult.code };
         }
 
         const updated = await tx.user.update({
@@ -156,15 +161,15 @@ export async function PUT(req: NextRequest, ctx: RouteCtx) {
           select: { id: true, email: true, name: true, role: true, status: true },
         });
         await tx.adminSession.deleteMany({ where: { userId: id } });
-        return { ok: true as const, updated };
+        return { ok: true as const, updated, previousRole: target.role };
       });
 
       if (!outcome.ok) {
-        return fail(outcome.message, [outcome.code], 409);
+        return fail(outcome.message, [outcome.code], outcome.status);
       }
 
       await writeAudit(session, "user.role_change", "User", id, {
-        previousRole: target.role,
+        previousRole: outcome.previousRole,
         newRole: normalizedRole,
       });
       return ok(outcome.updated, "User role updated.");
@@ -198,35 +203,45 @@ export async function PUT(req: NextRequest, ctx: RouteCtx) {
     return fail("A valid email address is required.", ["invalid_email"], 400);
   }
 
-  const target = await db.user.findUnique({
-    where: { id },
-    select: { id: true, role: true, status: true },
-  });
-  if (!target) return fail("User not found.", ["not_found"], 404);
-
-  const targetRole = normalizeRole(target.role) ?? ("VIEWER" as UserRole);
-  if (ROLE_RANK[targetRole] > ROLE_RANK[session.role]) {
-    return forbidden("Cannot modify a user with higher authority than your own.", "insufficient_role_rank");
-  }
-
   try {
     const passwordHash = typeof b.password === "string" ? await hashPassword(b.password) : undefined;
     const nextStatus = typeof b.status === "string" ? b.status : undefined;
-    const shouldRevokeSessions =
-      passwordHash !== undefined || (nextStatus !== undefined && nextStatus !== "active");
+    const nextEmail = typeof b.email === "string" ? b.email.trim().toLowerCase() : undefined;
 
     const outcome = await db.$transaction(async (tx) => {
+      const target = await tx.user.findUnique({
+        where: { id },
+        select: { id: true, role: true, status: true, email: true },
+      });
+      if (!target) return { ok: false as const, status: 404 as const, message: "User not found.", code: "not_found" };
+
+      const targetRole = normalizeRole(target.role) ?? ("VIEWER" as UserRole);
+      if (ROLE_RANK[targetRole] > ROLE_RANK[session.role]) {
+        return {
+          ok: false as const,
+          status: 403 as const,
+          message: "Cannot modify a user with higher authority than your own.",
+          code: "insufficient_role_rank",
+        };
+      }
+
       if (nextStatus !== undefined && nextStatus !== "active") {
         const guardResult = await assertNotLastPrivilegedAdmin(tx, target);
-        if (!guardResult.ok) return guardResult;
+        if (!guardResult.ok) return { ok: false as const, status: 409 as const, message: guardResult.message, code: guardResult.code };
       }
+
+      const emailChanged = nextEmail !== undefined && nextEmail !== target.email;
+      const shouldRevokeSessions =
+        passwordHash !== undefined ||
+        emailChanged ||
+        (nextStatus !== undefined && nextStatus !== "active");
 
       const user = await tx.user.update({
         where: { id },
         data: {
           ...(typeof b.name === "string" ? { name: b.name.trim() } : {}),
           ...(nextStatus !== undefined ? { status: nextStatus } : {}),
-          ...(typeof b.email === "string" ? { email: b.email.trim().toLowerCase() } : {}),
+          ...(nextEmail !== undefined ? { email: nextEmail } : {}),
           ...(passwordHash !== undefined
             ? {
                 passwordHash,
@@ -234,7 +249,12 @@ export async function PUT(req: NextRequest, ctx: RouteCtx) {
                 passwordResetToken: null,
                 passwordResetExpiresAt: null,
               }
-            : {}),
+            : emailChanged
+              ? {
+                  passwordResetToken: null,
+                  passwordResetExpiresAt: null,
+                }
+              : {}),
           ...(shouldRevokeSessions ? { sessionVersion: { increment: 1 } } : {}),
         },
         select: { id: true, email: true, name: true, role: true, status: true },
@@ -247,12 +267,16 @@ export async function PUT(req: NextRequest, ctx: RouteCtx) {
     });
 
     if (!outcome.ok) {
-      return fail(outcome.message, [outcome.code], 409);
+      return fail(outcome.message, [outcome.code], outcome.status);
     }
 
     await writeAudit(session, "user.update", "User", id, { fields: Object.keys(b) });
     return ok(outcome.user, "User updated.");
   } catch (e) {
+    const code = (e as { code?: string })?.code;
+    if (code === "P2002") {
+      return fail("An account with that email already exists.", ["email_conflict"], 409);
+    }
     return fail("Failed to update user.", [serverErrorId(e, "v1/admin/users/[id]")], 500);
   }
 }

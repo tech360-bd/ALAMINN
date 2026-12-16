@@ -22,7 +22,7 @@ export function resolveDatabaseUrl(raw = process.env.DATABASE_URL, cwd = process
   try { url = new URL(source); } catch { throw new Error('Invalid DATABASE_URL'); }
   if (!['mysql:', 'libsql:', 'http:', 'https:'].includes(url.protocol) || !url.hostname) throw new Error('Unsupported database URL');
   if (declaredProvider === 'sqlite' && url.protocol === 'mysql:') {
-    throw new Error('DATABASE_URL does not match DATABASE_PROVIDER=sqlite');
+    throw new Error('DATABASE_URL does not match DATABASE_PROVIDER=sqlite (set DATABASE_PROVIDER=mysql as an explicit opt-in)');
   }
   if (declaredProvider === 'mysql' && url.protocol !== 'mysql:') {
     throw new Error('DATABASE_URL does not match DATABASE_PROVIDER=mysql');

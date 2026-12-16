@@ -46,7 +46,9 @@ function fallbackV2dKey(): Buffer {
     if (Buffer.byteLength(baseSecret, "utf8") < 32) {
       throw new Error("A production encryption secret of at least 32 bytes is required");
     }
-    if (process.env.ALLOW_LEGACY_INTEGRATION_KEY_FALLBACK === "false") {
+    // Fail closed in production unless the operator explicitly opts in to the
+    // temporary migration fallback key.
+    if (process.env.ALLOW_LEGACY_INTEGRATION_KEY_FALLBACK !== "true") {
       throw new Error(
         "INTEGRATION_ENCRYPTION_KEY (>= 32 bytes, distinct from JWT_SECRET/AUTH_SECRET) is required in production.",
       );
@@ -89,10 +91,7 @@ export function decryptToken(payload: string | null | undefined): string | null 
     if (version === "v2") {
       decryptionKey = dedicatedV2Key();
     } else if (version === "v2d") {
-      const baseSecret = process.env.AUTH_SECRET || resolveAuthSecret();
-      decryptionKey = Buffer.from(
-        hkdfSync("sha256", Buffer.from(baseSecret, "utf8"), HKDF_SALT, HKDF_INFO_FALLBACK, 32),
-      );
+      decryptionKey = fallbackV2dKey();
     } else if (version === "v1") {
       decryptionKey = legacyV1Key();
     }

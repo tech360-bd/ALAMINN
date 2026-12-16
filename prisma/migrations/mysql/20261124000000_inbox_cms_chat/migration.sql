@@ -81,5 +81,5 @@ CREATE TABLE `InboxAttachment` (
  `filename` VARCHAR(191) NOT NULL, `storageKey` VARCHAR(191) NOT NULL UNIQUE,
  `mimeType` VARCHAR(191) NOT NULL, `size` INTEGER NOT NULL,
  `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
-);
+) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 CREATE INDEX `InboxAttachment_conversationId_createdAt_idx` ON `InboxAttachment`(`conversationId`, `createdAt`);

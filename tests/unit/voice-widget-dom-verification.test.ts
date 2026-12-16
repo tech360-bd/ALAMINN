@@ -68,16 +68,29 @@ describe("Section 6: Browser Voice DOM/State Lifecycle, Barge-In, Captions, Cons
     const { db } = await import("@/lib/db");
 
     // Route `window.fetch` for `/api/v1/public/ai-representative` directly to the real Next.js route handler
+    // with a minimal browser-equivalent cookie jar so HttpOnly visitor ownership cookies round-trip.
     const origFetch = globalThis.fetch;
+    const cookieJar = new Map<string, string>();
     globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const urlStr = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
       if (urlStr.startsWith("/api/v1/public/ai-representative")) {
+        const hdrs = new Headers(init?.headers as HeadersInit | undefined);
+        if (cookieJar.size > 0 && !hdrs.has("cookie")) {
+          hdrs.set("cookie", [...cookieJar.entries()].map(([k, v]) => `${k}=${v}`).join("; "));
+        }
         const req = new NextRequest(`http://127.0.0.1:3000${urlStr}`, {
           method: init?.method || "GET",
-          headers: init?.headers as HeadersInit,
+          headers: hdrs,
           body: init?.body as BodyInit | null | undefined,
         });
-        return POST(req);
+        const res = await POST(req);
+        const setCookie = res.headers.get("set-cookie");
+        if (setCookie) {
+          const [pair] = setCookie.split(";");
+          const eq = pair.indexOf("=");
+          if (eq > 0) cookieJar.set(pair.slice(0, eq).trim(), pair.slice(eq + 1).trim());
+        }
+        return res;
       }
       return origFetch(input, init);
     }) as typeof fetch;

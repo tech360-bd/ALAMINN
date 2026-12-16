@@ -10,6 +10,9 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  NODE_OPTIONS: "--max-old-space-size=3072"
+
 jobs:
   quality-gate:
     name: Typecheck · Lint · Test · Security · Build
@@ -17,6 +20,7 @@ jobs:
     timeout-minutes: 30
     env:
       NODE_ENV: development
+      DATABASE_PROVIDER: sqlite
       TEST_BASE_URL: http://localhost:3000
       NEXT_PUBLIC_SITE_URL: http://localhost:3000
       NEXTAUTH_URL: http://localhost:3000
@@ -55,6 +59,7 @@ jobs:
           echo "SESSION_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
           echo "CRON_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
           echo "INTEGRATION_ENCRYPTION_KEY=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          echo "MFA_ENCRYPTION_KEY=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
           echo "INTERNAL_SERVICE_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
           echo "STAFF_BOOTSTRAP_PASSWORD=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
           echo "ALAMINN_TEST_INSTANCE=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
@@ -103,9 +108,12 @@ jobs:
       - name: Production build
         env:
           NODE_ENV: production
+          JWT_SECRET: ${{ env.AUTH_SECRET }}
         run: npm run build
 
       - name: Standalone artifact smoke test
+        env:
+          JWT_SECRET: ${{ env.AUTH_SECRET }}
         run: |
           PORT=3100 HOSTNAME=0.0.0.0 NODE_ENV=production node .next/standalone/server.js > /tmp/standalone.log 2>&1 &
           SRV=$!
@@ -166,6 +174,7 @@ jobs:
           --health-cmd="healthcheck.sh --connect --innodb_initialized"
           --health-interval=5s --health-timeout=5s --health-retries=15
     env:
+      DATABASE_PROVIDER: mysql
       DATABASE_URL: mysql://root:ci-mariadb-disposable@127.0.0.1:3306/alaminn_ci
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -283,6 +292,7 @@ jobs:
             -e SESSION_SECRET="$(openssl rand -hex 32)" \
             -e CRON_SECRET="$(openssl rand -hex 32)" \
             -e INTEGRATION_ENCRYPTION_KEY="$(openssl rand -hex 32)" \
+            -e MFA_ENCRYPTION_KEY="$(openssl rand -hex 32)" \
             -e INTERNAL_SERVICE_SECRET="$(openssl rand -hex 32)" \
             -e EMAIL_FROM=ci@example.invalid alaminn-ci
           for attempt in $(seq 1 45); do

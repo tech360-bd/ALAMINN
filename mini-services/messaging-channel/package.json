@@ -3,12 +3,17 @@
   "version": "1.0.0",
   "private": true,
   "description": "Universal Messaging Channel (UMC) \u2014 open-source-first chat/messaging channel and adapter layer for the Universal Enterprise AI Calling Center. Real-time + REST + compliance control plane. Provider selection is environment-driven; no tenant, brand or domain identity is hard-coded.",
+  "type": "module",
   "scripts": {
     "dev": "bun --hot index.ts",
-    "start": "bun index.ts"
+    "start": "bun index.ts",
+    "dev:bun": "bun --hot index.ts",
+    "start:bun": "bun index.ts",
+    "dev:node": "npx tsx watch index.ts",
+    "start:node": "npx tsx index.ts"
   },
   "dependencies": {
-    "@prisma/client": "^6.11.1",
+    "@prisma/client": "7.10.1",
     "socket.io": "^4.8.0",
     "z-ai-web-dev-sdk": "^0.0.18"
   }

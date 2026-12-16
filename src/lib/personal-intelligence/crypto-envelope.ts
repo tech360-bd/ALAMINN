@@ -33,15 +33,41 @@ export async function isEmergencyStopActive(): Promise<{
 }> {
   try {
     const row = await db.setting.findUnique({ where: { key: EMERGENCY_STOP_SETTING_KEY } });
-    if (!row?.value) return { halted: false, reason: null, updatedAt: null };
-    const parsed = JSON.parse(row.value) as { halted?: boolean; reason?: string };
+    if (!row) return { halted: false, reason: null, updatedAt: null };
+    if (!row.value || !row.value.trim()) {
+      return {
+        halted: true,
+        reason: "Emergency stop setting is empty (fail-closed).",
+        updatedAt: row.updatedAt.toISOString(),
+      };
+    }
+    const parsed = JSON.parse(row.value) as unknown;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return {
+        halted: true,
+        reason: "Emergency stop setting is malformed (fail-closed).",
+        updatedAt: row.updatedAt.toISOString(),
+      };
+    }
+    const rec = parsed as { halted?: unknown; reason?: unknown };
+    if (typeof rec.halted !== "boolean") {
+      return {
+        halted: true,
+        reason: "Emergency stop state is missing a boolean flag (fail-closed).",
+        updatedAt: row.updatedAt.toISOString(),
+      };
+    }
     return {
-      halted: Boolean(parsed.halted),
-      reason: parsed.reason ?? null,
+      halted: rec.halted,
+      reason: typeof rec.reason === "string" ? rec.reason : null,
       updatedAt: row.updatedAt.toISOString(),
     };
   } catch {
-    return { halted: false, reason: null, updatedAt: null };
+    return {
+      halted: true,
+      reason: "Emergency stop state could not be verified (fail-closed).",
+      updatedAt: null,
+    };
   }
 }
 

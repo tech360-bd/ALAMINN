@@ -27,6 +27,7 @@ export async function GET(req: NextRequest, ctx: Context) {
         "Content-Type": attachment.mimeType,
         "Content-Length": String(attachment.size),
         "Content-Disposition": `attachment; filename="${safeName}"; filename*=UTF-8''${encodeURIComponent(attachment.filename)}`,
+        "Content-Security-Policy": "default-src 'none'; sandbox",
         "X-Content-Type-Options": "nosniff",
         "Cache-Control": "private, no-store, max-age=0",
       },

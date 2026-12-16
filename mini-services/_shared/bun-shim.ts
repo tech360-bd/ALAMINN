@@ -18,7 +18,7 @@
  *      `timingSafeEqual` on all operational internal endpoints.
  */
 
-import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import type { AddressInfo } from "node:net";
 
 export type ServeHandler = (req: Request) => Response | Promise<Response>;
@@ -60,7 +60,7 @@ export const SCRYPT_PARAMS = Object.freeze({
 
 const SCRYPT_PREFIX = "scrypt$";
 const MAX_CACHED_RAW_SECRETS = 8;
-const rawSecretScryptCache = new Map<string, string>();
+const rawSecretDigestCache = new Map<string, Buffer>();
 
 function isValidHexString(value: string, minChars: number, maxChars: number): boolean {
   if (value.length < minChars || value.length > maxChars || value.length % 2 !== 0) {
@@ -172,15 +172,16 @@ export function verifyInternalCredential(
     return false;
   }
 
-  let cachedScrypt = rawSecretScryptCache.get(configuredTrimmed);
-  if (!cachedScrypt) {
-    if (rawSecretScryptCache.size >= MAX_CACHED_RAW_SECRETS) {
-      rawSecretScryptCache.clear();
+  let expectedDigest = rawSecretDigestCache.get(configuredTrimmed);
+  if (!expectedDigest) {
+    if (rawSecretDigestCache.size >= MAX_CACHED_RAW_SECRETS) {
+      rawSecretDigestCache.clear();
     }
-    cachedScrypt = hashInternalCredential(configuredTrimmed);
-    rawSecretScryptCache.set(configuredTrimmed, cachedScrypt);
+    expectedDigest = createHash("sha256").update(configuredTrimmed, "utf8").digest();
+    rawSecretDigestCache.set(configuredTrimmed, expectedDigest);
   }
-  return verifyScryptEncodedHash(candidate, cachedScrypt);
+  const candidateDigest = createHash("sha256").update(candidate, "utf8").digest();
+  return timingSafeEqual(candidateDigest, expectedDigest);
 }
 
 export function isLoopbackHostname(hostname: string): boolean {

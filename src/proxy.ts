@@ -309,31 +309,44 @@ const SECURITY_HEADERS: Record<string, string> = {
   ].join("; "),
 };
 
-function applySecurityHeaders(response: NextResponse, nonce?: string): NextResponse {
-  const withNonce = (csp: string): string =>
-    nonce ? csp.replace("script-src 'self'", `script-src 'self' 'nonce-${nonce}'`) : csp;
-  if (process.env.NODE_ENV !== "production") {
-    const headers = { ...SECURITY_HEADERS };
-    headers["X-Frame-Options"] = "SAMEORIGIN";
-    headers["Content-Security-Policy"] = headers["Content-Security-Policy"]
+function buildCsp(nonce?: string): string {
+  const isDev = process.env.NODE_ENV !== "production";
+  let csp = SECURITY_HEADERS["Content-Security-Policy"];
+  if (isDev) {
+    csp = csp
       .replace(
         "script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com",
-        "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://static.cloudflareinsights.com"
+        "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://static.cloudflareinsights.com",
       )
       .replace(
         "frame-ancestors 'none'",
-        "frame-ancestors 'self' https://*.e2b.app https://*.space-z.ai"
+        "frame-ancestors 'self' https://*.e2b.app https://*.space-z.ai",
       )
       .replace("; upgrade-insecure-requests", "");
-    headers["Content-Security-Policy"] = withNonce(headers["Content-Security-Policy"]);
-    for (const [key, value] of Object.entries(headers)) {
-      response.headers.set(key, value);
+  }
+  if (nonce) {
+    // Nonce replaces 'unsafe-inline' in script-src (browsers ignore 'unsafe-inline'
+    // whenever a nonce is present, so leaving it gives false assurance).
+    csp = csp.replace(
+      /script-src 'self' 'unsafe-inline'/,
+      `script-src 'self' 'nonce-${nonce}'`,
+    );
+  }
+  return csp;
+}
+
+function applySecurityHeaders(response: NextResponse, nonce?: string): NextResponse {
+  const csp = buildCsp(nonce);
+  if (process.env.NODE_ENV !== "production") {
+    for (const [key, value] of Object.entries(SECURITY_HEADERS)) {
+      response.headers.set(key, key === "Content-Security-Policy" ? csp : value);
     }
+    response.headers.set("X-Frame-Options", "SAMEORIGIN");
     return response;
   }
 
   for (const [key, value] of Object.entries(SECURITY_HEADERS)) {
-    response.headers.set(key, key === "Content-Security-Policy" ? withNonce(value) : value);
+    response.headers.set(key, key === "Content-Security-Policy" ? csp : value);
   }
   response.headers.set(
     "Strict-Transport-Security",
@@ -394,6 +407,8 @@ export async function proxy(req: NextRequest) {
   const requestHeaders = normalizeProxyIpHeaders(req.headers);
   requestHeaders.set("x-request-id", requestId);
   requestHeaders.set("x-nonce", nonce);
+  // Forward CSP on request headers so Next.js stamps its inline scripts with the nonce.
+  requestHeaders.set("Content-Security-Policy", buildCsp(nonce));
 
   // ── Project routes: a project a visitor may not see answers 404 ─────
   const projectMissing = await projectGate(req);

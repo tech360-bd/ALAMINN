@@ -19,7 +19,7 @@
  * If a model or field is added to one schema only, this test fails and the
  * author must mirror the change before merging.
  */
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -120,6 +120,71 @@ describe("mysql schema compatibility", () => {
         missingInSqlite,
         `model ${name}: fields missing in SQLite schema: ${missingInSqlite.join(", ")}`,
       ).toEqual([]);
+    }
+  });
+
+  it("ensures all MySQL migration CREATE TABLE statements use utf8mb4_unicode_ci and matching FK columns", () => {
+    const mysqlMigDir = resolve(PRISMA_DIR, "migrations/mysql");
+    const migDirs = readdirSync(mysqlMigDir, { withFileTypes: true })
+      .filter((d) => d.isDirectory())
+      .map((d) => d.name)
+      .sort();
+
+    interface TableMeta {
+      file: string;
+      collation: string | null;
+      columns: Map<string, string>;
+      fks: Array<{ col: string; refTable: string; refCol: string; name: string }>;
+    }
+    const tables = new Map<string, TableMeta>();
+
+    for (const dir of migDirs) {
+      const sqlPath = resolve(mysqlMigDir, dir, "migration.sql");
+      const sql = readFileSync(sqlPath, "utf-8");
+      const createRe = /CREATE TABLE\s+(?:IF NOT EXISTS\s+)?`?(\w+)`?\s*\(([\s\S]*?)\)\s*([^;]*);/gi;
+      let m: RegExpExecArray | null;
+      while ((m = createRe.exec(sql)) !== null) {
+        const [, tableName, body, tail] = m;
+        const collationMatch = /COLLATE[=\s]+(\w+)/i.exec(tail);
+        const collation = collationMatch ? collationMatch[1].toLowerCase() : null;
+        expect(
+          collation,
+          `${dir}: table ${tableName} must explicitly specify COLLATE utf8mb4_unicode_ci to avoid MariaDB errno 150 FK mismatches`,
+        ).toBe("utf8mb4_unicode_ci");
+
+        const columns = new Map<string, string>();
+        const fks: TableMeta["fks"] = [];
+        for (const rawLine of body.split(/\r?\n/)) {
+          const line = rawLine.trim().replace(/,$/, "");
+          if (!line || line.startsWith("--")) continue;
+          const fkMatch = /^(?:CONSTRAINT\s+`?(\w+)`?\s+)?FOREIGN KEY\s*\(`?(\w+)`?\)\s*REFERENCES\s+`?(\w+)`?\s*\(`?(\w+)`?\)/i.exec(line);
+          if (fkMatch) {
+            fks.push({ name: fkMatch[1] || "fk", col: fkMatch[2], refTable: fkMatch[3], refCol: fkMatch[4] });
+            continue;
+          }
+          if (/^(PRIMARY|UNIQUE|KEY|INDEX|CONSTRAINT|FULLTEXT)\b/i.test(line)) continue;
+          const colMatch = /^`?(\w+)`?\s+([A-Z]+(?:\(\d+\))?)/i.exec(line);
+          if (colMatch) columns.set(colMatch[1], colMatch[2].toUpperCase());
+        }
+        tables.set(tableName, { file: dir, collation, columns, fks });
+      }
+    }
+
+    for (const [tableName, meta] of tables) {
+      for (const fk of meta.fks) {
+        const parent = tables.get(fk.refTable);
+        expect(parent, `${meta.file}: ${tableName}.${fk.name} references unknown table ${fk.refTable}`).toBeDefined();
+        expect(
+          meta.collation,
+          `${meta.file}: ${tableName}.${fk.name} collation must match ${fk.refTable}`,
+        ).toBe(parent!.collation);
+        const childType = meta.columns.get(fk.col);
+        const parentType = parent!.columns.get(fk.refCol);
+        expect(
+          childType,
+          `${meta.file}: ${tableName}.${fk.col} (${childType}) must match ${fk.refTable}.${fk.refCol} (${parentType})`,
+        ).toBe(parentType);
+      }
     }
   });
 });

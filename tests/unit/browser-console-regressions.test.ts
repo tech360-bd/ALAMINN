@@ -11,7 +11,8 @@ describe("browser console regressions", () => {
     expect(permissions).toContain("microphone=(self)");
     expect(permissions).not.toMatch(/browsing-topics|interest-cohort/);
     const csp = response.headers.get("content-security-policy")!;
-    expect(csp).toContain("script-src 'self' 'unsafe-inline' 'unsafe-eval' https://static.cloudflareinsights.com");
+    expect(csp).toMatch(/script-src 'self' 'nonce-[A-Za-z0-9+/=]+' 'unsafe-eval' https:\/\/static\.cloudflareinsights\.com/);
+    expect(csp).not.toMatch(/script-src[^;]*'unsafe-inline'/);
     expect(csp).toContain("connect-src 'self' https://cloudflareinsights.com");
   });
 

@@ -2,7 +2,8 @@ import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
 import { ok, fail, writeAudit } from "@/lib/admin-api-server";
-import { writeFile, mkdir } from "node:fs/promises";
+import { writeFile, mkdir, unlink } from "node:fs/promises";
+import { randomBytes } from "node:crypto";
 import { resolve, sep } from "node:path";
 import sharp from "sharp";
 import { readBoundedFormData } from "@/lib/http/bounded-body";
@@ -92,7 +93,8 @@ export async function POST(req: NextRequest) {
 
   const baseName = originalName.replace(/\.[^.]+$/, "").slice(0, 80);
   const ext = CANONICAL_EXT[mime] || `.${ALLOWED_UPLOAD_MIME[mime]}`;
-  const safeName = `${Date.now()}-${slugify(baseName) || "file"}${ext}`;
+  const uniqueSuffix = randomBytes(6).toString("hex");
+  const safeName = `${Date.now()}-${uniqueSuffix}-${slugify(baseName) || "file"}${ext}`;
 
   const buffer = Buffer.from(await file.arrayBuffer());
   const signature = validateFileSignature(mime, buffer);
@@ -183,6 +185,8 @@ export async function POST(req: NextRequest) {
       201,
     );
   } catch (e) {
+    // Roll back written file so failed DB inserts never leave orphaned blobs on disk.
+    await unlink(absPath).catch(() => {});
     console.error("[uploads] mediaAsset.create failed", e);
     return fail("Failed to record media asset.", [serverErrorId(e, "v1/admin/uploads")], 500);
   }

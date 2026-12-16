@@ -17,9 +17,7 @@
  *    when staging proposed code changes.
  */
 
-import { execFileSync } from "node:child_process";
-import { existsSync, lstatSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync, mkdirSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { dirname, join, normalize, relative, resolve } from "node:path";
 
 const ALLOWED_TOP_PREFIXES = ["src/", "tests/", "docs/", "prisma/", "package.json", "tsconfig.json"];
@@ -162,23 +160,44 @@ export interface IsolatedWorkspaceRunResult {
   cleanedUp: boolean;
 }
 
+export const VITEST_TARGET_RE = /^tests\/[A-Za-z0-9_./-]+\.(?:test|spec)\.[cm]?[jt]sx?$/;
+
 /**
- * Creates a real isolated git worktree (`git worktree add --detach`), applies
- * allowlisted file edits inside the isolated worktree ONLY, optionally runs an
- * allowlisted Vitest test file, captures `git diff`, and detaches/cleans the
- * temporary worktree so the live checkout remains untouched until owner approval.
+ * Minimal allowlisted environment for isolated sandbox test execution.
+ * NEVER passes host `process.env` secrets (JWT_SECRET, DATABASE_URL, SMTP, API keys).
  */
-export function executeIsolatedWorktreeProposal(input: {
+export function buildSandboxEnv(workspaceDir: string): NodeJS.ProcessEnv {
+  return {
+    PATH: process.env.PATH || "/usr/local/bin:/usr/bin:/bin",
+    HOME: workspaceDir,
+    TMPDIR: workspaceDir,
+    TMP: workspaceDir,
+    TEMP: workspaceDir,
+    NODE_ENV: "test",
+    CI: "1",
+    NO_COLOR: "1",
+    LANG: "C.UTF-8",
+  };
+}
+
+const LOOPBACK_WORKER_HOSTS = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
+
+/**
+ * Delegates an isolated worktree proposal to the out-of-process sandbox worker
+ * (`scripts/coding-sandbox-worker.ts`). Zero subprocess execution runs inside
+ * the Next.js web server process; when `CODING_SANDBOX_WORKER_URL` or
+ * `INTERNAL_SERVICE_SECRET` is unset, execution fails closed.
+ */
+export async function dispatchIsolatedWorktreeProposal(input: {
   edits: Array<{ path: string; newContent: string }>;
   vitestTarget?: string;
   repoRoot?: string;
-}): IsolatedWorkspaceRunResult {
+}): Promise<IsolatedWorkspaceRunResult> {
   const repoRoot = input.repoRoot ?? process.cwd();
   if (!input.edits.length || input.edits.length > 6) {
     throw new Error("Isolated workspace proposal requires 1–6 allowlisted file edits.");
   }
 
-  // Validate all target paths BEFORE creating worktree
   for (const edit of input.edits) {
     assertAuthorizedRepoPath(edit.path, repoRoot);
     if (edit.newContent.length > 100_000) {
@@ -187,93 +206,70 @@ export function executeIsolatedWorktreeProposal(input: {
   }
   if (input.vitestTarget) {
     assertAuthorizedRepoPath(input.vitestTarget, repoRoot);
-    if (!input.vitestTarget.startsWith("tests/")) {
-      throw new Error("`vitestTarget` must reside under `tests/`.");
+    if (!VITEST_TARGET_RE.test(input.vitestTarget)) {
+      throw new Error("`vitestTarget` must be a safe test/spec file path under `tests/`.");
     }
   }
 
-  const workspaceDir = mkdtempSync(join(tmpdir(), "alaminn-coding-wt-"));
-  const workspaceId = `wt-${Date.now().toString(36)}`;
-  let cleanedUp = false;
+  const rawWorkerUrl = (process.env.CODING_SANDBOX_WORKER_URL || "").trim();
+  const internalSecret = (process.env.INTERNAL_SERVICE_SECRET || "").trim();
+  if (!rawWorkerUrl || internalSecret.length < 16) {
+    throw Object.assign(
+      new Error(
+        "Isolated coding sandbox worker is not configured (set CODING_SANDBOX_WORKER_URL and INTERNAL_SERVICE_SECRET). In-process execution is disabled.",
+      ),
+      { code: "SANDBOX_WORKER_UNAVAILABLE" },
+    );
+  }
 
+  let parsed: URL;
   try {
-    execFileSync("git", ["worktree", "add", "--detach", workspaceDir, "HEAD"], {
-      cwd: repoRoot,
-      stdio: "pipe",
-      timeout: 15_000,
+    parsed = new URL(rawWorkerUrl);
+  } catch {
+    throw Object.assign(new Error("Invalid CODING_SANDBOX_WORKER_URL."), {
+      code: "SANDBOX_WORKER_UNAVAILABLE",
     });
-
-    const modifiedFiles: string[] = [];
-    for (const edit of input.edits) {
-      const targetFull = assertAuthorizedRepoPath(edit.path, workspaceDir);
-      mkdirSync(dirname(targetFull), { recursive: true });
-      writeFileSync(targetFull, edit.newContent, "utf8");
-      execFileSync("git", ["add", "-N", edit.path], {
-        cwd: workspaceDir,
-        stdio: "pipe",
-        timeout: 5_000,
-      });
-      modifiedFiles.push(edit.path);
-    }
-
-    const diffPatch = execFileSync("git", ["diff", "--", ...modifiedFiles], {
-      cwd: workspaceDir,
-      encoding: "utf8",
-      timeout: 10_000,
-    });
-
-    let testPassed = true;
-    let testOutput = "No test target requested; static path & diff checks succeeded.";
-
-    if (input.vitestTarget) {
-      const vitestBin = join(repoRoot, "node_modules", "vitest", "vitest.mjs");
-      try {
-        const out = execFileSync(
-          process.execPath,
-          [vitestBin, "run", input.vitestTarget],
-          {
-            cwd: workspaceDir,
-            encoding: "utf8",
-            timeout: 30_000,
-            env: { ...process.env, CI: "1" },
-          }
-        );
-        testPassed = true;
-        testOutput = out.slice(-2_000);
-      } catch (err) {
-        testPassed = false;
-        const stdout = (err as { stdout?: string })?.stdout ?? "";
-        const stderr = (err as { stderr?: string })?.stderr ?? "";
-        testOutput = `${stdout}\n${stderr}`.trim().slice(-2_000) || "Vitest run failed.";
-      }
-    }
-
-    return {
-      workspaceId,
-      isolatedDir: workspaceDir,
-      modifiedFiles,
-      diffPatch: diffPatch.slice(0, 24_000),
-      testPassed,
-      testOutput,
-      rollbackInstruction: `Changes ran exclusively inside detached worktree ${workspaceId}; main working tree untouched. To revert after applying: git checkout -- ${modifiedFiles.join(" ")}`,
-      cleanedUp: true,
-    };
-  } finally {
-    try {
-      execFileSync("git", ["worktree", "remove", "--force", workspaceDir], {
-        cwd: repoRoot,
-        stdio: "pipe",
-        timeout: 10_000,
-      });
-      cleanedUp = true;
-    } catch {
-      // Fallback filesystem cleanup
-    }
-    try {
-      rmSync(workspaceDir, { recursive: true, force: true });
-      cleanedUp = true;
-    } catch {
-      void cleanedUp;
-    }
   }
+  const host = parsed.hostname.toLowerCase();
+  const isAllowedLoopbackHttp = parsed.protocol === "http:" && LOOPBACK_WORKER_HOSTS.has(host);
+  if (!isAllowedLoopbackHttp && parsed.protocol !== "https:") {
+    throw Object.assign(
+      new Error("CODING_SANDBOX_WORKER_URL must use loopback http:// or https://."),
+      { code: "SANDBOX_WORKER_UNAVAILABLE" },
+    );
+  }
+
+  const endpoint = new URL("/worktree-proposal", parsed.origin).toString();
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${internalSecret}`,
+    },
+    body: JSON.stringify({
+      edits: input.edits,
+      vitestTarget: input.vitestTarget,
+    }),
+    redirect: "error",
+    signal: AbortSignal.timeout(45_000),
+  }).catch(() => {
+    throw Object.assign(new Error("Isolated coding sandbox worker is unreachable."), {
+      code: "SANDBOX_WORKER_UNAVAILABLE",
+    });
+  });
+
+  const body = (await response.json().catch(() => null)) as {
+    success?: boolean;
+    error?: string;
+    data?: IsolatedWorkspaceRunResult;
+  } | null;
+
+  if (!response.ok || !body?.success || !body.data) {
+    throw Object.assign(
+      new Error(body?.error || `Sandbox worker rejected proposal (HTTP ${response.status}).`),
+      { code: response.status >= 500 ? "SANDBOX_WORKER_UNAVAILABLE" : "WORKTREE_BLOCKED" },
+    );
+  }
+
+  return body.data;
 }

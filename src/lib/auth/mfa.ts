@@ -1,14 +1,32 @@
 /**
  * TOTP MFA for staff/admin accounts (RFC 4226/6238, HMAC-SHA1).
  *
- * - Secrets are AES-256-GCM encrypted at rest (key derived from SESSION_SECRET)
- *   and stored in the existing Setting table under `mfa_totp:<kind>:<accountId>`
- *   — no schema migration required.
- * - A short-lived signed challenge (HS256 JWT, audience `alaminn-mfa`, 5 min)
- *   bridges password login → code verification without issuing a session first.
- * - Replay protection: the matched time-step counter must exceed the last used one.
+ * Security properties:
+ * - Secrets are AES-256-GCM encrypted at rest using HKDF-SHA256 versioned
+ *   keys (`v2:<keyId>:<iv>:<tag>:<ct>` from `MFA_ENCRYPTION_KEY`, with
+ *   optional `MFA_ENCRYPTION_KEY_PREVIOUS` for zero-downtime key rotation,
+ *   domain-separated `v2d:` fallback, and read-only legacy `v1` support).
+ * - Stored in the existing `Setting` table (`mfa_totp:<kind>:<accountId>`)
+ *   with pending re-enrollments isolated at `mfa_totp_pending:<kind>:<accountId>`
+ *   so starting setup never weakens or disables an active MFA factor.
+ * - Corrupted MFA records fail closed (`MfaCorruptError`) — never treated as
+ *   "MFA disabled".
+ * - Atomic DB compare-and-swap (`updateMany` matching previous `value`) prevents
+ *   concurrent TOTP replay and single-use recovery code double-spend on both
+ *   SQLite and MariaDB.
+ * - Signed 5-minute MFA challenges carry a `jti` (consumed strictly once via
+ *   `Setting.key` uniqueness) and bind to `passwordHash` / `sessionVersion`.
  */
-import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  createHmac,
+  hkdfSync,
+  randomBytes,
+  randomUUID,
+  timingSafeEqual,
+} from "node:crypto";
 import { SignJWT, jwtVerify } from "jose";
 import { db } from "@/lib/db";
 import { sessionSecret } from "@/lib/auth/session";
@@ -19,20 +37,148 @@ export interface MfaRecord {
   enc: string;
   enabled: boolean;
   lastCounter: number;
-  /** SHA-256 hashes (peppered) of one-time recovery codes; consumed on use. */
+  /** Peppered hashes of one-time recovery codes; consumed atomically on use. */
   recoveryHashes?: string[];
 }
 
+export class MfaCorruptError extends Error {
+  constructor(message = "MFA record is corrupted and login cannot proceed safely.") {
+    super(message);
+    this.name = "MfaCorruptError";
+  }
+}
+
+export type MfaState =
+  | { status: "none" }
+  | { status: "ok"; record: MfaRecord; rawValue: string }
+  | { status: "corrupt"; reason: string };
+
 const RECOVERY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const MFA_HKDF_SALT = Buffer.from("alaminn.info:mfa:salt:v2", "utf8");
+const MFA_TOTP_INFO = Buffer.from("alaminn:mfa-totp:v2", "utf8");
+const MFA_TOTP_FALLBACK_INFO = Buffer.from("alaminn:mfa-totp-fallback:v2d", "utf8");
+const MFA_RECOVERY_INFO = Buffer.from("alaminn:mfa-recovery:v2", "utf8");
+const MFA_RECOVERY_FALLBACK_INFO = Buffer.from("alaminn:mfa-recovery-fallback:v2d", "utf8");
+const MFA_CHALLENGE_INFO = Buffer.from("alaminn:mfa-challenge:v2", "utf8");
+
+interface DerivedKey {
+  scheme: "v2" | "v2d";
+  keyId: string;
+  key: Buffer;
+}
+
+function keyFingerprint(key: Buffer): string {
+  return createHash("sha256").update(key).digest("hex").slice(0, 8);
+}
+
+function deriveHkdfKey(raw: string, info: Buffer): Buffer {
+  return Buffer.from(hkdfSync("sha256", Buffer.from(raw, "utf8"), MFA_HKDF_SALT, info, 32));
+}
+
+function activeTotpKey(): DerivedKey {
+  const dedicated = process.env.MFA_ENCRYPTION_KEY?.trim();
+  if (dedicated) {
+    if (Buffer.byteLength(dedicated, "utf8") < 32) {
+      throw new Error("MFA_ENCRYPTION_KEY must be at least 32 bytes.");
+    }
+    const key = deriveHkdfKey(dedicated, MFA_TOTP_INFO);
+    return { scheme: "v2", keyId: keyFingerprint(key), key };
+  }
+  const key = deriveHkdfKey(sessionSecret(), MFA_TOTP_FALLBACK_INFO);
+  return { scheme: "v2d", keyId: keyFingerprint(key), key };
+}
+
+function decryptionKeyCandidates(): Array<DerivedKey | { scheme: "v1"; key: Buffer }> {
+  const candidates: Array<DerivedKey | { scheme: "v1"; key: Buffer }> = [];
+  const primary = process.env.MFA_ENCRYPTION_KEY?.trim();
+  if (primary && Buffer.byteLength(primary, "utf8") >= 32) {
+    const key = deriveHkdfKey(primary, MFA_TOTP_INFO);
+    candidates.push({ scheme: "v2", keyId: keyFingerprint(key), key });
+  }
+  const previous = process.env.MFA_ENCRYPTION_KEY_PREVIOUS?.trim();
+  if (previous && Buffer.byteLength(previous, "utf8") >= 32) {
+    const key = deriveHkdfKey(previous, MFA_TOTP_INFO);
+    candidates.push({ scheme: "v2", keyId: keyFingerprint(key), key });
+  }
+  try {
+    const fallback = deriveHkdfKey(sessionSecret(), MFA_TOTP_FALLBACK_INFO);
+    candidates.push({ scheme: "v2d", keyId: keyFingerprint(fallback), key: fallback });
+    candidates.push({
+      scheme: "v1",
+      key: createHash("sha256").update(`mfa-totp:${sessionSecret()}`).digest(),
+    });
+  } catch {
+    // Allow dedicated MFA_ENCRYPTION_KEY decryption even if SESSION_SECRET is unset.
+  }
+  return candidates;
+}
+
+function activeRecoveryKey(): DerivedKey {
+  const dedicated = process.env.MFA_ENCRYPTION_KEY?.trim();
+  if (dedicated) {
+    if (Buffer.byteLength(dedicated, "utf8") < 32) {
+      throw new Error("MFA_ENCRYPTION_KEY must be at least 32 bytes.");
+    }
+    const key = deriveHkdfKey(dedicated, MFA_RECOVERY_INFO);
+    return { scheme: "v2", keyId: keyFingerprint(key), key };
+  }
+  const key = deriveHkdfKey(sessionSecret(), MFA_RECOVERY_FALLBACK_INFO);
+  return { scheme: "v2d", keyId: keyFingerprint(key), key };
+}
+
+function recoveryKeyCandidates(): Array<DerivedKey | { scheme: "v1" }> {
+  const candidates: Array<DerivedKey | { scheme: "v1" }> = [];
+  const primary = process.env.MFA_ENCRYPTION_KEY?.trim();
+  if (primary && Buffer.byteLength(primary, "utf8") >= 32) {
+    const key = deriveHkdfKey(primary, MFA_RECOVERY_INFO);
+    candidates.push({ scheme: "v2", keyId: keyFingerprint(key), key });
+  }
+  const previous = process.env.MFA_ENCRYPTION_KEY_PREVIOUS?.trim();
+  if (previous && Buffer.byteLength(previous, "utf8") >= 32) {
+    const key = deriveHkdfKey(previous, MFA_RECOVERY_INFO);
+    candidates.push({ scheme: "v2", keyId: keyFingerprint(key), key });
+  }
+  try {
+    const fallback = deriveHkdfKey(sessionSecret(), MFA_RECOVERY_FALLBACK_INFO);
+    candidates.push({ scheme: "v2d", keyId: keyFingerprint(fallback), key: fallback });
+    candidates.push({ scheme: "v1" });
+  } catch {
+    // Allow dedicated MFA_ENCRYPTION_KEY recovery verification even if SESSION_SECRET is unset.
+  }
+  return candidates;
+}
+
+function challengeKey(): Buffer {
+  return deriveHkdfKey(sessionSecret(), MFA_CHALLENGE_INFO);
+}
+
+export function passwordStamp(passwordHash: string): string {
+  return createHash("sha256").update(`mfa-pwd:${passwordHash}`).digest("hex").slice(0, 16);
+}
 
 export function normalizeRecoveryCode(code: string): string {
   return code.replace(/[^A-Z0-9]/gi, "").toUpperCase();
 }
 
 export function hashRecoveryCode(code: string): string {
+  const { scheme, keyId, key } = activeRecoveryKey();
+  const digest = createHmac("sha256", key)
+    .update(`mfa-recovery:${normalizeRecoveryCode(code)}`)
+    .digest("hex");
+  return `${scheme}:${keyId}:${digest}`;
+}
+
+function legacyHashRecoveryCode(code: string): string {
   return createHash("sha256")
     .update(`mfa-recovery:${sessionSecret()}:${normalizeRecoveryCode(code)}`)
     .digest("hex");
+}
+
+function safeEqualHex(aHex: string, bHex: string): boolean {
+  if (!/^[0-9a-f]+$/i.test(aHex) || !/^[0-9a-f]+$/i.test(bHex) || aHex.length !== bHex.length) {
+    return false;
+  }
+  return timingSafeEqual(Buffer.from(aHex, "hex"), Buffer.from(bHex, "hex"));
 }
 
 /** Generate one-time recovery codes (shown once to the user, stored only as hashes). */
@@ -50,11 +196,30 @@ export function generateRecoveryCodes(count = 8): string[] {
 export function consumeRecoveryCode(record: MfaRecord, code: string): string[] | null {
   const hashes = record.recoveryHashes ?? [];
   if (!hashes.length) return null;
-  const presented = Buffer.from(hashRecoveryCode(code), "hex");
+  const normalized = normalizeRecoveryCode(code);
+  if (!normalized) return null;
+  const candidates = recoveryKeyCandidates();
+
   for (let i = 0; i < hashes.length; i++) {
-    const expected = Buffer.from(hashes[i], "hex");
-    if (expected.length === presented.length && timingSafeEqual(expected, presented)) {
-      return hashes.filter((_, idx) => idx !== i);
+    const stored = hashes[i];
+    if (stored.startsWith("v2:") || stored.startsWith("v2d:")) {
+      const [scheme, keyId, digest] = stored.split(":");
+      if (!scheme || !keyId || !digest) continue;
+      for (const candidate of candidates) {
+        if (candidate.scheme === "v1" || candidate.scheme !== scheme || candidate.keyId !== keyId) continue;
+        const expected = createHmac("sha256", candidate.key)
+          .update(`mfa-recovery:${normalized}`)
+          .digest("hex");
+        if (safeEqualHex(digest, expected)) {
+          return hashes.filter((_, idx) => idx !== i);
+        }
+      }
+    } else if (/^[0-9a-f]{64}$/i.test(stored)) {
+      if (!candidates.some((c) => c.scheme === "v1")) continue;
+      const expected = legacyHashRecoveryCode(code);
+      if (safeEqualHex(stored, expected)) {
+        return hashes.filter((_, idx) => idx !== i);
+      }
     }
   }
   return null;
@@ -64,24 +229,70 @@ function storageKey(kind: MfaKind, accountId: string): string {
   return `mfa_totp:${kind}:${accountId}`;
 }
 
-function encryptionKey(): Buffer {
-  return createHash("sha256").update(`mfa-totp:${sessionSecret()}`).digest();
+function pendingStorageKey(kind: MfaKind, accountId: string): string {
+  return `mfa_totp_pending:${kind}:${accountId}`;
+}
+
+function usedChallengeStorageKey(jti: string): string {
+  const digest = createHash("sha256").update(`mfa-jti:${jti}`).digest("hex");
+  return `mfa_challenge_used:${digest}`;
 }
 
 function encryptSecret(secret: string): string {
+  const { scheme, keyId, key } = activeTotpKey();
   const iv = randomBytes(12);
-  const cipher = createCipheriv("aes-256-gcm", encryptionKey(), iv);
+  const cipher = createCipheriv("aes-256-gcm", key, iv);
   const ct = Buffer.concat([cipher.update(secret, "utf8"), cipher.final()]);
   const tag = cipher.getAuthTag();
-  return `${iv.toString("base64url")}.${tag.toString("base64url")}.${ct.toString("base64url")}`;
+  return `${scheme}:${keyId}:${iv.toString("base64url")}:${tag.toString("base64url")}:${ct.toString("base64url")}`;
+}
+
+function decryptWithKey(key: Buffer, ivB: string, tagB: string, ctB: string): string {
+  const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(ivB, "base64url"));
+  decipher.setAuthTag(Buffer.from(tagB, "base64url"));
+  return Buffer.concat([decipher.update(Buffer.from(ctB, "base64url")), decipher.final()]).toString("utf8");
 }
 
 function decryptSecret(enc: string): string {
+  const candidates = decryptionKeyCandidates();
+  if (enc.startsWith("v2:") || enc.startsWith("v2d:")) {
+    const parts = enc.split(":");
+    if (parts.length !== 5) throw new Error("Malformed versioned MFA secret");
+    const [scheme, keyId, ivB, tagB, ctB] = parts;
+    const matching = candidates.filter(
+      (c): c is DerivedKey => c.scheme !== "v1" && c.scheme === scheme && c.keyId === keyId,
+    );
+    if (!matching.length) {
+      throw new Error(`No MFA key available for ${scheme}:${keyId}`);
+    }
+    let lastError: unknown;
+    for (const candidate of matching) {
+      try {
+        return decryptWithKey(candidate.key, ivB, tagB, ctB);
+      } catch (err) {
+        lastError = err;
+      }
+    }
+    throw lastError instanceof Error ? lastError : new Error("Failed to decrypt MFA secret");
+  }
+
+  // Legacy v1 format: `<iv>.<tag>.<ct>`
   const [ivB, tagB, ctB] = enc.split(".");
   if (!ivB || !tagB || !ctB) throw new Error("Malformed MFA secret");
-  const decipher = createDecipheriv("aes-256-gcm", encryptionKey(), Buffer.from(ivB, "base64url"));
-  decipher.setAuthTag(Buffer.from(tagB, "base64url"));
-  return Buffer.concat([decipher.update(Buffer.from(ctB, "base64url")), decipher.final()]).toString("utf8");
+  const legacy = candidates.find((c) => c.scheme === "v1");
+  if (!legacy || legacy.scheme !== "v1") throw new Error("Legacy MFA decryption key unavailable");
+  return decryptWithKey(legacy.key, ivB, tagB, ctB);
+}
+
+/** True when `enc` should be re-encrypted to the currently active versioned key. */
+export function needsMfaReencryption(enc: string): boolean {
+  const active = activeTotpKey();
+  return !enc.startsWith(`${active.scheme}:${active.keyId}:`);
+}
+
+/** Decrypt with any accepted key (current, previous, fallback, v1) and re-encrypt with active key. */
+export function reencryptTotpSecret(enc: string): string {
+  return encryptSecret(decryptSecret(enc));
 }
 
 const B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
@@ -154,21 +365,82 @@ export function otpauthUrl(email: string, secretBase32: string): string {
   return `otpauth://totp/${label}?secret=${secretBase32}&issuer=Alaminn.info&algorithm=SHA1&digits=6&period=30`;
 }
 
-export async function getMfaRecord(kind: MfaKind, accountId: string): Promise<MfaRecord | null> {
-  const row = await db.setting.findUnique({ where: { key: storageKey(kind, accountId) } });
-  if (!row?.value) return null;
-  try {
-    const parsed = JSON.parse(row.value) as MfaRecord;
-    if (typeof parsed.enc !== "string") return null;
-    return {
-      enc: parsed.enc,
-      enabled: parsed.enabled === true,
-      lastCounter: Number(parsed.lastCounter ?? -1),
-      recoveryHashes: Array.isArray(parsed.recoveryHashes) ? parsed.recoveryHashes.filter((h) => typeof h === "string") : [],
-    };
-  } catch {
-    return null;
+function parseMfaRecord(rawValue: string): { ok: true; record: MfaRecord } | { ok: false; reason: string } {
+  if (!rawValue || !rawValue.trim()) {
+    return { ok: false, reason: "empty_record" };
   }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawValue);
+  } catch {
+    return { ok: false, reason: "invalid_json" };
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return { ok: false, reason: "not_an_object" };
+  }
+  const obj = parsed as Record<string, unknown>;
+  if (typeof obj.enc !== "string" || !obj.enc.trim()) {
+    return { ok: false, reason: "missing_secret" };
+  }
+  if (typeof obj.enabled !== "boolean") {
+    return { ok: false, reason: "invalid_enabled_flag" };
+  }
+  const lastCounter = obj.lastCounter === undefined ? -1 : Number(obj.lastCounter);
+  if (!Number.isFinite(lastCounter) || !Number.isInteger(lastCounter) || lastCounter < -1) {
+    return { ok: false, reason: "invalid_counter" };
+  }
+  if (
+    obj.recoveryHashes !== undefined &&
+    (!Array.isArray(obj.recoveryHashes) || obj.recoveryHashes.some((h) => typeof h !== "string"))
+  ) {
+    return { ok: false, reason: "invalid_recovery_hashes" };
+  }
+  return {
+    ok: true,
+    record: {
+      enc: obj.enc,
+      enabled: obj.enabled,
+      lastCounter,
+      recoveryHashes: Array.isArray(obj.recoveryHashes) ? (obj.recoveryHashes as string[]) : [],
+    },
+  };
+}
+
+async function readMfaStateByKey(
+  key: string,
+  client: Pick<typeof db, "setting"> = db,
+): Promise<MfaState> {
+  const row = await client.setting.findUnique({ where: { key } });
+  if (!row) return { status: "none" };
+  const parsed = parseMfaRecord(row.value);
+  if (!parsed.ok) return { status: "corrupt", reason: parsed.reason };
+  return { status: "ok", record: parsed.record, rawValue: row.value };
+}
+
+export async function getMfaState(kind: MfaKind, accountId: string): Promise<MfaState> {
+  return readMfaStateByKey(storageKey(kind, accountId));
+}
+
+/**
+ * Returns `null` ONLY when no MFA row exists for this account.
+ * Throws `MfaCorruptError` if a stored row is malformed so callers fail closed.
+ */
+export async function getMfaRecord(kind: MfaKind, accountId: string): Promise<MfaRecord | null> {
+  const state = await getMfaState(kind, accountId);
+  if (state.status === "none") return null;
+  if (state.status === "corrupt") {
+    throw new MfaCorruptError(`Corrupted MFA record (${state.reason})`);
+  }
+  return state.record;
+}
+
+export async function getPendingMfaRecord(kind: MfaKind, accountId: string): Promise<MfaRecord | null> {
+  const state = await readMfaStateByKey(pendingStorageKey(kind, accountId));
+  if (state.status === "none") return null;
+  if (state.status === "corrupt") {
+    throw new MfaCorruptError(`Corrupted pending MFA record (${state.reason})`);
+  }
+  return state.record;
 }
 
 export async function saveMfaRecord(kind: MfaKind, accountId: string, record: MfaRecord): Promise<void> {
@@ -177,8 +449,62 @@ export async function saveMfaRecord(kind: MfaKind, accountId: string, record: Mf
   await db.setting.upsert({ where: { key }, update: { value }, create: { key, value } });
 }
 
+export async function savePendingMfaRecord(kind: MfaKind, accountId: string, record: MfaRecord): Promise<void> {
+  const key = pendingStorageKey(kind, accountId);
+  const value = JSON.stringify({ ...record, enabled: false });
+  await db.setting.upsert({ where: { key }, update: { value }, create: { key, value } });
+}
+
 export async function clearMfaRecord(kind: MfaKind, accountId: string): Promise<void> {
-  await db.setting.deleteMany({ where: { key: storageKey(kind, accountId) } });
+  await db.setting.deleteMany({
+    where: { key: { in: [storageKey(kind, accountId), pendingStorageKey(kind, accountId)] } },
+  });
+}
+
+export async function clearPendingMfaRecord(kind: MfaKind, accountId: string): Promise<void> {
+  await db.setting.deleteMany({ where: { key: pendingStorageKey(kind, accountId) } });
+}
+
+/**
+ * Atomic compare-and-swap update for an MFA record.
+ * Guarantees that concurrent TOTP verifications or recovery code redemptions
+ * cannot replay the same factor value on SQLite or MariaDB.
+ */
+export async function updateMfaRecordAtomic<T>(
+  kind: MfaKind,
+  accountId: string,
+  updater: (
+    record: MfaRecord,
+  ) =>
+    | { commit: false; result: T }
+    | { commit: true; next: MfaRecord; result: T },
+  options: { maxAttempts?: number; tx?: Pick<typeof db, "setting"> } = {},
+): Promise<
+  | { status: "none" }
+  | { status: "corrupt"; reason: string }
+  | { status: "conflict" }
+  | { status: "ok"; committed: boolean; result: T }
+> {
+  const key = storageKey(kind, accountId);
+  const client = options.tx ?? db;
+  const maxAttempts = options.tx ? 1 : (options.maxAttempts ?? 6);
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    const state = await readMfaStateByKey(key, client);
+    if (state.status !== "ok") return state;
+    const outcome = updater(state.record);
+    if (!outcome.commit) {
+      return { status: "ok", committed: false, result: outcome.result };
+    }
+    const nextValue = JSON.stringify(outcome.next);
+    const updated = await client.setting.updateMany({
+      where: { key, value: state.rawValue },
+      data: { value: nextValue },
+    });
+    if (updated.count === 1) {
+      return { status: "ok", committed: true, result: outcome.result };
+    }
+  }
+  return { status: "conflict" };
 }
 
 export function encryptTotpSecret(secretBase32: string): string {
@@ -189,31 +515,94 @@ export function decryptTotpSecret(enc: string): string {
   return decryptSecret(enc);
 }
 
-/** Short-lived signed challenge issued after a correct password when MFA is enabled. */
-export async function createMfaChallenge(kind: MfaKind, accountId: string): Promise<string> {
-  const key = createHash("sha256").update(`mfa-challenge:${sessionSecret()}`).digest();
-  return new SignJWT({ kind })
+export interface MfaChallengeBinding {
+  passwordHash?: string;
+  sessionVersion?: number;
+}
+
+/** Short-lived signed single-use challenge issued after a correct password when MFA is enabled. */
+export async function createMfaChallenge(
+  kind: MfaKind,
+  accountId: string,
+  binding: MfaChallengeBinding = {},
+): Promise<string> {
+  const jti = randomUUID();
+  const payload: Record<string, unknown> = { kind };
+  if (binding.passwordHash) payload.pwdStamp = passwordStamp(binding.passwordHash);
+  if (typeof binding.sessionVersion === "number") payload.sv = binding.sessionVersion;
+
+  return new SignJWT(payload)
     .setProtectedHeader({ alg: "HS256", typ: "JWT" })
     .setSubject(accountId)
+    .setJti(jti)
     .setIssuer("alaminn.info")
     .setAudience("alaminn-mfa")
     .setIssuedAt()
     .setExpirationTime("5m")
-    .sign(key);
+    .sign(challengeKey());
 }
 
-export async function verifyMfaChallenge(token: string): Promise<{ kind: MfaKind; accountId: string } | null> {
+export interface VerifiedMfaChallenge {
+  kind: MfaKind;
+  accountId: string;
+  jti: string;
+  pwdStamp?: string;
+  sessionVersion?: number;
+}
+
+export async function verifyMfaChallenge(token: string): Promise<VerifiedMfaChallenge | null> {
   try {
-    const key = createHash("sha256").update(`mfa-challenge:${sessionSecret()}`).digest();
-    const { payload } = await jwtVerify(token, key, {
+    const { payload } = await jwtVerify(token, challengeKey(), {
       algorithms: ["HS256"],
       issuer: "alaminn.info",
       audience: "alaminn-mfa",
     });
     const kind = payload.kind;
-    if ((kind !== "staff" && kind !== "admin") || !payload.sub) return null;
-    return { kind, accountId: payload.sub };
+    if ((kind !== "staff" && kind !== "admin") || !payload.sub || typeof payload.jti !== "string" || !payload.jti) {
+      return null;
+    }
+    return {
+      kind,
+      accountId: payload.sub,
+      jti: payload.jti,
+      ...(typeof payload.pwdStamp === "string" ? { pwdStamp: payload.pwdStamp } : {}),
+      ...(typeof payload.sv === "number" ? { sessionVersion: payload.sv } : {}),
+    };
   } catch {
     return null;
+  }
+}
+
+export async function isMfaChallengeUsed(
+  jti: string,
+  tx: Pick<typeof db, "setting"> = db,
+): Promise<boolean> {
+  const row = await tx.setting.findUnique({ where: { key: usedChallengeStorageKey(jti) } });
+  return Boolean(row);
+}
+
+/**
+ * Marks a challenge `jti` as consumed using `Setting.key`'s unique constraint.
+ * Returns `false` if this challenge has already been redeemed.
+ */
+export async function consumeMfaChallengeOnce(
+  jti: string,
+  tx: Pick<typeof db, "setting"> = db,
+): Promise<boolean> {
+  const key = usedChallengeStorageKey(jti);
+  try {
+    await tx.setting.create({
+      data: {
+        key,
+        value: JSON.stringify({ usedAt: new Date().toISOString() }),
+      },
+    });
+    return true;
+  } catch (err) {
+    const code = (err as { code?: string })?.code;
+    if (code === "P2002") return false;
+    const msg = err instanceof Error ? err.message : String(err);
+    if (/unique constraint|duplicate entry/i.test(msg)) return false;
+    throw err;
   }
 }

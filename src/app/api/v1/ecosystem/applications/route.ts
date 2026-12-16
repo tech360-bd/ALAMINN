@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -117,7 +118,7 @@ export async function POST(req: NextRequest) {
     }
     const created = await db.higherStudyReferral.create({
       data: {
-        referralCode: `eco_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`,
+        referralCode: `eco_${Date.now().toString(36)}_${randomBytes(6).toString("hex")}`,
         source: "ECOSYSTEM_API",
         referralType: input.referralType,
         targetUrl: input.targetUrl,
