@@ -15,15 +15,16 @@ name: Deploy (manual approval)
 #   4. deploy     — transfer artifact to server via SSH, extract into a
 #                    versioned release directory, perform pre-activation
 #                    checks (DB backup, migration status), atomically swap
-#                    the `current` symlink, reload PM2 app `alaminn`, verify
-#                    health on port 3056, and on failure restore the
+#                    the `current` symlink, reload PM2 app `$PM2_APP_NAME`,
+#                    verify health on port 3056, and on failure restore the
 #                    last-known-good release.
 #
-# Production server (per spec):
+# Production server (defaults; override via GitHub repository variables):
 #   Host:           alo-server-lap (Tailscale IP: 100.94.234.101)
 #   User:           alamin
-#   App directory:  /home/alamin/alaminn
-#   PM2 app name:   alaminn
+#   App directory:  /home/alamin/alolabs-projects/alaminn.info (DEPLOY_APP_DIR)
+#   PM2 app name:   alaminn-info (DEPLOY_PM2_APP)
+#   Env file:       $APP_DIR/shared/.env or $APP_DIR/.env
 #   App port:       3056
 #   Domain:         https://alaminn.info
 #
@@ -39,6 +40,8 @@ name: Deploy (manual approval)
 # GitHub Variables used (per spec §3):
 #   DEPLOY_ENABLED   — Must be "true" for deployment to proceed.
 #                       Respects "false" as a mandatory deployment gate.
+#   DEPLOY_APP_DIR   — Optional remote app directory override (default: /home/alamin/alolabs-projects/alaminn.info)
+#   DEPLOY_PM2_APP   — Optional PM2 process name override (default: alaminn-info)
 #   TS_TAG           — Tailscale authorized tag for the runner (e.g. "ci-deploy")
 # ─────────────────────────────────────────────────────────────────────
 
@@ -73,6 +76,8 @@ concurrency:
 
 env:
   NODE_OPTIONS: "--max-old-space-size=3072"
+  APP_DIR: ${{ vars.DEPLOY_APP_DIR || '/home/alamin/alolabs-projects/alaminn.info' }}
+  PM2_APP_NAME: ${{ vars.DEPLOY_PM2_APP || 'alaminn-info' }}
 
 jobs:
   guard:
@@ -234,7 +239,7 @@ jobs:
           SSH="ssh -i ~/.ssh/deploy_key -p $PORT -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=15"
           $SSH "${DEPLOY_USER}@${DEPLOY_HOST}" "echo SSH_OK && whoami && hostname && pm2 list --no-color 2>/dev/null | head -20"
 
-      - name: Verify PM2 app 'alaminn' is running
+      - name: Verify PM2 app is running
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
@@ -242,26 +247,28 @@ jobs:
           DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
         run: |
           set -euo pipefail
+          [[ "$PM2_APP_NAME" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "::error::Invalid DEPLOY_PM2_APP: $PM2_APP_NAME"; exit 1; }
           PORT="${DEPLOY_PORT:-22}"
           SSH="ssh -i ~/.ssh/deploy_key -p $PORT -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=15"
-          echo "Checking PM2 app 'alaminn'..."
-          $SSH "${DEPLOY_USER}@${DEPLOY_HOST}" bash -s <<'EOF'
+          echo "Checking PM2 app '$PM2_APP_NAME'..."
+          $SSH "${DEPLOY_USER}@${DEPLOY_HOST}" bash -s <<EOF
             set -euo pipefail
+            PM2_APP_NAME="$PM2_APP_NAME"
             if ! command -v pm2 >/dev/null 2>&1; then
               echo "::error::pm2 not found on production server."
               exit 1
             fi
-            APP_JSON=$(pm2 jlist 2>/dev/null || echo "[]")
-            APP_EXISTS=$(echo "$APP_JSON" | jq -r '[.[] | select(.name == "alaminn")] | length')
-            if [ "$APP_EXISTS" = "0" ]; then
-              echo "::error::PM2 app 'alaminn' does not exist. Current PM2 apps:"
+            APP_JSON=\$(pm2 jlist 2>/dev/null || echo "[]")
+            APP_EXISTS=\$(echo "\$APP_JSON" | jq -r --arg name "\$PM2_APP_NAME" '[.[] | select(.name == \$name)] | length')
+            if [ "\$APP_EXISTS" = "0" ]; then
+              echo "::error::PM2 app '\$PM2_APP_NAME' does not exist. Current PM2 apps:"
               pm2 list --no-color
               echo "::error::No other PM2 apps will be modified (per spec §11)."
               exit 1
             fi
-            pm2 describe alaminn --no-color | head -30
+            pm2 describe "\$PM2_APP_NAME" --no-color | head -30
             echo "---"
-            echo "PM2 app 'alaminn' verified."
+            echo "PM2 app '\$PM2_APP_NAME' verified."
           EOF
 
       - name: Verify application directory
@@ -272,22 +279,25 @@ jobs:
           DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
         run: |
           set -euo pipefail
+          [[ "$APP_DIR" =~ ^/[A-Za-z0-9._/-]+$ && "$APP_DIR" != *".."* ]] || { echo "::error::Invalid DEPLOY_APP_DIR: $APP_DIR"; exit 1; }
           PORT="${DEPLOY_PORT:-22}"
           SSH="ssh -i ~/.ssh/deploy_key -p $PORT -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=15"
-          echo "Verifying application directory /home/${DEPLOY_USER}/alaminn..."
+          echo "Verifying application directory $APP_DIR..."
           $SSH "${DEPLOY_USER}@${DEPLOY_HOST}" bash -s <<EOF
             set -euo pipefail
-            APP_DIR="/home/${DEPLOY_USER}/alaminn"
+            APP_DIR="$APP_DIR"
             if [ ! -d "\$APP_DIR" ]; then
               echo "::error::Application directory \$APP_DIR does not exist."
               exit 1
             fi
             echo "App directory: \$APP_DIR"
             ls -la "\$APP_DIR" | head -20
-            if [ -f "\$APP_DIR/.env" ]; then
-              echo ".env file: present (not printing contents — secrets)"
+            if [ -f "\$APP_DIR/shared/.env" ]; then
+              echo "env file: \$APP_DIR/shared/.env present (not printing contents — secrets)"
+            elif [ -f "\$APP_DIR/.env" ]; then
+              echo "env file: \$APP_DIR/.env present (not printing contents — secrets)"
             else
-              echo "::warning::.env file not found at \$APP_DIR/.env"
+              echo "::warning::No .env file found at \$APP_DIR/shared/.env or \$APP_DIR/.env"
             fi
             if [ -L "\$APP_DIR/current" ]; then
               echo "current symlink -> \$(readlink -f \$APP_DIR/current)"
@@ -311,8 +321,8 @@ jobs:
             echo "- ✅ All 6 required secrets configured"
             echo "- ✅ Tailscale authenticated with tag: \`${{ vars.TS_TAG || 'ci-deploy' }}\`"
             echo "- ✅ SSH access verified using pinned host key"
-            echo "- ✅ PM2 app \`alaminn\` confirmed running"
-            echo "- ✅ Application directory verified"
+            echo "- ✅ PM2 app \`${PM2_APP_NAME}\` confirmed running"
+            echo "- ✅ Application directory \`${APP_DIR}\` verified"
             echo ""
             echo "Preflight complete. Safe to proceed with deployment."
           } >> "$GITHUB_STEP_SUMMARY"
@@ -543,10 +553,10 @@ jobs:
           RELEASE_PROVIDER: ${{ vars.DEPLOY_DATABASE_PROVIDER || 'mysql' }}
         run: |
           set -euo pipefail
+          [[ "$APP_DIR" =~ ^/[A-Za-z0-9._/-]+$ && "$APP_DIR" != *".."* ]] || { echo "::error::Invalid DEPLOY_APP_DIR: $APP_DIR"; exit 1; }
           PORT="${DEPLOY_PORT:-22}"
           SSH_BASE="ssh -i ~/.ssh/deploy_key -p $PORT -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=15"
           REMOTE="${DEPLOY_USER}@${DEPLOY_HOST}"
-          APP_DIR="/home/${DEPLOY_USER}/alaminn"
           RELEASES_DIR="$APP_DIR/releases"
           RELEASE_DIR="$RELEASES_DIR/$RELEASE_ID"
           echo "▶ Uploading artifact to server staging area..."
@@ -582,10 +592,17 @@ jobs:
             BACKUP_DIR="\$APP_DIR/backups"
             mkdir -p "\$BACKUP_DIR" "\$APP_DIR/logs" "\$RELEASE_DIR/storage/logs"
             cd "\$RELEASE_DIR"
-            test -r "\$APP_DIR/shared/.env"
-            ln -sfn "\$APP_DIR/shared/.env" "\$RELEASE_DIR/.env.config"
+            if [ -r "\$APP_DIR/shared/.env" ]; then
+              ENV_FILE="\$APP_DIR/shared/.env"
+            elif [ -r "\$APP_DIR/.env" ]; then
+              ENV_FILE="\$APP_DIR/.env"
+            else
+              echo "::error::Readable environment file not found at \$APP_DIR/shared/.env or \$APP_DIR/.env"
+              exit 1
+            fi
+            ln -sfn "\$ENV_FILE" "\$RELEASE_DIR/.env.config"
             # Read the trusted host environment without sourcing secrets as shell code.
-            NODE_ENV=production node --env-file="\$APP_DIR/shared/.env" -e '
+            NODE_ENV=production node --env-file="\$ENV_FILE" -e '
               const { spawnSync } = require("node:child_process");
               const [release, output, provider] = process.argv.slice(1);
               const url = process.env.DATABASE_URL;
@@ -611,21 +628,31 @@ jobs:
           RELEASE_ID: ${{ needs.build.outputs.release_id }}
         run: |
           set -euo pipefail
+          [[ "$APP_DIR" =~ ^/[A-Za-z0-9._/-]+$ && "$APP_DIR" != *".."* ]] || { echo "::error::Invalid DEPLOY_APP_DIR: $APP_DIR"; exit 1; }
+          [[ "$PM2_APP_NAME" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "::error::Invalid DEPLOY_PM2_APP: $PM2_APP_NAME"; exit 1; }
           PORT="${DEPLOY_PORT:-22}"
           SSH_BASE="ssh -i ~/.ssh/deploy_key -p $PORT -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=15"
           REMOTE="${DEPLOY_USER}@${DEPLOY_HOST}"
-          APP_DIR="/home/${DEPLOY_USER}/alaminn"
           RELEASES_DIR="$APP_DIR/releases"
           RELEASE_DIR="$RELEASES_DIR/$RELEASE_ID"
           $SSH_BASE "$REMOTE" bash -s <<EOF
             set -euo pipefail
             APP_DIR="$APP_DIR"
+            PM2_APP_NAME="$PM2_APP_NAME"
             RELEASE_DIR="$RELEASE_DIR"
             RELEASE_ID="$RELEASE_ID"
             TARGET_SHA="$TARGET_SHA"
             LGG="\$APP_DIR/.last-good-release"
             PREVIOUS_GOOD="\$APP_DIR/.previous-good-release"
             CURRENT_LINK="\$APP_DIR/current"
+            if [ -r "\$APP_DIR/shared/.env" ]; then
+              ENV_FILE="\$APP_DIR/shared/.env"
+            elif [ -r "\$APP_DIR/.env" ]; then
+              ENV_FILE="\$APP_DIR/.env"
+            else
+              echo "::error::Readable environment file not found at \$APP_DIR/shared/.env or \$APP_DIR/.env"
+              exit 1
+            fi
             record_failure() {
               echo "::error::Activation failed: \$1"
               echo "Attempting rollback to last-known-good..."
@@ -636,7 +663,7 @@ jobs:
                 if [ -d "\$PREV" ]; then
                   ln -sfn "\$PREV" "\$CURRENT_LINK.new"
                   mv -Tf "\$CURRENT_LINK.new" "\$CURRENT_LINK"
-                  if ! pm2 reload alaminn --update-env || ! curl --retry 10 --retry-delay 1 --retry-all-errors -fsS http://127.0.0.1:3056/api/health/ready >/dev/null; then
+                  if ! PM2_APP_NAME="\$PM2_APP_NAME" pm2 reload "\$PM2_APP_NAME" --update-env || ! curl --retry 10 --retry-delay 1 --retry-all-errors -fsS http://127.0.0.1:3056/api/health/ready >/dev/null; then
                     echo "::error::Rollback reload or database readiness failed. MANUAL INTERVENTION REQUIRED."
                     exit 1
                   fi
@@ -654,8 +681,8 @@ jobs:
             echo "Current release before activation: \$CURRENT_BEFORE"
             ln -sfn "\$RELEASE_DIR" "\$CURRENT_LINK.new"
             mv -Tf "\$CURRENT_LINK.new" "\$CURRENT_LINK"
-            ALAMINN_APP_CWD="\$CURRENT_LINK" ALAMINN_LOG_DIR="\$APP_DIR/logs" pm2 reload alaminn --update-env || ALAMINN_APP_CWD="\$CURRENT_LINK" ALAMINN_LOG_DIR="\$APP_DIR/logs" pm2 restart alaminn --update-env || ALAMINN_APP_CWD="\$CURRENT_LINK" ALAMINN_LOG_DIR="\$APP_DIR/logs" pm2 start "\$CURRENT_LINK/ecosystem.config.cjs"
-            echo "PM2 app 'alaminn' active."
+            PM2_APP_NAME="\$PM2_APP_NAME" ALAMINN_APP_CWD="\$CURRENT_LINK" ALAMINN_LOG_DIR="\$APP_DIR/logs" pm2 reload "\$PM2_APP_NAME" --update-env || PM2_APP_NAME="\$PM2_APP_NAME" ALAMINN_APP_CWD="\$CURRENT_LINK" ALAMINN_LOG_DIR="\$APP_DIR/logs" pm2 restart "\$PM2_APP_NAME" --update-env || PM2_APP_NAME="\$PM2_APP_NAME" ALAMINN_APP_CWD="\$CURRENT_LINK" ALAMINN_LOG_DIR="\$APP_DIR/logs" pm2 start "\$CURRENT_LINK/ecosystem.config.cjs"
+            echo "PM2 app '\$PM2_APP_NAME' active."
             sleep 5
             HEALTHY=false
             for i in \$(seq 1 30); do
@@ -671,7 +698,7 @@ jobs:
               echo "::error::Post-deploy health check FAILED (last code: \$CODE)."
               record_failure "health check"
             fi
-            node --env-file="\$APP_DIR/shared/.env" -e '
+            node --env-file="\$ENV_FILE" -e '
               fetch("http://127.0.0.1:3056/api/health/ready", {
                 method: "POST", headers: { authorization: "Bearer " + process.env.CRON_SECRET }, signal: AbortSignal.timeout(15000)
               }).then((res) => { if (!res.ok) process.exitCode = 1; }, () => { process.exitCode = 1; });

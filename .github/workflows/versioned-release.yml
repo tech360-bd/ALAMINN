@@ -15,9 +15,9 @@ name: Versioned Release & Rollback
 #   - Rollback now restores the release recorded in .last-good-release
 #     (NOT an arbitrary directory chosen by filesystem mtime)
 #   - Added Tailscale auth + pinned host key for rollback
-#   - Corrected PM2 app name: alaminn (NOT alaminn-info)
+#   - Default PM2 app name: alaminn-info (override via DEPLOY_PM2_APP)
 #   - Corrected port: 3056 (NOT 3076)
-#   - Corrected app path: /home/alamin/alaminn (NOT $HOME/alaminn.info)
+#   - Default app path: /home/alamin/alolabs-projects/alaminn.info (override via DEPLOY_APP_DIR)
 # ─────────────────────────────────────────────────────────────────────
 
 on:
@@ -41,6 +41,8 @@ concurrency:
 
 env:
   NODE_OPTIONS: "--max-old-space-size=3072"
+  APP_DIR: ${{ vars.DEPLOY_APP_DIR || '/home/alamin/alolabs-projects/alaminn.info' }}
+  PM2_APP_NAME: ${{ vars.DEPLOY_PM2_APP || 'alaminn-info' }}
 
 jobs:
   tag:
@@ -156,16 +158,18 @@ jobs:
           DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
         run: |
           set -euo pipefail
+          [[ "$APP_DIR" =~ ^/[A-Za-z0-9._/-]+$ && "$APP_DIR" != *".."* ]] || { echo "::error::Invalid DEPLOY_APP_DIR: $APP_DIR"; exit 1; }
+          [[ "$PM2_APP_NAME" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "::error::Invalid DEPLOY_PM2_APP: $PM2_APP_NAME"; exit 1; }
           PORT="${DEPLOY_PORT:-22}"
           SSH_BASE="ssh -i ~/.ssh/deploy_key -p $PORT -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=15"
-          APP_DIR="/home/${DEPLOY_USER}/alaminn"
-          echo "Reading production release state from $APP_DIR ..."
+          echo "Reading production release state from $APP_DIR (PM2: $PM2_APP_NAME) ..."
           STATE=$($SSH_BASE "${DEPLOY_USER}@${DEPLOY_HOST}" bash -s <<EOF
             set -euo pipefail
             APP_DIR="$APP_DIR"
+            PM2_APP_NAME="$PM2_APP_NAME"
             echo "CURRENT_LINK=\$(readlink -f \$APP_DIR/current 2>/dev/null || echo MISSING)"
             echo "LAST_GOOD=\$(cat \$APP_DIR/.last-good-release 2>/dev/null || echo MISSING)"
-            echo "PM2_STATUS=\$(pm2 jlist 2>/dev/null | jq -r '.[] | select(.name == \"alaminn\") | .pm2_env.status' | head -1 || echo MISSING)"
+            echo "PM2_STATUS=\$(pm2 jlist 2>/dev/null | jq -r --arg name "\$PM2_APP_NAME" '.[] | select(.name == \$name) | .pm2_env.status' | head -1 || echo MISSING)"
             echo "RELEASES_LIST:"
             ls -1dt \$APP_DIR/releases/*/ 2>/dev/null | head -5 | sed 's/^/  /' || echo "  (none)"
           EOF
@@ -184,13 +188,15 @@ jobs:
           DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
         run: |
           set -euo pipefail
+          [[ "$APP_DIR" =~ ^/[A-Za-z0-9._/-]+$ && "$APP_DIR" != *".."* ]] || { echo "::error::Invalid DEPLOY_APP_DIR: $APP_DIR"; exit 1; }
+          [[ "$PM2_APP_NAME" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "::error::Invalid DEPLOY_PM2_APP: $PM2_APP_NAME"; exit 1; }
           PORT="${DEPLOY_PORT:-22}"
           SSH_BASE="ssh -i ~/.ssh/deploy_key -p $PORT -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=15"
-          APP_DIR="/home/${DEPLOY_USER}/alaminn"
           LGG="$APP_DIR/.last-good-release"
           $SSH_BASE "${DEPLOY_USER}@${DEPLOY_HOST}" bash -s <<EOF
             set -Eeuo pipefail
             APP_DIR="$APP_DIR"
+            PM2_APP_NAME="$PM2_APP_NAME"
             LGG="\$APP_DIR/.last-good-release"
             PREVIOUS="\$APP_DIR/.previous-good-release"
             if [ ! -f "\$PREVIOUS" ]; then
@@ -206,7 +212,7 @@ jobs:
             activate() {
               ln -sfn "\$1" "\$APP_DIR/current.new"
               mv -Tf "\$APP_DIR/current.new" "\$APP_DIR/current"
-              pm2 reload alaminn --update-env || pm2 restart alaminn --update-env
+              PM2_APP_NAME="\$PM2_APP_NAME" pm2 reload "\$PM2_APP_NAME" --update-env || PM2_APP_NAME="\$PM2_APP_NAME" pm2 restart "\$PM2_APP_NAME" --update-env
             }
             recover() {
               trap - ERR
@@ -286,11 +292,15 @@ jobs:
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
         run: |
+          set -euo pipefail
+          [[ "$APP_DIR" =~ ^/[A-Za-z0-9._/-]+$ && "$APP_DIR" != *".."* ]] || { echo "::error::Invalid DEPLOY_APP_DIR: $APP_DIR"; exit 1; }
+          [[ "$PM2_APP_NAME" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "::error::Invalid DEPLOY_PM2_APP: $PM2_APP_NAME"; exit 1; }
           PORT="${DEPLOY_PORT:-22}"
           ssh -i ~/.ssh/deploy_key -p "$PORT" -o StrictHostKeyChecking=yes -o BatchMode=yes \
               "${DEPLOY_USER}@${DEPLOY_HOST}" bash -s <<EOF
             set -euo pipefail
-            APP_DIR="/home/${DEPLOY_USER}/alaminn"
+            APP_DIR="$APP_DIR"
+            PM2_APP_NAME="$PM2_APP_NAME"
             echo "=== Current release ==="
             readlink -f "\$APP_DIR/current" 2>/dev/null || echo "(no current symlink)"
             echo
@@ -300,6 +310,6 @@ jobs:
             echo "=== Recent releases (newest first) ==="
             ls -1dt "\$APP_DIR"/releases/*/ 2>/dev/null | head -10 || echo "(none)"
             echo
-            echo "=== PM2 app 'alaminn' status ==="
-            pm2 jlist 2>/dev/null | jq -r '.[] | select(.name == "alaminn") | "name=\(.name) status=\(.pm2_env.status) restarts=\(.pm2_env.restart_time)"' || echo "(pm2 not running)"
+            echo "=== PM2 app '\$PM2_APP_NAME' status ==="
+            pm2 jlist 2>/dev/null | jq -r --arg name "\$PM2_APP_NAME" '.[] | select(.name == \$name) | "name=\(.name) status=\(.pm2_env.status) restarts=\(.pm2_env.restart_time)"' || echo "(pm2 not running)"
           EOF
