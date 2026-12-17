@@ -78,6 +78,7 @@ checkVar("JWT_SECRET", { required: true, minBytes: 32, fallbackNames: ["AUTH_SEC
 checkVar("SESSION_SECRET", { required: isProd, minBytes: 32 });
 checkVar("CRON_SECRET", { required: isProd, minBytes: 32 });
 checkVar("INTEGRATION_ENCRYPTION_KEY", { required: isProd, minBytes: 32 });
+checkVar("MFA_ENCRYPTION_KEY", { required: isProd, minBytes: 32 });
 checkVar("INTERNAL_SERVICE_SECRET", { required: isProd, minBytes: 32 });
 
 console.log("\nApplication & Provider Settings:");
