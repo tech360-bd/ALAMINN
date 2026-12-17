@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # ══════════════════════════════════════════════════════════════════════════════
-#  Alaminn.info — cPanel redeploy script
+#  Alaminn.info — cPanel redeploy script (DEPRECATED / LEGACY — Category C)
+#  WARNING: Uses legacy `prisma.config.mysql.ts` and `bunx`; not maintained for
+#  canonical Node 22.22.3 + PM2 VPS deploys (docs/PRODUCTION-DEPLOYMENT-GUIDE.md).
 #  Run this AFTER uploading new code (via git pull, rsync, or FTP).
 # ══════════════════════════════════════════════════════════════════════════════
 #  Usage (from cPanel → Terminal):

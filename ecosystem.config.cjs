@@ -1,14 +1,17 @@
 /**
  * Canonical PM2 Ecosystem Configuration — ALAMINN.INFO
  * ----------------------------------------------------
- * Single canonical PM2 process contract shared by local VPS runs,
- * versioned releases (`<APP_DIR>/current`), and `deploy.yml`:
+ * Single canonical PM2 process contract shared by local VPS runs and
+ * versioned releases (`<APP_DIR>/current`):
  *   - Default PM2 app name: `alaminn-info` (override via `PM2_APP_NAME`)
- *   - Canonical port:       `3056` (override via `PORT` in `.env.config`)
+ *   - Canonical host/port:  `127.0.0.1:3056` (loopback only by default;
+ *                           override `HOSTNAME` only behind an explicit
+ *                           firewall and verified reverse proxy)
  *   - Canonical entry script: `server.js` (runtime wrapper validating env &
  *                             handing off to `.next/standalone/server.js` or
  *                             `server.standalone.js`)
- *   - Parses `.env.config` (and fallback `.env`) byte-for-byte with NO `$`
+ *   - Parses `.env.config.local` / `.env.config` (and legacy `.env.local` /
+ *     `.env` only when canonical files are absent) byte-for-byte with NO `$`
  *     variable expansion so secrets containing `$` are preserved intact.
  */
 const fs = require("node:fs");
@@ -37,7 +40,10 @@ function parseEnvLiteral(file) {
 }
 
 const appRoot = process.env.ALAMINN_APP_CWD || __dirname;
-const candidates = [".env.config.local", ".env.config", ".env"];
+const canonicalFiles = [".env.config.local", ".env.config"];
+const legacyFiles = [".env.local", ".env"];
+const hasCanonical = canonicalFiles.some((f) => fs.existsSync(path.join(appRoot, f)));
+const candidates = hasCanonical ? canonicalFiles : [...canonicalFiles, ...legacyFiles];
 const fileEnv = {};
 for (const candidate of candidates) {
   const full = path.join(appRoot, candidate);
@@ -45,7 +51,6 @@ for (const candidate of candidates) {
   for (const [k, v] of Object.entries(parseEnvLiteral(full))) {
     if (fileEnv[k] === undefined) fileEnv[k] = v;
   }
-  if (candidate === ".env.config") break;
 }
 
 const inherited = {};
@@ -55,6 +60,7 @@ for (const [key, value] of Object.entries(fileEnv)) {
 
 const appName = process.env.PM2_APP_NAME || inherited.PM2_APP_NAME || "alaminn-info";
 const port = Number(process.env.PORT || inherited.PORT || 3056);
+const host = process.env.HOSTNAME || inherited.HOSTNAME || "127.0.0.1";
 const logDir = process.env.ALAMINN_LOG_DIR || path.join(appRoot, "storage", "logs");
 
 module.exports = {
@@ -78,7 +84,7 @@ module.exports = {
         ...inherited,
         NODE_ENV: "production",
         PORT: port,
-        HOSTNAME: "0.0.0.0",
+        HOSTNAME: host,
       },
       error_file: path.join(logDir, "pm2-error.log"),
       out_file: path.join(logDir, "pm2-out.log"),

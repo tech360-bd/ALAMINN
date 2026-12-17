@@ -277,7 +277,7 @@ const CORE_BUILTIN_SERVICES: Array<{
     docsUrl: "https://nodemailer.com/smtp/",
     pricingModel: "self_hosted",
     dataProcessed: "customer_student_pii",
-    requiredEnvVars: "SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM",
+    requiredEnvVars: "SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, EMAIL_FROM",
     reliabilityRequirements: "OutboundEmailJob persists durable queued rows and logs dry-run in local dev.",
     exitMigrationPlan: "Unset SMTP_HOST or pause email-worker / cron.",
   },

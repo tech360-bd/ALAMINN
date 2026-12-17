@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # ─────────────────────────────────────────────────────────────────────
-# deploy/backup-sqlite.sh — Safe SQLite backup using .backup command
+# deploy/backup-sqlite.sh — Safe SQLite backup using .backup command (SQLite-ONLY — Category C)
+# Do NOT use for MySQL/MariaDB production databases; use scripts/release-backup.mjs.
 # ─────────────────────────────────────────────────────────────────────
 # Usage:
 #   ./backup-sqlite.sh [--destination <path>] [--compress]

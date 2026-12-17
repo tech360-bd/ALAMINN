@@ -449,8 +449,9 @@ export async function resolveAllEmailProviderConfigs(): Promise<{
 
     const dbFrom = raw[`email.provider.${spec.id}.from`] || "";
     const envFrom =
-      process.env[`EMAIL_${spec.id.toUpperCase()}_FROM`] ||
-      process.env.EMAIL_FROM ||
+      process.env[`EMAIL_${spec.id.toUpperCase()}_FROM`]?.trim() ||
+      process.env.EMAIL_FROM?.trim() ||
+      process.env.SMTP_FROM?.trim() ||
       "";
     const from = dbFrom || envFrom || "";
 

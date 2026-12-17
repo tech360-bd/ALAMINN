@@ -32,7 +32,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-cert
 COPY --from=deps --chown=node:node /app/node_modules ./node_modules
 COPY package.json prisma.config.ts prisma.config.mysql.ts prisma.release.config.mjs ./
 COPY prisma ./prisma
-COPY scripts/prisma-generate.mjs scripts/database-catalog.mjs scripts/release-backup.mjs scripts/check-env.mjs ./scripts/
+COPY scripts/prisma-generate.mjs scripts/database-catalog.mjs scripts/release-backup.mjs scripts/check-env.mjs scripts/secret-validation.cjs ./scripts/
 COPY src/lib/load-env.ts src/lib/database-url.ts ./src/lib/
 RUN set -eu; \
     case "${DATABASE_PROVIDER}" in \
@@ -104,7 +104,7 @@ COPY --from=builder --chown=nextjs:nextjs /app/.next/static ./.next/static
 COPY --from=builder --chown=nextjs:nextjs /app/public ./public
 COPY --from=builder --chown=nextjs:nextjs /app/prisma ./prisma
 COPY --from=builder --chown=nextjs:nextjs /app/prisma.release.config.mjs ./prisma.release.config.mjs
-COPY --from=builder --chown=nextjs:nextjs /app/scripts/check-env.mjs /app/scripts/database-catalog.mjs /app/scripts/release-backup.mjs ./scripts/
+COPY --from=builder --chown=nextjs:nextjs /app/scripts/check-env.mjs /app/scripts/database-catalog.mjs /app/scripts/release-backup.mjs /app/scripts/secret-validation.cjs ./scripts/
 
 COPY --from=deps --chown=nextjs:nextjs /app/node_modules/dotenv ./node_modules/dotenv
 

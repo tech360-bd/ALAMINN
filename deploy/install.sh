@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # ─────────────────────────────────────────────────────────────────
-# Alaminn.info — One-time server setup script
+# Alaminn.info — One-time server setup script (DEPRECATED / LEGACY — Category C)
+# Do NOT use for canonical production setup (targets Bun + port 3001 + .env).
+# Follow docs/PRODUCTION-DEPLOYMENT-GUIDE.md (Node 22.22.3, port 3056, .env.config).
 # Target: Ubuntu 22.04 LTS
 # Stack:  Bun + Nginx + MariaDB + systemd
 # App:    /var/www/alaminn-info  (port 127.0.0.1:3001)

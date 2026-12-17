@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # ─────────────────────────────────────────────────────────────────────
-# deploy/restore-sqlite.sh — Restore SQLite database from backup
+# deploy/restore-sqlite.sh — Restore SQLite database from backup (SQLite-ONLY — Category C)
+# Do NOT use for MySQL/MariaDB `.sql.gz` backups; see docs/PRODUCTION-DEPLOYMENT-GUIDE.md.
 # ─────────────────────────────────────────────────────────────────────
 # Usage:
 #   ./restore-sqlite.sh <backup-file> [--destination <db-path>] [--dry-run]

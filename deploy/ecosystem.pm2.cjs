@@ -1,7 +1,7 @@
 /**
  * deploy/ecosystem.pm2.cjs — Re-exports the single canonical PM2 contract
  * (`ecosystem.config.cjs`) pinned to the production release symlink
- * (`/home/${DEPLOY_USER:-alamin}/alaminn/current`, app `alaminn`, port `3056`)
+ * (`/home/${DEPLOY_USER:-alamin}/alaminn/current`, app `alaminn-info`, port `3056`)
  * so `deploy/` and repo-root PM2 configurations can never drift.
  */
 const fs = require("node:fs");

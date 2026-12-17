@@ -59,6 +59,12 @@ export function normalizeProxyIpHeaders(headers: Headers): Headers {
   const ip = trustedProxyIp(normalized.get("x-real-ip"));
   normalized.delete("x-forwarded-for");
   normalized.delete("x-real-ip");
+  // Strip CDN/proxy forwarding headers that the application cannot authenticate
+  // directly; when running behind Cloudflare, the trusted edge proxy must verify
+  // the peer CIDR and rewrite $remote_addr -> X-Real-IP instead.
+  normalized.delete("cf-connecting-ip");
+  normalized.delete("true-client-ip");
+  normalized.delete("forwarded");
   if (ip) {
     normalized.set("x-forwarded-for", ip);
     normalized.set("x-real-ip", ip);

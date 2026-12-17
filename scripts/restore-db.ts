@@ -1,4 +1,8 @@
-/** Rehearse SQLite recovery into a new, private temporary directory only. */
+/**
+ * SQLite-ONLY restore rehearsal into a new, private temporary directory.
+ * Do NOT use this script for MySQL/MariaDB `.sql.gz` backups; see
+ * docs/PRODUCTION-DEPLOYMENT-GUIDE.md (Section 7) for `gunzip -c ... | mariadb`.
+ */
 import { backup, DatabaseSync } from 'node:sqlite';
 import { mkdtemp, chmod, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';

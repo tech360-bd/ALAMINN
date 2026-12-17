@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # ─────────────────────────────────────────────────────────────────────
-# deploy/deploy-release.sh — Deploy a specific commit to production
+# deploy/deploy-release.sh — Deploy a specific commit (LEGACY / INCOMPLETE — Category D)
+# WARNING: Does NOT run pre-release DB backup, prisma generate, migrations,
+# `env:check`, or `NODE_OPTIONS="--max-old-space-size=3072"`. Do NOT run blindly
+# against production; follow docs/PRODUCTION-DEPLOYMENT-GUIDE.md.
 # ─────────────────────────────────────────────────────────────────────
 # Usage:
 #   ./deploy-release.sh <commit-sha>
@@ -32,7 +35,7 @@ APP_DIR="${APP_DIR:-$HOME/alaminn.info}"
 RELEASES_DIR="${APP_DIR}/releases"
 BRANCH="main"
 REPO="tech360-bd/ALAMINN"
-HEALTH_URL="http://127.0.0.1:3076/api/health"
+HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:3056/api/health}"
 
 echo "===== Deploying Commit ====="
 echo "SHA: ${TARGET_SHA}"
