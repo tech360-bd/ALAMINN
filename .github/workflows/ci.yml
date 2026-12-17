@@ -71,6 +71,12 @@ jobs:
           touch "$DB_DIR/.disposable-alaminn-test"
           echo "DATABASE_URL=file:$DB_DIR/test.sqlite" >> "$GITHUB_ENV"
 
+      - name: Validate production environment contract
+        env:
+          NODE_ENV: production
+          JWT_SECRET: ${{ env.AUTH_SECRET }}
+        run: npm run env:check
+
       - name: Validate schemas and replay SQLite migrations
         run: |
           npm run db:validate

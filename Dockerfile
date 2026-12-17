@@ -57,14 +57,14 @@ COPY . .
 # into `.next/standalone/node_modules/.prisma/client` and verify parity.
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN set -eu; \
-    case "${DATABASE_PROVIDER}" in \
+    TARGET_PROVIDER="${DATABASE_PROVIDER}"; \
+    case "${TARGET_PROVIDER}" in \
       sqlite|mysql) ;; \
-      *) echo "ERROR: Unsupported DATABASE_PROVIDER='${DATABASE_PROVIDER}' (expected sqlite or mysql)" >&2; exit 1 ;; \
+      *) echo "ERROR: Unsupported DATABASE_PROVIDER='${TARGET_PROVIDER}' (expected sqlite or mysql)" >&2; exit 1 ;; \
     esac; \
     node scripts/prisma-generate.mjs generate sqlite; \
     export NODE_ENV="development" \
       NODE_OPTIONS="--max-old-space-size=3072" \
-      DATABASE_PROVIDER="sqlite" \
       DATABASE_URL="file:/tmp/build.db" \
       JWT_SECRET="$(openssl rand -hex 32)" \
       AUTH_SECRET="$(openssl rand -hex 32)" \
@@ -73,16 +73,16 @@ RUN set -eu; \
       INTEGRATION_ENCRYPTION_KEY="$(openssl rand -hex 32)" \
       MFA_ENCRYPTION_KEY="$(openssl rand -hex 32)" \
       INTERNAL_SERVICE_SECRET="$(openssl rand -hex 32)"; \
-    npx --no-install prisma migrate deploy --config prisma.release.config.mjs && \
-    NODE_ENV=production npm run build && \
+    DATABASE_PROVIDER="sqlite" npx --no-install prisma migrate deploy --config prisma.release.config.mjs && \
+    DATABASE_PROVIDER="sqlite" NODE_ENV=production npm run build && \
     rm -f /tmp/build.db /tmp/build.db-journal /tmp/build.db-wal /tmp/build.db-shm; \
-    if [ "${DATABASE_PROVIDER}" = "mysql" ]; then \
+    if [ "${TARGET_PROVIDER}" = "mysql" ]; then \
       node scripts/prisma-generate.mjs generate mysql; \
       rm -rf .next/standalone/node_modules/.prisma/client; \
       mkdir -p .next/standalone/node_modules/.prisma; \
       cp -R node_modules/.prisma/client .next/standalone/node_modules/.prisma/client; \
     fi; \
-    grep -q "provider = \"${DATABASE_PROVIDER}\"" .next/standalone/node_modules/.prisma/client/schema.prisma
+    grep -q "provider = \"${TARGET_PROVIDER}\"" .next/standalone/node_modules/.prisma/client/schema.prisma
 
 # ── Stage 3: runner (final, minimal image; fails closed without DATABASE_URL) ──
 FROM node:22.22.3-bookworm-slim AS runner

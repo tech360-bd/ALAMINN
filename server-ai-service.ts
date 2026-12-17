@@ -171,28 +171,49 @@ export async function handleAiGatewayHttp(req: IncomingMessage, res: ServerRespo
   }
 
   if (url.pathname === "/api/v1/inference" && req.method === "POST") {
+    let parsed: {
+      prompt?: string;
+      systemPrompt?: string;
+      tier?: ModelSpeedTier;
+      maxTokens?: number;
+    };
     try {
       const raw = await readBody(req);
-      const parsed = JSON.parse(raw || "{}") as {
-        prompt?: string;
-        systemPrompt?: string;
-        tier?: ModelSpeedTier;
-        maxTokens?: number;
-      };
-      const prompt = (parsed.prompt || "").trim();
-      if (!prompt) {
-        sendJson(
-          res,
-          400,
-          { success: false, error: { code: "INVALID_INPUT", message: "prompt is required" }, requestId },
+      parsed = JSON.parse(raw || "{}") as typeof parsed;
+    } catch (err) {
+      const isLarge = err instanceof Error && err.message === "payload_too_large";
+      sendJson(
+        res,
+        isLarge ? 413 : 400,
+        {
+          success: false,
+          error: {
+            code: isLarge ? "PAYLOAD_TOO_LARGE" : "BAD_REQUEST",
+            message: isLarge ? "Payload exceeds 128 KB limit." : "Invalid JSON request.",
+          },
           requestId,
-        );
-        return;
-      }
+        },
+        requestId,
+      );
+      return;
+    }
+    const prompt = typeof parsed?.prompt === "string" ? parsed.prompt.trim() : "";
+    if (!prompt) {
+      sendJson(
+        res,
+        400,
+        { success: false, error: { code: "INVALID_INPUT", message: "prompt is required" }, requestId },
+        requestId,
+      );
+      return;
+    }
+    try {
       const rawMax = Number(parsed.maxTokens ?? 1024);
       const maxTokens = Number.isFinite(rawMax) ? Math.min(4000, Math.max(64, Math.floor(rawMax))) : 1024;
       const result = await runFreeAiRouter({
-        systemPrompt: parsed.systemPrompt || "You are a concise internal assistant.",
+        systemPrompt: typeof parsed.systemPrompt === "string" && parsed.systemPrompt
+          ? parsed.systemPrompt
+          : "You are a concise internal assistant.",
         messages: [{ role: "user", content: prompt }],
         tier: parsed.tier || "fast",
         maxTokens,
@@ -214,16 +235,13 @@ export async function handleAiGatewayHttp(req: IncomingMessage, res: ServerRespo
       );
       return;
     } catch (err) {
-      const isLarge = err instanceof Error && err.message === "payload_too_large";
+      console.error("[AI Service] Inference router failed:", err instanceof Error ? err.message : String(err));
       sendJson(
         res,
-        isLarge ? 413 : 400,
+        502,
         {
           success: false,
-          error: {
-            code: isLarge ? "PAYLOAD_TOO_LARGE" : "BAD_REQUEST",
-            message: isLarge ? "Payload exceeds 128 KB limit." : "Invalid JSON request.",
-          },
+          error: { code: "UPSTREAM_ERROR", message: "AI provider inference failed." },
           requestId,
         },
         requestId,

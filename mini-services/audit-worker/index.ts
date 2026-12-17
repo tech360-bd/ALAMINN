@@ -424,7 +424,7 @@ export async function startAuditWorker(port = DEFAULT_PORT, hostname?: string): 
   return server;
 }
 
-if (process.env.MINI_SERVICE_NO_LISTEN !== "1" && !process.env.VITEST) {
+if (process.env.MINI_SERVICE_NO_LISTEN !== "1") {
   const server = await startAuditWorker();
   console.log(`[${SERVICE_NAME}] listening on ${server.hostname}:${server.port}`);
 

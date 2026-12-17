@@ -80,7 +80,7 @@ describe("connection connectors", () => {
     expect(r.ok).toBe(false);
     expect(r.status).toBeUndefined();
     for (const [url] of probeMock.mock.calls) {
-      expect(url.startsWith("https://dify.example.com")).toBe(true);
+      expect(new URL(url).origin).toBe("https://dify.example.com");
     }
   });
   it("treats unauthorized as a failed test", async () => {

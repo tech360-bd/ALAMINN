@@ -162,7 +162,7 @@ export async function POST(req: NextRequest) {
         ipHash: auditIpHash(req),
       },
     });
-  } catch {}
+  } catch { /* audit logging is best-effort */ }
 
   return mfaOk(
     {

@@ -164,7 +164,7 @@ export async function POST(req: NextRequest) {
           ipHash: auditIp,
         },
       });
-    } catch {}
+    } catch { /* audit logging is best-effort */ }
     return mfaFail("Invalid MFA code.", ["mfa_invalid"], 401);
   };
 
@@ -426,7 +426,7 @@ export async function POST(req: NextRequest) {
         ipHash: auditIp,
       },
     });
-  } catch {}
+  } catch { /* audit logging is best-effort */ }
 
   const res = mfaOk(
     {

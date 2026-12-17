@@ -299,7 +299,9 @@ describe("Redis RESP adapter (fake TCP server)", () => {
           const parsed = parse(cur);
           if (!parsed) break;
           const [cmd, ...args] = parsed.args.map((s) => s.toUpperCase());
-          if (cmd === "EVAL") {
+          if (cmd === "EVALSHA") {
+            out += `-NOSCRIPT No matching script. Please use EVAL.\r\n`;
+          } else if (cmd === "EVAL") {
             // EVAL <script> <numkeys> <key> <windowMs>
             const k = parsed.args[3] ?? args[2];
             const windowMs = Number.parseInt(parsed.args[4] ?? args[3] ?? "30000", 10) || 30000;

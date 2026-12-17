@@ -44,7 +44,11 @@ return {current, pttl}
 `.trim();
 
 const DEFAULT_TIMEOUT_MS = 1500;
-const clientPool = new Map<string, Redis>();
+type RateLimitRedisClient = Redis & {
+  fixedWindowLimit(key: string, windowMs: string): Promise<unknown>;
+};
+
+const clientPool = new Map<string, RateLimitRedisClient>();
 
 export function parseRedisOptions(urlString: string, timeoutMs = DEFAULT_TIMEOUT_MS): RedisOptions {
   const url = new URL(urlString);
@@ -96,13 +100,19 @@ export function parseRedisOptions(urlString: string, timeoutMs = DEFAULT_TIMEOUT
   return options;
 }
 
-function getOrCreateClient(urlString: string): Redis {
+function getOrCreateClient(urlString: string): RateLimitRedisClient {
   const existing = clientPool.get(urlString);
   if (existing && existing.status !== "end") {
     return existing;
   }
   const options = parseRedisOptions(urlString);
-  const client = new Redis(options);
+  const client = new Redis(options) as RateLimitRedisClient;
+  // Register via defineCommand so ioredis caches the script with EVALSHA
+  // (automatic NOSCRIPT fallback to EVAL) instead of resending Lua source.
+  client.defineCommand("fixedWindowLimit", {
+    numberOfKeys: 1,
+    lua: FIXED_WINDOW_LUA,
+  });
   // Prevent Node.js from crashing on unhandled 'error' events during outages.
   client.on("error", () => {});
   client.on("end", () => {
@@ -159,7 +169,7 @@ export async function consumeDistributedWindow(
     if (client.status === "wait" || client.status === "close") {
       await client.connect();
     }
-    const raw = await client.eval(FIXED_WINDOW_LUA, 1, redisKey, String(Math.ceil(windowMs)));
+    const raw = await client.fixedWindowLimit(redisKey, String(Math.ceil(windowMs)));
     if (!Array.isArray(raw) || raw.length < 2) {
       throw new Error("Invalid Redis rate-limit response");
     }

@@ -36,6 +36,7 @@ const env = {
   SESSION_SECRET: secret(),
   CRON_SECRET: secret(),
   INTEGRATION_ENCRYPTION_KEY: secret(),
+  MFA_ENCRYPTION_KEY: secret(),
   INTERNAL_SERVICE_SECRET: secret(),
   ALAMINN_TEST_INSTANCE: secret(),
   NEXT_TELEMETRY_DISABLED: '1',

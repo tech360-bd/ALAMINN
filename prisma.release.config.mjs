@@ -7,7 +7,7 @@ import dotenv from 'dotenv';
 
 function loadFallbackEnvFile() {
   if (process.env.DATABASE_URL?.trim()) return;
-  for (const candidate of ['.env.config', '.env']) {
+  for (const candidate of ['.env.config.local', '.env.config', '.env']) {
     const full = path.resolve(process.cwd(), candidate);
     if (!fs.existsSync(full)) continue;
     const parsed = dotenv.parse(fs.readFileSync(full, 'utf8'));

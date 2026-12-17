@@ -182,7 +182,7 @@ export async function POST(req: NextRequest) {
         ipHash: auditIpHash(req),
       },
     });
-  } catch {}
+  } catch { /* audit logging is best-effort */ }
 
   return mfaOk({ mfaEnabled: false, sessionRotated: true }, "MFA disabled. Sessions were rotated.");
 }
