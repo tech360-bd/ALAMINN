@@ -163,8 +163,9 @@ export function verifyInternalCredential(
   if (configuredTrimmed.startsWith(SCRYPT_PREFIX)) {
     return verifyScryptEncodedHash(candidate, configuredTrimmed);
   }
-  // Reject malformed modular hash prefixes (e.g. `argon2$...`, `sha256$...`, `scrypt:bad`)
-  if (configuredTrimmed.includes("$")) {
+  // Reject malformed modular crypt/hash prefixes (e.g. `argon2$...`, `sha256$...`, `$2b$...`)
+  // while permitting ordinary raw secrets containing `$` (e.g. from `.env.config`).
+  if (/^(argon2[id]*|pbkdf2|sha\d+|md5|bcrypt|scrypt)\$|^\$/.test(configuredTrimmed)) {
     return false;
   }
   const configuredBytes = Buffer.byteLength(configuredTrimmed, "utf8");
@@ -413,8 +414,18 @@ async function nodeServe(opts: ServeOptions): Promise<ServerLike> {
     let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
     try {
       const protocol = "http:";
-      const host = nodeReq.headers.host || `${hostname}:${opts.port}`;
-      const url = `${protocol}//${host}${nodeReq.url || "/"}`;
+      const rawHost = typeof nodeReq.headers.host === "string" ? nodeReq.headers.host.trim() : "";
+      const safeHost = rawHost && /^[a-z0-9.\-:\[\]]+$/i.test(rawHost) ? rawHost : `${hostname}:${opts.port}`;
+      let url: string;
+      try {
+        url = new URL(nodeReq.url || "/", `${protocol}//${safeHost}`).toString();
+      } catch {
+        nodeRes.statusCode = 400;
+        nodeRes.setHeader("Content-Type", "application/json; charset=utf-8");
+        nodeRes.setHeader("X-Content-Type-Options", "nosniff");
+        nodeRes.end(JSON.stringify({ success: false, error: "Malformed request URL" }));
+        return;
+      }
       const headers = new Headers();
       for (const [k, v] of Object.entries(nodeReq.headers)) {
         if (Array.isArray(v)) v.forEach((vv) => headers.append(k, vv));
@@ -442,7 +453,10 @@ async function nodeServe(opts: ServeOptions): Promise<ServerLike> {
         }, requestTimeoutMs);
       });
 
-      const webRes = await Promise.race([Promise.resolve(opts.fetch(webReq)), timeoutPromise]);
+      const handlerPromise = Promise.resolve().then(() => opts.fetch(webReq));
+      // Prevent unhandled rejection if the timeout wins the race before handler settles.
+      handlerPromise.catch(() => {});
+      const webRes = await Promise.race([handlerPromise, timeoutPromise]);
 
       if (nodeRes.writableEnded) return;
       nodeRes.statusCode = webRes.status;

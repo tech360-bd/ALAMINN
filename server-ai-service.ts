@@ -11,44 +11,63 @@
  * - Enforces bounded request payloads (128 KB) and strict timeouts.
  */
 
-import "./src/lib/load-env";
+import { loadEnvConfig } from "./src/lib/load-env";
+loadEnvConfig();
+
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { timingSafeEqual } from "node:crypto";
+import { pathToFileURL } from "node:url";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { runFreeAiRouter } from "./src/lib/ai/free-router";
 import { FREE_AI_PROVIDERS, type ModelSpeedTier } from "./src/lib/ai/free-providers";
+import { resolveBindHostname } from "./mini-services/_shared/bun-shim";
 
-const PORT = parseInt(process.env.AI_SERVICE_PORT || "8765", 10);
+const rawPort = Number.parseInt(process.env.AI_SERVICE_PORT || "8765", 10);
+const PORT = Number.isFinite(rawPort) && rawPort > 0 && rawPort <= 65535 ? rawPort : 8765;
 const HOST = (process.env.AI_SERVICE_HOST || "127.0.0.1").trim() || "127.0.0.1";
 const MAX_BODY_BYTES = 128 * 1024;
+const REQUEST_ID_RE = /^[a-zA-Z0-9._-]{1,128}$/;
+
+function sanitizeRequestId(raw: unknown): string {
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (REQUEST_ID_RE.test(trimmed)) return trimmed;
+  }
+  return `req_${Date.now()}`;
+}
+
+function isBrowserIncoming(req: IncomingMessage): boolean {
+  const origin = req.headers.origin;
+  if (typeof origin === "string" && origin.trim() !== "") return true;
+  const sfs = typeof req.headers["sec-fetch-site"] === "string" ? req.headers["sec-fetch-site"].toLowerCase() : "";
+  if (sfs && sfs !== "none") return true;
+  const sfm = typeof req.headers["sec-fetch-mode"] === "string" ? req.headers["sec-fetch-mode"].toLowerCase() : "";
+  return sfm === "cors" || sfm === "no-cors" || sfm === "navigate";
+}
 
 function resolveGatewaySecret(): string | null {
-  const candidate = (
-    process.env.INTERNAL_SERVICE_SECRET ||
-    process.env.AUTH_SECRET ||
-    process.env.JWT_SECRET ||
-    ""
-  ).trim();
+  // Dedicated internal-service credential only — never reuse AUTH_SECRET or JWT_SECRET.
+  const candidate = (process.env.INTERNAL_SERVICE_SECRET || "").trim();
   if (!candidate) return null;
-  if (process.env.NODE_ENV === "production" && Buffer.byteLength(candidate, "utf8") < 32) {
+  const minBytes = process.env.NODE_ENV === "production" ? 32 : 16;
+  if (Buffer.byteLength(candidate, "utf8") < minBytes) {
     return null;
   }
   return candidate;
 }
 
 function constantTimeEquals(a: string, b: string): boolean {
-  const bufA = Buffer.from(a, "utf8");
-  const bufB = Buffer.from(b, "utf8");
-  if (bufA.length !== bufB.length) return false;
-  return timingSafeEqual(bufA, bufB);
+  const digestA = createHash("sha256").update(a, "utf8").digest();
+  const digestB = createHash("sha256").update(b, "utf8").digest();
+  return timingSafeEqual(digestA, digestB);
 }
 
 function isAuthorized(req: IncomingMessage): boolean {
   const secret = resolveGatewaySecret();
   if (!secret) return false;
   const authHeader = req.headers.authorization || "";
-  const token = authHeader.startsWith("Bearer ")
+  const token = authHeader.toLowerCase().startsWith("bearer ")
     ? authHeader.slice(7).trim()
-    : String(req.headers["x-internal-secret"] || "").trim();
+    : String(req.headers["x-internal-service-secret"] || req.headers["x-internal-secret"] || "").trim();
   if (!token) return false;
   return constantTimeEquals(token, secret);
 }
@@ -78,10 +97,28 @@ async function readBody(req: IncomingMessage): Promise<string> {
 }
 
 export async function handleAiGatewayHttp(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  const requestId =
-    (typeof req.headers["x-request-id"] === "string" && req.headers["x-request-id"]) ||
-    `req_${Date.now()}`;
-  const url = new URL(req.url || "/", `http://${HOST}:${PORT}`);
+  const requestId = sanitizeRequestId(req.headers["x-request-id"]);
+  if (isBrowserIncoming(req) || (req.method || "").toUpperCase() === "OPTIONS") {
+    sendJson(
+      res,
+      403,
+      { success: false, error: { code: "FORBIDDEN", message: "Browser requests to internal services are forbidden." }, requestId },
+      requestId,
+    );
+    return;
+  }
+  let url: URL;
+  try {
+    url = new URL(req.url || "/", `http://${HOST}:${PORT}`);
+  } catch {
+    sendJson(
+      res,
+      400,
+      { success: false, error: { code: "BAD_REQUEST", message: "Malformed request URL." }, requestId },
+      requestId,
+    );
+    return;
+  }
 
   if (url.pathname === "/health" && req.method === "GET") {
     sendJson(
@@ -152,11 +189,13 @@ export async function handleAiGatewayHttp(req: IncomingMessage, res: ServerRespo
         );
         return;
       }
+      const rawMax = Number(parsed.maxTokens ?? 1024);
+      const maxTokens = Number.isFinite(rawMax) ? Math.min(4000, Math.max(64, Math.floor(rawMax))) : 1024;
       const result = await runFreeAiRouter({
         systemPrompt: parsed.systemPrompt || "You are a concise internal assistant.",
         messages: [{ role: "user", content: prompt }],
         tier: parsed.tier || "fast",
-        maxTokens: Math.min(4000, Math.max(64, Number(parsed.maxTokens || 1024))),
+        maxTokens,
       });
       sendJson(
         res,
@@ -207,18 +246,33 @@ export async function handleAiGatewayHttp(req: IncomingMessage, res: ServerRespo
 
 export function startAiGatewayServer() {
   if (process.env.NODE_ENV === "production" && !resolveGatewaySecret()) {
-    console.error("[AI Service] Refusing to start in production without >=32-byte INTERNAL_SERVICE_SECRET or AUTH_SECRET.");
+    console.error("[AI Service] Refusing to start in production without >=32-byte INTERNAL_SERVICE_SECRET.");
     process.exit(1);
   }
+  const bindHost = resolveBindHostname(HOST);
   const server = createServer((req, res) => {
-    void handleAiGatewayHttp(req, res);
+    handleAiGatewayHttp(req, res).catch((err: unknown) => {
+      console.error("[AI Service] Unhandled request error:", err instanceof Error ? err.message : String(err));
+      if (!res.writableEnded) {
+        if (!res.headersSent) {
+          sendJson(
+            res,
+            500,
+            { success: false, error: { code: "INTERNAL_ERROR", message: "Internal server error." } },
+            sanitizeRequestId(req.headers["x-request-id"]),
+          );
+        } else {
+          res.end();
+        }
+      }
+    });
   });
   server.requestTimeout = 30_000;
   server.headersTimeout = 10_000;
   server.maxRequestsPerSocket = 100;
 
-  server.listen(PORT, HOST, () => {
-    console.log(`[AI Service] Internal AI Gateway listening on http://${HOST}:${PORT}`);
+  server.listen(PORT, bindHost, () => {
+    console.log(`[AI Service] Internal AI Gateway listening on http://${bindHost}:${PORT}`);
   });
 
   for (const sig of ["SIGINT", "SIGTERM"] as const) {
@@ -229,6 +283,13 @@ export function startAiGatewayServer() {
   return server;
 }
 
-if (process.env.MINI_SERVICE_NO_LISTEN !== "1" && require.main === module) {
+const isEntrypoint =
+  (typeof require !== "undefined" && typeof module !== "undefined" && require.main === module) ||
+  (typeof process !== "undefined" &&
+    Boolean(process.argv[1]) &&
+    typeof import.meta?.url === "string" &&
+    import.meta.url === pathToFileURL(process.argv[1]).href);
+
+if (process.env.MINI_SERVICE_NO_LISTEN !== "1" && !process.env.VITEST && isEntrypoint) {
   startAiGatewayServer();
 }

@@ -4,6 +4,9 @@
  * Universal Enterprise AI Calling Center. Open-source-first; provider
  * selection is environment-driven; no identity is hard-coded.
  */
+import { loadEnvConfig } from '../../src/lib/load-env';
+loadEnvConfig();
+
 import { createServer } from 'node:http';
 import { config } from './src/config';
 import { adapters } from './src/adapters/registry';
@@ -34,6 +37,12 @@ const httpServer = createServer(async (req, res) => {
       return;
     }
     const max = 2_200_000;
+    const declaredLen = Number.parseInt(String(req.headers['content-length'] ?? ''), 10);
+    if (Number.isFinite(declaredLen) && declaredLen > max) {
+      res.writeHead(413, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify({ error: 'Payload too large' }));
+      return;
+    }
     const chunks: Buffer[] = [];
     let size = 0;
     for await (const part of req) {
@@ -73,7 +82,7 @@ httpServer.maxRequestsPerSocket = 100;
 initRealtime(httpServer);
 
 async function boot(): Promise<void> {
-  if (process.env.MINI_SERVICE_NO_LISTEN === '1') return;
+  if (process.env.MINI_SERVICE_NO_LISTEN === '1' || process.env.VITEST) return;
   const host = resolveBindHostname(process.env.MINI_SERVICE_HOST || process.env.MINI_SERVICE_BIND_HOST || '127.0.0.1');
   await adapters.messaging.start();
   await db.$connect();

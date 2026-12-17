@@ -6,7 +6,9 @@
  * pre-approval execution block, and lease-expiry recovery.
  */
 
-import "../../src/lib/load-env";
+import { loadEnvConfig } from "../../src/lib/load-env";
+loadEnvConfig();
+
 import { db } from "../../src/lib/db";
 import {
   enqueueAgentWorkflowJob,
@@ -17,8 +19,10 @@ import Bun_, {
   verifyInternalServiceRequest,
 } from "../_shared/bun-shim";
 
-const PORT = parseInt(process.env.AI_WORKER_PORT || "3007", 10);
-const POLL_MS = Math.max(1000, Number(process.env.AI_WORKER_POLL_MS || 5000));
+const rawPort = Number.parseInt(process.env.AI_WORKER_PORT || "3007", 10);
+const PORT = Number.isFinite(rawPort) && rawPort > 0 && rawPort <= 65535 ? rawPort : 3007;
+const rawPoll = Number(process.env.AI_WORKER_POLL_MS || 5000);
+const POLL_MS = Number.isFinite(rawPoll) && rawPoll > 0 ? Math.max(1000, Math.floor(rawPoll)) : 5000;
 const MAX_CONCURRENCY = 2;
 
 let activeRuns = 0;
@@ -91,6 +95,14 @@ export async function handleAiWorkerRequest(req: Request): Promise<Response> {
   const path = url.pathname;
 
   if (path === "/health" && req.method === "GET") {
+    const isAuthed = verifyInternalServiceRequest(req).ok;
+    if (!isAuthed) {
+      return json({
+        status: "healthy",
+        service: "ai-worker",
+        timestamp: new Date().toISOString(),
+      });
+    }
     try {
       const [queuedJobs, runningJobs] = await Promise.all([
         db.agentWorkflowJob.count({ where: { status: "queued" } }),
@@ -161,9 +173,18 @@ async function loop() {
   }
 }
 
-if (process.env.MINI_SERVICE_NO_LISTEN !== "1") {
-  const server = await Bun_.serve({ port: PORT, fetch: handleAiWorkerRequest });
-  void loop();
+if (process.env.MINI_SERVICE_NO_LISTEN !== "1" && !process.env.VITEST) {
+  const server = await Bun_.serve({
+    port: PORT,
+    fetch: (req) =>
+      handleAiWorkerRequest(req).catch((err: unknown) => {
+        console.error("[ai-worker] Unhandled request error:", err instanceof Error ? err.message : String(err));
+        return json({ success: false, error: "Internal server error" }, 500);
+      }),
+  });
+  loop().catch((err: unknown) => {
+    console.error("[ai-worker] Fatal loop error:", err);
+  });
   const shutdown = () => {
     stopRequested = true;
     server.stop(true);

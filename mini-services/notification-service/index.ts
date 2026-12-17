@@ -9,6 +9,9 @@
  *   - Requires `INTERNAL_SERVICE_SECRET` on `/notify` and `/notifications`.
  */
 
+import { loadEnvConfig } from "../../src/lib/load-env";
+loadEnvConfig();
+
 import { randomBytes } from "node:crypto";
 import {
   Bun_,
@@ -170,7 +173,13 @@ export async function router(req: Request): Promise<Response> {
 
   const byType = pathname.match(/^\/notifications\/([^/]+)$/);
   if (byType && method === "GET") {
-    return handleListNotifications(url, decodeURIComponent(byType[1]));
+    let decodedType: string;
+    try {
+      decodedType = decodeURIComponent(byType[1]);
+    } catch {
+      return json({ success: false, error: "Malformed notification type parameter" }, 400);
+    }
+    return handleListNotifications(url, decodedType);
   }
 
   return json({ success: false, error: "Not found", path: pathname, method }, 404);
@@ -203,7 +212,7 @@ export async function startNotificationService(
   return server;
 }
 
-if (process.env.MINI_SERVICE_NO_LISTEN !== "1") {
+if (process.env.MINI_SERVICE_NO_LISTEN !== "1" && !process.env.VITEST) {
   const server = await startNotificationService();
   console.log(`[${SERVICE_NAME}] listening on ${server.hostname}:${server.port}`);
 

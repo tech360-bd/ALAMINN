@@ -11,6 +11,9 @@
  *     and `DELETE /queue/*` (closing the open SMTP/Resend relay).
  */
 
+import { loadEnvConfig } from "../../src/lib/load-env";
+loadEnvConfig();
+
 import { db } from "../../src/lib/db";
 import { sendEmail as sendViaTransport } from "../../src/lib/email/transport";
 import {

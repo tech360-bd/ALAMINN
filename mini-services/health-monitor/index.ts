@@ -10,6 +10,9 @@
  *     includes `x-internal-service-secret` when probing sibling services.
  */
 
+import { loadEnvConfig } from "../../src/lib/load-env";
+loadEnvConfig();
+
 import {
   Bun_,
   internalJsonResponse,
@@ -93,9 +96,9 @@ function structuredLog(level: "info" | "warn" | "error", event: string, fields: 
 async function pingTarget(target: Target): Promise<TargetResult> {
   const started = Date.now();
   const checkedAt = new Date().toISOString();
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 5000);
   try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 5000);
     const headers: Record<string, string> = {
       "User-Agent": "alaminn-health-monitor/1.0",
     };
@@ -107,8 +110,8 @@ async function pingTarget(target: Target): Promise<TargetResult> {
       method: "GET",
       signal: controller.signal,
       headers,
+      redirect: "manual",
     });
-    clearTimeout(timeout);
     await res.text().catch(() => "");
     const responseTimeMs = Date.now() - started;
     const ok = res.status >= 200 && res.status < 400;
@@ -133,6 +136,8 @@ async function pingTarget(target: Target): Promise<TargetResult> {
       error: err instanceof Error ? err.message : String(err),
       checkedAt,
     };
+  } finally {
+    clearTimeout(timeout);
   }
 }
 
@@ -291,13 +296,21 @@ export async function startHealthMonitor(
   return server;
 }
 
-if (process.env.MINI_SERVICE_NO_LISTEN !== "1") {
+if (process.env.MINI_SERVICE_NO_LISTEN !== "1" && !process.env.VITEST) {
   const server = await startHealthMonitor();
   setTimeout(() => {
-    void runCheckRound();
+    runCheckRound().catch((err: unknown) => {
+      structuredLog("error", "health.check_round_failed", {
+        message: err instanceof Error ? err.message : String(err),
+      });
+    });
   }, 500);
   const timer = setInterval(() => {
-    void runCheckRound();
+    runCheckRound().catch((err: unknown) => {
+      structuredLog("error", "health.check_round_failed", {
+        message: err instanceof Error ? err.message : String(err),
+      });
+    });
   }, CHECK_INTERVAL_MS);
   console.log(`[${SERVICE_NAME}] listening on ${server.hostname}:${server.port}`);
 

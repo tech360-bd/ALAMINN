@@ -64,7 +64,14 @@ async function cacheFirst(request) {
 async function networkFirst(request) {
   try {
     const response = await fetch(request);
-    if (response.ok && !response.redirected) {
+    const cc = (response.headers.get("cache-control") || "").toLowerCase();
+    const isCacheable =
+      response.ok &&
+      !response.redirected &&
+      !response.headers.get("set-cookie") &&
+      !cc.includes("no-store") &&
+      !cc.includes("private");
+    if (isCacheable) {
       const cache = await caches.open(PAGE_CACHE);
       await cache.put(request, response.clone()).catch(() => {});
     }

@@ -5,18 +5,46 @@ No third-party product dependency. Uses only the Python standard library.
 Run:  python3 alo-desktop/alo_desktop.py [http://127.0.0.1:3000]
 Build (Windows/macOS):  python3 -m pip install pyinstaller && pyinstaller alo_desktop.spec
 """
-import json, sys, urllib.request, urllib.error
+import json, sys, urllib.request, urllib.error, urllib.parse
 from http.cookiejar import CookieJar
+
+_LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
+_MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(req.full_url, code, f"Redirect blocked ({msg})", headers, fp)
+
+
+def _validate_base_url(raw: str) -> str:
+    cleaned = raw.strip().rstrip("/")
+    parsed = urllib.parse.urlparse(cleaned)
+    scheme = (parsed.scheme or "").lower()
+    host = (parsed.hostname or "").lower()
+    if not host:
+        raise ValueError("Invalid ALO API base URL: missing hostname")
+    if scheme == "https":
+        return cleaned
+    if scheme == "http" and host in _LOOPBACK_HOSTS:
+        return cleaned
+    raise ValueError("Refusing insecure API base URL: HTTPS is required for non-loopback hosts")
+
 
 class AloApi:
     """Headless-testable API client (also used by the GUI)."""
     def __init__(self, base="http://127.0.0.1:3000"):
-        self.base = base.rstrip("/")
+        self.base = _validate_base_url(base)
         self.jar = CookieJar()
-        self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(self.jar))
+        self.opener = urllib.request.build_opener(
+            urllib.request.HTTPCookieProcessor(self.jar),
+            _NoRedirect(),
+        )
         self.conversation_id = None
         self.csrf = ""
     def _call(self, method, path, payload=None):
+        if not isinstance(path, str) or not path.startswith("/") or path.startswith("//"):
+            raise ValueError("Invalid API path")
         data = json.dumps(payload).encode("utf-8") if payload is not None else None
         headers = {"Content-Type": "application/json", "Origin": self.base}
         if self.csrf:
@@ -24,13 +52,13 @@ class AloApi:
         req = urllib.request.Request(self.base + path, data=data, method=method, headers=headers)
         try:
             with self.opener.open(req, timeout=30) as r:
-                raw = r.read().decode("utf-8", errors="replace")
+                raw = r.read(_MAX_RESPONSE_BYTES).decode("utf-8", errors="replace")
                 try:
                     return r.status, json.loads(raw or "{}")
                 except json.JSONDecodeError:
                     return r.status, {"raw": raw}
         except urllib.error.HTTPError as e:
-            raw = e.read().decode("utf-8", errors="replace")
+            raw = (e.read(_MAX_RESPONSE_BYTES) if e.fp else b"").decode("utf-8", errors="replace")
             try:
                 return e.code, json.loads(raw or "{}")
             except json.JSONDecodeError:
@@ -42,8 +70,11 @@ class AloApi:
             _, me = self._call("GET", "/api/auth/me")
             self.csrf = me.get("csrf", "") if isinstance(me, dict) else ""
         return st, d
-    def register(self, email, password):
-        st, d = self._call("POST", "/api/auth/register", {"email": email, "password": password})
+    def register(self, email, password, name=None):
+        body = {"email": email, "password": password}
+        if name:
+            body["name"] = name
+        st, d = self._call("POST", "/api/auth/register", body)
         if st in (200, 201):
             _, me = self._call("GET", "/api/auth/me")
             self.csrf = me.get("csrf", "") if isinstance(me, dict) else ""
@@ -62,7 +93,7 @@ class AloApi:
 
 def launch_gui(base):
     import tkinter as tk
-    from tkinter import messagebox, scrolledtext
+    from tkinter import scrolledtext
     api = AloApi(base)
     root = tk.Tk(); root.title("ALO AI Desktop — ALO LABS"); root.geometry("760x560")
     top = tk.Frame(root); top.pack(fill="x", padx=8, pady=6)
