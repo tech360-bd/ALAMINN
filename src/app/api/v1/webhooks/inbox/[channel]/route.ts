@@ -15,16 +15,20 @@ import { verifyMetaSignature } from "@/lib/social/classifier";
 import { parseInboundWebhookEvents } from "@/lib/whatsapp/sender";
 import { ingestInboxMessage } from "@/lib/inbox/ingest";
 import { readBoundedBytes } from "@/lib/http/bounded-body";
+import { rateLimitKey } from "@/lib/auth/ratelimit";
+import { createRateLimiter } from "@/lib/security/rate-limit";
 import type { Session } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
+const webhookLimiter = createRateLimiter({ limit: 300, windowMs: 60_000, maxKeys: 10_000 });
+
 type Ctx = { params: Promise<{ channel: string }> };
 
 const WEBHOOK_SESSION: Session = {
   userId: "webhook",
-  role: "OWNER",
+  role: "VIEWER",
   email: "webhook@system.local",
   name: "Inbound Webhook",
   expiresAt: 0,
@@ -54,7 +58,8 @@ function isTimestampAcceptable(rawTs: unknown): boolean {
   if (epochMs === null) return true;
   const now = Date.now();
   if (epochMs > now + MAX_FUTURE_SKEW_MS) return false;
-  const maxAgeSec = Number.parseInt(process.env.META_WEBHOOK_MAX_AGE_SECONDS || "604800", 10) || 604800;
+  const parsedMax = Number.parseInt(process.env.META_WEBHOOK_MAX_AGE_SECONDS || "900", 10);
+  const maxAgeSec = Number.isFinite(parsedMax) && parsedMax > 0 ? Math.min(parsedMax, 86_400) : 900;
   if (now - epochMs > maxAgeSec * 1000) return false;
   return true;
 }
@@ -225,13 +230,24 @@ export async function GET(req: NextRequest, ctx: Ctx) {
   if (mode === "subscribe" && constantTimeTokenMatch(expectedToken, token)) {
     return new NextResponse(challenge, {
       status: 200,
-      headers: { "Content-Type": "text/plain; charset=utf-8" },
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "no-store",
+      },
     });
   }
   return new NextResponse("Forbidden", { status: 403 });
 }
 
 export async function POST(req: NextRequest, ctx: Ctx) {
+  const rl = webhookLimiter.consume(rateLimitKey(req));
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { success: false, message: "Rate limit exceeded.", data: null, meta: {}, errors: ["rate_limited"] },
+      { status: 429, headers: { "Retry-After": String(Math.max(1, Math.ceil((rl.resetAt - Date.now()) / 1000))) } },
+    );
+  }
   const { channel } = await ctx.params;
   const platform = channelPlatform(channel);
   if (!platform) {

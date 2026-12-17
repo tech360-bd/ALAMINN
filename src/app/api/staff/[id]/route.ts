@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { hashPassword } from "@/lib/auth/password";
 import { getSessionUser } from "@/lib/auth/session";
 import { can } from "@/lib/auth/rbac";
-import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/auth/password-policy";
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, validatePassword } from "@/lib/auth/password-policy";
 
 export const dynamic = "force-dynamic";
 
@@ -51,7 +51,11 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
   if (patch.name) data.name = patch.name.trim();
   if (patch.role) data.role = patch.role;
   if (patch.isActive !== undefined) data.isActive = patch.isActive;
-  if (patch.password) data.passwordHash = await hashPassword(patch.password);
+  if (patch.password !== undefined) {
+    const pwError = validatePassword(patch.password);
+    if (pwError) return NextResponse.json({ error: pwError.message }, { status: 400 });
+    data.passwordHash = await hashPassword(patch.password);
+  }
 
   try {
     const updated = await db.$transaction(async (tx) => {

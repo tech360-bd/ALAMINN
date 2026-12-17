@@ -17,9 +17,11 @@
  *  - Every tool invocation writes an `AuditLog` record.
  */
 
-import { randomBytes, scryptSync } from "node:crypto";
+import { randomBytes, scrypt, scryptSync } from "node:crypto";
+import { promisify } from "node:util";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { BoundedMap } from "@/lib/security/rate-limit";
 import { ensureCanonicalAgentIdentity } from "@/lib/agent/identity";
 import {
   createAgentKnowledgeDocument,
@@ -53,9 +55,21 @@ export const MCP_SCOPES = [
 export type McpScope = (typeof MCP_SCOPES)[number];
 
 const MCP_SALT = "alaminn.mcp-client.scrypt.v1";
+const MCP_SCRYPT_OPTS = { N: 1024, r: 8, p: 1 } as const;
+const scryptAsync = promisify(scrypt) as (
+  password: string | Buffer,
+  salt: string | Buffer,
+  keylen: number,
+  options: { N: number; r: number; p: number },
+) => Promise<Buffer>;
 
 export function hashMcpToken(rawToken: string): string {
-  return scryptSync(rawToken, MCP_SALT, 32, { N: 1024, r: 8, p: 1 }).toString("hex");
+  return scryptSync(rawToken, MCP_SALT, 32, MCP_SCRYPT_OPTS).toString("hex");
+}
+
+export async function hashMcpTokenAsync(rawToken: string): Promise<string> {
+  const derived = await scryptAsync(rawToken, MCP_SALT, 32, MCP_SCRYPT_OPTS);
+  return derived.toString("hex");
 }
 
 export function generateMcpToken(): {
@@ -71,8 +85,11 @@ export function generateMcpToken(): {
   };
 }
 
-// Per-credential sliding-window rate limiter
-const mcpRateBuckets = new Map<string, { count: number; resetAt: number }>();
+// Bounded per-credential sliding-window rate limiter (prevents unbounded memory growth)
+const mcpRateBuckets = new BoundedMap<{ count: number; resetAt: number }>(
+  10_000,
+  (entry, now) => entry.resetAt <= now,
+);
 
 function checkMcpRateLimit(credentialId: string, limitPerMin: number): boolean {
   const now = Date.now();
@@ -106,7 +123,9 @@ export async function issueMcpCredential(input: {
   expiresInDays?: number | null;
 }) {
   const identity = await ensureCanonicalAgentIdentity();
-  const { rawToken, tokenPrefix, hashedSecret } = generateMcpToken();
+  const rawToken = `mcp_live_${randomBytes(24).toString("hex")}`;
+  const tokenPrefix = rawToken.slice(0, 13);
+  const hashedSecret = await hashMcpTokenAsync(rawToken);
   const expiresAt =
     input.expiresInDays && input.expiresInDays > 0
       ? new Date(Date.now() + input.expiresInDays * 86_400_000)
@@ -203,7 +222,7 @@ export async function authenticateMcpBearer(
     };
   }
   const rawToken = authorizationHeader.slice("Bearer ".length).trim();
-  if (!rawToken.startsWith("mcp_live_") || rawToken.length < 24) {
+  if (!rawToken.startsWith("mcp_live_") || rawToken.length < 24 || rawToken.length > 256) {
     return {
       ok: false,
       status: 401,
@@ -212,7 +231,7 @@ export async function authenticateMcpBearer(
     };
   }
 
-  const hashedSecret = hashMcpToken(rawToken);
+  const hashedSecret = await hashMcpTokenAsync(rawToken);
   const record = await db.mcpClientCredential.findUnique({ where: { hashedSecret } });
   if (!record) {
     return {

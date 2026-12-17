@@ -4,9 +4,9 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { hashPassword } from "@/lib/auth/password";
 import { getSessionUser } from "@/lib/auth/session";
-import { clientIp, rateLimit } from "@/lib/auth/ratelimit";
+import { rateLimit, rateLimitKey } from "@/lib/auth/ratelimit";
 import { can } from "@/lib/auth/rbac";
-import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/auth/password-policy";
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, validatePassword } from "@/lib/auth/password-policy";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +22,7 @@ const bodySchema = z.object({
  * Requires an authenticated staff administrator. First-account setup is CLI-only.
  */
 export async function POST(req: NextRequest) {
-  const rl = rateLimit({ key: `register:${clientIp(req)}`, limit: 5, windowMs: 15 * 60_000 });
+  const rl = rateLimit({ key: `register:${rateLimitKey(req)}`, limit: 5, windowMs: 15 * 60_000 });
   if (!rl.ok) {
     return NextResponse.json({ error: "Too many attempts, slow down." }, { status: 429, headers: { "retry-after": String(rl.retryAfterSec) } });
   }
@@ -35,6 +35,10 @@ export async function POST(req: NextRequest) {
     );
   }
   const { email, password, name } = parsed.data;
+  const pwError = validatePassword(password);
+  if (pwError) {
+    return NextResponse.json({ error: pwError.message }, { status: 400 });
+  }
 
   const session = await getSessionUser();
   if (!session) return NextResponse.json({ error: "Authentication required" }, { status: 401 });

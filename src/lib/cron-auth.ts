@@ -39,11 +39,11 @@ export function verifyCronAuth(request: NextRequest): CronAuthResult {
       error: "CRON_SECRET not configured",
     };
   }
-  if (process.env.NODE_ENV === "production" && secret.length < 16) {
+  if (process.env.NODE_ENV === "production" && Buffer.byteLength(secret, "utf8") < 32) {
     return {
       ok: false,
       status: 503,
-      error: "CRON_SECRET must be at least 16 characters in production",
+      error: "CRON_SECRET must be at least 32 bytes in production",
     };
   }
 

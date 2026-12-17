@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { readFile } from "node:fs/promises";
+import { lstat, readFile, realpath } from "node:fs/promises";
 import { extname, resolve, sep } from "node:path";
 import { requirePermission } from "@/lib/auth";
 import { resolveUploadStorageDir } from "@/lib/upload-storage";
@@ -51,7 +51,15 @@ export async function GET(
   }
 
   try {
-    const bytes = await readFile(absPath);
+    const st = await lstat(absPath);
+    if (!st.isFile() || st.isSymbolicLink()) {
+      return NextResponse.json({ success: false, message: "Asset not found." }, { status: 404 });
+    }
+    const [realBase, realTarget] = await Promise.all([realpath(privateDir), realpath(absPath)]);
+    if (!realTarget.startsWith(realBase + sep)) {
+      return NextResponse.json({ success: false, message: "Invalid path." }, { status: 400 });
+    }
+    const bytes = await readFile(realTarget);
     const isImage = mime.startsWith("image/");
     return new NextResponse(new Uint8Array(bytes), {
       status: 200,

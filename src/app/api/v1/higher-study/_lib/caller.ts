@@ -31,9 +31,13 @@ const SESSION_ID_RE = /^[A-Za-z0-9_-]{8,128}$/;
 
 export function isValidAnonymousSessionId(raw: string | null | undefined): boolean {
   if (!raw) return false;
+  if (raw.length < 8) return false;
   const trimmed = raw.trim();
-  if (trimmed === "null" || trimmed === "undefined") return false;
-  return SESSION_ID_RE.test(trimmed);
+  if (trimmed === "null" || trimmed === "undefined" || trimmed === "anonymous" || trimmed === "default") return false;
+  if (!SESSION_ID_RE.test(trimmed)) return false;
+  // Reject trivial low-entropy single-character repeated IDs (e.g. "00000000", "aaaaaaaa").
+  if (/^(.)\1+$/.test(trimmed)) return false;
+  return true;
 }
 
 /**
@@ -50,6 +54,11 @@ export async function resolveCaller(
   if (session?.userId) {
     return { userId: session.userId, sessionId: null, authenticated: true };
   }
+  // Note on anonymous sessionId trust boundary:
+  // Anonymous callers carry a client-generated `sessionId` (never a privilege
+  // credential) and `callerWhere()` strictly pins them to `userId: null`, so
+  // they can never access authenticated users' records. Any sensitive data
+  // MUST require an authenticated session (`ctx.authenticated === true`).
   const url = new URL(req.url);
   const candidate =
     safeString(body?.sessionId as string | undefined) ||

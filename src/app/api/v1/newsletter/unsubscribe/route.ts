@@ -4,7 +4,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { checkAdminRateLimit } from "@/lib/admin-api-server";
 import { sameOrigin } from "@/lib/kits/support";
-import { clientIp } from "@/lib/auth/ratelimit";
+import { rateLimitKey } from "@/lib/auth/ratelimit";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +12,7 @@ export async function POST(req: NextRequest) {
   if (!sameOrigin(req)) {
     return NextResponse.json({ success: false, message: "Origin rejected" }, { status: 403 });
   }
-  if (!checkAdminRateLimit(`unsubscribe:${clientIp(req)}`, 10).allowed) {
+  if (!checkAdminRateLimit(`unsubscribe:${rateLimitKey(req)}`, 10).allowed) {
     return NextResponse.json({ success: false, message: "Please wait before retrying." }, { status: 429 });
   }
   const body = await readBoundedJsonOrThrow(req).catch(() => null);

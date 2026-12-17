@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
+import { rateLimitKey } from "@/lib/auth/ratelimit";
+import { createRateLimiter } from "@/lib/security/rate-limit";
 import {
   MCP_PROTOCOL_VERSION,
   authenticateMcpBearer,
@@ -9,6 +11,9 @@ import {
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
+// Pre-authentication IP/client rate limit so unauthenticated floods cannot burn scrypt CPU.
+const preAuthLimiter = createRateLimiter({ limit: 120, windowMs: 60_000, maxKeys: 10_000 });
+
 /**
  * POST /api/v1/mcp
  * Authenticated Model Context Protocol (MCP) JSON-RPC 2.0 Streamable HTTP endpoint.
@@ -17,6 +22,22 @@ export const runtime = "nodejs";
  * rate limits, and Emergency Execution Stop.
  */
 export async function POST(req: NextRequest) {
+  const preAuth = preAuthLimiter.consume(rateLimitKey(req));
+  if (!preAuth.allowed) {
+    const retryAfter = Math.max(1, Math.ceil((preAuth.resetAt - Date.now()) / 1000));
+    return NextResponse.json(
+      {
+        jsonrpc: "2.0",
+        id: null,
+        error: { code: -32000, message: "Too many MCP requests. Please retry later.", data: { code: "rate_limited" } },
+      },
+      {
+        status: 429,
+        headers: { "Cache-Control": "no-store", "Retry-After": String(retryAfter) },
+      }
+    );
+  }
+
   const auth = await authenticateMcpBearer(req.headers.get("authorization"));
   if (!auth.ok) {
     return NextResponse.json(

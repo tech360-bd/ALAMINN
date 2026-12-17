@@ -94,18 +94,25 @@ function isOoxml(b: Buffer): boolean {
  * (tab/newline/CR/FF allowed) in the sampled head of the file.
  */
 export function looksLikePlainText(b: Buffer): boolean {
-  const sample = b.subarray(0, 8 * 1024);
+  const sampleLimit = 8 * 1024;
+  const truncated = b.length > sampleLimit;
+  const sample = truncated ? b.subarray(0, sampleLimit) : b;
   for (const byte of sample) {
     if (byte === 0) return false;
     if (byte < 0x09) return false;
-    if (byte > 0x0d && byte < 0x20 && byte !== 0x1b) return false;
-    // Allow ESC (0x1b)? No — strip it too: ANSI escape abuse is not wanted.
-    if (byte === 0x1b) return false;
+    if (byte > 0x0d && byte < 0x20) return false;
+    if (byte === 0x7f) return false;
   }
-  // Full-file UTF-8 validity (decodes malformed sequences to replacement char).
-  const text = new TextDecoder("utf-8", { fatal: false }).decode(sample);
-  if (text.includes("\uFFFD")) return false;
-  return true;
+  // Use fatal UTF-8 decoding; pass `stream: true` when truncated at the 8 KB
+  // sample boundary so a valid multibyte character (e.g. Bangla UTF-8) split
+  // across bytes 8191–8193 is not falsely rejected.
+  try {
+    const decoder = new TextDecoder("utf-8", { fatal: true });
+    decoder.decode(sample, { stream: truncated });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**

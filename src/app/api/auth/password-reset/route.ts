@@ -5,10 +5,10 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { hashPassword } from "@/lib/auth/password";
 import { hashResetCode, newResetCode } from "@/lib/auth/session";
-import { clientIp } from "@/lib/auth/ratelimit";
+import { rateLimitKey } from "@/lib/auth/ratelimit";
 import { consumeCriticalRateLimit } from "@/lib/security/rate-limit-distributed";
 import { isEmailConfigured, sendEmail } from "@/lib/email/transport";
-import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/auth/password-policy";
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, validatePassword } from "@/lib/auth/password-policy";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
   const parsed = schema.safeParse(await readBoundedJsonOrThrow(req).catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid password reset request" }, { status: 400, headers });
   const input = parsed.data;
-  const ip = clientIp(req);
+  const ip = rateLimitKey(req);
   const limit = input.action === "request" ? 5 : 10;
   for (const key of [`pwreset:${input.action}:ip:${ip}`, `pwreset:${input.action}:email:${input.email}`]) {
     const distributed = await consumeCriticalRateLimit({ key, limit, windowMs: TTL });
@@ -81,7 +81,31 @@ export async function POST(req: NextRequest) {
   }
 
   const invalid = () => NextResponse.json({ error: "Invalid or expired code" }, { status: 400, headers });
+  const pwError = validatePassword(input.newPassword);
+  if (pwError) {
+    return NextResponse.json({ error: pwError.message }, { status: 400, headers });
+  }
   if (!account?.isActive) return invalid();
+
+  // Verify the reset code BEFORE running expensive scrypt password hashing so
+  // unauthenticated callers with invalid codes cannot exhaust CPU.
+  const nowCheck = new Date();
+  const pendingChallenge = await db.passwordResetCode.findFirst({
+    where: { accountId: account.id, usedAt: null, expiresAt: { gt: nowCheck }, attempts: { lt: 5 } },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+  });
+  if (!pendingChallenge) return invalid();
+  const expectedPre = Buffer.from(pendingChallenge.codeHash, "hex");
+  const presentedPre = Buffer.from(hashResetCode(account.id, input.code), "hex");
+  const matchPre = expectedPre.length === presentedPre.length && timingSafeEqual(expectedPre, presentedPre);
+  if (!matchPre) {
+    await db.passwordResetCode.updateMany({
+      where: { id: pendingChallenge.id, usedAt: null, attempts: pendingChallenge.attempts, expiresAt: { gt: nowCheck } },
+      data: { attempts: { increment: 1 } },
+    });
+    return invalid();
+  }
+
   const passwordHash = await hashPassword(input.newPassword);
   const claimed = await db.$transaction(async (tx) => {
     const active = await tx.staffAccount.updateMany({ where: { id: account.id, isActive: true }, data: { updatedAt: new Date() } });
@@ -91,7 +115,7 @@ export async function POST(req: NextRequest) {
       where: { accountId: account.id, usedAt: null, expiresAt: { gt: now }, attempts: { lt: 5 } },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     });
-    if (!challenge) return false;
+    if (!challenge || challenge.id !== pendingChallenge.id) return false;
     const expected = Buffer.from(challenge.codeHash, "hex");
     const presented = Buffer.from(hashResetCode(account.id, input.code), "hex");
     const match = expected.length === presented.length && timingSafeEqual(expected, presented);
