@@ -5,20 +5,29 @@ import fs from 'node:fs';
 import path from 'node:path';
 import dotenv from 'dotenv';
 
-function loadFallbackEnvFile() {
-  if (process.env.DATABASE_URL?.trim()) return;
-  for (const candidate of ['.env.config.local', '.env.config', '.env']) {
-    const full = path.resolve(process.cwd(), candidate);
+// Match src/lib/load-env.ts, server.js, and scripts/check-env.mjs precedence:
+//   process.env > .env.config.local > .env.config
+// Legacy .env.local / .env are loaded ONLY when neither canonical file exists.
+// Partial override files (e.g. .env.config.local without DATABASE_URL) merge
+// with lower-priority files without overwriting already-defined keys.
+function loadReleaseEnvFiles() {
+  const cwd = process.cwd();
+  const canonical = ['.env.config.local', '.env.config'];
+  const legacy = ['.env.local', '.env'];
+  const hasCanonical = canonical.some((candidate) => fs.existsSync(path.resolve(cwd, candidate)));
+  const candidates = hasCanonical ? canonical : [...canonical, ...legacy];
+
+  for (const candidate of candidates) {
+    const full = path.resolve(cwd, candidate);
     if (!fs.existsSync(full)) continue;
     const parsed = dotenv.parse(fs.readFileSync(full, 'utf8'));
     for (const [k, v] of Object.entries(parsed)) {
       if (process.env[k] === undefined) process.env[k] = v;
     }
-    break;
   }
 }
 
-loadFallbackEnvFile();
+loadReleaseEnvFiles();
 
 const url = (process.env.DATABASE_URL ?? '').trim();
 const declaredProvider = (process.env.DATABASE_PROVIDER ?? '').trim().toLowerCase();
@@ -38,6 +47,9 @@ if (declaredProvider === 'sqlite' && !sqlite) {
   throw new Error('DATABASE_URL does not match DATABASE_PROVIDER=sqlite');
 }
 if (mysql) {
+  if (/__db_(?:user|password|name|host)__|change[-_]?me|<replace[-_]?with/i.test(url)) {
+    throw new Error('DATABASE_URL contains an unreplaced template placeholder');
+  }
   const parsed = new URL(url);
   if (!parsed.username || parsed.pathname.length < 2 || parsed.search || parsed.hash) {
     throw new Error('MariaDB connection requires an explicit user and database without URL query/hash options');

@@ -87,7 +87,7 @@ HEALTH_OK=false
 for i in $(seq 1 15); do
   HTTP_CODE=$(ssh -i ~/.ssh/deploy_key -p "$PORT" -o StrictHostKeyChecking=yes \
               -o ConnectTimeout=10 "${USER}@${HOST}" \
-              "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3076/api/health" 2>/dev/null || echo "000")
+              "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3056/api/health" 2>/dev/null || echo "000")
   if [ "$HTTP_CODE" = "200" ]; then
     HEALTH_OK=true
     break

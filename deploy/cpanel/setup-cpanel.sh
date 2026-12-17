@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # ══════════════════════════════════════════════════════════════════════════════
-#  Alaminn.info — cPanel Terminal setup script
+#  Alaminn.info — cPanel Terminal setup script (DEPRECATED / LEGACY — Category C)
+#  Not maintained for canonical Node 22.22.3 + PM2 VPS deploys
+#  (docs/PRODUCTION-DEPLOYMENT-GUIDE.md).
 #  Target: cPanel shared hosting with Terminal access + MySQL 8 + Node.js 20+
 #  App location: /home/aloeduca/alaminn.info  (OUTSIDE public_html — secure)
 # ══════════════════════════════════════════════════════════════════════════════

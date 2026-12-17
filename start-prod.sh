@@ -1,9 +1,13 @@
 #!/bin/bash
 # ============================================================================
-# start-prod.sh — Alaminn.info production launcher (VPS / standalone)
+# start-prod.sh — LEGACY single-host SQLite convenience launcher (Category C)
 # ----------------------------------------------------------------------------
-# Starts the Next.js standalone server with ALL required environment
-# variables. Secrets are generated ONCE and persisted to .env.prod-secrets
+# DEPRECATED for canonical Hostinger MySQL/MariaDB production deployments.
+# For canonical production deployments, use `.env.config`, `ecosystem.config.cjs`,
+# and `docs/PRODUCTION-DEPLOYMENT-GUIDE.md` (Node 22.22.3, MySQL, port 3056).
+#
+# Starts the Next.js standalone server bound to 127.0.0.1:3056 by default.
+# Secrets are generated ONCE and persisted to .env.prod-secrets (chmod 600)
 # so sessions survive restarts.
 #
 # Usage:
@@ -17,7 +21,7 @@ cd "$(dirname "$0")"
 # ── 1. Ensure a production build exists ─────────────────────────────────────
 if [[ "${1:-}" == "--build" ]] || [[ ! -f .next/standalone/server.js ]]; then
   echo "[start-prod] Building production bundle..."
-  npm run build
+  NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=3072}" npm run build
 fi
 
 if [[ ! -f .next/standalone/server.js ]]; then
@@ -56,12 +60,16 @@ set +a
 # ── 4. Set remaining environment ─────────────────────────────────────────────
 export NODE_ENV=production
 export PORT="${PORT:-3056}"
-export HOSTNAME="${HOSTNAME:-0.0.0.0}"
+export HOSTNAME="${HOSTNAME:-127.0.0.1}"
 export DATABASE_PROVIDER="${DATABASE_PROVIDER:-sqlite}"
 export DATABASE_URL="${DATABASE_URL:-file:$(pwd)/db/custom.db}"
 export NEXT_PUBLIC_SITE_URL="${NEXT_PUBLIC_SITE_URL:-https://alaminn.info}"
 export EMAIL_FROM="${EMAIL_FROM:-noreply@alaminn.info}"
 export EMAIL_REPLY_TO="${EMAIL_REPLY_TO:-hello@alaminn.info}"
+
+if [[ "$HOSTNAME" == "0.0.0.0" || "$HOSTNAME" == "::" ]]; then
+  echo "[start-prod] WARNING: Non-loopback HOSTNAME=${HOSTNAME}; ensure firewall rules block direct public access to port ${PORT}." >&2
+fi
 
 # SMTP is optional in dev; warn if missing in prod
 if [[ -z "${SMTP_HOST:-}" ]]; then

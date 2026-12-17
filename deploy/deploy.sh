@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # ─────────────────────────────────────────────────────────────────
-# Alaminn.info — redeploy script
+# Alaminn.info — redeploy script (DEPRECATED / LEGACY — Category C)
+# Do NOT use for canonical production deploys (targets Bun + port 3001 + .env).
+# Follow docs/PRODUCTION-DEPLOYMENT-GUIDE.md (Node 22.22.3, port 3056, .env.config).
 # Target: Ubuntu 22.04 LTS production server
 # App:    /var/www/alaminn-info  (Bun + Nginx + MariaDB)
 # ─────────────────────────────────────────────────────────────────

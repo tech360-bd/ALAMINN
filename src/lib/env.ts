@@ -10,7 +10,7 @@
  * Import from here so every access is validated and typed.
  */
 import { loadEnvConfig } from "@/lib/load-env";
-import { resolveAuthSecret } from "@/lib/auth/secret";
+import { isPlaceholderOrDevSecret, resolveAuthSecret } from "@/lib/auth/secret";
 
 // Load .env.config before anything reads process.env (Rule 5).
 loadEnvConfig();
@@ -188,10 +188,17 @@ function buildEnv(): AppEnv {
       "[env] WARNING: JWT_SECRET not set. Using insecure dev fallback. DO NOT use in production."
     );
   }
-  if (authSecret && authSecret.length < 32 && isProd) {
-    throw new Error(
-      "[env] FATAL: JWT_SECRET must be at least 32 bytes in production."
-    );
+  if (authSecret && isProd) {
+    if (Buffer.byteLength(authSecret, "utf8") < 32) {
+      throw new Error(
+        "[env] FATAL: JWT_SECRET must be at least 32 bytes in production."
+      );
+    }
+    if (isPlaceholderOrDevSecret(authSecret)) {
+      throw new Error(
+        "[env] FATAL: JWT_SECRET must not use a placeholder or dev fallback value in production."
+      );
+    }
   }
 
   // SMTP / Resend — at least one must be configured in production for emails
@@ -201,10 +208,18 @@ function buildEnv(): AppEnv {
   const smtpPass = process.env.SMTP_PASS || null;
   const resendApiKey = process.env.RESEND_API_KEY || null;
 
+  const primaryEmailFrom = process.env.EMAIL_FROM?.trim() || "";
+  const legacySmtpFrom = process.env.SMTP_FROM?.trim() || "";
   const emailFrom =
-    process.env.EMAIL_FROM || (isProd ? "" : "Al Aminn <hello@alaminn.info>");
+    primaryEmailFrom || legacySmtpFrom || (isProd ? "" : "Al Aminn <hello@alaminn.info>");
   const emailReplyTo =
-    process.env.EMAIL_REPLY_TO || emailFrom;
+    process.env.EMAIL_REPLY_TO?.trim() || emailFrom;
+
+  if (isProd && !primaryEmailFrom && legacySmtpFrom) {
+    console.warn(
+      "[env] WARNING: SMTP_FROM is deprecated in production; migrate to EMAIL_FROM."
+    );
+  }
 
   const smtpConfigured = !!(smtpHost && smtpPort && smtpUser && smtpPass);
   const emailConfigured = smtpConfigured || !!resendApiKey;
@@ -218,7 +233,7 @@ function buildEnv(): AppEnv {
 
   if (isProd && !emailFrom) {
     throw new Error(
-      "[env] FATAL: EMAIL_FROM is missing in production."
+      "[env] FATAL: EMAIL_FROM is missing in production (set EMAIL_FROM; SMTP_FROM is accepted only as a deprecated fallback)."
     );
   }
 

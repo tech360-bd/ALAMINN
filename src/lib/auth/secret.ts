@@ -20,10 +20,44 @@
 export const DEV_FALLBACK_SECRET =
   "dev-fallback-secret-please-set-JWT_SECRET-to-a-32+-byte-random-string";
 
+const PLACEHOLDER_SECRET_PATTERNS = [
+  /^__[a-z0-9_-]+__$/i,
+  /^<[^<>]+>$/,
+  /__generate/i,
+  /__replace/i,
+  /__change/i,
+  /replace[-_]?with/i,
+  /change[-_]?me/i,
+  /generate[-_]?with/i,
+  /openssl[-_ ]rand/i,
+  /dev[-_]?fallback[-_]?secret/i,
+  /please[-_]?set/i,
+  /\bplaceholder\b/i,
+  /goes[-_]?here/i,
+  /(?:your|example|sample|dummy|fake|default|insert|put|enter)[-_]?(?:(?:super|my|new|own|app|real|random|strong)[-_]?)?(?:secret|key|token|pass|password|auth|jwt|session|cron|mfa)/i,
+];
+
+/**
+ * Returns true if `raw` matches the built-in development fallback or a known
+ * `.env*.example` placeholder/template string. Kept dependency-free for use in
+ * both Next.js runtime code and `src/proxy.ts`.
+ */
+export function isPlaceholderOrDevSecret(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed) return false;
+  if (trimmed === DEV_FALLBACK_SECRET) return true;
+  return PLACEHOLDER_SECRET_PATTERNS.some((re) => re.test(trimmed));
+}
+
 export function resolveAuthSecret(): string {
-  const secret = process.env.JWT_SECRET || process.env.AUTH_SECRET || "";
-  if (process.env.NODE_ENV === "production" && Buffer.byteLength(secret) < 32) {
-    throw new Error("A production JWT signing secret of at least 32 bytes is required");
+  const secret = (process.env.JWT_SECRET || process.env.AUTH_SECRET || "").trim();
+  if (process.env.NODE_ENV === "production") {
+    if (Buffer.byteLength(secret, "utf8") < 32) {
+      throw new Error("A production JWT signing secret of at least 32 bytes is required");
+    }
+    if (isPlaceholderOrDevSecret(secret)) {
+      throw new Error("A production JWT signing secret must not use a placeholder or dev fallback value");
+    }
   }
   return secret || DEV_FALLBACK_SECRET;
 }
@@ -31,8 +65,8 @@ export function resolveAuthSecret(): string {
 /** Staff session signing secret for proxy, route handlers, and UMC services. */
 export function resolveStaffSecret(): string | null {
   if (process.env.NODE_ENV === "production") {
-    const dedicated = process.env.SESSION_SECRET;
-    if (!dedicated || Buffer.byteLength(dedicated) < 32) {
+    const dedicated = (process.env.SESSION_SECRET || "").trim();
+    if (!dedicated || Buffer.byteLength(dedicated, "utf8") < 32 || isPlaceholderOrDevSecret(dedicated)) {
       return null;
     }
     return dedicated;

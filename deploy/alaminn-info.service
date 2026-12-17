@@ -1,3 +1,8 @@
+# Alternative systemd unit for Alaminn.info (Category A — Alternative to PM2).
+# The canonical VPS process manager is PM2 (`ecosystem.config.cjs`, app `alaminn-info`).
+# Uses `server.js` (NOT `.next/standalone/server.js` directly) so canonical
+# `.env.config` loading (no `$` expansion), secret validation, and Prisma
+# provider parity checks execute before serving traffic.
 [Unit]
 Description=Alaminn.info — Next.js 16 production app (Node.js)
 Documentation=https://alaminn.info
@@ -11,13 +16,15 @@ Group=aloedu
 
 WorkingDirectory=/var/www/alaminn-info
 
-EnvironmentFile=/var/www/alaminn-info/.env
+# Optional: `server.js` also reads `.env.config.local` / `.env.config` directly
+# in no-expansion mode so `$` in secrets is preserved byte-for-byte.
+EnvironmentFile=-/var/www/alaminn-info/.env.config
 
 Environment=NODE_ENV=production
 Environment=PORT=3056
 Environment=HOSTNAME=127.0.0.1
 
-ExecStart=/usr/local/bin/node /var/www/alaminn-info/.next/standalone/server.js
+ExecStart=/usr/local/bin/node /var/www/alaminn-info/server.js
 
 Restart=on-failure
 RestartSec=5

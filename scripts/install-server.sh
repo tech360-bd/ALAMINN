@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # ═══════════════════════════════════════════════════════════════════
-#  Alaminn.info — one-time server install script
+#  Alaminn.info — one-time server install script (DEPRECATED / LEGACY — Category C)
+#  Not maintained for canonical Node 22.22.3 + `.env.config` VPS deploys;
+#  follow docs/PRODUCTION-DEPLOYMENT-GUIDE.md instead.
 #  Run ONCE on a fresh ALO Education server (as the aloedu user).
 # ═══════════════════════════════════════════════════════════════════
 #

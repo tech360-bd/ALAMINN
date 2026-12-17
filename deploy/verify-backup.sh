@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # ─────────────────────────────────────────────────────────────────────
-# deploy/verify-backup.sh — Verify SQLite backup integrity
+# deploy/verify-backup.sh — Verify SQLite backup integrity (SQLite-ONLY — Category C)
+# Do NOT use for MySQL/MariaDB `.sql.gz` backups; see scripts/release-backup.mjs.
 # ─────────────────────────────────────────────────────────────────────
 # Usage:
 #   ./verify-backup.sh <backup-file>

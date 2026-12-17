@@ -53,9 +53,9 @@ describe("Task 01, 08, 10, 14, 15, 16 — Provisioning, CI, Portability & Repo H
     }
   });
 
-  it("start-prod.sh defaults HOSTNAME to 0.0.0.0, uses [start-prod] prefix, and enforces chmod 600", () => {
+  it("start-prod.sh defaults HOSTNAME to 127.0.0.1, uses [start-prod] prefix, and enforces chmod 600", () => {
     const script = readFileSync(join(ROOT, "start-prod.sh"), "utf8");
-    expect(script).toContain('export HOSTNAME="${HOSTNAME:-0.0.0.0}"');
+    expect(script).toContain('export HOSTNAME="${HOSTNAME:-127.0.0.1}"');
     expect(script).not.toContain("[start-pord]");
     expect(script).toContain("[start-prod]");
     expect(script).toContain("umask 077");
