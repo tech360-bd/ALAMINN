@@ -10,6 +10,9 @@
  *     includes `x-internal-service-secret` when probing sibling services.
  */
 
+import { loadEnvConfig } from "../../src/lib/load-env";
+loadEnvConfig();
+
 import {
   Bun_,
   internalJsonResponse,
@@ -32,7 +35,7 @@ interface Target {
 }
 
 function resolveTargets(): Target[] {
-  const mainPort = Number.parseInt(process.env.PORT || "3000", 10) || 3000;
+  const mainPort = Number.parseInt(process.env.MAIN_APP_PORT || process.env.PORT || "3056", 10) || 3056;
   const emailPort = Number.parseInt(process.env.EMAIL_WORKER_PORT || "3002", 10) || 3002;
   const auditPort = Number.parseInt(process.env.AUDIT_WORKER_PORT || "3003", 10) || 3003;
   const notifPort = Number.parseInt(process.env.NOTIFICATION_SERVICE_PORT || "3005", 10) || 3005;
@@ -93,9 +96,9 @@ function structuredLog(level: "info" | "warn" | "error", event: string, fields: 
 async function pingTarget(target: Target): Promise<TargetResult> {
   const started = Date.now();
   const checkedAt = new Date().toISOString();
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 5000);
   try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 5000);
     const headers: Record<string, string> = {
       "User-Agent": "alaminn-health-monitor/1.0",
     };
@@ -107,8 +110,8 @@ async function pingTarget(target: Target): Promise<TargetResult> {
       method: "GET",
       signal: controller.signal,
       headers,
+      redirect: "manual",
     });
-    clearTimeout(timeout);
     await res.text().catch(() => "");
     const responseTimeMs = Date.now() - started;
     const ok = res.status >= 200 && res.status < 400;
@@ -133,34 +136,44 @@ async function pingTarget(target: Target): Promise<TargetResult> {
       error: err instanceof Error ? err.message : String(err),
       checkedAt,
     };
+  } finally {
+    clearTimeout(timeout);
   }
 }
 
+let checkInFlight = false;
+
 export async function runCheckRound(): Promise<void> {
-  const targets = resolveTargets();
-  const startedAtIso = new Date().toISOString();
-  const started = Date.now();
-  const results = await Promise.all(targets.map(pingTarget));
-  const finished = Date.now();
-  const finishedAtIso = new Date().toISOString();
-  const anyDown = results.some((r) => r.status === "down");
+  if (checkInFlight) return;
+  checkInFlight = true;
+  try {
+    const targets = resolveTargets();
+    const startedAtIso = new Date().toISOString();
+    const started = Date.now();
+    const results = await Promise.all(targets.map(pingTarget));
+    const finished = Date.now();
+    const finishedAtIso = new Date().toISOString();
+    const anyDown = results.some((r) => r.status === "down");
 
-  for (const r of results) {
-    latestByTarget[r.key] = r;
+    for (const r of results) {
+      latestByTarget[r.key] = r;
+    }
+
+    const round: CheckRound = {
+      startedAt: startedAtIso,
+      finishedAt: finishedAtIso,
+      durationMs: finished - started,
+      results,
+      anyDown,
+    };
+    history.push(round);
+    while (history.length > HISTORY_LIMIT) history.shift();
+
+    checkCount += 1;
+    lastCheckAt = finishedAtIso;
+  } finally {
+    checkInFlight = false;
   }
-
-  const round: CheckRound = {
-    startedAt: startedAtIso,
-    finishedAt: finishedAtIso,
-    durationMs: finished - started,
-    results,
-    anyDown,
-  };
-  history.push(round);
-  while (history.length > HISTORY_LIMIT) history.shift();
-
-  checkCount += 1;
-  lastCheckAt = finishedAtIso;
 }
 
 function handleStatus(port: number): Response {
@@ -294,10 +307,18 @@ export async function startHealthMonitor(
 if (process.env.MINI_SERVICE_NO_LISTEN !== "1") {
   const server = await startHealthMonitor();
   setTimeout(() => {
-    void runCheckRound();
+    runCheckRound().catch((err: unknown) => {
+      structuredLog("error", "health.check_round_failed", {
+        message: err instanceof Error ? err.message : String(err),
+      });
+    });
   }, 500);
   const timer = setInterval(() => {
-    void runCheckRound();
+    runCheckRound().catch((err: unknown) => {
+      structuredLog("error", "health.check_round_failed", {
+        message: err instanceof Error ? err.message : String(err),
+      });
+    });
   }, CHECK_INTERVAL_MS);
   console.log(`[${SERVICE_NAME}] listening on ${server.hostname}:${server.port}`);
 

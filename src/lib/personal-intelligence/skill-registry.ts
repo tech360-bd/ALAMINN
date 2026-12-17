@@ -308,13 +308,57 @@ export async function listSkills(options?: { includeQuarantined?: boolean; publi
     visibility: r.visibility,
     requiredTools: JSON.parse(r.requiredToolsJson || "[]") as string[],
     requiredScopes: JSON.parse(r.requiredScopesJson || "[]") as string[],
-    executionLimits: JSON.parse(r.executionLimitsJson || "{}") as Record<string, unknown>,
+    executionLimits: (() => {
+      try {
+        const parsed = JSON.parse(r.executionLimitsJson || "{}") as Record<string, unknown>;
+        const { _meta: _ignored, ...rest } = parsed;
+        return rest;
+      } catch {
+        return {};
+      }
+    })(),
+    stagedById: (() => {
+      try {
+        const parsed = JSON.parse(r.executionLimitsJson || "{}") as { _meta?: { stagedById?: string } };
+        return typeof parsed._meta?.stagedById === "string" ? parsed._meta.stagedById : null;
+      } catch {
+        return null;
+      }
+    })(),
     securityReviewStatus: r.securityReviewStatus,
     securityNotes: r.securityNotes,
     approvalStatus: r.approvalStatus,
     hasRollback: Boolean(r.previousSnapshotJson),
     updatedAt: r.updatedAt.toISOString(),
   }));
+}
+
+function extractStagedById(executionLimitsJson: string | null | undefined): string | null {
+  if (!executionLimitsJson) return null;
+  try {
+    const parsed = JSON.parse(executionLimitsJson) as { _meta?: { stagedById?: string } };
+    return typeof parsed._meta?.stagedById === "string" ? parsed._meta.stagedById : null;
+  } catch {
+    return null;
+  }
+}
+
+function mergeStagedMeta(existingJson: string | null | undefined, stagedById?: string): string {
+  let base: Record<string, unknown> = {};
+  if (existingJson) {
+    try {
+      const parsed = JSON.parse(existingJson);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        base = { ...(parsed as Record<string, unknown>) };
+      }
+    } catch {
+      base = {};
+    }
+  }
+  if (stagedById) {
+    base._meta = { stagedById, stagedAt: new Date().toISOString() };
+  }
+  return JSON.stringify(base);
 }
 
 /** Stage an external or newly drafted skill (NEVER auto-activated without owner approval). */
@@ -330,6 +374,10 @@ export async function stageSkillPackage(input: {
   visibility?: "public_safe" | "private";
   requiredTools?: string[];
   requiredScopes?: string[];
+  /** Authenticated actor who staged this draft (used for separation of duties). */
+  stagedById?: string;
+  /** True only for OWNER/SUPER_ADMIN callers permitted to overwrite an existing skill. */
+  allowOverwriteExisting?: boolean;
 }) {
   const slug = input.slug
     .trim()
@@ -339,6 +387,21 @@ export async function stageSkillPackage(input: {
   if (slug.length < 3) throw new Error("Skill slug must be at least 3 characters.");
 
   const identity = await ensureCanonicalAgentIdentity();
+  const existing = await db.agentSkillPackage.findUnique({ where: { slug } });
+  if (existing && !input.allowOverwriteExisting) {
+    const existingOwner = extractStagedById(existing.executionLimitsJson);
+    const isOwnDraft =
+      existing.approvalStatus !== "active" &&
+      Boolean(input.stagedById) &&
+      existingOwner === input.stagedById;
+    if (!isOwnDraft) {
+      throw Object.assign(
+        new Error(`Skill '${slug}' already exists and cannot be overwritten without privileged approval.`),
+        { code: "SKILL_OVERWRITE_FORBIDDEN" }
+      );
+    }
+  }
+
   const scan = scanSkillDefinitionSafety(
     `${input.name}\n${input.description}\n${(input.requiredTools ?? []).join(",")}\n${input.sourceUri ?? ""}`
   );
@@ -354,7 +417,6 @@ export async function stageSkillPackage(input: {
     requiredScopes,
   });
 
-  const existing = await db.agentSkillPackage.findUnique({ where: { slug } });
   const previousSnapshotJson = existing
     ? JSON.stringify({
         version: existing.version,
@@ -368,7 +430,8 @@ export async function stageSkillPackage(input: {
     : null;
 
   const securityReviewStatus = scan.safe ? "staged_unreviewed" : "quarantined";
-  const approvalStatus = "staged"; // NEVER active until owner explicitly approves
+  const approvalStatus = "staged"; // NEVER active until a distinct reviewer explicitly approves
+  const executionLimitsJson = mergeStagedMeta(existing?.executionLimitsJson, input.stagedById);
 
   const saved = await db.agentSkillPackage.upsert({
     where: { slug },
@@ -384,6 +447,7 @@ export async function stageSkillPackage(input: {
       visibility: input.visibility ?? "private",
       requiredToolsJson: JSON.stringify(requiredTools),
       requiredScopesJson: JSON.stringify(requiredScopes),
+      executionLimitsJson,
       securityReviewStatus,
       securityNotes: scan.safe
         ? "Staged for owner security review before activation."
@@ -405,6 +469,7 @@ export async function stageSkillPackage(input: {
       visibility: input.visibility ?? "private",
       requiredToolsJson: JSON.stringify(requiredTools),
       requiredScopesJson: JSON.stringify(requiredScopes),
+      executionLimitsJson,
       securityReviewStatus,
       securityNotes: scan.safe
         ? "Staged for owner security review before activation."
@@ -427,6 +492,13 @@ export async function reviewOrRollbackSkill(input: {
   if (input.decision === "approve") {
     if (existing.securityReviewStatus === "quarantined") {
       throw new Error("Quarantined skills with security violations cannot be activated.");
+    }
+    const stagedById = extractStagedById(existing.executionLimitsJson);
+    if (stagedById && stagedById === input.actorUserId) {
+      throw Object.assign(
+        new Error("Separation of duties violation: the user who staged a skill cannot approve it."),
+        { code: "SKILL_SELF_APPROVAL_FORBIDDEN" }
+      );
     }
     return db.agentSkillPackage.update({
       where: { slug: input.slug },

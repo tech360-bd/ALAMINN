@@ -5,7 +5,7 @@ import { hashResetToken, newResetToken } from "@/lib/auth/reset-token";
 import { env } from "@/lib/env";
 import { createHash } from "crypto";
 import { BoundedRateLimitMap } from "@/lib/auth/rate-limit";
-import { clientIp } from "@/lib/auth/ratelimit";
+import { rateLimitKey } from "@/lib/auth/ratelimit";
 import { consumeCriticalRateLimit, isDistributedRateLimitEnabled } from "@/lib/security/rate-limit-distributed";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +19,7 @@ function fail(message: string, errors: unknown[] = [], status = 400) {
 }
 
 function ipHash(req: NextRequest): string {
-  return createHash("sha256").update(clientIp(req)).digest("hex").slice(0, 16);
+  return createHash("sha256").update(rateLimitKey(req)).digest("hex").slice(0, 16);
 }
 
 // ─── Rate limiting (per IP hash) ────────────────────────────────────────

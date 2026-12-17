@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth/session";
 import { verifyPasswordWithDummy } from "@/lib/auth/password";
 import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
-import { clientIp, rateLimit } from "@/lib/auth/ratelimit";
+import { rateLimit, rateLimitKey } from "@/lib/auth/ratelimit";
 import {
   decryptTotpSecret,
   generateRecoveryCodes,
@@ -31,7 +31,7 @@ const bodySchema = z.object({
 export async function POST(req: NextRequest) {
   const session = await getSessionUser();
   if (!session) return NextResponse.json({ error: "Authentication required" }, { status: 401 });
-  const ip = clientIp(req);
+  const ip = rateLimitKey(req);
   const ipRl = rateLimit({ key: `mfa-recovery-rotate:ip:${ip}`, limit: 10, windowMs: 60 * 60_000 });
   const acctRl = rateLimit({ key: `mfa-recovery-rotate:acct:${session.accountId}`, limit: 3, windowMs: 60 * 60_000 });
   if (!ipRl.ok || !acctRl.ok) {
@@ -48,6 +48,12 @@ export async function POST(req: NextRequest) {
 
   const kind = await resolveMfaKind(session.accountId);
   if (!kind) return NextResponse.json({ error: "Account not found" }, { status: 404 });
+  if (kind === "admin") {
+    return NextResponse.json(
+      { error: "Admin accounts must manage MFA recovery codes via /api/v1/auth/mfa/recovery/regenerate" },
+      { status: 403 },
+    );
+  }
 
   let record;
   try {

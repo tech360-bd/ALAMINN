@@ -26,11 +26,14 @@
  */
 
 import { createHash } from "node:crypto";
-import { request as httpsRequest } from "node:https";
 import { db } from "@/lib/db";
 import { PUBLIC_PROJECT_WHERE } from "@/lib/projects/visibility";
 import { ensureCanonicalAgentIdentity } from "@/lib/agent/identity";
-import { isDisallowedHostname, isPublicIpAddress } from "@/lib/security/ssrf";
+import {
+  isDisallowedHostname,
+  isPublicIpAddress,
+  pinnedHttpRequest,
+} from "@/lib/security/ssrf";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 
@@ -407,72 +410,35 @@ export async function fetchPinnedHttpsText(
     rawUrl,
     options?.customLookup
   );
-  const signal = AbortSignal.timeout(timeoutMs);
 
-  return new Promise((resolve, reject) => {
-    const req = httpsRequest(
-      parsed,
-      {
-        method: "GET",
-        signal,
-        agent: false,
-        family: pinnedFamily,
-        lookup: (_hostname, _opts, cb) => cb(null, pinnedAddress, pinnedFamily),
-        headers: {
-          "User-Agent": "ALAMINN-KnowledgeCurator/1.0",
-          Accept: "application/json,text/markdown,text/plain,text/html;q=0.9",
-        },
-      },
-      (res) => {
-        const status = res.statusCode ?? 502;
-        const contentType =
-          typeof res.headers["content-type"] === "string" ? res.headers["content-type"] : "";
-        const lastModified =
-          typeof res.headers["last-modified"] === "string" ? res.headers["last-modified"] : null;
-        if (status >= 300 && status < 400) {
-          res.destroy();
-          reject(
-            Object.assign(new Error(`Redirects are disabled on pinned ingestion (${status}).`), {
-              code: "SSRF_REDIRECT_BLOCKED",
-            })
-          );
-          return;
-        }
-        if (status < 200 || status >= 300) {
-          res.destroy();
-          reject(
-            Object.assign(new Error(`Remote source returned HTTP ${status}.`), {
-              code: "REMOTE_HTTP_ERROR",
-              status,
-            })
-          );
-          return;
-        }
-        let total = 0;
-        const chunks: Buffer[] = [];
-        res.on("error", reject);
-        res.on("data", (chunk: Buffer) => {
-          total += chunk.length;
-          if (total > maxBytes) {
-            res.destroy();
-            reject(Object.assign(new Error("Remote response exceeds size limit."), { code: "RESPONSE_TOO_LARGE" }));
-            return;
-          }
-          chunks.push(chunk);
-        });
-        res.on("end", () => {
-          resolve({
-            status,
-            contentType,
-            lastModified,
-            body: Buffer.concat(chunks).toString("utf8"),
-          });
-        });
-      }
-    );
-    req.on("error", reject);
-    req.end();
+  const res = await pinnedHttpRequest(parsed, {
+    method: "GET",
+    timeoutMs,
+    requireHttps: true,
+    allowLoopbackInDev: false,
+    rejectRedirects: true,
+    maxResponseBytes: maxBytes,
+    discardNon2xxBody: true,
+    pinnedAddress: { address: pinnedAddress, family: pinnedFamily },
+    headers: {
+      "User-Agent": "ALAMINN-KnowledgeCurator/1.0",
+      Accept: "application/json,text/markdown,text/plain,text/html;q=0.9",
+    },
   });
+
+  if (res.status < 200 || res.status >= 300) {
+    throw Object.assign(new Error(`Remote source returned HTTP ${res.status}.`), {
+      code: "REMOTE_HTTP_ERROR",
+      status: res.status,
+    });
+  }
+
+  return {
+    status: res.status,
+    contentType: res.contentType ?? "",
+    lastModified: typeof res.headers["last-modified"] === "string" ? res.headers["last-modified"] : null,
+    body: res.body.toString("utf8"),
+  };
 }
 
 export async function ingestKnowledgeSource(input: {

@@ -83,8 +83,14 @@ async function buildModelCall(): Promise<{ call: ModelCall | null; reason: strin
       return {
         ok: true,
         text,
-        providerId: preferred,
-        model: typeof result === "object" && result !== null ? (result as { model?: string }).model ?? null : null,
+        providerId:
+          typeof result === "object" && result !== null && result.providerName
+            ? result.providerName
+            : preferred,
+        model:
+          typeof result === "object" && result !== null
+            ? (result.modelUsed ?? null)
+            : null,
       };
     } catch (error) {
       const message = error instanceof Error ? error.message : "unknown error";
@@ -192,11 +198,18 @@ export async function POST(req: NextRequest, { params }: Params) {
     );
   }
 
-  // ── Run ───────────────────────────────────────────────────────────────────
-  const started = await db.gridTask.update({
-    where: { id: task.id },
+  // ── Run (atomic optimistic claim prevents duplicate concurrent runs) ──────
+  const claimed = await db.gridTask.updateMany({
+    where: { id: task.id, status: task.status },
     data: { status: "RUNNING", attempts: { increment: 1 } },
   });
+  if (claimed.count !== 1) {
+    return bad(
+      "Task state changed concurrently and could not be claimed for execution. Retry if eligible.",
+      409,
+      ["concurrent_transition"],
+    );
+  }
 
   let plan: TaskPlan;
   let degraded = false;
@@ -374,7 +387,5 @@ export async function POST(req: NextRequest, { params }: Params) {
     }
 
     return bad("The run failed.", 500, ["run_failed"]);
-  } finally {
-    void started;
   }
 }

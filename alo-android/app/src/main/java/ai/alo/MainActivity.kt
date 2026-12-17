@@ -88,6 +88,9 @@ class MainActivity : Activity() {
     }
 
     private fun call(path: String, json: String, allowCredentials: Boolean): JSONObject {
+        if (!path.startsWith("/") || path.startsWith("//")) {
+            return JSONObject().put("error", "Invalid API path.")
+        }
         return try {
             val endpoint = URI(base + path)
             val scheme = (endpoint.scheme ?: "").lowercase()
@@ -105,6 +108,7 @@ class MainActivity : Activity() {
             }
 
             val c = endpoint.toURL().openConnection() as HttpURLConnection
+            c.instanceFollowRedirects = false
             c.connectTimeout = 15_000
             c.readTimeout = 30_000
             c.requestMethod = "POST"
@@ -112,8 +116,21 @@ class MainActivity : Activity() {
             c.setRequestProperty("Origin", base)
             c.doOutput = true
             c.outputStream.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+            if (c.responseCode in 300..399) {
+                return JSONObject().put("error", "Unexpected redirect (${c.responseCode}); refusing to follow.")
+            }
             val stream = if (c.responseCode < 400) c.inputStream else c.errorStream
-            val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: "{}"
+            val text = stream?.use { input ->
+                val maxBytes = 2 * 1024 * 1024
+                val buf = ByteArray(maxBytes)
+                var total = 0
+                while (total < maxBytes) {
+                    val n = input.read(buf, total, maxBytes - total)
+                    if (n <= 0) break
+                    total += n
+                }
+                String(buf, 0, total, Charsets.UTF_8)
+            } ?: "{}"
             JSONObject(text.ifBlank { "{}" })
         } catch (e: Exception) {
             JSONObject().put("error", e.message ?: "network error")

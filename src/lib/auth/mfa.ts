@@ -84,6 +84,9 @@ function activeTotpKey(): DerivedKey {
     const key = deriveHkdfKey(dedicated, MFA_TOTP_INFO);
     return { scheme: "v2", keyId: keyFingerprint(key), key };
   }
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("MFA_ENCRYPTION_KEY (at least 32 bytes) is required in production.");
+  }
   const key = deriveHkdfKey(sessionSecret(), MFA_TOTP_FALLBACK_INFO);
   return { scheme: "v2d", keyId: keyFingerprint(key), key };
 }
@@ -121,6 +124,9 @@ function activeRecoveryKey(): DerivedKey {
     }
     const key = deriveHkdfKey(dedicated, MFA_RECOVERY_INFO);
     return { scheme: "v2", keyId: keyFingerprint(key), key };
+  }
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("MFA_ENCRYPTION_KEY (at least 32 bytes) is required in production.");
   }
   const key = deriveHkdfKey(sessionSecret(), MFA_RECOVERY_FALLBACK_INFO);
   return { scheme: "v2d", keyId: keyFingerprint(key), key };
@@ -248,8 +254,12 @@ function encryptSecret(secret: string): string {
 }
 
 function decryptWithKey(key: Buffer, ivB: string, tagB: string, ctB: string): string {
-  const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(ivB, "base64url"));
-  decipher.setAuthTag(Buffer.from(tagB, "base64url"));
+  const iv = Buffer.from(ivB, "base64url");
+  const tag = Buffer.from(tagB, "base64url");
+  if (iv.length !== 12) throw new Error("Invalid AES-GCM IV length");
+  if (tag.length !== 16) throw new Error("Invalid AES-GCM auth tag length");
+  const decipher = createDecipheriv("aes-256-gcm", key, iv, { authTagLength: 16 });
+  decipher.setAuthTag(tag);
   return Buffer.concat([decipher.update(Buffer.from(ctB, "base64url")), decipher.final()]).toString("utf8");
 }
 

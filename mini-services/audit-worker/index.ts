@@ -11,6 +11,9 @@
  *     for detailed DB stats on `/health`).
  */
 
+import { loadEnvConfig } from "../../src/lib/load-env";
+loadEnvConfig();
+
 import type { PrismaClient } from "@prisma/client";
 import { resolveDatabaseUrl } from "../../src/lib/database-url";
 import { csvCell } from "../../src/lib/csv";
@@ -40,7 +43,7 @@ function resolveDbConfig(): DbConfig {
   const resolved = resolveDatabaseUrl(chosen);
   return {
     source: fromAuditWorker ? "AUDIT_WORKER_DATABASE_URL" : fromMain ? "DATABASE_URL" : "dev-default",
-    provider: /^mysql:\/\//i.test(resolved) ? "mysql" : "sqlite",
+    provider: /^mysqls?:\/\//i.test(resolved) ? "mysql" : "sqlite",
     rawUrl: resolved,
   };
 }

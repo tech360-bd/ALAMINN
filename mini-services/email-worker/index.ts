@@ -11,6 +11,9 @@
  *     and `DELETE /queue/*` (closing the open SMTP/Resend relay).
  */
 
+import { loadEnvConfig } from "../../src/lib/load-env";
+loadEnvConfig();
+
 import { db } from "../../src/lib/db";
 import { sendEmail as sendViaTransport } from "../../src/lib/email/transport";
 import {
@@ -528,12 +531,19 @@ export async function startEmailWorker(
 
 if (process.env.MINI_SERVICE_NO_LISTEN !== "1" && !process.env.VITEST) {
   const server = await startEmailWorker();
+  let tickInFlight = false;
   const timer = setInterval(() => {
-    void processOutboundEmailJobs({ workerId: `${SERVICE_NAME}:${process.pid}` }).catch((err) => {
-      structuredLog("error", "queue.tick_failed", {
-        message: err instanceof Error ? err.message : String(err),
+    if (tickInFlight) return;
+    tickInFlight = true;
+    void processOutboundEmailJobs({ workerId: `${SERVICE_NAME}:${process.pid}` })
+      .catch((err) => {
+        structuredLog("error", "queue.tick_failed", {
+          message: err instanceof Error ? err.message : String(err),
+        });
+      })
+      .finally(() => {
+        tickInFlight = false;
       });
-    });
   }, TICK_INTERVAL_MS);
   console.log(`[${SERVICE_NAME}] listening on ${server.hostname}:${server.port}`);
 

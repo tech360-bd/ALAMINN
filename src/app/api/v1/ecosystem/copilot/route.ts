@@ -6,7 +6,7 @@ import { runFreeAiRouter } from "@/lib/ai/free-router";
 import { readBoundedBytes } from "@/lib/http/bounded-body";
 import type { ApiKeyScope } from "@/lib/api-platform/keys";
 import { serverErrorId } from "@/lib/http/safe-error";
-import { assertSafeOutboundUrl } from "@/lib/security/ssrf";
+import { pinnedHttpRequest } from "@/lib/security/ssrf";
 
 export const dynamic = "force-dynamic";
 
@@ -70,13 +70,10 @@ export async function POST(req: NextRequest) {
     const baseUrl = (cfg.baseUrl || "").replace(/\/+$/, "");
     const masterKey = cfg.masterKey || cfg.apiKey || "";
     if (baseUrl && masterKey && cfg.__enabled === "true") {
-      // Validate configured LiteLLM endpoint with DNS-resolving SSRF guard before outbound fetch.
-      await assertSafeOutboundUrl(`${baseUrl}/v1/chat/completions`, {
-        requireHttps: process.env.NODE_ENV === "production",
-        allowLoopbackInDev: true,
-      });
+      // Use shared DNS-pinned outbound client so `Bearer ${masterKey}` can never
+      // be redirected or DNS-rebound to a private/metadata address.
       const model = cfg.model || "gpt-4o-mini";
-      const res = await fetch(`${baseUrl}/v1/chat/completions`, {
+      const res = await pinnedHttpRequest(`${baseUrl}/v1/chat/completions`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${masterKey}` },
         body: JSON.stringify({
@@ -87,11 +84,17 @@ export async function POST(req: NextRequest) {
             { role: "user", content: userMessage },
           ],
         }),
-        redirect: "error",
-        signal: AbortSignal.timeout(LITELLM_TIMEOUT_MS),
+        requireHttps: process.env.NODE_ENV === "production",
+        allowLoopbackInDev: true,
+        rejectRedirects: true,
+        timeoutMs: LITELLM_TIMEOUT_MS,
+        maxResponseBytes: 1024 * 1024,
       });
-      if (res.ok) {
-        const body = (await res.json()) as { choices?: Array<{ message?: { content?: string } }>; usage?: Record<string, unknown> };
+      if (res.status >= 200 && res.status < 300) {
+        const body = JSON.parse(res.body.toString("utf8")) as {
+          choices?: Array<{ message?: { content?: string } }>;
+          usage?: Record<string, unknown>;
+        };
         const answer = body.choices?.[0]?.message?.content?.trim();
         if (answer) {
           await logEcosystemUsage(guard.credential ?? null, "/api/v1/ecosystem/copilot", "POST", 200, Date.now() - started);

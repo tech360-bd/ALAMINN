@@ -37,6 +37,33 @@ export function can(role: string, permission: Permission): boolean {
   return ROLE_PERMISSIONS[role].includes(permission);
 }
 
+/**
+ * Single canonical mapping from Command Center `User.role` to bridged
+ * ALO Education / UCI / UMC `StaffRole`. Used by both `src/lib/auth/session.ts`
+ * and `src/proxy.ts` to keep role mapping consistent across gates.
+ */
+export function mapUserRoleToStaffRole(role: string): StaffRole | null {
+  switch (role) {
+    case "SUPER_ADMIN":
+    case "OWNER":
+      return "ADMIN";
+    case "CONTENT_MANAGER":
+    case "PROJECT_MANAGER":
+    case "PARTNERSHIP_MANAGER":
+      return "EDITOR";
+    case "CRM_MANAGER":
+    case "EXECUTIVE_ASSISTANT":
+    case "MARKETING_MANAGER":
+    case "AI_REVIEWER":
+      return "AGENT";
+    case "SECURITY_AUDITOR":
+    case "VIEWER":
+      return "VIEWER";
+    default:
+      return null;
+  }
+}
+
 /** Coarse per-path role gate used by middleware (edge-safe). */
 export const PATH_ROLE_GATE: { prefix: string; roles: StaffRole[] }[] = [
   { prefix: "/admin/uci", roles: ["ADMIN", "EDITOR"] },

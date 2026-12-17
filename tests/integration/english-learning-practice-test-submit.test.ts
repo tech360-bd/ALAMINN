@@ -10,6 +10,7 @@ const { isolatedDbPath } = vi.hoisted(() => {
     encoding: "utf8",
   }).trim();
   process.env.DATABASE_URL = `file:${file}`;
+  process.env.TRUST_PROXY = "true";
   return { isolatedDbPath: file };
 });
 

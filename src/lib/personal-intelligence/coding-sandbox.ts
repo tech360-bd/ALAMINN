@@ -19,8 +19,10 @@
 
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { dirname, join, normalize, relative, resolve } from "node:path";
+import { assertSafeOutboundUrl } from "@/lib/security/ssrf";
 
 const ALLOWED_TOP_PREFIXES = ["src/", "tests/", "docs/", "prisma/", "package.json", "tsconfig.json"];
+const ALLOWED_EDIT_PREFIXES = ["src/", "tests/", "docs/", "prisma/"];
 
 const FORBIDDEN_PATH_PATTERNS: RegExp[] = [
   /(?:^|\/)\.env(?:\.|$)/i,
@@ -41,7 +43,7 @@ export type AllowlistedCheckCommand = (typeof ALLOWLISTED_CHECK_COMMANDS)[number
 /** Validate that `relPath` stays strictly inside `repoRoot` and never touches secrets. */
 export function assertAuthorizedRepoPath(relPath: string, repoRoot = process.cwd()): string {
   const trimmed = relPath.trim().replace(/\\/g, "/").replace(/^\/+/, "");
-  if (!trimmed || trimmed.includes("\0") || trimmed.split("/").includes("..")) {
+  if (!trimmed || trimmed.startsWith("-") || trimmed.includes("\0") || trimmed.split("/").includes("..")) {
     throw Object.assign(new Error(`Blocked path traversal or empty path: '${relPath}'`), {
       code: "PATH_DISALLOWED",
     });
@@ -103,6 +105,19 @@ export function assertAuthorizedRepoPath(relPath: string, repoRoot = process.cwd
         code: "SYMLINK_BLOCKED",
       });
     }
+  }
+  return full;
+}
+
+/** Validate that `relPath` is eligible for proposed edits (excludes manifest/config files like package.json). */
+export function assertAuthorizedEditPath(relPath: string, repoRoot = process.cwd()): string {
+  const full = assertAuthorizedRepoPath(relPath, repoRoot);
+  const normalized = normalize(relPath.trim().replace(/\\/g, "/").replace(/^\/+/, "")).replace(/\\/g, "/");
+  if (!ALLOWED_EDIT_PREFIXES.some((prefix) => normalized.startsWith(prefix))) {
+    throw Object.assign(
+      new Error(`Path '${normalized}' is read-only; edits are limited to ${ALLOWED_EDIT_PREFIXES.join(", ")}.`),
+      { code: "EDIT_PATH_DISALLOWED" }
+    );
   }
   return full;
 }
@@ -199,7 +214,7 @@ export async function dispatchIsolatedWorktreeProposal(input: {
   }
 
   for (const edit of input.edits) {
-    assertAuthorizedRepoPath(edit.path, repoRoot);
+    assertAuthorizedEditPath(edit.path, repoRoot);
     if (edit.newContent.length > 100_000) {
       throw new Error(`Proposed content for ${edit.path} exceeds 100 KB limit.`);
     }
@@ -208,6 +223,14 @@ export async function dispatchIsolatedWorktreeProposal(input: {
     assertAuthorizedRepoPath(input.vitestTarget, repoRoot);
     if (!VITEST_TARGET_RE.test(input.vitestTarget)) {
       throw new Error("`vitestTarget` must be a safe test/spec file path under `tests/`.");
+    }
+    if (process.env.CODING_SANDBOX_ENABLE_EXECUTION !== "true") {
+      throw Object.assign(
+        new Error(
+          "Privileged coding test execution is disabled (requires CODING_SANDBOX_ENABLE_EXECUTION=true backed by container isolation). Submit a diff-only proposal without vitestTarget.",
+        ),
+        { code: "SANDBOX_EXECUTION_DISABLED" },
+      );
     }
   }
 
@@ -232,11 +255,15 @@ export async function dispatchIsolatedWorktreeProposal(input: {
   }
   const host = parsed.hostname.toLowerCase();
   const isAllowedLoopbackHttp = parsed.protocol === "http:" && LOOPBACK_WORKER_HOSTS.has(host);
-  if (!isAllowedLoopbackHttp && parsed.protocol !== "https:") {
-    throw Object.assign(
-      new Error("CODING_SANDBOX_WORKER_URL must use loopback http:// or https://."),
-      { code: "SANDBOX_WORKER_UNAVAILABLE" },
-    );
+  if (!isAllowedLoopbackHttp) {
+    try {
+      await assertSafeOutboundUrl(rawWorkerUrl, { requireHttps: true, allowLoopbackInDev: false });
+    } catch {
+      throw Object.assign(
+        new Error("CODING_SANDBOX_WORKER_URL must use loopback http:// or a public https:// endpoint."),
+        { code: "SANDBOX_WORKER_UNAVAILABLE" },
+      );
+    }
   }
 
   const endpoint = new URL("/worktree-proposal", parsed.origin).toString();

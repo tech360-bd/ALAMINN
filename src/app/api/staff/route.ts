@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { hashPassword } from "@/lib/auth/password";
 import { getSessionUser } from "@/lib/auth/session";
 import { STAFF_ROLES, can } from "@/lib/auth/rbac";
-import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/auth/password-policy";
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, validatePassword } from "@/lib/auth/password-policy";
 
 export const dynamic = "force-dynamic";
 
@@ -38,6 +38,10 @@ export async function POST(req: NextRequest) {
   const parsed = createSchema.safeParse(await readBoundedJsonOrThrow(req).catch(() => null));
   if (!parsed.success) {
     return NextResponse.json({ error: "email, name, password (min 10 chars) and role are required" }, { status: 400 });
+  }
+  const pwError = validatePassword(parsed.data.password);
+  if (pwError) {
+    return NextResponse.json({ error: pwError.message }, { status: 400 });
   }
   const email = parsed.data.email.trim().toLowerCase();
   const duplicate = await db.staffAccount.findUnique({ where: { email } });

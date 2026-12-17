@@ -37,6 +37,9 @@ JWT_SECRET=${GENERATED_AUTH_SECRET}
 AUTH_SECRET=${GENERATED_AUTH_SECRET}
 SESSION_SECRET=$(openssl rand -hex 32)
 CRON_SECRET=$(openssl rand -hex 32)
+INTEGRATION_ENCRYPTION_KEY=$(openssl rand -hex 32)
+MFA_ENCRYPTION_KEY=$(openssl rand -hex 32)
+INTERNAL_SERVICE_SECRET=$(openssl rand -hex 32)
 HIGHER_STUDY_REFERRAL_SECRET=$(openssl rand -hex 32)
 ENGLISH_LEARNING_REFERRAL_SECRET=$(openssl rand -hex 32)
 EOF
@@ -52,8 +55,9 @@ set +a
 
 # ── 4. Set remaining environment ─────────────────────────────────────────────
 export NODE_ENV=production
-export PORT="${PORT:-3000}"
+export PORT="${PORT:-3056}"
 export HOSTNAME="${HOSTNAME:-0.0.0.0}"
+export DATABASE_PROVIDER="${DATABASE_PROVIDER:-sqlite}"
 export DATABASE_URL="${DATABASE_URL:-file:$(pwd)/db/custom.db}"
 export NEXT_PUBLIC_SITE_URL="${NEXT_PUBLIC_SITE_URL:-https://alaminn.info}"
 export EMAIL_FROM="${EMAIL_FROM:-noreply@alaminn.info}"
@@ -64,5 +68,5 @@ if [[ -z "${SMTP_HOST:-}" ]]; then
   echo "[start-prod] WARNING: SMTP_HOST not set — emails will not be sent." >&2
 fi
 
-echo "[start-prod] Starting Next.js standalone on ${HOSTNAME}:${PORT}..."
-exec node .next/standalone/server.js
+echo "[start-prod] Starting Next.js via server.js on ${HOSTNAME}:${PORT}..."
+exec node server.js

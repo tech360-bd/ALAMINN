@@ -90,7 +90,7 @@ export default function AdminLoginPage() {
           <CardTitle className="text-2xl">{mfaRequired ? "Multi-factor verification" : "Admin Sign In"}</CardTitle>
           <CardDescription>
             {mfaRequired
-              ? "Your Super Admin account requires an additional verification code."
+              ? "Your privileged admin account requires an additional verification code."
               : "Enter your credentials to access the Alaminn.info Command Center."}
           </CardDescription>
         </CardHeader>

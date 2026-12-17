@@ -31,16 +31,16 @@ afterEach(() => {
 });
 
 describe("P1 security & reliability hardening", () => {
-  it("enforces >= 16-char CRON_SECRET in production", () => {
+  it("enforces >= 32-byte CRON_SECRET in production", () => {
     envMut.NODE_ENV = "production";
-    envMut.CRON_SECRET = "short-secret";
+    envMut.CRON_SECRET = "short-secret-20-byte";
     const req = new NextRequest("https://alaminn.info/api/cron/backup", {
-      headers: { "x-cron-secret": "short-secret" },
+      headers: { "x-cron-secret": "short-secret-20-byte" },
     });
     expect(verifyCronAuth(req)).toEqual({
       ok: false,
       status: 503,
-      error: "CRON_SECRET must be at least 16 characters in production",
+      error: "CRON_SECRET must be at least 32 bytes in production",
     });
 
     envMut.CRON_SECRET = "this-is-a-strong-cron-secret-value";

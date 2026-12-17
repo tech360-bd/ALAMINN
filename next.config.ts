@@ -18,7 +18,14 @@ const nextConfig: NextConfig = {
     ignoreBuildErrors: false,
   },
   reactStrictMode: true,
-  allowedDevOrigins: ["*.e2b.app", "*.space-z.ai", "127.0.0.1", "localhost", "21.0.4.174"],
+  allowedDevOrigins: [
+    "*.e2b.app",
+    "127.0.0.1",
+    "localhost",
+    ...(process.env.ALLOWED_DEV_ORIGINS
+      ? process.env.ALLOWED_DEV_ORIGINS.split(",").map((s) => s.trim()).filter(Boolean)
+      : []),
+  ],
   // Tree-shake and optimize large icon/utility libraries so only the
   // icons actually used end up in the client bundle.
   experimental: {

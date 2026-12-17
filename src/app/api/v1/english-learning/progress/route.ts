@@ -42,7 +42,7 @@ import {
   resolveEnglishLearningIpSalt,
 } from "@/lib/english-learning/api-helpers";
 import { rateLimit } from "@/lib/english-learning/rate-limit";
-import { clientIp } from "@/lib/auth/ratelimit";
+import { rateLimitKey } from "@/lib/auth/ratelimit";
 
 export const dynamic = "force-dynamic";
 
@@ -51,7 +51,7 @@ const SESSION_ID_RE = /^[a-zA-Z0-9_-]{8,128}$/;
 
 export async function POST(req: NextRequest) {
   const ip = hashIp(
-    clientIp(req),
+    rateLimitKey(req),
     resolveEnglishLearningIpSalt(),
   );
   if (rateLimit(ip, 60)) {
@@ -103,8 +103,23 @@ export async function POST(req: NextRequest) {
     if (lessonId && testId) errors.push("ambiguous_target");
     if (status && !VALID_STATUSES.has(status)) errors.push("invalid_status");
 
+    // Practice-test scores are computed strictly server-side via
+    // `/api/v1/english-learning/practice-tests/[slug]/submit`. Never trust
+    // client-supplied `scorePercent` for a practice test.
+    if (testId && scoreRaw !== undefined && scoreRaw !== null) {
+      return jsonResponse(
+        false,
+        "Practice test scores are computed server-side; submit answers to the practice-test submit endpoint.",
+        null,
+        {},
+        ["client_score_not_allowed"],
+        400,
+      );
+    }
+
+    // Lesson-only self-reported scorePercent (if provided) is clamped 0..100.
     const scorePercent =
-      scoreRaw !== undefined && scoreRaw !== null
+      !testId && scoreRaw !== undefined && scoreRaw !== null
         ? Math.max(0, Math.min(100, Math.round(Number(scoreRaw))))
         : null;
     if (scorePercent !== null && !Number.isFinite(scorePercent)) {
@@ -237,19 +252,19 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Completing a practice test requires a valid scorePercent.
+    // Completing a practice test requires an existing server-graded scorePercent
+    // produced by POST /api/v1/english-learning/practice-tests/[slug]/submit.
     if (
       testId &&
       finalStatus === "completed" &&
-      scorePercent === null &&
       (existing?.scorePercent === null || existing?.scorePercent === undefined)
     ) {
       return jsonResponse(
         false,
-        "A valid scorePercent (0..100) is required when marking a practice test completed.",
+        "Practice tests must be submitted and graded server-side before marking completed.",
         null,
         {},
-        ["scorePercent_required_for_test_completion"],
+        ["scorePercent_required_for_test_completion", "submit_test_to_grade"],
         400,
       );
     }
@@ -341,7 +356,7 @@ export async function POST(req: NextRequest) {
 
 export async function GET(req: NextRequest) {
   const ip = hashIp(
-    clientIp(req),
+    rateLimitKey(req),
     resolveEnglishLearningIpSalt(),
   );
   if (rateLimit(ip, 60)) {

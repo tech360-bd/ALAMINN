@@ -6,11 +6,41 @@
  * - Never returns raw secrets or full upstream bodies to the client.
  */
 import type { IntegrationDefinition } from "./registry";
-import { assertSafeOutboundUrlSync } from "@/lib/security/ssrf";
+import {
+  assertSafeOutboundUrlSync,
+  isDevLoopbackHost,
+  pinnedHttpRequest,
+} from "@/lib/security/ssrf";
 
 export interface TestResult { ok: boolean; message: string; status?: number; latencyMs: number; }
 
 const TIMEOUT = 12000;
+const MAX_PROBE_BODY_BYTES = 256 * 1024;
+
+export interface ProbeOptions {
+  requireHttps?: boolean;
+  allowLoopbackInDev?: boolean;
+}
+
+export interface ProbeResponse {
+  ok: boolean;
+  status: number;
+  json: () => Promise<unknown>;
+}
+
+export type ConnectorProbeFn = (
+  url: string,
+  init: { method?: string; headers?: Record<string, string>; body?: string },
+  opts: ProbeOptions,
+) => Promise<ProbeResponse>;
+
+let testProbeOverride: ConnectorProbeFn | null = null;
+export function setConnectorProbeForTests(fn: ConnectorProbeFn | null): void {
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("setConnectorProbeForTests cannot be used in production.");
+  }
+  testProbeOverride = fn;
+}
 
 function guardUrl(raw: string, opts: { requireHttps?: boolean; allowSelfHostedLoopback?: boolean } = {}): URL {
   return assertSafeOutboundUrlSync(raw, {
@@ -19,13 +49,37 @@ function guardUrl(raw: string, opts: { requireHttps?: boolean; allowSelfHostedLo
   });
 }
 
-async function probe(url: string, init: RequestInit): Promise<Response> {
-  const res = await fetch(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(TIMEOUT) });
-  // Never treat 3xx redirects as valid health responses or follow them
-  if (res.status >= 300 && res.status < 400) {
-    throw new Error(`Redirects are not permitted for connector probes (status ${res.status}).`);
+async function probe(
+  url: string,
+  init: { method?: string; headers?: Record<string, string>; body?: string } = {},
+  opts: ProbeOptions = {},
+): Promise<ProbeResponse> {
+  const requireHttps = opts.requireHttps ?? true;
+  const allowLoopbackInDev = opts.allowLoopbackInDev ?? false;
+  // Validate synchronously before any test stub or network socket runs.
+  assertSafeOutboundUrlSync(url, { requireHttps, allowLoopbackInDev });
+  if (testProbeOverride) {
+    const res = await testProbeOverride(url, init, { requireHttps, allowLoopbackInDev });
+    if (res.status >= 300 && res.status < 400) {
+      throw new Error(`Redirects are not permitted for connector probes (status ${res.status}).`);
+    }
+    return res;
   }
-  return res;
+  const res = await pinnedHttpRequest(url, {
+    method: init.method ?? (init.body !== undefined ? "POST" : "GET"),
+    headers: init.headers,
+    body: init.body,
+    timeoutMs: TIMEOUT,
+    maxResponseBytes: MAX_PROBE_BODY_BYTES,
+    requireHttps,
+    allowLoopbackInDev,
+    rejectRedirects: true,
+  });
+  return {
+    ok: res.status >= 200 && res.status < 300,
+    status: res.status,
+    json: async () => JSON.parse(res.body.toString("utf8")),
+  };
 }
 
 function trimBase(base: string): string { return base.replace(/\/+$/, ""); }
@@ -44,14 +98,19 @@ async function testHttpSms(cfg: Record<string, string>): Promise<TestResult> {
     return { ok: false, message: `httpSMS responded with status ${r.status}.`, status: r.status, latencyMs };
   } catch (e) { return { ok: false, message: e instanceof Error ? e.message : "Could not reach httpSMS.", latencyMs: Date.now() - start }; }
 }
-/** Textbelt: GET /status?key=... to validate a key (free tier: key=TEXTBELT). */
+/** Textbelt: POST /status with key in form body (never in URL query string). */
 async function testTextbelt(cfg: Record<string, string>): Promise<TestResult> {
   const start = Date.now();
   const base = trimBase(cfg.baseUrl || "https://textbelt.com");
   try { guardUrl(base); } catch (e) { return { ok: false, message: e instanceof Error ? e.message : "Invalid base URL.", latencyMs: 0 }; }
   try {
-    const r = await probe(`${base}/status?key=${encodeURIComponent(cfg.apiKey || "TEXTBELT")}`, {
-      headers: { Accept: "application/json" },
+    const r = await probe(`${base}/status`, {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: new URLSearchParams({ key: cfg.apiKey || "TEXTBELT" }).toString(),
     });
     const latencyMs = Date.now() - start;
     if (r.ok) {
@@ -95,14 +154,16 @@ async function testPepipost(cfg: Record<string, string>): Promise<TestResult> {
   } catch (e) { return { ok: false, message: e instanceof Error ? e.message : "Could not reach Pepipost.", latencyMs: Date.now() - start }; };
 }
 
-/** Elastic Email: GET /v4/email/send with apikey param. */
+/** Elastic Email: GET /v4/email/send with X-ElasticEmail-ApiKey header (never in URL query string). */
 async function testElasticEmail(cfg: Record<string, string>): Promise<TestResult> {
   const start = Date.now();
   if (!cfg.apiKey) return { ok: false, message: "Add your Elastic Email API key first.", latencyMs: 0 };
   const base = trimBase(cfg.baseUrl || "https://api.elasticemail.com/v4");
   try { guardUrl(base); } catch (e) { return { ok: false, message: e instanceof Error ? e.message : "Invalid base URL.", latencyMs: 0 }; }
   try {
-    const r = await probe(`${base}/email/send?apikey=${encodeURIComponent(cfg.apiKey)}`, { headers: { Accept: "application/json" } });
+    const r = await probe(`${base}/email/send`, {
+      headers: { Accept: "application/json", "X-ElasticEmail-ApiKey": cfg.apiKey },
+    });
     const latencyMs = Date.now() - start;
     if (r.ok) return { ok: true, message: "Connected to Elastic Email. Your API key is valid.", status: r.status, latencyMs };
     if (r.status === 401 || r.status === 403) return { ok: false, message: "Elastic Email rejected the API key (unauthorized).", status: r.status, latencyMs };
@@ -245,9 +306,20 @@ async function testTemporal(cfg: Record<string, string>): Promise<TestResult> {
   const raw = (cfg.baseUrl || "").trim();
   if (!raw) return { ok: false, message: "Add the Temporal frontend address (https://host:port) first.", latencyMs: 0 };
   const base = /^https?:\/\//i.test(raw) ? trimBase(raw) : `https://${raw.replace(/^\/+/, "")}`;
-  try { guardUrl(base, { requireHttps: process.env.NODE_ENV === "production", allowSelfHostedLoopback: true }); } catch (e) { return { ok: false, message: e instanceof Error ? e.message : "Invalid address.", latencyMs: 0 }; }
+  let allowDevLoopbackHttp = false;
   try {
-    const r = await probe(`${base}/health`, { headers: { Accept: "text/plain, application/json" } });
+    const candidate = new URL(base);
+    allowDevLoopbackHttp =
+      process.env.NODE_ENV !== "production" &&
+      isDevLoopbackHost(candidate.hostname.replace(/^\[|\]$/g, ""));
+    guardUrl(base, { requireHttps: !allowDevLoopbackHttp, allowSelfHostedLoopback: allowDevLoopbackHttp });
+  } catch (e) { return { ok: false, message: e instanceof Error ? e.message : "Invalid address.", latencyMs: 0 }; }
+  try {
+    const r = await probe(
+      `${base}/health`,
+      { headers: { Accept: "text/plain, application/json" } },
+      { requireHttps: !allowDevLoopbackHttp, allowLoopbackInDev: allowDevLoopbackHttp },
+    );
     const latencyMs = Date.now() - start;
     if (r.status < 400) return { ok: true, message: "Connected to the Temporal frontend service.", status: r.status, latencyMs };
     return { ok: false, message: `Temporal frontend responded with status ${r.status}.`, status: r.status, latencyMs };

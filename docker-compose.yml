@@ -2,18 +2,22 @@
 #  Alaminn.info — Docker Compose (production stack)
 #  Usage:
 #    cp .env.config.example .env.config   # canonical env file
-#    # fill required secrets (DATABASE_URL, JWT_SECRET, SESSION_SECRET,
-#    # CRON_SECRET, INTEGRATION_ENCRYPTION_KEY, INTERNAL_SERVICE_SECRET)
-#    # For containerized SQLite: DATABASE_URL=file:/app/db/custom.db
-#    # For MariaDB/MySQL:        DATABASE_URL=mysql://user:pass@host:3306/db
-#    docker compose --profile tools run --build --rm migrate
-#    docker compose up -d --build
+#    # fill required secrets (DATABASE_URL, DATABASE_PROVIDER, JWT_SECRET,
+#    # SESSION_SECRET, CRON_SECRET, INTEGRATION_ENCRYPTION_KEY,
+#    # MFA_ENCRYPTION_KEY, INTERNAL_SERVICE_SECRET)
+#    # For containerized SQLite: DATABASE_PROVIDER=sqlite DATABASE_URL=file:/app/db/custom.db
+#    # For MariaDB/MySQL:        DATABASE_PROVIDER=mysql  DATABASE_URL=mysql://user:pass@host:3306/db
+#    DATABASE_PROVIDER=sqlite docker compose --profile tools run --build --rm migrate
+#    DATABASE_PROVIDER=sqlite docker compose up -d --build
 #    docker compose logs -f
 #    docker compose down
 #
 #  Notes:
-#  - Canonical env file is .env.config (no $ expansion). Both `app` and
-#    `migrate` fail closed if `DATABASE_URL` or production secrets are missing.
+#  - Bound to 127.0.0.1 only; place Caddy/Nginx/OpenLiteSpeed in front and set
+#    TRUST_PROXY=true (default below) so X-Real-IP is set solely by the proxy.
+#  - Docker Compose applies `env_file` entries in order (later files override
+#    earlier ones), so legacy `.env` is listed first and canonical `.env.config`
+#    second so `.env.config` takes precedence.
 #  - `migrate` executes `prisma migrate deploy --config prisma.release.config.mjs`,
 #    which automatically selects `./prisma/schema.mysql.prisma` + MySQL migrations
 #    or `./prisma/schema.prisma` + SQLite migrations and enforces `DATABASE_PROVIDER`.
@@ -24,17 +28,20 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        DATABASE_PROVIDER: ${DATABASE_PROVIDER:-sqlite}
     container_name: alaminn-app
     restart: unless-stopped
     ports:
-      - "3000:3000"
+      - "127.0.0.1:${HOST_PORT:-3000}:3000"
     env_file:
-      - path: .env.config
-        required: false
       - path: .env
+        required: false
+      - path: .env.config
         required: false
     environment:
       NODE_ENV: production
+      TRUST_PROXY: ${TRUST_PROXY:-true}
     volumes:
       - app-storage:/app/storage
       - app-db:/app/db
@@ -52,11 +59,13 @@ services:
     build:
       context: .
       target: migrator
+      args:
+        DATABASE_PROVIDER: ${DATABASE_PROVIDER:-sqlite}
     command: ["npm", "run", "db:migrate:release"]
     env_file:
-      - path: .env.config
-        required: false
       - path: .env
+        required: false
+      - path: .env.config
         required: false
     environment:
       NODE_ENV: production

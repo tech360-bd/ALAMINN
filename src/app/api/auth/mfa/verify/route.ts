@@ -3,7 +3,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
-import { clientIp, rateLimit } from "@/lib/auth/ratelimit";
+import { clientIp, rateLimit, rateLimitKey } from "@/lib/auth/ratelimit";
+import { consumeCriticalRateLimit, isDistributedRateLimitEnabled } from "@/lib/security/rate-limit-distributed";
 import { createToken, setSessionCookie as setAdminCookie, TOKEN_TTL_SECONDS } from "@/lib/auth";
 import { createSession, setSessionCookie as setStaffCookie } from "@/lib/auth/session";
 import { normalizeRole, ALL_ROLES } from "@/lib/rbac";
@@ -105,9 +106,19 @@ function assertFactorCommitted<T extends FactorOutcome>(
  */
 export async function POST(req: NextRequest) {
   const ip = clientIp(req);
-  const ipRl = rateLimit({ key: `mfa-verify:ip:${ip}`, limit: 20, windowMs: 15 * 60_000 });
+  const clientKey = rateLimitKey(req);
+  const ipRl = rateLimit({ key: `mfa-verify:ip:${clientKey}`, limit: 20, windowMs: 15 * 60_000 });
   if (!ipRl.ok) {
     return NextResponse.json({ error: "Too many attempts. Try signing in again later." }, { status: 429 });
+  }
+  if (isDistributedRateLimitEnabled()) {
+    const distIp = await consumeCriticalRateLimit({ key: `mfa-verify:ip:${clientKey}`, limit: 20, windowMs: 15 * 60_000 });
+    if (!distIp.allowed) {
+      return NextResponse.json(
+        { error: distIp.degraded ? "MFA verification is temporarily unavailable." : "Too many attempts. Try signing in again later." },
+        { status: distIp.degraded ? 503 : 429 },
+      );
+    }
   }
 
   const parsed = bodySchema.safeParse(await readBoundedJsonOrThrow(req).catch(() => null));
@@ -125,6 +136,19 @@ export async function POST(req: NextRequest) {
   });
   if (!acctRl.ok) {
     return NextResponse.json({ error: "Too many attempts for this account. Try signing in again later." }, { status: 429 });
+  }
+  if (isDistributedRateLimitEnabled()) {
+    const distAcct = await consumeCriticalRateLimit({
+      key: `mfa-verify:acct:${challenge.kind}:${challenge.accountId}`,
+      limit: 10,
+      windowMs: 15 * 60_000,
+    });
+    if (!distAcct.allowed) {
+      return NextResponse.json(
+        { error: distAcct.degraded ? "MFA verification is temporarily unavailable." : "Too many attempts for this account. Try signing in again later." },
+        { status: distAcct.degraded ? 503 : 429 },
+      );
+    }
   }
 
   // Fast-path rejection for already-redeemed challenges before opening a write transaction.

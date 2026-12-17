@@ -1,8 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import * as ts from "typescript";
-import { describe, expect, it } from "vitest";
-import { clientIp, normalizeProxyIpHeaders } from "@/lib/auth/ratelimit";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { clientIp, isTrustedProxyEnabled, normalizeProxyIpHeaders } from "@/lib/auth/ratelimit";
 
 function sourceFiles(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -46,6 +46,29 @@ function forwardedHeaderReads(path: string): string[] {
 }
 
 describe("reverse-proxy client IP handling", () => {
+  beforeEach(() => {
+    vi.stubEnv("TRUST_PROXY", "true");
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("fails closed when TRUST_PROXY is unset or false (ignores spoofed X-Real-IP)", () => {
+    vi.stubEnv("TRUST_PROXY", "");
+    expect(isTrustedProxyEnabled()).toBe(false);
+    const req = new Request("https://example.test", {
+      headers: { "x-real-ip": "203.0.113.40", "x-forwarded-for": "192.0.2.90" },
+    });
+    expect(clientIp(req)).toBe("unknown");
+    const stripped = normalizeProxyIpHeaders(req.headers);
+    expect(stripped.has("x-real-ip")).toBe(false);
+    expect(stripped.has("x-forwarded-for")).toBe(false);
+
+    vi.stubEnv("TRUST_PROXY", "false");
+    expect(isTrustedProxyEnabled()).toBe(false);
+    expect(clientIp(req)).toBe("unknown");
+  });
+
   it("replaces a spoofable forwarded chain with the proxy-verified address", () => {
     const headers = normalizeProxyIpHeaders(new Headers({
       "x-real-ip": "203.0.113.40",

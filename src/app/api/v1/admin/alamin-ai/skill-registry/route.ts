@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { requirePermission } from "@/lib/auth";
+import { hasPermission, isPrivilegedRole } from "@/lib/rbac";
 import { checkAdminRateLimit, ok, fail, readJson, writeAudit } from "@/lib/admin-api-server";
 import {
   REUSABLE_WORKFLOW_TEMPLATES,
@@ -58,8 +59,16 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const canOverwriteExisting =
+    isPrivilegedRole(guard.session.role) &&
+    hasPermission(guard.session.role, "security_settings.update");
+
   try {
-    const staged = await stageSkillPackage(parsed.data);
+    const staged = await stageSkillPackage({
+      ...parsed.data,
+      stagedById: guard.session.userId,
+      allowOverwriteExisting: canOverwriteExisting,
+    });
     await writeAudit(guard.session, "skill_registry.stage", "AgentSkillPackage", staged.skill.slug, {
       quarantined: staged.quarantined,
       reasons: staged.reasons,
@@ -73,13 +82,21 @@ export async function POST(req: NextRequest) {
       201
     );
   } catch (e) {
-    return fail(e instanceof Error ? e.message : "Failed to stage skill.", ["stage_failed"], 400);
+    const code = (e as { code?: string })?.code;
+    return fail(
+      e instanceof Error ? e.message : "Failed to stage skill.",
+      [code || "stage_failed"],
+      code === "SKILL_OVERWRITE_FORBIDDEN" ? 403 : 400
+    );
   }
 }
 
 export async function PATCH(req: NextRequest) {
-  const guard = await requirePermission(req, "ai_tasks.update");
+  const guard = await requirePermission(req, "security_settings.update");
   if (guard.denied) return guard.response;
+  if (!isPrivilegedRole(guard.session.role)) {
+    return fail("Only OWNER or SUPER_ADMIN accounts may approve, reject, or roll back skills.", ["forbidden"], 403);
+  }
 
   const raw = await readJson(req);
   const parsed = DecisionSchema.safeParse(raw);
@@ -102,6 +119,11 @@ export async function PATCH(req: NextRequest) {
     );
     return ok({ skill: updated }, `Skill ${parsed.data.decision} completed.`);
   } catch (e) {
-    return fail(e instanceof Error ? e.message : "Skill review action failed.", ["review_failed"], 400);
+    const code = (e as { code?: string })?.code;
+    return fail(
+      e instanceof Error ? e.message : "Skill review action failed.",
+      [code || "review_failed"],
+      code === "SKILL_SELF_APPROVAL_FORBIDDEN" ? 403 : 400
+    );
   }
 }

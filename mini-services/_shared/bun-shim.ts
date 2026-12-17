@@ -19,7 +19,7 @@
  */
 
 import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
-import type { AddressInfo } from "node:net";
+import { isIP, type AddressInfo } from "node:net";
 
 export type ServeHandler = (req: Request) => Response | Promise<Response>;
 
@@ -61,6 +61,27 @@ export const SCRYPT_PARAMS = Object.freeze({
 const SCRYPT_PREFIX = "scrypt$";
 const MAX_CACHED_RAW_SECRETS = 8;
 const rawSecretDigestCache = new Map<string, Buffer>();
+const HMAC_REPLAY_WINDOW_MS = 5 * 60 * 1000;
+const MAX_SEEN_HMAC_SIGS = 10_000;
+const seenHmacSignatures = new Map<string, number>();
+
+function recordHmacSignatureOnce(cacheKey: string, now: number): boolean {
+  const existingExp = seenHmacSignatures.get(cacheKey);
+  if (existingExp !== undefined && existingExp > now) {
+    return false;
+  }
+  if (seenHmacSignatures.size >= MAX_SEEN_HMAC_SIGS) {
+    for (const [k, exp] of seenHmacSignatures) {
+      if (exp <= now) seenHmacSignatures.delete(k);
+    }
+    if (seenHmacSignatures.size >= MAX_SEEN_HMAC_SIGS) {
+      const oldest = seenHmacSignatures.keys().next().value;
+      if (oldest !== undefined) seenHmacSignatures.delete(oldest);
+    }
+  }
+  seenHmacSignatures.set(cacheKey, now + HMAC_REPLAY_WINDOW_MS);
+  return true;
+}
 
 function isValidHexString(value: string, minChars: number, maxChars: number): boolean {
   if (value.length < minChars || value.length > maxChars || value.length % 2 !== 0) {
@@ -163,8 +184,9 @@ export function verifyInternalCredential(
   if (configuredTrimmed.startsWith(SCRYPT_PREFIX)) {
     return verifyScryptEncodedHash(candidate, configuredTrimmed);
   }
-  // Reject malformed modular hash prefixes (e.g. `argon2$...`, `sha256$...`, `scrypt:bad`)
-  if (configuredTrimmed.includes("$")) {
+  // Reject malformed modular crypt/hash prefixes (e.g. `argon2$...`, `sha256$...`, `$2b$...`)
+  // while permitting ordinary raw secrets containing `$` (e.g. from `.env.config`).
+  if (/^(argon2[id]*|pbkdf2|sha\d+|md5|bcrypt|scrypt)\$|^\$/.test(configuredTrimmed)) {
     return false;
   }
   const configuredBytes = Buffer.byteLength(configuredTrimmed, "utf8");
@@ -186,7 +208,9 @@ export function verifyInternalCredential(
 
 export function isLoopbackHostname(hostname: string): boolean {
   const normalized = hostname.trim().toLowerCase();
-  return LOOPBACK_HOSTS.has(normalized) || normalized.startsWith("127.");
+  if (LOOPBACK_HOSTS.has(normalized)) return true;
+  // Require a genuine IPv4 literal in 127.0.0.0/8 (rejects hostnames like "127.evil.com").
+  return isIP(normalized) === 4 && normalized.startsWith("127.");
 }
 
 /**
@@ -290,7 +314,8 @@ export function verifyInternalServiceRequest(req: Request): InternalAuthResult {
       return { ok: false, status: 401, error: "Invalid internal service signature." };
     }
     const tsMs = Number.parseInt(tsHeader, 10);
-    if (!Number.isFinite(tsMs) || Math.abs(Date.now() - tsMs) > 5 * 60 * 1000) {
+    const now = Date.now();
+    if (!Number.isFinite(tsMs) || Math.abs(now - tsMs) > HMAC_REPLAY_WINDOW_MS) {
       return { ok: false, status: 401, error: "Expired or invalid internal request timestamp." };
     }
     const url = new URL(req.url);
@@ -299,6 +324,10 @@ export function verifyInternalServiceRequest(req: Request): InternalAuthResult {
       .update(canonical)
       .digest();
     if (constantTimeHexMacMatches(sigHeader, expectedMac)) {
+      const replayKey = `${tsMs}:${sigHeader.toLowerCase()}`;
+      if (!recordHmacSignatureOnce(replayKey, now)) {
+        return { ok: false, status: 401, error: "Replayed internal service signature." };
+      }
       return { ok: true };
     }
     return { ok: false, status: 401, error: "Invalid internal service signature." };
@@ -413,8 +442,18 @@ async function nodeServe(opts: ServeOptions): Promise<ServerLike> {
     let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
     try {
       const protocol = "http:";
-      const host = nodeReq.headers.host || `${hostname}:${opts.port}`;
-      const url = `${protocol}//${host}${nodeReq.url || "/"}`;
+      const rawHost = typeof nodeReq.headers.host === "string" ? nodeReq.headers.host.trim() : "";
+      const safeHost = rawHost && /^[a-z0-9.\-:[\]]+$/i.test(rawHost) ? rawHost : `${hostname}:${opts.port}`;
+      let url: string;
+      try {
+        url = new URL(nodeReq.url || "/", `${protocol}//${safeHost}`).toString();
+      } catch {
+        nodeRes.statusCode = 400;
+        nodeRes.setHeader("Content-Type", "application/json; charset=utf-8");
+        nodeRes.setHeader("X-Content-Type-Options", "nosniff");
+        nodeRes.end(JSON.stringify({ success: false, error: "Malformed request URL" }));
+        return;
+      }
       const headers = new Headers();
       for (const [k, v] of Object.entries(nodeReq.headers)) {
         if (Array.isArray(v)) v.forEach((vv) => headers.append(k, vv));
@@ -442,7 +481,10 @@ async function nodeServe(opts: ServeOptions): Promise<ServerLike> {
         }, requestTimeoutMs);
       });
 
-      const webRes = await Promise.race([Promise.resolve(opts.fetch(webReq)), timeoutPromise]);
+      const handlerPromise = Promise.resolve().then(() => opts.fetch(webReq));
+      // Prevent unhandled rejection if the timeout wins the race before handler settles.
+      handlerPromise.catch(() => {});
+      const webRes = await Promise.race([handlerPromise, timeoutPromise]);
 
       if (nodeRes.writableEnded) return;
       nodeRes.statusCode = webRes.status;

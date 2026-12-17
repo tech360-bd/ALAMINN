@@ -168,7 +168,7 @@ export function MfaSettingsCard() {
   }
 
   async function disableMfa() {
-    if (!window.confirm("Disable MFA for this SUPER_ADMIN account? This reduces account security and will rotate sessions.")) return;
+    if (!window.confirm("Disable MFA for this privileged account? This reduces account security and will rotate sessions.")) return;
     setBusy("disable");
     try {
       await api("/api/v1/auth/mfa/disable", {
@@ -189,7 +189,7 @@ export function MfaSettingsCard() {
   }
 
   async function revokeSessions() {
-    if (!window.confirm("Revoke all SUPER_ADMIN sessions and keep only a new current session?")) return;
+    if (!window.confirm("Revoke all sessions for this privileged account and keep only a new current session?")) return;
     setBusy("revoke");
     try {
       await api("/api/v1/auth/mfa/sessions/revoke", {
@@ -226,10 +226,10 @@ export function MfaSettingsCard() {
           <div>
             <CardTitle className="text-base flex items-center gap-2">
               {status.mfaEnabled ? <ShieldCheck className="h-4 w-4 text-green-600" /> : <ShieldAlert className="h-4 w-4 text-amber-600" />}
-              Super Admin MFA
+              Privileged Account MFA
             </CardTitle>
             <CardDescription>
-              Mandatory second factor for SUPER_ADMIN accounts. Protects login even if a password is compromised.
+              Mandatory second factor for SUPER_ADMIN and OWNER accounts. Protects login even if a password is compromised.
             </CardDescription>
           </div>
           <Badge variant={status.mfaEnabled ? "default" : "destructive"}>
@@ -248,9 +248,9 @@ export function MfaSettingsCard() {
         {!status.mfaEnabled && (
           <Alert>
             <ShieldAlert className="h-4 w-4" />
-            <AlertTitle>MFA enrollment required for Super Admins</AlertTitle>
+            <AlertTitle>MFA enrollment required for privileged accounts</AlertTitle>
             <AlertDescription>
-              This SUPER_ADMIN account does not have MFA enabled. Enroll now. If enforcement is turned on before enrollment, password-only login will be blocked.
+              This privileged account does not have MFA enabled. Enroll now. In production, password-only login is blocked unless enforcement is explicitly deferred.
             </AlertDescription>
           </Alert>
         )}

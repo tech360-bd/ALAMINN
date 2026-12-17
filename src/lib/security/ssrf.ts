@@ -1,9 +1,14 @@
 /**
- * Canonical SSRF, IMDS, IPv4/IPv6/mapped-IPv6, DNS-pinning, and redirect guard.
+ * Canonical SSRF, IMDS, IPv4/IPv6/mapped-IPv6, DNS-pinning, and redirect guard
+ * plus the single shared DNS-pinned outbound HTTP/HTTPS client (`pinnedHttpRequest`).
  * -----------------------------------------------------------------------------
- * Shared across outbound webhooks, UCI source fetching, and integration connectors.
+ * Shared across outbound webhooks, UCI source fetching, integration connectors,
+ * ecosystem copilot (LiteLLM), and knowledge-library ingestion.
  */
-import { lookup } from "node:dns/promises";
+import type { LookupAddress } from "node:dns";
+import { lookup as defaultDnsLookup } from "node:dns/promises";
+import { request as httpRequest, type IncomingHttpHeaders } from "node:http";
+import { request as httpsRequest } from "node:https";
 import { BlockList, isIP } from "node:net";
 
 const blockedV4 = new BlockList();
@@ -26,6 +31,9 @@ for (const [address, bits] of [
 ] as const) {
   blockedV4.addSubnet(address, bits, "ipv4");
 }
+
+const loopbackV4 = new BlockList();
+loopbackV4.addSubnet("127.0.0.0", 8, "ipv4");
 
 const globalUnicastV6 = new BlockList();
 globalUnicastV6.addSubnet("2000::", 3, "ipv6");
@@ -67,12 +75,10 @@ const DISALLOWED_HOSTNAMES = new Set([
  */
 export function extractEmbeddedIpv4(rawV6: string): string | null {
   const normalized = rawV6.trim().toLowerCase().replace(/^\[|\]$/g, "");
-  // Dotted-quad suffix: ::ffff:127.0.0.1
   const dottedMatch = normalized.match(/^(?:::ffff:|0{0,4}(?::0{0,4}){4}:ffff:)(\d{1,3}(?:\.\d{1,3}){3})$/);
   if (dottedMatch && isIP(dottedMatch[1]) === 4) {
     return dottedMatch[1];
   }
-  // Hex suffix: ::ffff:7f00:1 or ::ffff:a9fe:a9fe
   const hexMatch = normalized.match(/^(?:::ffff:|0{0,4}(?::0{0,4}){4}:ffff:)([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
   if (hexMatch) {
     const hi = Number.parseInt(hexMatch[1], 16);
@@ -81,6 +87,16 @@ export function extractEmbeddedIpv4(rawV6: string): string | null {
     if (isIP(candidate) === 4) return candidate;
   }
   return null;
+}
+
+export function isLoopbackIpAddress(rawAddress: string): boolean {
+  const cleaned = rawAddress.trim().toLowerCase().replace(/^\[|\]$/g, "").split("%")[0];
+  const embeddedV4 = extractEmbeddedIpv4(cleaned);
+  if (embeddedV4) return loopbackV4.check(embeddedV4, "ipv4");
+  const family = isIP(cleaned);
+  if (family === 4) return loopbackV4.check(cleaned, "ipv4");
+  if (family === 6) return cleaned === "::1" || cleaned === "0:0:0:0:0:0:0:1";
+  return false;
 }
 
 /**
@@ -121,11 +137,22 @@ export function isDisallowedHostname(rawHost: string): boolean {
   return false;
 }
 
+export function isDevLoopbackHost(cleanHost: string): boolean {
+  const lower = cleanHost.trim().toLowerCase();
+  return lower === "127.0.0.1" || lower === "localhost" || lower === "::1";
+}
+
+export type DnsLookupAllFn = (
+  hostname: string,
+  options: { all: true; verbatim: true },
+) => Promise<LookupAddress[]>;
+
 export interface SafeUrlValidationOptions {
   requireHttps?: boolean;
   allowLoopbackInDev?: boolean;
   resolveDns?: boolean;
   signal?: AbortSignal;
+  customLookup?: DnsLookupAllFn;
 }
 
 /**
@@ -133,7 +160,7 @@ export interface SafeUrlValidationOptions {
  */
 export function assertSafeOutboundUrlSync(
   rawUrl: string,
-  options: Omit<SafeUrlValidationOptions, "resolveDns" | "signal"> = {},
+  options: Omit<SafeUrlValidationOptions, "resolveDns" | "signal" | "customLookup"> = {},
 ): URL {
   const requireHttps = options.requireHttps ?? true;
   let parsed: URL;
@@ -159,7 +186,7 @@ export function assertSafeOutboundUrlSync(
   const isDevLoopbackAllowed =
     Boolean(options.allowLoopbackInDev) &&
     process.env.NODE_ENV !== "production" &&
-    (cleanHost === "127.0.0.1" || cleanHost === "localhost" || cleanHost === "::1");
+    isDevLoopbackHost(cleanHost);
 
   if (!isDevLoopbackAllowed) {
     if (isDisallowedHostname(cleanHost)) {
@@ -177,7 +204,9 @@ export function assertSafeOutboundUrlSync(
 
 /**
  * Asynchronous SSRF validation with DNS resolution check: verifies that every
- * resolved A/AAAA record for `hostname` is a public unicast IP address.
+ * resolved A/AAAA record for `hostname` is a public unicast IP address (or a
+ * loopback address strictly when `allowLoopbackInDev` is true in non-production
+ * and the hostname is `localhost`).
  */
 export async function assertSafeOutboundUrl(
   rawUrl: string,
@@ -195,20 +224,36 @@ export async function assertSafeOutboundUrl(
     return { url, pinnedAddress: { address: cleanHost, family } };
   }
 
+  const allowLoopback =
+    Boolean(options.allowLoopbackInDev) &&
+    process.env.NODE_ENV !== "production" &&
+    isDevLoopbackHost(cleanHost);
+
   const signal = options.signal ?? AbortSignal.timeout(5_000);
   signal.throwIfAborted();
+  const resolveFn: DnsLookupAllFn =
+    options.customLookup ??
+    ((host, opts) => defaultDnsLookup(host, opts));
+
   let onAbort: (() => void) | undefined;
   try {
     const records = await Promise.race([
-      lookup(cleanHost, { all: true, verbatim: true }),
+      resolveFn(cleanHost, { all: true, verbatim: true }),
       new Promise<never>((_, reject) => {
         onAbort = () => reject(signal.reason ?? new Error("DNS resolution timed out"));
         signal.addEventListener("abort", onAbort, { once: true });
       }),
     ]);
 
-    if (!records.length || records.some((r) => !isPublicIpAddress(r.address))) {
-      throw new Error("Hostname does not resolve exclusively to public IP addresses.");
+    const addressPermitted = (addr: string) =>
+      allowLoopback ? isLoopbackIpAddress(addr) : isPublicIpAddress(addr);
+
+    if (!records.length || records.some((r) => !addressPermitted(r.address))) {
+      throw new Error(
+        allowLoopback
+          ? "Loopback hostname did not resolve exclusively to loopback addresses."
+          : "Hostname does not resolve exclusively to public IP addresses.",
+      );
     }
     const first = records[0];
     return {
@@ -221,4 +266,158 @@ export async function assertSafeOutboundUrl(
   } finally {
     if (onAbort) signal.removeEventListener("abort", onAbort);
   }
+}
+
+export interface PinnedHttpRequestOptions {
+  method?: string;
+  headers?: Record<string, string>;
+  body?: string | Buffer;
+  timeoutMs?: number;
+  signal?: AbortSignal;
+  requireHttps?: boolean;
+  allowLoopbackInDev?: boolean;
+  /** Maximum response bytes buffered (default 1 MiB). Set 0 to discard body. */
+  maxResponseBytes?: number;
+  /** When true, rejects 3xx responses instead of returning them. */
+  rejectRedirects?: boolean;
+  /** Skip reading body for non-2xx responses (returns empty buffer). */
+  discardNon2xxBody?: boolean;
+  /** Optional custom DNS resolver (for unit tests). */
+  customLookup?: DnsLookupAllFn;
+  /** Optional pre-resolved pinned address (skips duplicate lookup). */
+  pinnedAddress?: { address: string; family: 4 | 6 };
+}
+
+export interface PinnedHttpResponse {
+  status: number;
+  headers: IncomingHttpHeaders;
+  location?: string;
+  contentType?: string;
+  body: Buffer;
+  finalUrl: string;
+}
+
+/**
+ * Shared DNS-pinned, redirect-safe, socket-isolated (`agent: false`) HTTP/HTTPS
+ * request helper. Validates and resolves the target hostname once, then pins
+ * the verified IP directly into the socket's `lookup` callback while preserving
+ * the original hostname for `Host` and TLS SNI/certificate verification.
+ */
+export async function pinnedHttpRequest(
+  rawUrl: string | URL,
+  options: PinnedHttpRequestOptions = {},
+): Promise<PinnedHttpResponse> {
+  const timeoutMs = options.timeoutMs ?? 10_000;
+  const maxBytes = options.maxResponseBytes ?? 1024 * 1024;
+  const signal = options.signal
+    ? AbortSignal.any([options.signal, AbortSignal.timeout(timeoutMs)])
+    : AbortSignal.timeout(timeoutMs);
+
+  const urlStr = typeof rawUrl === "string" ? rawUrl : rawUrl.toString();
+  const validated = options.pinnedAddress
+    ? {
+        url: assertSafeOutboundUrlSync(urlStr, {
+          requireHttps: options.requireHttps ?? true,
+          allowLoopbackInDev: options.allowLoopbackInDev ?? false,
+        }),
+        pinnedAddress: options.pinnedAddress,
+      }
+    : await assertSafeOutboundUrl(urlStr, {
+        requireHttps: options.requireHttps ?? true,
+        allowLoopbackInDev: options.allowLoopbackInDev ?? false,
+        resolveDns: true,
+        signal,
+        customLookup: options.customLookup,
+      });
+
+  const targetUrl = validated.url;
+  const pinned = validated.pinnedAddress;
+  const isHttps = targetUrl.protocol === "https:";
+  const requestFn = isHttps ? httpsRequest : httpRequest;
+  const cleanHost = targetUrl.hostname.replace(/^\[|\]$/g, "");
+  const headers: Record<string, string> = { ...(options.headers ?? {}) };
+  if (options.body !== undefined) {
+    const hasContentLength = Object.keys(headers).some((k) => k.toLowerCase() === "content-length");
+    if (!hasContentLength) {
+      headers["Content-Length"] = String(Buffer.byteLength(options.body));
+    }
+  }
+
+  return await new Promise<PinnedHttpResponse>((resolve, reject) => {
+    const req = requestFn(
+      targetUrl,
+      {
+        method: options.method ?? (options.body !== undefined ? "POST" : "GET"),
+        signal,
+        agent: false,
+        ...(isHttps && isIP(cleanHost) === 0 ? { servername: cleanHost } : {}),
+        ...(pinned
+          ? {
+              family: pinned.family,
+              lookup: (_host, _opts, cb) => cb(null, pinned.address, pinned.family),
+            }
+          : {}),
+        headers,
+      },
+      (res) => {
+        const status = res.statusCode ?? 502;
+        const location = typeof res.headers.location === "string" ? res.headers.location : undefined;
+        const contentType =
+          typeof res.headers["content-type"] === "string" ? res.headers["content-type"] : undefined;
+
+        if (options.rejectRedirects && status >= 300 && status < 400) {
+          res.destroy();
+          reject(
+            Object.assign(new Error(`Redirects are not permitted (status ${status}).`), {
+              code: "SSRF_REDIRECT_BLOCKED",
+              status,
+            }),
+          );
+          return;
+        }
+
+        if (maxBytes === 0 || (options.discardNon2xxBody && (status < 200 || status >= 300))) {
+          res.destroy();
+          resolve({ status, headers: res.headers, location, contentType, body: Buffer.alloc(0), finalUrl: targetUrl.href });
+          return;
+        }
+
+        const declaredLength = Number(res.headers["content-length"]);
+        if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+          res.destroy();
+          reject(Object.assign(new Error("Response exceeds size limit."), { code: "RESPONSE_TOO_LARGE" }));
+          return;
+        }
+
+        let size = 0;
+        const chunks: Buffer[] = [];
+        res.on("error", reject);
+        res.on("data", (chunk: Buffer | string) => {
+          const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+          size += buf.length;
+          if (size > maxBytes) {
+            res.destroy();
+            reject(Object.assign(new Error("Response exceeds size limit."), { code: "RESPONSE_TOO_LARGE" }));
+            return;
+          }
+          chunks.push(buf);
+        });
+        res.on("end", () => {
+          resolve({
+            status,
+            headers: res.headers,
+            location,
+            contentType,
+            body: Buffer.concat(chunks),
+            finalUrl: targetUrl.href,
+          });
+        });
+      },
+    );
+    req.on("error", reject);
+    if (options.body !== undefined) {
+      req.write(options.body);
+    }
+    req.end();
+  });
 }

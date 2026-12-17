@@ -3,7 +3,6 @@
  * encrypted signing secrets at rest, and isolated endpoint testing.
  */
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { request as httpsRequest } from "node:https";
 import { db } from "@/lib/db";
 import {
   decryptToken,
@@ -13,6 +12,7 @@ import {
 import {
   assertSafeOutboundUrl,
   assertSafeOutboundUrlSync,
+  pinnedHttpRequest,
 } from "@/lib/security/ssrf";
 
 export const WEBHOOK_EVENTS = [
@@ -116,40 +116,16 @@ async function postPinnedHttps(
   headers: Record<string, string>,
   body: string,
 ): Promise<{ status: number }> {
-  const { pinnedAddress } = await assertSafeOutboundUrl(targetUrl.toString(), {
+  const res = await pinnedHttpRequest(targetUrl, {
+    method: "POST",
+    headers,
+    body,
+    timeoutMs: TIMEOUT_MS,
     requireHttps: true,
-    resolveDns: true,
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    allowLoopbackInDev: false,
+    maxResponseBytes: 0,
   });
-
-  return new Promise<{ status: number }>((resolve, reject) => {
-    const req = httpsRequest(
-      targetUrl,
-      {
-        method: "POST",
-        agent: false,
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-        ...(pinnedAddress
-          ? {
-              family: pinnedAddress.family,
-              lookup: (_host, _opts, cb) => cb(null, pinnedAddress.address, pinnedAddress.family),
-            }
-          : {}),
-        headers: {
-          ...headers,
-          "Content-Length": String(Buffer.byteLength(body, "utf8")),
-        },
-      },
-      (res) => {
-        const status = res.statusCode ?? 502;
-        res.resume();
-        resolve({ status });
-      },
-    );
-    req.on("error", reject);
-    req.write(body);
-    req.end();
-  });
+  return { status: res.status };
 }
 
 async function deliverOnce(

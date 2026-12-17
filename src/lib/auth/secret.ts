@@ -10,11 +10,12 @@
  *      non-production when neither env var is set.
  *
  *   2. ALO Education Staff & UCI/UMC (`StaffAccount` / `alo_session` HMAC):
- *      Resolved via `resolveStaffSecret()` — prefers `SESSION_SECRET`, then
- *      `JWT_SECRET`, then `AUTH_SECRET`. Requires >= 32 bytes in production
- *      (returns `null` to fail closed) and >= 16 bytes when explicitly set
- *      in non-production, falling back to `DEV_FALLBACK_SECRET` only in
- *      non-production when no secret env var is set.
+ *      Resolved via `resolveStaffSecret()` — in production, requires a
+ *      dedicated `SESSION_SECRET` of >= 32 bytes (returns `null` to fail
+ *      closed; NEVER falls back to `JWT_SECRET` or `AUTH_SECRET`, preserving
+ *      cryptographic domain separation and matching `server.js`).
+ *      In non-production, accepts `SESSION_SECRET || JWT_SECRET || AUTH_SECRET`
+ *      (>= 16 bytes when explicitly set), falling back to `DEV_FALLBACK_SECRET`.
  */
 export const DEV_FALLBACK_SECRET =
   "dev-fallback-secret-please-set-JWT_SECRET-to-a-32+-byte-random-string";
@@ -29,13 +30,16 @@ export function resolveAuthSecret(): string {
 
 /** Staff session signing secret for proxy, route handlers, and UMC services. */
 export function resolveStaffSecret(): string | null {
+  if (process.env.NODE_ENV === "production") {
+    const dedicated = process.env.SESSION_SECRET;
+    if (!dedicated || Buffer.byteLength(dedicated) < 32) {
+      return null;
+    }
+    return dedicated;
+  }
   const secret = process.env.SESSION_SECRET || process.env.JWT_SECRET || process.env.AUTH_SECRET;
-  const minimum = process.env.NODE_ENV === "production" ? 32 : 16;
   if (secret !== undefined && secret !== "") {
-    return Buffer.byteLength(secret) >= minimum ? secret : null;
+    return Buffer.byteLength(secret) >= 16 ? secret : null;
   }
-  if (process.env.NODE_ENV !== "production") {
-    return DEV_FALLBACK_SECRET;
-  }
-  return null;
+  return DEV_FALLBACK_SECRET;
 }

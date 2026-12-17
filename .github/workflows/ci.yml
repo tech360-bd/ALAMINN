@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: ["main"]
 
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -68,6 +71,12 @@ jobs:
           touch "$DB_DIR/.disposable-alaminn-test"
           echo "DATABASE_URL=file:$DB_DIR/test.sqlite" >> "$GITHUB_ENV"
 
+      - name: Validate production environment contract
+        env:
+          NODE_ENV: production
+          JWT_SECRET: ${{ env.AUTH_SECRET }}
+        run: npm run env:check
+
       - name: Validate schemas and replay SQLite migrations
         run: |
           npm run db:validate
@@ -115,7 +124,7 @@ jobs:
         env:
           JWT_SECRET: ${{ env.AUTH_SECRET }}
         run: |
-          PORT=3100 HOSTNAME=0.0.0.0 NODE_ENV=production node .next/standalone/server.js > /tmp/standalone.log 2>&1 &
+          PORT=3100 HOSTNAME=0.0.0.0 NODE_ENV=production node server.js > /tmp/standalone.log 2>&1 &
           SRV=$!
           trap 'kill "$SRV" 2>/dev/null || true' EXIT
           READY=0
@@ -266,6 +275,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: docker build --tag alaminn-ci .
       - run: docker build --target migrator --tag alaminn-ci-migrator .
+      - name: Verify MySQL-provider container image embeds mysql Prisma client
+        run: |
+          docker build --build-arg DATABASE_PROVIDER=mysql --tag alaminn-ci-mysql .
+          docker build --build-arg DATABASE_PROVIDER=mysql --target migrator --tag alaminn-ci-mysql-migrator .
+          docker run --rm --entrypoint sh alaminn-ci-mysql -c 'grep -q "provider = \"mysql\"" /app/node_modules/.prisma/client/schema.prisma'
       - name: Start migrated SQLite volume and assert readiness
         run: |
           set -euo pipefail

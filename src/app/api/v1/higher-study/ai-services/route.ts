@@ -27,7 +27,7 @@ import {
   encodeMetadata,
 } from "@/lib/higher-study/ai-services-documents";
 import { clientKey, createRateLimiter } from "@/lib/higher-study/ai-services-rate-limit";
-import { clientIp } from "@/lib/auth/ratelimit";
+import { rateLimitKey } from "@/lib/auth/ratelimit";
 
 export const dynamic = "force-dynamic";
 
@@ -54,7 +54,7 @@ function fail(message: string, errors: string[], status: number) {
 
 function requestKey(req: NextRequest, userId: string | null): string {
   if (userId) return clientKey(`user:${userId}`);
-  return clientKey(`ip:${clientIp(req)}`);
+  return clientKey(`ip:${rateLimitKey(req)}`);
 }
 
 export async function GET() {

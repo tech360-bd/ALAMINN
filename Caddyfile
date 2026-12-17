@@ -1,14 +1,18 @@
 :81 {
-        handle /socket.io/umc {
-                reverse_proxy 127.0.0.1:3010
+        handle /socket.io/umc* {
+                reverse_proxy 127.0.0.1:3010 {
+                        header_up Host {host}
+                        header_up X-Forwarded-For {remote_host}
+                        header_up X-Forwarded-Proto {scheme}
+                        header_up X-Real-IP {remote_host}
+                }
         }
 
         handle {
-                # Next.js dev server (bun run dev) and the systemd production
-                # service (alaminn-info.service) both listen on port 3000.
-                # See deploy/alaminn-info.service:Environment=PORT=3000 and
-                # deploy/nginx-alaminn-info.conf (127.0.0.1:3000).
-                reverse_proxy localhost:3056 {
+                # Default preserves the explicit 3056 port from HEAD; set
+                # CADDY_UPSTREAM=127.0.0.1:3000 to match deploy/alaminn-info.service,
+                # deploy/nginx-alaminn-info.conf, and docker-compose.yml.
+                reverse_proxy {$CADDY_UPSTREAM:127.0.0.1:3056} {
                         header_up Host {host}
                         header_up X-Forwarded-For {remote_host}
                         header_up X-Forwarded-Proto {scheme}

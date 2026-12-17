@@ -97,8 +97,13 @@ export function decryptToken(payload: string | null | undefined): string | null 
     }
     if (!decryptionKey) return null;
 
-    const decipher = createDecipheriv("aes-256-gcm", decryptionKey, Buffer.from(ivB64, "base64"));
-    decipher.setAuthTag(Buffer.from(tagB64, "base64"));
+    const iv = Buffer.from(ivB64, "base64");
+    const tag = Buffer.from(tagB64, "base64");
+    // Require full 96-bit IV and 128-bit AES-GCM authentication tag (never accept truncated tags).
+    if (iv.length !== 12 || tag.length !== 16) return null;
+
+    const decipher = createDecipheriv("aes-256-gcm", decryptionKey, iv, { authTagLength: 16 });
+    decipher.setAuthTag(tag);
     return Buffer.concat([
       decipher.update(Buffer.from(dataB64, "base64")),
       decipher.final(),

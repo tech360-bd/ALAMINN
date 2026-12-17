@@ -7,6 +7,8 @@ import { parseMetaCommentEvents } from "@/lib/social/comment-webhook";
 import { parseInboundWebhookEvents, parseWhatsappDeliveryUpdates } from "@/lib/whatsapp/sender";
 import { db } from "@/lib/db";
 import { readBoundedBytes } from "@/lib/http/bounded-body";
+import { rateLimitKey } from "@/lib/auth/ratelimit";
+import { createRateLimiter } from "@/lib/security/rate-limit";
 import { env } from "@/lib/env";
 import { getMetaWebhookSecrets, recordMetaWebhookChallenge } from "@/lib/integrations/meta-setup";
 
@@ -15,6 +17,7 @@ export const runtime = "nodejs";
 type Context = { params: Promise<{ platform: string }> };
 const PLATFORMS = new Set(["facebook", "instagram", "whatsapp"]);
 const MAX_WEBHOOK_AGE_MS = 15 * 60 * 1000;
+const socialWebhookLimiter = createRateLimiter({ limit: 300, windowMs: 60_000, maxKeys: 10_000 });
 
 function safeVerifyTokenEqual(provided: string | null, expected: string): boolean {
   if (!provided) return false;
@@ -36,12 +39,26 @@ export async function GET(req: NextRequest, ctx: Context) {
   if (!verifyToken) return new NextResponse("verify token not configured", { status: 503 });
   if (url.searchParams.get("hub.mode") === "subscribe" && safeVerifyTokenEqual(url.searchParams.get("hub.verify_token"), verifyToken)) {
     if (platform === "facebook" || platform === "instagram") await recordMetaWebhookChallenge(platform).catch(() => undefined);
-    return new NextResponse(url.searchParams.get("hub.challenge") || "", { status: 200 });
+    return new NextResponse(url.searchParams.get("hub.challenge") || "", {
+      status: 200,
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "no-store",
+      },
+    });
   }
   return new NextResponse("Forbidden", { status: 403 });
 }
 
 export async function POST(req: NextRequest, ctx: Context) {
+  const rl = socialWebhookLimiter.consume(rateLimitKey(req));
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { success: false, error: "rate_limited" },
+      { status: 429, headers: { "Retry-After": String(Math.max(1, Math.ceil((rl.resetAt - Date.now()) / 1000))) } },
+    );
+  }
   const { platform } = await ctx.params;
   if (!PLATFORMS.has(platform)) return NextResponse.json({ error: "unsupported_provider" }, { status: 404 });
   const raw = await readBoundedBytes(req, 1_000_000);
@@ -64,11 +81,14 @@ export async function POST(req: NextRequest, ctx: Context) {
     const now = Date.now();
     for (const inbound of parseInboundWebhookEvents(payload)) {
       if (!inbound.text.trim() || !inbound.accountExternalId) continue;
-      // Reject stale/future-skewed webhook timestamps (replay defense).
-      const tsSec = Number(inbound.timestamp);
-      if (Number.isFinite(tsSec) && tsSec > 0 && Math.abs(now - tsSec * 1000) > MAX_WEBHOOK_AGE_MS) {
-        results.push("stale_ignored");
-        continue;
+      // Reject stale/future-skewed webhook timestamps (replay defense; normalize sec vs ms).
+      const tsRaw = Number(inbound.timestamp);
+      if (Number.isFinite(tsRaw) && tsRaw > 0) {
+        const tsMs = tsRaw < 1e11 ? tsRaw * 1000 : tsRaw;
+        if (Math.abs(now - tsMs) > MAX_WEBHOOK_AGE_MS) {
+          results.push("stale_ignored");
+          continue;
+        }
       }
       const providerEventId = inbound.messageId || createHash("sha256").update(`${inbound.accountExternalId}:${inbound.from}:${inbound.timestamp}:${inbound.text}`).digest("hex").slice(0, 32);
       const result = await processSocialEvent({ platform, providerEventId, accountExternalId: inbound.accountExternalId, participantId: inbound.from, participantName: inbound.participantName, text: inbound.text, kind: inbound.type });
@@ -96,9 +116,18 @@ export async function POST(req: NextRequest, ctx: Context) {
         }>;
       }>;
     };
+    const nowDm = Date.now();
     for (const entry of metaDm.entry ?? []) {
       for (const dm of entry.messaging ?? []) {
         if (dm.message?.is_echo) continue;
+        const tsRaw = Number(dm.timestamp);
+        if (Number.isFinite(tsRaw) && tsRaw > 0) {
+          const tsMs = tsRaw < 1e11 ? tsRaw * 1000 : tsRaw;
+          if (Math.abs(nowDm - tsMs) > MAX_WEBHOOK_AGE_MS) {
+            results.push("stale_ignored");
+            continue;
+          }
+        }
         const text = String(dm.message?.text || "").trim();
         const participantId = String(dm.sender?.id || "").trim();
         const accountExternalId = String(entry.id || dm.recipient?.id || "").trim();

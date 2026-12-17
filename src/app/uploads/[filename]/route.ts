@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { readFile } from "node:fs/promises";
+import { lstat, readFile, realpath } from "node:fs/promises";
 import { extname, resolve, sep } from "node:path";
 import { resolveUploadStorageDir } from "@/lib/upload-storage";
 
@@ -18,6 +18,20 @@ const EXT_TO_MIME: Record<string, string> = {
 };
 
 const SAFE_FILENAME_RE = /^[a-z0-9][a-z0-9._-]{0,160}$/i;
+
+async function readRegularFileWithin(baseDir: string, filename: string): Promise<Buffer | null> {
+  const candidate = resolve(baseDir, filename);
+  if (!candidate.startsWith(baseDir + sep)) return null;
+  try {
+    const st = await lstat(candidate);
+    if (!st.isFile() || st.isSymbolicLink()) return null;
+    const [realBase, realTarget] = await Promise.all([realpath(baseDir), realpath(candidate)]);
+    if (!realTarget.startsWith(realBase + sep)) return null;
+    return await readFile(realTarget);
+  } catch {
+    return null;
+  }
+}
 
 /**
  * GET /uploads/[filename]
@@ -43,16 +57,9 @@ export async function GET(
 
   const publicStorageDir = resolve(resolveUploadStorageDir(), "public");
   const legacyPublicDir = resolve(process.cwd(), "public", "uploads");
-  const candidatePrimary = resolve(publicStorageDir, filename);
-  const candidateLegacy = resolve(legacyPublicDir, filename);
-
-  let bytes: Buffer | null = null;
-  if (candidatePrimary.startsWith(publicStorageDir + sep)) {
-    bytes = await readFile(candidatePrimary).catch(() => null);
-  }
-  if (!bytes && candidateLegacy.startsWith(legacyPublicDir + sep)) {
-    bytes = await readFile(candidateLegacy).catch(() => null);
-  }
+  const bytes =
+    (await readRegularFileWithin(publicStorageDir, filename)) ??
+    (await readRegularFileWithin(legacyPublicDir, filename));
   if (!bytes) {
     return new NextResponse("Not found", { status: 404 });
   }

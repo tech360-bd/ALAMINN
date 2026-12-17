@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { hashPassword } from "@/lib/auth";
 import { createHash } from "crypto";
 import { BoundedRateLimitMap } from "@/lib/auth/rate-limit";
-import { clientIp } from "@/lib/auth/ratelimit";
+import { rateLimitKey } from "@/lib/auth/ratelimit";
 import { validatePassword } from "@/lib/auth/password-policy";
 import { hashResetToken } from "@/lib/auth/reset-token";
 import { isTransientDbError, withDbRetry } from "@/lib/db-retry";
@@ -22,7 +22,7 @@ function fail(message: string, errors: unknown[] = [], status = 400) {
 }
 
 function ipHash(req: NextRequest): string {
-  return createHash("sha256").update(clientIp(req)).digest("hex").slice(0, 16);
+  return createHash("sha256").update(rateLimitKey(req)).digest("hex").slice(0, 16);
 }
 
 // ─── Rate limiting (per IP hash) ────────────────────────────────────────

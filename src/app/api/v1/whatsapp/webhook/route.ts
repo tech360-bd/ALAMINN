@@ -6,11 +6,14 @@ import { verifyMetaSignature } from "@/lib/social/classifier";
 import { processSocialEvent } from "@/lib/social/pipeline";
 import { whatsappConfig, parseInboundWebhookEvents, parseWhatsappDeliveryUpdates, processAgentMessage } from "@/lib/whatsapp";
 import { readBoundedBytes } from "@/lib/http/bounded-body";
+import { rateLimitKey } from "@/lib/auth/ratelimit";
+import { createRateLimiter } from "@/lib/security/rate-limit";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 const MAX_WEBHOOK_AGE_MS = 15 * 60 * 1000;
 const MAX_WEBHOOK_BODY_BYTES = 1_000_000;
+const waWebhookLimiter = createRateLimiter({ limit: 300, windowMs: 60_000, maxKeys: 10_000 });
 
 export function resolveWhatsappWebhookSecret(): string | null {
   const secret = (process.env.WHATSAPP_WEBHOOK_SECRET || process.env.WHATSAPP_APP_SECRET || process.env.META_APP_SECRET || "").trim();
@@ -31,11 +34,27 @@ export async function GET(req: NextRequest) {
   const challenge = url.searchParams.get("hub.challenge");
   const cfg = whatsappConfig();
   if (!cfg.webhookVerifyToken) return new NextResponse("Webhook verify token not configured", { status: 503 });
-  if (mode === "subscribe" && safeTokenEqual(token, cfg.webhookVerifyToken)) return new NextResponse(challenge || "", { status: 200 });
+  if (mode === "subscribe" && safeTokenEqual(token, cfg.webhookVerifyToken)) {
+    return new NextResponse(challenge || "", {
+      status: 200,
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "no-store",
+      },
+    });
+  }
   return new NextResponse("Forbidden", { status: 403 });
 }
 
 export async function POST(req: NextRequest) {
+  const rl = waWebhookLimiter.consume(rateLimitKey(req));
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { success: false, error: "rate_limited" },
+      { status: 429, headers: { "Retry-After": String(Math.max(1, Math.ceil((rl.resetAt - Date.now()) / 1000))) } },
+    );
+  }
   const secret = resolveWhatsappWebhookSecret();
   if (!secret) return NextResponse.json({ success: false, error: "webhook_not_configured", errors: ["webhook_secret_not_configured"] }, { status: 503 });
 

@@ -61,7 +61,8 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ path: string[] 
 
     const result = await fetch(upstream, {
       method,
-      body: isSafe ? undefined : body?.toString("utf8"),
+      // Forward raw bytes so binary/multipart payloads are preserved verbatim.
+      body: isSafe || !body ? undefined : new Uint8Array(body),
       headers: upstreamHeaders,
       redirect: "error",
       signal: AbortSignal.timeout(30_000),

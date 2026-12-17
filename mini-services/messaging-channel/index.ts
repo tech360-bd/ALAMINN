@@ -4,6 +4,9 @@
  * Universal Enterprise AI Calling Center. Open-source-first; provider
  * selection is environment-driven; no identity is hard-coded.
  */
+import { loadEnvConfig } from '../../src/lib/load-env';
+loadEnvConfig();
+
 import { createServer } from 'node:http';
 import { config } from './src/config';
 import { adapters } from './src/adapters/registry';
@@ -34,6 +37,12 @@ const httpServer = createServer(async (req, res) => {
       return;
     }
     const max = 2_200_000;
+    const declaredLen = Number.parseInt(String(req.headers['content-length'] ?? ''), 10);
+    if (Number.isFinite(declaredLen) && declaredLen > max) {
+      res.writeHead(413, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify({ error: 'Payload too large' }));
+      return;
+    }
     const chunks: Buffer[] = [];
     let size = 0;
     for await (const part of req) {
@@ -42,21 +51,30 @@ const httpServer = createServer(async (req, res) => {
       if (size > max) { res.writeHead(413).end(); return; }
       chunks.push(chunk);
     }
-    const headers = new Headers({ 'content-type': 'application/json' });
+    const incomingContentType =
+      typeof req.headers['content-type'] === 'string' && req.headers['content-type'].trim()
+        ? req.headers['content-type']
+        : 'application/json';
+    const headers = new Headers({ 'content-type': incomingContentType });
     if (req.headers.cookie) headers.set('cookie', req.headers.cookie);
     if (typeof req.headers.origin === 'string') headers.set('origin', req.headers.origin);
     if (typeof req.headers['x-real-ip'] === 'string') headers.set('x-real-ip', req.headers['x-real-ip']);
     if (typeof req.headers['x-request-id'] === 'string') headers.set('x-request-id', req.headers['x-request-id']);
     const upstream = new Request(`http://local${url.pathname}${url.search}`, {
-      method, headers, body: size && method !== 'GET' && method !== 'HEAD' ? Buffer.concat(chunks).toString('utf8') : undefined,
+      method,
+      headers,
+      // Preserve raw bytes so binary/multipart payloads are never corrupted by UTF-8 transcoding.
+      body: size && method !== 'GET' && method !== 'HEAD' ? new Uint8Array(Buffer.concat(chunks)) : undefined,
     });
     const result = await handleApi(upstream);
+    const outContentType = result.headers.get('content-type') || 'application/json';
     res.writeHead(result.status, {
-      'Content-Type': 'application/json',
+      'Content-Type': outContentType,
       'Cache-Control': 'no-store',
       'X-Content-Type-Options': 'nosniff',
     });
-    res.end(await result.text());
+    const nullBody = result.status === 204 || result.status === 205 || result.status === 304 || method === 'HEAD';
+    res.end(nullBody ? undefined : Buffer.from(await result.arrayBuffer()));
   } catch (err) {
     console.error('[umc] request error', err instanceof Error ? err.message : String(err));
     if (!res.headersSent) {

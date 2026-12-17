@@ -7,7 +7,14 @@ let io: Server | null = null;
 const actorRoom = (id: string) => `actor:${id}`;
 
 export function initRealtime(httpServer: HttpServer): Server {
-  const siteOrigin = process.env.NEXT_PUBLIC_SITE_URL ? new URL(process.env.NEXT_PUBLIC_SITE_URL).origin : null;
+  let siteOrigin: string | null = null;
+  if (process.env.NEXT_PUBLIC_SITE_URL) {
+    try {
+      siteOrigin = new URL(process.env.NEXT_PUBLIC_SITE_URL).origin;
+    } catch {
+      siteOrigin = null;
+    }
+  }
   const server = new Server(httpServer, {
     path: '/socket.io/umc', addTrailingSlash: false,
     allowRequest: (req, done) => {

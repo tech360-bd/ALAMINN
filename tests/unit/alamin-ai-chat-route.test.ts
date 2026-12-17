@@ -134,6 +134,7 @@ function extractVisitorCookie(res: Response): string {
 
 describe("POST/DELETE /api/alamin-ai/chat", () => {
   beforeEach(() => {
+    vi.stubEnv("TRUST_PROXY", "true");
     conversations.clear();
     messages.length = 0;
     inquiries.length = 0;

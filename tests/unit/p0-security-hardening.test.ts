@@ -241,6 +241,7 @@ function jsonReq(url: string, body: unknown, opts: { ip?: string; cookie?: strin
 
 describe("P0 security hardening", () => {
   beforeEach(() => {
+    vi.stubEnv("TRUST_PROXY", "true");
     settings.clear();
     staffAccounts.clear();
     adminUsers.clear();
