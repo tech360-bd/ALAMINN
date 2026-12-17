@@ -987,9 +987,13 @@ export async function executeWithGovernanceGate<T>(
 }
 
 /** Export portable receipts (containing ONLY public keys and redacted digests) for offline audit. */
-export async function exportGovernanceReceiptBundle(limit = 500) {
+export async function exportGovernanceReceiptBundle(
+  limit = 500,
+  options?: { userId?: string }
+) {
   const [receipts, keys] = await Promise.all([
     db.governanceReceiptRecord.findMany({
+      ...(options?.userId ? { where: { userId: options.userId } } : {}),
       orderBy: { sequence: "asc" },
       take: Math.min(5_000, Math.max(1, limit)),
     }),

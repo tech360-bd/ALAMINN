@@ -4,14 +4,22 @@ import { destroySession, getSessionUser } from "@/lib/auth/session";
 
 export const dynamic = "force-dynamic";
 
-/** POST /api/auth/logout — revokes the session row and clears the cookie. */
+/** POST /api/auth/logout — revokes both staff and bridged admin sessions and clears all auth cookies. */
 export async function POST() {
   const user = await getSessionUser();
-  await destroySession();
+  try {
+    await destroySession();
+  } catch (err) {
+    console.error("[auth/logout] revocation error", err);
+    return NextResponse.json(
+      { ok: false, error: "Could not revoke session." },
+      { status: 503, headers: { "cache-control": "no-store" } },
+    );
+  }
   if (user) {
     await db.uciAuditLog.create({
       data: { actor: user.email, action: "auth.logout", entity: "StaffAccount", entityId: user.accountId },
     }).catch(() => {});
   }
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true }, { headers: { "cache-control": "no-store" } });
 }

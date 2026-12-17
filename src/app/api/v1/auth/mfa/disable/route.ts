@@ -1,19 +1,25 @@
 import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { z } from "zod";
-import { createHash, randomUUID } from "crypto";
+import { randomUUID } from "crypto";
 import { db } from "@/lib/db";
 import { createToken, requireAuth, setSessionCookie, TOKEN_TTL_SECONDS, verifyPasswordWithDummy } from "@/lib/auth";
 import { BoundedRateLimitMap } from "@/lib/auth/rate-limit";
-import { clientIp } from "@/lib/auth/ratelimit";
-import { consumeCriticalRateLimit, isDistributedRateLimitEnabled } from "@/lib/security/rate-limit-distributed";
 import {
-  decryptMfaSecret,
+  decryptTotpSecret,
   parseRecoveryCodeHashes,
   serializeRecoveryCodeHashes,
   verifyAndConsumeRecoveryCode,
   verifyTotpDetailed,
 } from "@/lib/auth/mfa";
+import { isMfaPrivilegedRole } from "@/lib/auth/mfa-policy";
+import {
+  auditIpHash,
+  checkMfaAttemptGate,
+  mfaFail,
+  mfaOk,
+  recordMfaFailure,
+} from "@/lib/auth/mfa-route-helpers";
 
 export const dynamic = "force-dynamic";
 
@@ -22,67 +28,83 @@ const bodySchema = z.object({
   code: z.string().trim().min(6).max(64),
 });
 
-function ok(data: unknown, message = "OK") {
-  return NextResponse.json({ success: true, message, data, meta: {}, errors: [] });
-}
-function fail(message: string, errors: string[], status = 400) {
-  return NextResponse.json({ success: false, message, error: message, data: null, meta: {}, errors }, { status });
-}
-
 const attempts = new BoundedRateLimitMap(5000);
-function ipHash(req: NextRequest) {
-  return createHash("sha256").update(clientIp(req)).digest("hex").slice(0, 16);
-}
+const WINDOW_MS = 15 * 60_000;
+const LOCK_MS = 15 * 60_000;
 
 export async function POST(req: NextRequest) {
   const auth = await requireAuth(req);
   if (!auth.user) return auth.error;
-  if (auth.user.role !== "SUPER_ADMIN") {
-    return fail("Only SUPER_ADMIN accounts can configure MFA.", ["forbidden"], 403);
+  if (!isMfaPrivilegedRole(auth.user.role)) {
+    return mfaFail("Only SUPER_ADMIN and OWNER accounts can configure MFA.", ["forbidden"], 403);
   }
 
-  const rlKey = `mfa-disable:${auth.user.userId}:${ipHash(req)}`;
-  const now = Date.now();
-  const entry = attempts.get(rlKey);
-  if (entry?.locked && typeof entry.lockUntil === "number" && now < entry.lockUntil) {
-    return fail("Too many MFA disable attempts. Try again later.", ["rate_limited"], 429);
-  }
-  if (isDistributedRateLimitEnabled()) {
-    const distributed = await consumeCriticalRateLimit({ key: `mfa-disable:${auth.user.userId}:${ipHash(req)}`, limit: 10, windowMs: 15 * 60_000 });
-    if (!distributed.allowed) {
-      return fail(distributed.degraded ? "MFA disable is temporarily unavailable." : "Too many MFA disable attempts. Try again later.", [distributed.degraded ? "rate_limit_backend_unavailable" : "rate_limited"], distributed.degraded ? 503 : 429);
-    }
-  }
+  const gate = await checkMfaAttemptGate({
+    store: attempts,
+    scope: "mfa-disable",
+    userId: auth.user.userId,
+    req,
+    pairLimit: 10,
+    accountLimit: 15,
+    windowMs: WINDOW_MS,
+    unavailableMessage: "MFA disable is temporarily unavailable.",
+  });
+  if (!gate.allowed) return gate.response;
 
   const parsed = bodySchema.safeParse(await readBoundedJsonOrThrow(req).catch(() => null));
   if (!parsed.success) {
-    return fail("Password and current MFA code are required to disable MFA.", ["invalid_request"], 422);
+    return mfaFail("Password and current MFA code are required to disable MFA.", ["invalid_request"], 422);
   }
 
   const user = await db.user.findUnique({
     where: { id: auth.user.userId },
     select: {
-      id: true, email: true, name: true, role: true, status: true, sessionVersion: true,
-      passwordHash: true, mfaEnabled: true, mfaSecretEncrypted: true, mfaRecoveryCodesHash: true, mfaLastUsedStep: true,
+      id: true,
+      email: true,
+      name: true,
+      role: true,
+      status: true,
+      sessionVersion: true,
+      passwordHash: true,
+      mfaEnabled: true,
+      mfaSecretEncrypted: true,
+      mfaRecoveryCodesHash: true,
+      mfaLastUsedStep: true,
     },
   });
-  if (!user || user.status !== "active" || user.role !== "SUPER_ADMIN") {
-    return fail("Account is not eligible.", ["forbidden"], 403);
+  if (!user || user.status !== "active" || !isMfaPrivilegedRole(user.role)) {
+    return mfaFail("Account is not eligible.", ["forbidden"], 403);
   }
   if (!user.mfaEnabled) {
-    return fail("MFA is not enabled.", ["mfa_not_enabled"], 400);
+    return mfaFail("MFA is not enabled.", ["mfa_not_enabled"], 400);
   }
 
   const passwordOk = await verifyPasswordWithDummy(parsed.data.password, user.passwordHash);
   if (!passwordOk) {
-    const current = entry && now < entry.reset ? entry : { count: 0, reset: now + 15 * 60_000, locked: false, lockUntil: 0 };
-    current.count += 1;
-    if (current.count >= 5) { current.locked = true; current.lockUntil = now + 15 * 60_000; }
-    attempts.set(rlKey, current);
-    return fail("Password verification failed.", ["invalid_password"], 401);
+    recordMfaFailure({
+      store: attempts,
+      pairKey: gate.pairKey,
+      acctKey: gate.acctKey,
+      pairMax: 5,
+      acctMax: 10,
+      windowMs: WINDOW_MS,
+      lockMs: LOCK_MS,
+    });
+    return mfaFail("Password verification failed.", ["invalid_password"], 401);
   }
 
-  const secret = decryptMfaSecret(user.mfaSecretEncrypted);
+  let secret: string | null = null;
+  let secretCorrupt = false;
+  if (!user.mfaSecretEncrypted) {
+    secretCorrupt = true;
+  } else {
+    try {
+      secret = decryptTotpSecret(user.mfaSecretEncrypted);
+    } catch {
+      secretCorrupt = true;
+    }
+  }
+
   let verifiedBy: "totp" | "recovery" | null = null;
   let updatedRecoveryHashes: string[] | null = null;
   if (secret) {
@@ -100,13 +122,21 @@ export async function POST(req: NextRequest) {
     }
   }
   if (!verifiedBy) {
-    const current = entry && now < entry.reset ? entry : { count: 0, reset: now + 10 * 60_000, locked: false, lockUntil: 0 };
-    current.count += 1;
-    if (current.count >= 5) { current.locked = true; current.lockUntil = now + 15 * 60_000; }
-    attempts.set(rlKey, current);
-    return fail("Invalid MFA code.", ["mfa_invalid"], 401);
+    if (secretCorrupt) {
+      return mfaFail("MFA configuration unavailable. Contact an administrator.", ["mfa_unavailable"], 503);
+    }
+    recordMfaFailure({
+      store: attempts,
+      pairKey: gate.pairKey,
+      acctKey: gate.acctKey,
+      pairMax: 5,
+      acctMax: 10,
+      windowMs: 10 * 60_000,
+      lockMs: LOCK_MS,
+    });
+    return mfaFail("Invalid MFA code.", ["mfa_invalid"], 401);
   }
-  attempts.delete(rlKey);
+  attempts.delete(gate.pairKey);
 
   const sessionId = randomUUID();
   const expiresAt = new Date(Date.now() + TOKEN_TTL_SECONDS * 1000);
@@ -125,6 +155,11 @@ export async function POST(req: NextRequest) {
         sessionVersion: nextSessionVersion,
       },
     });
+    if (tx.setting?.deleteMany) {
+      await tx.setting.deleteMany({
+        where: { key: { in: [`mfa_totp:admin:${user.id}`, `mfa_totp_pending:admin:${user.id}`] } },
+      });
+    }
     await tx.adminSession.create({ data: { id: sessionId, userId: user.id, expiresAt } });
   });
 
@@ -144,10 +179,10 @@ export async function POST(req: NextRequest) {
         resource: "user",
         resourceId: user.id,
         meta: JSON.stringify({ role: user.role, method: verifiedBy }),
-        ipHash: ipHash(req),
+        ipHash: auditIpHash(req),
       },
     });
   } catch {}
 
-  return ok({ mfaEnabled: false, sessionRotated: true }, "MFA disabled. Sessions were rotated.");
+  return mfaOk({ mfaEnabled: false, sessionRotated: true }, "MFA disabled. Sessions were rotated.");
 }

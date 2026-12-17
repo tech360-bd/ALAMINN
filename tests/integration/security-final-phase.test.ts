@@ -77,13 +77,12 @@ describe("security final phase integration", () => {
   it("admin login requires MFA challenge for enrolled SUPER_ADMIN and does not issue session", async () => {
     const { POST } = await import("@/app/api/v1/auth/login/route");
     const { hashPassword } = await import("@/lib/auth");
+    const { encryptTotpSecret, generateTotpSecret } = await import("@/lib/auth/mfa");
     const password = "CorrectHorseBatteryStaple!123";
     const passwordHash = await hashPassword(password);
-    dbMock.user.findUnique.mockResolvedValue(makeSuperAdmin({ passwordHash, mfaEnabled: true, mfaSecretEncrypted: "enc" }));
-    dbMock.setting.findUnique.mockResolvedValue({
-      key: "mfa_totp:admin:u-super",
-      value: JSON.stringify({ enc: "v2:deadbeef:iv:tag:ct", enabled: true, lastCounter: -1, recoveryHashes: [] }),
-    });
+    const encSecret = encryptTotpSecret(generateTotpSecret());
+    dbMock.user.findUnique.mockResolvedValue(makeSuperAdmin({ passwordHash, mfaEnabled: true, mfaSecretEncrypted: encSecret }));
+    dbMock.setting.findUnique.mockResolvedValue(null);
     dbMock.user.updateMany.mockResolvedValue({ count: 1 });
 
     const res = await POST(req("http://localhost/api/v1/auth/login", {
@@ -96,9 +95,13 @@ describe("security final phase integration", () => {
     expect(res.status).toBe(200);
     expect(body.success).toBe(true);
     expect(body.data.mfaRequired).toBe(true);
-    expect(body.data.mfaChallenge).toBeTruthy();
+    // Challenge token MUST live in the HttpOnly `admin_mfa_challenge` cookie only (never in JSON body).
+    expect(body.data.mfaChallenge).toBeUndefined();
     expect(body.data.token).toBeUndefined();
     const setCookie = res.headers.get("set-cookie") || "";
+    expect(setCookie).toContain("admin_mfa_challenge=");
+    expect(setCookie).toMatch(/HttpOnly/i);
+    expect(setCookie).not.toContain("auth_token=");
     expect(setCookie).not.toContain("admin_session=");
   });
 
@@ -296,7 +299,14 @@ describe("Redis RESP adapter (fake TCP server)", () => {
           const parsed = parse(cur);
           if (!parsed) break;
           const [cmd, ...args] = parsed.args.map((s) => s.toUpperCase());
-          if (cmd === "INCR") {
+          if (cmd === "EVAL") {
+            // EVAL <script> <numkeys> <key> <windowMs>
+            const k = parsed.args[3] ?? args[2];
+            const windowMs = Number.parseInt(parsed.args[4] ?? args[3] ?? "30000", 10) || 30000;
+            const v = (counts.get(k) ?? 0) + 1;
+            counts.set(k, v);
+            out += `*2\r\n:${v}\r\n:${windowMs}\r\n`;
+          } else if (cmd === "INCR") {
             const k = parsed.args[1] ?? args[0];
             const v = (counts.get(k) ?? 0) + 1;
             counts.set(k, v);
@@ -305,10 +315,14 @@ describe("Redis RESP adapter (fake TCP server)", () => {
             out += `:30000\r\n`;
           } else if (cmd === "PEXPIRE") {
             out += `:1\r\n`;
-          } else if (cmd === "SELECT" || cmd === "AUTH") {
+          } else if (cmd === "PING") {
+            out += `+PONG\r\n`;
+          } else if (cmd === "INFO") {
+            out += `$24\r\n# Server\r\nredis_version:7\r\n`;
+          } else if (cmd === "SELECT" || cmd === "AUTH" || cmd === "CLIENT") {
             out += `+OK\r\n`;
           } else {
-            out += `-ERR unknown\r\n`;
+            out += `-ERR unknown command '${cmd}'\r\n`;
           }
           cur = parsed.rest;
         }
@@ -321,6 +335,8 @@ describe("Redis RESP adapter (fake TCP server)", () => {
   });
 
   afterEach(async () => {
+    const { closeRateLimitRedisClients } = await import("@/lib/security/rate-limit-distributed");
+    await closeRateLimitRedisClients();
     delete process.env.REDIS_URL;
     await new Promise<void>((resolve) => server.close(() => resolve()));
   });

@@ -718,6 +718,17 @@ export function rolePermissions(role: UserRole): Set<Permission> {
 }
 
 /** True if `role` grants `perm`. */
+/**
+ * True for owner-level privileged roles (`SUPER_ADMIN` and `OWNER`).
+ * Both roles hold `ALL_PERMISSIONS` and are subject to privileged MFA,
+ * governance, and private-owner trust-boundary controls.
+ */
+export function isPrivilegedRole(
+  role: string | null | undefined,
+): role is "SUPER_ADMIN" | "OWNER" {
+  return role === "SUPER_ADMIN" || role === "OWNER";
+}
+
 export function hasPermission(role: UserRole | null | undefined, perm: Permission): boolean {
   if (!role) return false;
   return rolePermissions(role).has(perm);

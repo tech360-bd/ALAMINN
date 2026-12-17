@@ -1,18 +1,25 @@
 import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { z } from "zod";
-import { createHash, randomUUID } from "crypto";
+import { randomUUID } from "crypto";
 import { db } from "@/lib/db";
 import { createToken, requireAuth, setSessionCookie, TOKEN_TTL_SECONDS, verifyPasswordWithDummy } from "@/lib/auth";
 import { BoundedRateLimitMap } from "@/lib/auth/rate-limit";
-import { clientIp } from "@/lib/auth/ratelimit";
-import { consumeCriticalRateLimit, isDistributedRateLimitEnabled } from "@/lib/security/rate-limit-distributed";
 import {
-  decryptMfaSecret,
+  decryptTotpSecret,
   parseRecoveryCodeHashes,
+  serializeRecoveryCodeHashes,
   verifyAndConsumeRecoveryCode,
   verifyTotpDetailed,
 } from "@/lib/auth/mfa";
+import { isMfaPrivilegedRole } from "@/lib/auth/mfa-policy";
+import {
+  auditIpHash,
+  checkMfaAttemptGate,
+  mfaFail,
+  mfaOk,
+  recordMfaFailure,
+} from "@/lib/auth/mfa-route-helpers";
 
 export const dynamic = "force-dynamic";
 
@@ -21,84 +28,116 @@ const bodySchema = z.object({
   code: z.string().trim().min(6).max(64),
 });
 
-function ok(data: unknown, message = "OK") {
-  return NextResponse.json({ success: true, message, data, meta: {}, errors: [] });
-}
-function fail(message: string, errors: string[], status = 400) {
-  return NextResponse.json({ success: false, message, error: message, data: null, meta: {}, errors }, { status });
-}
-
 const attempts = new BoundedRateLimitMap(5000);
-function ipHash(req: NextRequest) {
-  return createHash("sha256").update(clientIp(req)).digest("hex").slice(0, 16);
-}
+const WINDOW_MS = 15 * 60_000;
+const LOCK_MS = 15 * 60_000;
 
 export async function POST(req: NextRequest) {
   const auth = await requireAuth(req);
   if (!auth.user) return auth.error;
-  if (auth.user.role !== "SUPER_ADMIN") {
-    return fail("Only SUPER_ADMIN accounts can revoke MFA-protected sessions.", ["forbidden"], 403);
+  if (!isMfaPrivilegedRole(auth.user.role)) {
+    return mfaFail("Only SUPER_ADMIN and OWNER accounts can revoke MFA-protected sessions.", ["forbidden"], 403);
   }
 
-  const rlKey = `mfa-session-revoke:${auth.user.userId}:${ipHash(req)}`;
-  const now = Date.now();
-  const entry = attempts.get(rlKey);
-  if (entry?.locked && typeof entry.lockUntil === "number" && now < entry.lockUntil) {
-    return fail("Too many attempts. Try again later.", ["rate_limited"], 429);
-  }
-  if (isDistributedRateLimitEnabled()) {
-    const distributed = await consumeCriticalRateLimit({ key: rlKey, limit: 10, windowMs: 15 * 60_000 });
-    if (!distributed.allowed) {
-      return fail(distributed.degraded ? "Session revocation is temporarily unavailable." : "Too many attempts. Try again later.", [distributed.degraded ? "rate_limit_backend_unavailable" : "rate_limited"], distributed.degraded ? 503 : 429);
-    }
-  }
+  const gate = await checkMfaAttemptGate({
+    store: attempts,
+    scope: "mfa-session-revoke",
+    userId: auth.user.userId,
+    req,
+    pairLimit: 10,
+    accountLimit: 15,
+    windowMs: WINDOW_MS,
+    unavailableMessage: "Session revocation is temporarily unavailable.",
+  });
+  if (!gate.allowed) return gate.response;
 
   const parsed = bodySchema.safeParse(await readBoundedJsonOrThrow(req).catch(() => null));
-  if (!parsed.success) return fail("Password and current MFA code are required.", ["invalid_request"], 422);
+  if (!parsed.success) return mfaFail("Password and current MFA code are required.", ["invalid_request"], 422);
 
   const user = await db.user.findUnique({
     where: { id: auth.user.userId },
     select: {
-      id: true, email: true, name: true, role: true, status: true, sessionVersion: true,
-      passwordHash: true, mfaEnabled: true, mfaSecretEncrypted: true, mfaRecoveryCodesHash: true, mfaLastUsedStep: true,
+      id: true,
+      email: true,
+      name: true,
+      role: true,
+      status: true,
+      sessionVersion: true,
+      passwordHash: true,
+      mfaEnabled: true,
+      mfaSecretEncrypted: true,
+      mfaRecoveryCodesHash: true,
+      mfaLastUsedStep: true,
     },
   });
-  if (!user || user.status !== "active" || user.role !== "SUPER_ADMIN" || !user.mfaEnabled) {
-    return fail("Session revocation requires an active SUPER_ADMIN account with MFA enabled.", ["forbidden"], 403);
+  if (!user || user.status !== "active" || !isMfaPrivilegedRole(user.role) || !user.mfaEnabled) {
+    return mfaFail(
+      "Session revocation requires an active SUPER_ADMIN or OWNER account with MFA enabled.",
+      ["forbidden"],
+      403,
+    );
   }
 
   const passwordOk = await verifyPasswordWithDummy(parsed.data.password, user.passwordHash);
   if (!passwordOk) {
-    const current = entry && now < entry.reset ? entry : { count: 0, reset: now + 15 * 60_000, locked: false, lockUntil: 0 };
-    current.count += 1;
-    if (current.count >= 5) { current.locked = true; current.lockUntil = now + 15 * 60_000; }
-    attempts.set(rlKey, current);
-    return fail("Password verification failed.", ["invalid_password"], 401);
+    recordMfaFailure({
+      store: attempts,
+      pairKey: gate.pairKey,
+      acctKey: gate.acctKey,
+      pairMax: 5,
+      acctMax: 10,
+      windowMs: WINDOW_MS,
+      lockMs: LOCK_MS,
+    });
+    return mfaFail("Password verification failed.", ["invalid_password"], 401);
   }
 
-  const secret = decryptMfaSecret(user.mfaSecretEncrypted);
+  let secret: string | null = null;
+  let secretCorrupt = false;
+  if (!user.mfaSecretEncrypted) {
+    secretCorrupt = true;
+  } else {
+    try {
+      secret = decryptTotpSecret(user.mfaSecretEncrypted);
+    } catch {
+      secretCorrupt = true;
+    }
+  }
+
   let verifiedBy: "totp" | "recovery" | null = null;
+  let usedStep: number | null = null;
+  let updatedRecoveryHashes: string[] | null = null;
   if (secret) {
     const detail = verifyTotpDetailed(secret, parsed.data.code);
     const lastStep = typeof user.mfaLastUsedStep === "number" ? user.mfaLastUsedStep : null;
     if (detail.ok && detail.matchedStep !== null && (lastStep === null || detail.matchedStep > lastStep)) {
       verifiedBy = "totp";
+      usedStep = detail.matchedStep;
     }
   }
   if (!verifiedBy) {
     const recovery = verifyAndConsumeRecoveryCode(parseRecoveryCodeHashes(user.mfaRecoveryCodesHash), parsed.data.code);
-    if (recovery.ok) verifiedBy = "recovery";
-    // Note: recovery code consumption for session revocation is intentionally not persisted here
-    // to avoid accidental burn during routine revocation. TOTP is the expected path.
+    if (recovery.ok) {
+      verifiedBy = "recovery";
+      updatedRecoveryHashes = recovery.remainingHashes;
+    }
   }
   if (!verifiedBy) {
-    const current = entry && now < entry.reset ? entry : { count: 0, reset: now + 10 * 60_000, locked: false, lockUntil: 0 };
-    current.count += 1;
-    if (current.count >= 5) { current.locked = true; current.lockUntil = now + 15 * 60_000; }
-    attempts.set(rlKey, current);
-    return fail("Invalid MFA code.", ["mfa_invalid"], 401);
+    if (secretCorrupt) {
+      return mfaFail("MFA configuration unavailable. Contact an administrator.", ["mfa_unavailable"], 503);
+    }
+    recordMfaFailure({
+      store: attempts,
+      pairKey: gate.pairKey,
+      acctKey: gate.acctKey,
+      pairMax: 5,
+      acctMax: 10,
+      windowMs: 10 * 60_000,
+      lockMs: LOCK_MS,
+    });
+    return mfaFail("Invalid MFA code.", ["mfa_invalid"], 401);
   }
-  attempts.delete(rlKey);
+  attempts.delete(gate.pairKey);
 
   const sessionId = randomUUID();
   const expiresAt = new Date(Date.now() + TOKEN_TTL_SECONDS * 1000);
@@ -107,7 +146,13 @@ export async function POST(req: NextRequest) {
     await tx.adminSession.deleteMany({ where: { userId: user.id } });
     await tx.user.update({
       where: { id: user.id },
-      data: { sessionVersion: nextSessionVersion },
+      data: {
+        sessionVersion: nextSessionVersion,
+        ...(usedStep !== null ? { mfaLastUsedStep: usedStep } : {}),
+        ...(updatedRecoveryHashes !== null
+          ? { mfaRecoveryCodesHash: serializeRecoveryCodeHashes(updatedRecoveryHashes) }
+          : {}),
+      },
     });
     await tx.adminSession.create({ data: { id: sessionId, userId: user.id, expiresAt } });
   });
@@ -128,10 +173,10 @@ export async function POST(req: NextRequest) {
         resource: "user",
         resourceId: user.id,
         meta: JSON.stringify({ role: user.role, method: verifiedBy, scope: "all_sessions_rotated" }),
-        ipHash: ipHash(req),
+        ipHash: auditIpHash(req),
       },
     });
   } catch {}
 
-  return ok({ sessionRotated: true }, "All admin sessions were revoked. Current session was reissued.");
+  return mfaOk({ sessionRotated: true }, "All admin sessions were revoked. Current session was reissued.");
 }

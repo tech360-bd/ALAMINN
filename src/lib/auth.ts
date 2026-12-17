@@ -70,12 +70,20 @@ export async function setSessionCookie(token: string) {
   }
 }
 
-/** Clear the session cookie(s). */
+/** Clear the session cookie(s) with matching security attributes. */
 export async function clearSessionCookie() {
   const store = await cookies();
-  store.delete(AUTH_COOKIE);
+  const clearOpts = {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax" as const,
+    path: "/",
+    expires: new Date(0),
+    maxAge: 0,
+  };
+  store.set(AUTH_COOKIE, "", clearOpts);
   try {
-    store.delete(LEGACY_COOKIE);
+    store.set(LEGACY_COOKIE, "", clearOpts);
   } catch {
     // no-op
   }

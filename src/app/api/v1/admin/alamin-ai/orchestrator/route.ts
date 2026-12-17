@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { requirePermission } from "@/lib/auth";
+import { hasPermission, isPrivilegedRole } from "@/lib/rbac";
 import { checkAdminRateLimit, ok, fail, readJson, writeAudit } from "@/lib/admin-api-server";
 import { db } from "@/lib/db";
 import {
@@ -92,7 +93,17 @@ export async function POST(req: NextRequest) {
   const raw = await readJson<Record<string, unknown>>(req);
   if (!raw) return fail("Invalid JSON payload.", ["invalid_json"], 400);
 
+  const isOwner = isPrivilegedRole(guard.session.role);
+  const canSecurityAdmin = isOwner && hasPermission(guard.session.role, "security_settings.update");
+
   if (raw.action === "decide") {
+    if (!isOwner) {
+      return fail(
+        "Only OWNER or SUPER_ADMIN accounts may approve or reject privileged orchestration actions.",
+        ["forbidden"],
+        403
+      );
+    }
     const parsed = DecideRunSchema.safeParse(raw);
     if (!parsed.success) return fail("Invalid approval decision.", ["invalid_decision"], 400);
     try {
@@ -114,6 +125,13 @@ export async function POST(req: NextRequest) {
   }
 
   if (raw.action === "coding_inspect") {
+    if (!canSecurityAdmin) {
+      return fail(
+        "Repository inspection requires OWNER or SUPER_ADMIN privileges (security_settings.update).",
+        ["forbidden"],
+        403
+      );
+    }
     const parsed = CodingInspectSchema.safeParse(raw);
     if (!parsed.success) return fail("Invalid coding_inspect payload.", ["invalid_inspect"], 400);
     try {
@@ -129,6 +147,13 @@ export async function POST(req: NextRequest) {
   }
 
   if (raw.action === "coding_worktree") {
+    if (!canSecurityAdmin) {
+      return fail(
+        "Isolated coding worktree proposals require OWNER or SUPER_ADMIN privileges (security_settings.update).",
+        ["forbidden"],
+        403
+      );
+    }
     const parsed = CodingWorktreeSchema.safeParse(raw);
     if (!parsed.success) return fail("Invalid coding_worktree payload.", ["invalid_worktree"], 400);
     try {
@@ -152,7 +177,7 @@ export async function POST(req: NextRequest) {
       return fail(
         e instanceof Error ? e.message : "Worktree proposal blocked.",
         [code],
-        code === "SANDBOX_WORKER_UNAVAILABLE" ? 503 : 403
+        code === "SANDBOX_WORKER_UNAVAILABLE" || code === "SANDBOX_EXECUTION_DISABLED" ? 503 : 403
       );
     }
   }
@@ -162,10 +187,12 @@ export async function POST(req: NextRequest) {
     return fail("Provide a valid orchestration goal.", ["invalid_goal"], 400);
   }
 
+  // Never grant `private_owner` trust boundary to non-owner roles.
+  const trustBoundary = isOwner ? "private_owner" : "public_visitor";
   try {
     const run = await executeOrchestrationRun({
       userId: guard.session.userId,
-      trustBoundary: "private_owner",
+      trustBoundary,
       goal: parsed.data.goal,
       workflowTemplate: parsed.data.workflowTemplate,
     });

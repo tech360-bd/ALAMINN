@@ -106,17 +106,74 @@ function validateRuntimeEnv() {
     );
   }
 
-  if (!process.env.CRON_SECRET) {
+  const cron = process.env.CRON_SECRET || "";
+  if (!cron) {
     warnings.push("CRON_SECRET is not set; scheduled cron endpoints will reject requests.");
+  } else if (Buffer.byteLength(cron, "utf8") < 32) {
+    warnings.push("CRON_SECRET is shorter than 32 bytes; rotate to `openssl rand -hex 32`.");
   }
 
-  if (!process.env.DATABASE_URL || !process.env.DATABASE_URL.trim()) {
+  const mfaKey = process.env.MFA_ENCRYPTION_KEY || "";
+  if (!mfaKey) {
+    warnings.push(
+      "MFA_ENCRYPTION_KEY is not set; privileged MFA enrollment/rotation will fail closed in production."
+    );
+  } else if (Buffer.byteLength(mfaKey, "utf8") < 32) {
+    errors.push("MFA_ENCRYPTION_KEY must be at least 32 bytes when provided.");
+  }
+
+  const integrationKey = process.env.INTEGRATION_ENCRYPTION_KEY || "";
+  if (integrationKey && Buffer.byteLength(integrationKey, "utf8") < 32) {
+    errors.push("INTEGRATION_ENCRYPTION_KEY must be at least 32 bytes when provided.");
+  } else if (!integrationKey) {
+    warnings.push(
+      "INTEGRATION_ENCRYPTION_KEY is not set; integration credential encryption may fail closed."
+    );
+  }
+
+  const internalSecret = process.env.INTERNAL_SERVICE_SECRET || "";
+  if (internalSecret && Buffer.byteLength(internalSecret, "utf8") < 32) {
+    warnings.push("INTERNAL_SERVICE_SECRET is shorter than 32 bytes; prefer `openssl rand -hex 32`.");
+  }
+
+  const dbUrl = (process.env.DATABASE_URL || "").trim();
+  const explicitProvider = (process.env.DATABASE_PROVIDER || "").trim().toLowerCase();
+  if (!dbUrl) {
     errors.push("DATABASE_URL is required in production (absolute file:/... path or mysql://...).");
-  } else if (
-    process.env.DATABASE_URL.startsWith("file:") &&
-    !path.isAbsolute(process.env.DATABASE_URL.slice(5))
-  ) {
+  } else if (dbUrl.startsWith("file:") && !path.isAbsolute(dbUrl.slice(5))) {
     errors.push("DATABASE_URL with SQLite in production must use an absolute file:/... path.");
+  } else {
+    const isMysql = /^mysqls?:\/\//i.test(dbUrl);
+    const isSqlite = dbUrl.startsWith("file:");
+    const urlProvider = isMysql ? "mysql" : isSqlite ? "sqlite" : null;
+    if (!urlProvider) {
+      errors.push("DATABASE_URL must use file:/... (SQLite) or mysql://... (MySQL/MariaDB).");
+    } else {
+      if (explicitProvider && explicitProvider !== urlProvider) {
+        errors.push(
+          `DATABASE_PROVIDER="${explicitProvider}" conflicts with DATABASE_URL scheme ("${urlProvider}").`
+        );
+      }
+      const schemaCandidates = [
+        path.join(__dirname, "node_modules", ".prisma", "client", "schema.prisma"),
+        path.join(__dirname, ".next", "standalone", "node_modules", ".prisma", "client", "schema.prisma"),
+      ];
+      const clientSchemaPath = schemaCandidates.find((p) => fs.existsSync(p));
+      if (clientSchemaPath) {
+        try {
+          const head = fs.readFileSync(clientSchemaPath, "utf8").slice(0, 1024);
+          const match = head.match(/datasource\s+db\s*\{[\s\S]*?provider\s*=\s*"(sqlite|mysql)"/);
+          if (match && match[1] !== urlProvider) {
+            errors.push(
+              `Generated Prisma client targets "${match[1]}" (${path.relative(__dirname, clientSchemaPath)}) ` +
+                `but DATABASE_URL requires "${urlProvider}". Rebuild with DATABASE_PROVIDER=${urlProvider}.`
+            );
+          }
+        } catch {
+          // ignore unreadable schema metadata
+        }
+      }
+    }
   }
 
   for (const w of warnings) console.warn(`[alaminn.info] CONFIG WARNING: ${w}`);

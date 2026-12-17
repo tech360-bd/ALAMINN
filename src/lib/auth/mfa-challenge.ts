@@ -2,16 +2,22 @@ import { SignJWT, jwtVerify } from "jose";
 import { createHash, randomUUID } from "node:crypto";
 import type { NextRequest, NextResponse } from "next/server";
 import { resolveAuthSecret } from "@/lib/auth/secret";
+import { passwordStamp } from "@/lib/auth/mfa";
 
 export const MFA_CHALLENGE_COOKIE = "admin_mfa_challenge";
 export const MFA_CHALLENGE_TTL_SECONDS = 5 * 60; // 5 minutes
 
-type ChallengePayload = {
+export type MfaChallengeSource = "user" | "legacy_setting";
+
+export type ChallengePayload = {
   userId: string;
   email: string;
   role: string;
   challengeId: string;
   purpose: "mfa_login";
+  source: MfaChallengeSource;
+  pwdStamp?: string;
+  sessionVersion?: number;
 };
 
 function secretKey() {
@@ -20,14 +26,26 @@ function secretKey() {
   return new TextEncoder().encode(createHash("sha256").update(`mfa-challenge:${base}`).digest("hex"));
 }
 
-export async function createMfaChallengeToken(payload: Omit<ChallengePayload, "purpose" | "challengeId">): Promise<{ token: string; challengeId: string; expiresAt: Date }> {
+export async function createMfaChallengeToken(payload: {
+  userId: string;
+  email: string;
+  role: string;
+  passwordHash?: string;
+  sessionVersion?: number;
+  source?: MfaChallengeSource;
+}): Promise<{ token: string; challengeId: string; expiresAt: Date }> {
   const challengeId = randomUUID();
   const expiresAt = new Date(Date.now() + MFA_CHALLENGE_TTL_SECONDS * 1000);
-  const token = await new SignJWT({
+  const claims: Record<string, unknown> = {
     email: payload.email,
     role: payload.role,
     purpose: "mfa_login",
-  } satisfies Omit<ChallengePayload, "userId" | "challengeId"> & { purpose: "mfa_login" })
+    source: payload.source ?? "user",
+  };
+  if (payload.passwordHash) claims.pwdStamp = passwordStamp(payload.passwordHash);
+  if (typeof payload.sessionVersion === "number") claims.sv = payload.sessionVersion;
+
+  const token = await new SignJWT(claims)
     .setProtectedHeader({ alg: "HS256", typ: "JWT" })
     .setSubject(payload.userId)
     .setJti(challengeId)
@@ -52,12 +70,17 @@ export async function verifyMfaChallengeToken(token: string | undefined | null):
     if (typeof payload.jti !== "string" || !payload.jti) return null;
     if (typeof payload.email !== "string") return null;
     if (typeof payload.role !== "string") return null;
+    const source: MfaChallengeSource =
+      payload.source === "legacy_setting" ? "legacy_setting" : "user";
     return {
       userId: payload.sub,
       email: payload.email,
       role: payload.role,
       challengeId: payload.jti,
       purpose: "mfa_login",
+      source,
+      ...(typeof payload.pwdStamp === "string" ? { pwdStamp: payload.pwdStamp } : {}),
+      ...(typeof payload.sv === "number" ? { sessionVersion: payload.sv } : {}),
     };
   } catch {
     return null;

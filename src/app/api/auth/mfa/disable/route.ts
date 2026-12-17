@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth/session";
 import { verifyPasswordWithDummy } from "@/lib/auth/password";
 import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
-import { clientIp, rateLimit } from "@/lib/auth/ratelimit";
+import { clientIp, rateLimit, rateLimitKey } from "@/lib/auth/ratelimit";
 import { clearMfaRecord } from "@/lib/auth/mfa";
 import { resolveMfaKind } from "@/app/api/auth/mfa/setup/route";
 
@@ -17,7 +17,8 @@ export async function POST(req: NextRequest) {
   const session = await getSessionUser();
   if (!session) return NextResponse.json({ error: "Authentication required" }, { status: 401 });
   const ip = clientIp(req);
-  const ipRl = rateLimit({ key: `mfa-disable:ip:${ip}`, limit: 15, windowMs: 60 * 60_000 });
+  const rlKey = rateLimitKey(req);
+  const ipRl = rateLimit({ key: `mfa-disable:ip:${rlKey}`, limit: 15, windowMs: 60 * 60_000 });
   const acctRl = rateLimit({ key: `mfa-disable:acct:${session.accountId}`, limit: 5, windowMs: 60 * 60_000 });
   if (!ipRl.ok || !acctRl.ok) {
     return NextResponse.json({ error: "Too many attempts. Try again later." }, { status: 429 });
@@ -27,6 +28,12 @@ export async function POST(req: NextRequest) {
 
   const kind = await resolveMfaKind(session.accountId);
   if (!kind) return NextResponse.json({ error: "Account not found" }, { status: 404 });
+  if (kind === "admin") {
+    return NextResponse.json(
+      { error: "Admin accounts must disable MFA via /api/v1/auth/mfa/disable with password and MFA verification." },
+      { status: 403 },
+    );
+  }
 
   const passwordHash =
     kind === "staff"

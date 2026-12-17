@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth/session";
 import { verifyPasswordWithDummy } from "@/lib/auth/password";
 import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
-import { clientIp, rateLimit } from "@/lib/auth/ratelimit";
+import { rateLimit, rateLimitKey } from "@/lib/auth/ratelimit";
 import {
   decryptTotpSecret,
   encryptTotpSecret,
@@ -49,7 +49,7 @@ export async function resolveMfaKind(accountId: string): Promise<MfaKind | null>
 export async function POST(req: NextRequest) {
   const session = await getSessionUser();
   if (!session) return NextResponse.json({ error: "Authentication required" }, { status: 401 });
-  const ip = clientIp(req);
+  const ip = rateLimitKey(req);
   const ipRl = rateLimit({ key: `mfa-setup:ip:${ip}`, limit: 15, windowMs: 60 * 60_000 });
   const acctRl = rateLimit({ key: `mfa-setup:acct:${session.accountId}`, limit: 5, windowMs: 60 * 60_000 });
   if (!ipRl.ok || !acctRl.ok) {
@@ -64,6 +64,12 @@ export async function POST(req: NextRequest) {
 
   const kind = await resolveMfaKind(session.accountId);
   if (!kind) return NextResponse.json({ error: "Account not found" }, { status: 404 });
+  if (kind === "admin") {
+    return NextResponse.json(
+      { error: "Admin accounts must enroll MFA via /api/v1/auth/mfa/setup" },
+      { status: 403 },
+    );
+  }
 
   let existing;
   try {

@@ -1,18 +1,20 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { getSuperAdminMfaPolicy } from "@/lib/auth/mfa-policy";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { getSuperAdminMfaPolicy, isMfaPrivilegedRole } from "@/lib/auth/mfa-policy";
 import {
+  closeRateLimitRedisClients,
   consumeCriticalRateLimit,
-  encodeRespForTest,
   getRedisUrl,
-  parseRespForTest,
+  parseRedisOptionsForTest,
 } from "@/lib/security/rate-limit-distributed";
 
-afterEach(() => {
+afterEach(async () => {
+  await closeRateLimitRedisClients();
   vi.unstubAllEnvs();
 });
 
-describe("SUPER_ADMIN MFA rollout policy", () => {
-  it("defaults to warn mode without deadline", () => {
+describe("SUPER_ADMIN / OWNER MFA rollout policy", () => {
+  it("defaults to warn mode in non-production without deadline", () => {
+    vi.stubEnv("NODE_ENV", "test");
     vi.stubEnv("SUPER_ADMIN_MFA_ENFORCEMENT", undefined);
     vi.stubEnv("SUPER_ADMIN_MFA_REQUIRED_AFTER", undefined);
     expect(getSuperAdminMfaPolicy(new Date("2026-12-16T00:00:00Z"))).toEqual({
@@ -20,6 +22,20 @@ describe("SUPER_ADMIN MFA rollout policy", () => {
       deadline: null,
       required: false,
     });
+  });
+
+  it("defaults to required mode in production and fails closed on malformed deadline", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("SUPER_ADMIN_MFA_ENFORCEMENT", undefined);
+    expect(getSuperAdminMfaPolicy().required).toBe(true);
+    expect(getSuperAdminMfaPolicy().mode).toBe("required");
+
+    vi.stubEnv("SUPER_ADMIN_MFA_ENFORCEMENT", "warn");
+    vi.stubEnv("SUPER_ADMIN_MFA_REQUIRED_AFTER", "not-a-date");
+    expect(getSuperAdminMfaPolicy().required).toBe(true);
+    expect(isMfaPrivilegedRole("SUPER_ADMIN")).toBe(true);
+    expect(isMfaPrivilegedRole("OWNER")).toBe(true);
+    expect(isMfaPrivilegedRole("CONTENT_MANAGER")).toBe(false);
   });
 
   it("requires MFA when mode is required or deadline has passed", () => {
@@ -33,13 +49,23 @@ describe("SUPER_ADMIN MFA rollout policy", () => {
   });
 });
 
-describe("distributed rate limiter", () => {
-  it("encodes and parses RESP frames round-trip", () => {
-    const encoded = encodeRespForTest(["INCR", "rl:test:1"]);
-    expect(encoded).toBe("*2\r\n$4\r\nINCR\r\n$9\r\nrl:test:1\r\n");
-    expect(parseRespForTest(Buffer.from(":42\r\n"))?.value).toBe(42);
-    expect(parseRespForTest(Buffer.from("+OK\r\n"))?.value).toBe("OK");
-    expect(parseRespForTest(Buffer.from("$-1\r\n"))?.value).toBeNull();
+describe("distributed rate limiter (ioredis)", () => {
+  beforeEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("parses redis:// and rediss:// URLs with TLS SNI, ACL, IPv6, and db", () => {
+    const tlsHost = parseRedisOptionsForTest("rediss://svc:s%40cret@redis.example.com:6380/2");
+    expect(tlsHost.host).toBe("redis.example.com");
+    expect(tlsHost.port).toBe(6380);
+    expect(tlsHost.username).toBe("svc");
+    expect(tlsHost.password).toBe("s@cret");
+    expect(tlsHost.db).toBe(2);
+    expect(tlsHost.tls).toMatchObject({ servername: "redis.example.com", rejectUnauthorized: true });
+
+    const tlsIp = parseRedisOptionsForTest("rediss://[::1]:6380/0");
+    expect(tlsIp.host).toBe("::1");
+    expect((tlsIp.tls as { servername?: string }).servername).toBeUndefined();
   });
 
   it("falls back to bounded in-memory limiter when REDIS_URL is unset", async () => {

@@ -865,7 +865,16 @@ describe("FINAL VERIFICATION DIRECTIVE — Independent End-to-End Capability Aud
       expect(() => assertAuthorizedRepoPath(".env", sandboxRepo)).toThrow();
       expect(() => assertAllowlistedCommand("git push origin main")).toThrow();
 
-      // Step 3–5: Plan -> Modify (Attempt 1: fixes percentage math, forgets >100% clamp) -> Run Tests (Fails!)
+      // Host Vitest execution MUST fail closed when true container isolation is absent.
+      expect(() =>
+        executeIsolatedWorktreeProposal({
+          repoRoot: sandboxRepo,
+          edits: [{ path: "src/scholarship-calc.ts", newContent: "export const x = 1;\n" }],
+          vitestTarget: "tests/scholarship-calc.test.ts",
+        })
+      ).toThrow(/container isolation is not available|SANDBOX_EXECUTION_DISABLED/i);
+
+      // Step 3–5: Plan -> Modify (Attempt 1: diff-only in detached worktree; no host code execution)
       const attempt1 = executeIsolatedWorktreeProposal({
         repoRoot: sandboxRepo,
         edits: [
@@ -879,14 +888,12 @@ describe("FINAL VERIFICATION DIRECTIVE — Independent End-to-End Capability Aud
             ].join("\n"),
           },
         ],
-        vitestTarget: "tests/scholarship-calc.test.ts",
       });
 
-      expect(attempt1.testPassed).toBe(false);
-      // Step 6: Diagnose Failure from real Vitest output (`expected -3600 to be +0`)
-      expect(attempt1.testOutput).toMatch(/-3600|AssertionError|FAIL/i);
+      expect(attempt1.diffPatch).toContain("+  return Math.round(tuitionUsd * (1 - scholarshipPct / 100));");
+      expect(attempt1.cleanedUp).toBe(true);
 
-      // Step 7 & 8: Fix (>100% & <0% clamp) -> Re-test in fresh isolated worktree -> Passes!
+      // Step 7 & 8: Fix (>100% & <0% clamp) -> Fresh isolated worktree diff (no host code execution)
       const attempt2 = executeIsolatedWorktreeProposal({
         repoRoot: sandboxRepo,
         edits: [
@@ -901,7 +908,6 @@ describe("FINAL VERIFICATION DIRECTIVE — Independent End-to-End Capability Aud
             ].join("\n"),
           },
         ],
-        vitestTarget: "tests/scholarship-calc.test.ts",
       });
 
       expect(attempt2.testPassed).toBe(true);

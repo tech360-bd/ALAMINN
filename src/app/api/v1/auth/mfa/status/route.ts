@@ -1,23 +1,17 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { requireAuth } from "@/lib/auth";
-import { parseRecoveryCodeHashes } from "@/lib/auth/mfa";
-import { getSuperAdminMfaPolicy } from "@/lib/auth/mfa-policy";
+import { getMfaRecord, MfaCorruptError, parseRecoveryCodeHashes } from "@/lib/auth/mfa";
+import { getSuperAdminMfaPolicy, isMfaPrivilegedRole } from "@/lib/auth/mfa-policy";
+import { mfaFail, mfaOk } from "@/lib/auth/mfa-route-helpers";
 
 export const dynamic = "force-dynamic";
-
-function ok(data: unknown, message = "OK") {
-  return NextResponse.json({ success: true, message, data, meta: {}, errors: [] });
-}
-function fail(message: string, errors: string[], status = 400) {
-  return NextResponse.json({ success: false, message, error: message, data: null, meta: {}, errors }, { status });
-}
 
 export async function GET(req: NextRequest) {
   const auth = await requireAuth(req);
   if (!auth.user) return auth.error;
-  if (auth.user.role !== "SUPER_ADMIN") {
-    return fail("Only SUPER_ADMIN accounts can view MFA settings.", ["forbidden"], 403);
+  if (!isMfaPrivilegedRole(auth.user.role)) {
+    return mfaFail("Only SUPER_ADMIN and OWNER accounts can view MFA settings.", ["forbidden"], 403);
   }
 
   const user = await db.user.findUnique({
@@ -34,19 +28,33 @@ export async function GET(req: NextRequest) {
       mfaLastUsedStep: true,
     },
   });
-  if (!user || user.status !== "active" || user.role !== "SUPER_ADMIN") {
-    return fail("Account is not eligible.", ["forbidden"], 403);
+  if (!user || user.status !== "active" || !isMfaPrivilegedRole(user.role)) {
+    return mfaFail("Account is not eligible.", ["forbidden"], 403);
+  }
+
+  let legacyEnabled = false;
+  try {
+    if (typeof (db as { setting?: { findUnique?: unknown } }).setting?.findUnique === "function") {
+      const legacy = await getMfaRecord("admin", user.id);
+      legacyEnabled = Boolean(legacy?.enabled);
+    }
+  } catch (err) {
+    if (err instanceof MfaCorruptError) {
+      return mfaFail("MFA configuration unavailable. Contact an administrator.", ["mfa_unavailable"], 503);
+    }
+    throw err;
   }
 
   const recoveryCodesRemaining = parseRecoveryCodeHashes(user.mfaRecoveryCodesHash).length;
   const policy = getSuperAdminMfaPolicy();
-  return ok({
+  return mfaOk({
     email: user.email,
     role: user.role,
-    mfaEnabled: Boolean(user.mfaEnabled),
+    mfaEnabled: Boolean(user.mfaEnabled || legacyEnabled),
     mfaEnrolledAt: user.mfaEnrolledAt ? user.mfaEnrolledAt.toISOString() : null,
     pendingEnrollment: Boolean(user.mfaPendingSecretEncrypted),
     recoveryCodesRemaining,
+    legacyMigrationPending: Boolean(!user.mfaEnabled && legacyEnabled),
     policy,
   });
 }

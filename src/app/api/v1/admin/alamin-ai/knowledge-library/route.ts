@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { requirePermission } from "@/lib/auth";
+import { hasPermission, isPrivilegedRole } from "@/lib/rbac";
 import { checkAdminRateLimit, ok, fail, readJson, writeAudit } from "@/lib/admin-api-server";
 import {
   KNOWLEDGE_COLLECTIONS,
@@ -47,8 +48,10 @@ export async function GET(req: NextRequest) {
   const scorerParam = url.searchParams.get("scorer");
   const scorerOverride =
     scorerParam === "256d" || scorerParam === "48d" ? scorerParam : undefined;
-  const boundary =
+  const isOwner = isPrivilegedRole(guard.session.role);
+  const requestedBoundary =
     url.searchParams.get("boundary") === "public_visitor" ? "public_visitor" : "private_owner";
+  const boundary = isOwner ? requestedBoundary : "public_visitor";
 
   const [sources, activeScorerMode] = await Promise.all([
     checkKnowledgeFreshness(guard.session.userId),
@@ -77,7 +80,17 @@ export async function POST(req: NextRequest) {
   const raw = await readJson<Record<string, unknown>>(req);
   if (!raw) return fail("Invalid JSON payload.", ["invalid_json"], 400);
 
+  const isOwner = isPrivilegedRole(guard.session.role);
+  const canSecurityAdmin = isOwner && hasPermission(guard.session.role, "security_settings.update");
+
   if (raw.action === "set_scorer_mode") {
+    if (!canSecurityAdmin) {
+      return fail(
+        "Changing the global RAG scorer mode requires OWNER or SUPER_ADMIN privileges (security_settings.update).",
+        ["forbidden"],
+        403
+      );
+    }
     const mode = raw.mode === "256d" ? "256d" : raw.mode === "48d" ? "48d" : null;
     if (!mode) return fail("Invalid scorer mode (`48d` or `256d` required).", ["invalid_mode"], 400);
     const updatedMode = await setRagScorerMode({ mode, actorId: guard.session.userId });
@@ -113,6 +126,13 @@ export async function POST(req: NextRequest) {
   }
 
   if (raw.action === "approve_quarantined") {
+    if (!canSecurityAdmin) {
+      return fail(
+        "Approving quarantined knowledge sources requires OWNER or SUPER_ADMIN privileges.",
+        ["forbidden"],
+        403
+      );
+    }
     const parsed = ApproveQuarantineSchema.safeParse(raw);
     if (!parsed.success) return fail("Invalid sourceId.", ["invalid_source"], 400);
     const updated = await db.knowledgeSourceRecord.updateMany({
@@ -139,6 +159,13 @@ export async function POST(req: NextRequest) {
       parsed.error.issues[0]?.message || "Invalid knowledge ingestion payload.",
       ["invalid_ingest"],
       400
+    );
+  }
+  if (parsed.data.collection === "private_owner" && !isOwner) {
+    return fail(
+      "Ingesting into the private_owner collection requires OWNER or SUPER_ADMIN privileges.",
+      ["forbidden"],
+      403
     );
   }
 

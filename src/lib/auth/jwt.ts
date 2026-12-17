@@ -62,6 +62,12 @@ export async function verifyToken(token: string | undefined | null): Promise<Aut
     const role = normalizeRole(typeof payload.role === "string" ? payload.role : "");
     if (!userId || !role || !ALL_ROLES.includes(role)) return null;
     if (typeof payload.exp !== "number" || typeof payload.jti !== "string" || !payload.jti) return null;
+    if (
+      payload.sv !== undefined &&
+      (typeof payload.sv !== "number" || !Number.isInteger(payload.sv) || payload.sv < 0)
+    ) {
+      return null;
+    }
 
     return {
       userId,

@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { requirePermission } from "@/lib/auth";
+import { hasPermission, isPrivilegedRole } from "@/lib/rbac";
 import { checkAdminRateLimit, ok, fail, readJson, writeAudit } from "@/lib/admin-api-server";
 import { resolveChatProvider } from "@/lib/ai/chat-providers";
 import { ensureCanonicalAgentIdentity } from "@/lib/agent/identity";
@@ -102,8 +103,15 @@ export async function POST(req: NextRequest) {
   const raw = await readJson<Record<string, unknown>>(req);
   if (!raw) return fail("Invalid JSON payload.", ["invalid_json"], 400);
 
-  // Operator Emergency Execution Stop toggle
+  // Operator Emergency Execution Stop toggle (OWNER / SUPER_ADMIN only)
   if (raw.action === "emergency_stop") {
+    if (!isPrivilegedRole(guard.session.role) || !hasPermission(guard.session.role, "security_settings.update")) {
+      return fail(
+        "Emergency execution stop requires OWNER or SUPER_ADMIN privileges (security_settings.update).",
+        ["forbidden"],
+        403
+      );
+    }
     const parsedStop = EmergencyStopSchema.safeParse(raw);
     if (!parsedStop.success) {
       return fail("Invalid emergency_stop payload.", ["invalid_payload"], 400);

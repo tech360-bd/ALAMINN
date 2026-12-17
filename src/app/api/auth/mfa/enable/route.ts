@@ -3,7 +3,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth/session";
 import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
-import { clientIp, rateLimit } from "@/lib/auth/ratelimit";
+import { rateLimit, rateLimitKey } from "@/lib/auth/ratelimit";
 import {
   clearPendingMfaRecord,
   decryptTotpSecret,
@@ -23,7 +23,7 @@ const bodySchema = z.object({ code: z.string().min(6).max(8) });
 export async function POST(req: NextRequest) {
   const session = await getSessionUser();
   if (!session) return NextResponse.json({ error: "Authentication required" }, { status: 401 });
-  const ip = clientIp(req);
+  const ip = rateLimitKey(req);
   const ipRl = rateLimit({ key: `mfa-enable:ip:${ip}`, limit: 20, windowMs: 15 * 60_000 });
   const acctRl = rateLimit({ key: `mfa-enable:acct:${session.accountId}`, limit: 10, windowMs: 15 * 60_000 });
   if (!ipRl.ok || !acctRl.ok) {
@@ -35,6 +35,12 @@ export async function POST(req: NextRequest) {
 
   const kind = await resolveMfaKind(session.accountId);
   if (!kind) return NextResponse.json({ error: "Account not found" }, { status: 404 });
+  if (kind === "admin") {
+    return NextResponse.json(
+      { error: "Admin accounts must enable MFA via /api/v1/auth/mfa/confirm" },
+      { status: 403 },
+    );
+  }
 
   let pending;
   let existing;

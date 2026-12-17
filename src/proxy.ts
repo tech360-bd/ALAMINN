@@ -63,7 +63,7 @@ import { SESSION_COOKIE } from "@/lib/auth/token";
 import { getSessionFromRequest } from "@/lib/auth";
 import { authenticateStaffToken } from "@/lib/auth/staff-token-session";
 import { db } from "@/lib/db";
-import { rolesForPath } from "@/lib/auth/rbac";
+import { mapUserRoleToStaffRole, rolesForPath } from "@/lib/auth/rbac";
 import { normalizeProxyIpHeaders } from "@/lib/auth/ratelimit";
 import { checkCsrf } from "@/lib/security/csrf";
 import { generateNonce } from "@/lib/security/nonce";
@@ -91,21 +91,7 @@ async function staffGate(req: NextRequest): Promise<NextResponse | null> {
   if (!payload) {
     const adminSession = await getSessionFromRequest(req);
     if (adminSession) {
-      const mapped =
-        adminSession.role === "SUPER_ADMIN" || adminSession.role === "OWNER"
-          ? "ADMIN"
-          : adminSession.role === "CONTENT_MANAGER" ||
-              adminSession.role === "PROJECT_MANAGER" ||
-              adminSession.role === "PARTNERSHIP_MANAGER"
-            ? "EDITOR"
-            : adminSession.role === "CRM_MANAGER" ||
-                adminSession.role === "EXECUTIVE_ASSISTANT" ||
-                adminSession.role === "MARKETING_MANAGER" ||
-                adminSession.role === "AI_REVIEWER"
-              ? "AGENT"
-              : adminSession.role === "SECURITY_AUDITOR" || adminSession.role === "VIEWER"
-                ? "VIEWER"
-                : null;
+      const mapped = mapUserRoleToStaffRole(adminSession.role);
       if (mapped) {
         payload = {
           sessionId: "admin-bridge",
@@ -234,7 +220,7 @@ const PROJECT_NOT_FOUND_PATH = "/_project-not-found";
  * An editor signed in with `projects.view` who asked for the preview
  * address keeps the page.
  */
-async function projectGate(req: NextRequest): Promise<NextResponse | null> {
+async function projectGate(req: NextRequest, requestHeaders: Headers): Promise<NextResponse | null> {
   if (req.method !== "GET" && req.method !== "HEAD") return null;
   const match = PROJECT_DETAIL_PATH.exec(req.nextUrl.pathname);
   if (!match) return null;
@@ -249,7 +235,7 @@ async function projectGate(req: NextRequest): Promise<NextResponse | null> {
   try {
     slug = decodeURIComponent(match[1]);
   } catch {
-    return projectNotFound(req);
+    return projectNotFound(req, requestHeaders);
   }
 
   // A database failure is not "not found": let it surface as a 500, the
@@ -266,11 +252,12 @@ async function projectGate(req: NextRequest): Promise<NextResponse | null> {
     const session = await getSessionFromRequest(req);
     if (sessionMayPreviewProjects(session)) return null;
   }
-  return projectNotFound(req);
+  return projectNotFound(req, requestHeaders);
 }
 
-function projectNotFound(req: NextRequest): NextResponse {
+function projectNotFound(req: NextRequest, requestHeaders: Headers): NextResponse {
   return NextResponse.rewrite(new URL(PROJECT_NOT_FOUND_PATH, req.url), {
+    request: { headers: requestHeaders },
     headers: { "X-Robots-Tag": "noindex, nofollow" },
   });
 }
@@ -394,16 +381,17 @@ export async function proxy(req: NextRequest) {
   // ── Request counter (read by /api/health/deep) ─────────────────────
   incrementRequestCount();
 
-  // ── Resolve request ID ─────────────────────────────────────────────
-  const incomingId = req.headers.get("x-request-id");
-  const requestId = incomingId || generateRequestId();
+  // ── Resolve request ID (strict allowlist to prevent header/log injection) ─
+  const incomingId = req.headers.get("x-request-id")?.trim() || "";
+  const requestId = /^[a-zA-Z0-9._-]{1,128}$/.test(incomingId)
+    ? incomingId
+    : generateRequestId();
 
   // Forward the request ID to the downstream route handler by rewriting
   // the inbound request headers. Route handlers (and the observability
   // wrapper) read it via `req.headers.get("x-request-id")`.
-  // Trust only X-Real-IP, overwritten by the configured reverse proxy. All
-  // downstream X-Forwarded-For consumers receive the normalized address, not
-  // the caller-controlled prefix that Nginx appends to its header.
+  // Trust only X-Real-IP, overwritten by the configured reverse proxy (when
+  // TRUST_PROXY=true). Otherwise strip forwarded IP headers to fail closed.
   const requestHeaders = normalizeProxyIpHeaders(req.headers);
   requestHeaders.set("x-request-id", requestId);
   requestHeaders.set("x-nonce", nonce);
@@ -411,7 +399,7 @@ export async function proxy(req: NextRequest) {
   requestHeaders.set("Content-Security-Policy", buildCsp(nonce));
 
   // ── Project routes: a project a visitor may not see answers 404 ─────
-  const projectMissing = await projectGate(req);
+  const projectMissing = await projectGate(req, requestHeaders);
   if (projectMissing) {
     projectMissing.headers.set("x-request-id", requestId);
     return applySecurityHeaders(projectMissing, nonce);

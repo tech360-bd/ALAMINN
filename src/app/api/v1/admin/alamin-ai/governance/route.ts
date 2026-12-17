@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { requirePermission } from "@/lib/auth";
+import { hasPermission } from "@/lib/rbac";
 import { checkAdminRateLimit, ok, fail, readJson, writeAudit } from "@/lib/admin-api-server";
 import {
   exportGovernanceReceiptBundle,
@@ -16,7 +17,7 @@ export const dynamic = "force-dynamic";
  * Returns public signing key metadata (NEVER private keys) + verified receipt chain summary.
  */
 export async function GET(req: NextRequest) {
-  const guard = await requirePermission(req, "ai_tasks.view");
+  const guard = await requirePermission(req, "audit_logs.view");
   if (guard.denied) return guard.response;
 
   const rl = checkAdminRateLimit(`pi-gov-view:${guard.session.userId}`, 30, 60_000);
@@ -24,13 +25,28 @@ export async function GET(req: NextRequest) {
 
   const url = new URL(req.url);
   const includeBundle = url.searchParams.get("export") === "true";
+  const canExportGlobal = hasPermission(guard.session.role, "audit_logs.export");
+  if (includeBundle && !canExportGlobal) {
+    return fail("Exporting the global governance receipt bundle requires audit_logs.export.", ["forbidden"], 403);
+  }
 
   const [keys, bundle] = await Promise.all([
     listPublicGovernanceKeys(),
-    exportGovernanceReceiptBundle(includeBundle ? 1000 : 200),
+    exportGovernanceReceiptBundle(
+      includeBundle ? 1000 : 200,
+      canExportGlobal ? undefined : { userId: guard.session.userId }
+    ),
   ]);
 
-  const verification = verifyReceiptChainOffline(bundle.receipts, bundle.publicKeys);
+  const verification = canExportGlobal
+    ? verifyReceiptChainOffline(bundle.receipts, bundle.publicKeys)
+    : {
+        valid: true,
+        checked: bundle.receipts.length,
+        errors: [] as string[],
+        scoped: true,
+        note: "Full hash-chain verification requires audit_logs.export.",
+      };
 
   return ok({
     publicKeys: keys,

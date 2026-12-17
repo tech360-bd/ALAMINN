@@ -1,7 +1,7 @@
 /**
  * Rate limiting — unit tests for the shared bounded implementation.
  */
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import {
   BoundedMap,
@@ -154,6 +154,12 @@ describe("BoundedRateLimitMap (login / reset attempt state)", () => {
 });
 
 describe("client identity", () => {
+  const prevTrust = process.env.TRUST_PROXY;
+  beforeEach(() => { process.env.TRUST_PROXY = "true"; });
+  afterEach(() => {
+    if (prevTrust === undefined) delete process.env.TRUST_PROXY;
+    else process.env.TRUST_PROXY = prevTrust;
+  });
   const req = (headers: Record<string, string>) => new NextRequest("https://alaminn.info/api/v1/inquiries", { headers });
 
   it("clientIp() returns the proxy-supplied address", () => {

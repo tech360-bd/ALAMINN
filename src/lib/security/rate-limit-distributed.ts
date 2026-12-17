@@ -1,16 +1,21 @@
 /**
- * Optional shared rate-limit backend (Redis/Valkey-compatible).
+ * Optional shared rate-limit backend (Redis/Valkey-compatible via `ioredis`).
  *
  * Default: in-memory fixed-window counters (single-instance safe, bounded).
- * When REDIS_URL or RATE_LIMIT_REDIS_URL is configured, uses INCR + PTTL + PEXPIRE
- * via a minimal RESP client over TCP (`redis://`) or TLS (`rediss://`) with zero
- * extra runtime dependencies.
+ * When `RATE_LIMIT_REDIS_URL` or `REDIS_URL` is configured, executes an atomic
+ * Lua fixed-window script over pooled `ioredis` connections supporting:
+ *   - TCP (`redis://`) and TLS (`rediss://`)
+ *   - Username/password ACL `AUTH` and `SELECT <db>`
+ *   - IPv4 and bracketed/unbracketed IPv6 hosts
+ *   - RFC 6066-compliant TLS SNI (never sends an IP literal as `servername`)
+ *   - True fixed window (`PEXPIRE` set only on `current == 1` or missing TTL)
+ *   - Safe, bounded failure handling (no `Unhandled 'error'` crashes)
  *
- * Fail mode: when Redis is configured but unreachable, callers receive an explicit
- * error so critical auth endpoints fail closed (`allowed: false, degraded: true`).
+ * Fail mode: when Redis is configured but unreachable or rejects AUTH/EVAL,
+ * `consumeCriticalRateLimit` fails closed (`allowed: false, degraded: true`).
  */
-import net from "node:net";
-import tls from "node:tls";
+import { isIP } from "node:net";
+import Redis, { type RedisOptions } from "ioredis";
 import { hitSharedWindow } from "./rate-limit";
 
 export type DistributedRateLimitResult = {
@@ -20,109 +25,108 @@ export type DistributedRateLimitResult = {
   retryAfterSec: number;
 };
 
-type RespValue = string | number | null | RespValue[] | Error;
+/**
+ * Atomic fixed-window counter. Sets PEXPIRE only when the window key is first
+ * created (or lacks an expiry after a crash), so repeated requests within the
+ * window never push the expiration out into a sliding infinite lockout.
+ */
+const FIXED_WINDOW_LUA = `
+local current = redis.call('INCR', KEYS[1])
+if current == 1 then
+  redis.call('PEXPIRE', KEYS[1], ARGV[1])
+end
+local pttl = redis.call('PTTL', KEYS[1])
+if pttl < 0 then
+  redis.call('PEXPIRE', KEYS[1], ARGV[1])
+  pttl = tonumber(ARGV[1])
+end
+return {current, pttl}
+`.trim();
 
-function encodeResp(args: string[]): string {
-  let out = `*${args.length}\r\n`;
-  for (const arg of args) {
-    const buf = Buffer.from(String(arg), "utf8");
-    out += `$${buf.length}\r\n${buf.toString("binary")}\r\n`;
-  }
-  return out;
-}
+const DEFAULT_TIMEOUT_MS = 1500;
+const clientPool = new Map<string, Redis>();
 
-function parseResp(buffer: Buffer): { value: RespValue; rest: Buffer } | null {
-  if (buffer.length === 0) return null;
-  const prefix = String.fromCharCode(buffer[0]);
-  const lineEnd = buffer.indexOf("\r\n");
-  if (lineEnd === -1) return null;
-  const line = buffer.subarray(1, lineEnd).toString("utf8");
-  const rest = buffer.subarray(lineEnd + 2);
-  if (prefix === "+") return { value: line, rest };
-  if (prefix === "-") return { value: new Error(line), rest };
-  if (prefix === ":") return { value: Number.parseInt(line, 10), rest };
-  if (prefix === "$") {
-    const len = Number.parseInt(line, 10);
-    if (len === -1) return { value: null, rest };
-    if (rest.length < len + 2) return null;
-    return { value: rest.subarray(0, len).toString("utf8"), rest: rest.subarray(len + 2) };
-  }
-  if (prefix === "*") {
-    const count = Number.parseInt(line, 10);
-    if (count === -1) return { value: null, rest };
-    const arr: RespValue[] = [];
-    let cur = rest;
-    for (let i = 0; i < count; i++) {
-      const parsed = parseResp(cur);
-      if (!parsed) return null;
-      arr.push(parsed.value);
-      cur = parsed.rest;
-    }
-    return { value: arr, rest: cur };
-  }
-  return null;
-}
-
-async function sendRespCommands(
-  urlString: string,
-  commands: string[][],
-  timeoutMs = 1500
-): Promise<RespValue[]> {
+export function parseRedisOptions(urlString: string, timeoutMs = DEFAULT_TIMEOUT_MS): RedisOptions {
   const url = new URL(urlString);
+  if (url.protocol !== "redis:" && url.protocol !== "rediss:") {
+    throw new Error("Unsupported Redis protocol; expected redis:// or rediss://");
+  }
   const useTls = url.protocol === "rediss:";
-  const host = url.hostname;
-  const port = url.port ? Number(url.port) : 6379;
+  const host = url.hostname.replace(/^\[|\]$/g, "");
+  const port = url.port ? Number.parseInt(url.port, 10) : 6379;
   if (!host || !Number.isInteger(port) || port < 1 || port > 65535) {
     throw new Error("Invalid Redis host or port");
   }
-  const username = url.username ? decodeURIComponent(url.username) : "";
-  const password = url.password ? decodeURIComponent(url.password) : "";
-  const db = url.pathname && url.pathname !== "/" ? Number(url.pathname.slice(1)) : 0;
-  const all: string[][] = [];
-  if (password) all.push(username ? ["AUTH", username, password] : ["AUTH", password]);
-  if (Number.isInteger(db) && db > 0) all.push(["SELECT", String(db)]);
-  all.push(...commands);
+  const username = url.username ? decodeURIComponent(url.username) : undefined;
+  const password = url.password ? decodeURIComponent(url.password) : undefined;
+  let db = 0;
+  if (url.pathname && url.pathname !== "/") {
+    const rawDb = url.pathname.slice(1);
+    if (!/^\d+$/.test(rawDb)) {
+      throw new Error("Invalid Redis database index");
+    }
+    db = Number.parseInt(rawDb, 10);
+  }
+  const ipFamily = isIP(host);
+  const options: RedisOptions = {
+    host,
+    port,
+    db,
+    ...(username ? { username } : {}),
+    ...(password ? { password } : {}),
+    ...(ipFamily === 4 || ipFamily === 6 ? { family: ipFamily } : {}),
+    connectTimeout: timeoutMs,
+    commandTimeout: timeoutMs,
+    lazyConnect: true,
+    enableReadyCheck: false,
+    enableOfflineQueue: false,
+    maxRetriesPerRequest: 1,
+    retryStrategy: () => null,
+    reconnectOnError: () => false,
+    autoResubscribe: false,
+    autoResendUnfulfilledCommands: false,
+  };
+  if (useTls) {
+    // RFC 6066 forbids IP address literals in TLS SNI `server_name`.
+    options.tls =
+      ipFamily === 0
+        ? { rejectUnauthorized: true, servername: host }
+        : { rejectUnauthorized: true };
+  }
+  return options;
+}
 
-  return await new Promise<RespValue[]>((resolve, reject) => {
-    const socket: net.Socket | tls.TLSSocket = useTls
-      ? tls.connect({ host, port, servername: host, rejectUnauthorized: true })
-      : net.createConnection({ host, port });
-    let buf: Buffer = Buffer.alloc(0);
-    let settled = false;
-    const done = (err?: Error, value?: RespValue[]) => {
-      if (settled) return;
-      settled = true;
-      socket.removeAllListeners();
-      socket.destroy();
-      if (err) reject(err);
-      else resolve(value as RespValue[]);
-    };
-    const writeCommands = () => {
-      socket.write(all.map(encodeResp).join(""), "binary");
-    };
-    socket.setTimeout(timeoutMs);
-    socket.on("timeout", () => done(new Error("Redis timeout")));
-    socket.on("error", (err) => done(err));
-    socket.on("data", (chunk: Buffer) => {
-      buf = Buffer.concat([buf, chunk]);
-      const values: RespValue[] = [];
-      let cur: Buffer = buf;
-      while (cur.length > 0) {
-        const parsed = parseResp(cur);
-        if (!parsed) return;
-        values.push(parsed.value);
-        cur = parsed.rest;
-      }
-      if (values.length >= all.length) {
-        done(undefined, values.slice(all.length - commands.length));
-      }
-    });
-    if (useTls) {
-      socket.on("secureConnect", writeCommands);
-    } else {
-      socket.on("connect", writeCommands);
+function getOrCreateClient(urlString: string): Redis {
+  const existing = clientPool.get(urlString);
+  if (existing && existing.status !== "end") {
+    return existing;
+  }
+  const options = parseRedisOptions(urlString);
+  const client = new Redis(options);
+  // Prevent Node.js from crashing on unhandled 'error' events during outages.
+  client.on("error", () => {});
+  client.on("end", () => {
+    if (clientPool.get(urlString) === client) {
+      clientPool.delete(urlString);
     }
   });
+  clientPool.set(urlString, client);
+  return client;
+}
+
+/** Close all pooled Redis rate-limit clients (call on shutdown or in tests). */
+export async function closeRateLimitRedisClients(): Promise<void> {
+  const entries = Array.from(clientPool.values());
+  clientPool.clear();
+  await Promise.all(
+    entries.map(async (client) => {
+      try {
+        client.disconnect(false);
+      } catch {
+        // ignore disconnect errors during teardown
+      }
+    }),
+  );
 }
 
 export function getRedisUrl(): string | null {
@@ -139,39 +143,56 @@ export function isDistributedRateLimitEnabled(): boolean {
 export async function consumeDistributedWindow(
   key: string,
   limit: number,
-  windowMs: number
+  windowMs: number,
 ): Promise<DistributedRateLimitResult> {
   const redisUrl = getRedisUrl();
   if (!redisUrl) throw new Error("REDIS_URL is not configured");
+  if (!Number.isFinite(limit) || limit < 1) throw new Error("Invalid rate-limit threshold");
+  if (!Number.isFinite(windowMs) || windowMs < 1) throw new Error("Invalid rate-limit window");
+
   const now = Date.now();
-  const redisKey = `rl:${key}:${Math.floor(now / windowMs)}`;
-  const replies = await sendRespCommands(redisUrl, [
-    ["INCR", redisKey],
-    ["PTTL", redisKey],
-    ["PEXPIRE", redisKey, String(windowMs)],
-  ]);
-  const countRaw = replies[0];
-  if (countRaw instanceof Error) throw countRaw;
-  const count = typeof countRaw === "number" ? countRaw : Number.parseInt(String(countRaw), 10);
-  if (!Number.isFinite(count)) throw new Error("Invalid Redis rate-limit response");
-  const pttlRaw = replies[1];
-  const pttl = typeof pttlRaw === "number" ? pttlRaw : Number.parseInt(String(pttlRaw ?? "0"), 10);
-  const resetAt = now + (Number.isFinite(pttl) && pttl > 0 ? pttl : windowMs);
-  const allowed = count <= limit;
-  return {
-    allowed,
-    remaining: Math.max(0, limit - count),
-    resetAt,
-    retryAfterSec: allowed ? 0 : Math.max(1, Math.ceil((resetAt - now) / 1000)),
-  };
+  const windowId = Math.floor(now / windowMs);
+  const redisKey = `rl:${key}:${windowId}`;
+  const client = getOrCreateClient(redisUrl);
+
+  try {
+    if (client.status === "wait" || client.status === "close") {
+      await client.connect();
+    }
+    const raw = await client.eval(FIXED_WINDOW_LUA, 1, redisKey, String(Math.ceil(windowMs)));
+    if (!Array.isArray(raw) || raw.length < 2) {
+      throw new Error("Invalid Redis rate-limit response");
+    }
+    const count = typeof raw[0] === "number" ? raw[0] : Number.parseInt(String(raw[0]), 10);
+    const pttl = typeof raw[1] === "number" ? raw[1] : Number.parseInt(String(raw[1]), 10);
+    if (!Number.isFinite(count) || count < 1) {
+      throw new Error("Invalid Redis rate-limit count");
+    }
+    const effectiveTtl = Number.isFinite(pttl) && pttl > 0 ? pttl : windowMs;
+    const resetAt = now + effectiveTtl;
+    const allowed = count <= limit;
+    return {
+      allowed,
+      remaining: Math.max(0, limit - count),
+      resetAt,
+      retryAfterSec: allowed ? 0 : Math.max(1, Math.ceil((resetAt - now) / 1000)),
+    };
+  } catch (err) {
+    // Drop broken socket so subsequent calls establish a clean connection.
+    if (clientPool.get(redisUrl) === client) {
+      clientPool.delete(redisUrl);
+    }
+    try {
+      client.disconnect(false);
+    } catch {
+      // ignore
+    }
+    throw err;
+  }
 }
 
-export function parseRespForTest(buffer: Buffer) {
-  return parseResp(buffer);
-}
-
-export function encodeRespForTest(args: string[]) {
-  return encodeResp(args);
+export function parseRedisOptionsForTest(urlString: string, timeoutMs?: number): RedisOptions {
+  return parseRedisOptions(urlString, timeoutMs);
 }
 
 /**

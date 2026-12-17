@@ -4,7 +4,8 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { verifyPasswordWithDummy, PasswordBusyError } from "@/lib/auth/password";
 import { createSession, setSessionCookie } from "@/lib/auth/session";
-import { clientIp, rateLimit } from "@/lib/auth/ratelimit";
+import { clientIp, rateLimit, rateLimitKey } from "@/lib/auth/ratelimit";
+import { consumeCriticalRateLimit, isDistributedRateLimitEnabled } from "@/lib/security/rate-limit-distributed";
 import { createMfaChallenge, getMfaRecord, MfaCorruptError } from "@/lib/auth/mfa";
 
 export const dynamic = "force-dynamic";
@@ -20,12 +21,26 @@ export async function POST(req: NextRequest) {
   }
   const email = parsed.data.email.trim().toLowerCase();
 
-  const rl = rateLimit({ key: `login:${ip}:${email}`, limit: 10, windowMs: 5 * 60_000 });
+  const clientKey = rateLimitKey(req);
+  const rl = rateLimit({ key: `login:${clientKey}:${email}`, limit: 10, windowMs: 5 * 60_000 });
   if (!rl.ok) {
     return NextResponse.json(
       { error: `Too many failed logins. Try again in ${rl.retryAfterSec}s.` },
       { status: 429, headers: { "retry-after": String(rl.retryAfterSec) } },
     );
+  }
+  if (isDistributedRateLimitEnabled()) {
+    const [pairRl, acctRl] = await Promise.all([
+      consumeCriticalRateLimit({ key: `staff-login:${clientKey}:${email}`, limit: 10, windowMs: 5 * 60_000 }),
+      consumeCriticalRateLimit({ key: `staff-login:acct:${email}`, limit: 25, windowMs: 15 * 60_000 }),
+    ]);
+    const blocked = !pairRl.allowed ? pairRl : !acctRl.allowed ? acctRl : null;
+    if (blocked) {
+      return NextResponse.json(
+        { error: blocked.degraded ? "Login is temporarily unavailable. Please try again shortly." : `Too many failed logins. Try again in ${blocked.retryAfterSec}s.` },
+        { status: blocked.degraded ? 503 : 429, headers: { "retry-after": String(blocked.retryAfterSec) } },
+      );
+    }
   }
 
   const account = await db.staffAccount.findUnique({ where: { email } });

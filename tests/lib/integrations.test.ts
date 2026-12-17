@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { INTEGRATIONS, INTEGRATION_BY_ID, INTEGRATION_CATEGORIES, isConnectable } from "@/lib/integrations/registry";
-import { testIntegration } from "@/lib/integrations/connectors";
+import { testIntegration, setConnectorProbeForTests, type ConnectorProbeFn } from "@/lib/integrations/connectors";
 
 describe("integration registry", () => {
   it("has unique ids and valid categories for every entry", () => {
@@ -35,49 +35,91 @@ describe("integration registry", () => {
 });
 
 describe("connection connectors", () => {
-  beforeEach(() => { vi.stubGlobal("fetch", vi.fn()); });
-  afterEach(() => { vi.unstubAllGlobals(); });
+  let probeMock: ReturnType<typeof vi.fn<ConnectorProbeFn>>;
+  const makeResp = (body: string, status: number) => ({
+    ok: status >= 200 && status < 300,
+    status,
+    json: async () => JSON.parse(body),
+  });
+  beforeEach(() => {
+    probeMock = vi.fn<ConnectorProbeFn>();
+    setConnectorProbeForTests(probeMock);
+  });
+  afterEach(() => { setConnectorProbeForTests(null); });
 
   it("fails closed without credentials", async () => {
     const r = await testIntegration(INTEGRATION_BY_ID["httpsms"], {});
-    expect(r.ok).toBe(false); expect(fetch).not.toHaveBeenCalled();
+    expect(r.ok).toBe(false); expect(probeMock).not.toHaveBeenCalled();
   });
   it("reports a valid httpSMS key", async () => {
-    (fetch as ReturnType<typeof vi.fn>).mockResolvedValue(new Response("{}", { status: 200 }));
+    probeMock.mockResolvedValue(makeResp("{}", 200));
     const r = await testIntegration(INTEGRATION_BY_ID["httpsms"], { apiKey: "xsms-test" });
     expect(r.ok).toBe(true);
-    const [url, init] = (fetch as ReturnType<typeof vi.fn>).mock.calls[0];
+    const [url, , opts] = probeMock.mock.calls[0];
     expect(String(url)).toContain("/v1/users/me");
-    expect((init as RequestInit).redirect).toBe("manual");
+    expect(opts.requireHttps).toBe(true);
+  });
+  it("keeps Elastic Email and Textbelt API keys out of URL query strings", async () => {
+    probeMock.mockResolvedValue(makeResp("{}", 200));
+    if (INTEGRATION_BY_ID["elastic-email"]) {
+      await testIntegration(INTEGRATION_BY_ID["elastic-email"], { apiKey: "ee-secret-123" });
+      const [url, init] = probeMock.mock.calls.at(-1)!;
+      expect(url).not.toContain("ee-secret-123");
+      expect(init.headers?.["X-ElasticEmail-ApiKey"]).toBe("ee-secret-123");
+    }
+    if (INTEGRATION_BY_ID["textbelt"]) {
+      await testIntegration(INTEGRATION_BY_ID["textbelt"], { apiKey: "tb-secret-456" });
+      const [url, init] = probeMock.mock.calls.at(-1)!;
+      expect(url).not.toContain("tb-secret-456");
+      expect(init.method).toBe("POST");
+    }
+  });
+  it("rejects 3xx redirect responses from connector probes", async () => {
+    probeMock.mockResolvedValue(makeResp("{}", 302));
+    const r = await testIntegration(INTEGRATION_BY_ID["dify"], { baseUrl: "https://dify.example.com/" });
+    expect(r.ok).toBe(false);
+    expect(r.status).toBeUndefined();
+    for (const [url] of probeMock.mock.calls) {
+      expect(url.startsWith("https://dify.example.com")).toBe(true);
+    }
   });
   it("treats unauthorized as a failed test", async () => {
-    (fetch as ReturnType<typeof vi.fn>).mockResolvedValue(new Response("{}", { status: 401 }));
+    probeMock.mockResolvedValue(makeResp("{}", 401));
     const r = await testIntegration(INTEGRATION_BY_ID["openrouter"], { apiKey: "sk-or-bad" });
     expect(r.ok).toBe(false); expect(r.status).toBe(401);
   });
   it("blocks the cloud metadata endpoint", async () => {
     const r = await testIntegration(INTEGRATION_BY_ID["opensms"], { baseUrl: "http://169.254.169.254" });
-    expect(r.ok).toBe(false); expect(fetch).not.toHaveBeenCalled();
+    expect(r.ok).toBe(false); expect(probeMock).not.toHaveBeenCalled();
   });
   it("rejects non-http protocols", async () => {
     const r = await testIntegration(INTEGRATION_BY_ID["opensms"], { baseUrl: "file:///etc/passwd" });
-    expect(r.ok).toBe(false); expect(fetch).not.toHaveBeenCalled();
+    expect(r.ok).toBe(false); expect(probeMock).not.toHaveBeenCalled();
   });
   it("confirms a reachable generic self-hosted service", async () => {
-    (fetch as ReturnType<typeof vi.fn>).mockResolvedValue(new Response("ok", { status: 200 }));
+    probeMock.mockResolvedValue(makeResp("{}", 200));
     const r = await testIntegration(INTEGRATION_BY_ID["dify"], { baseUrl: "https://dify.example.com/" });
     expect(r.ok).toBe(true);
-    expect(String((fetch as ReturnType<typeof vi.fn>).mock.calls[0][0])).toBe("https://dify.example.com/health");
+    expect(String(probeMock.mock.calls[0][0])).toBe("https://dify.example.com/health");
   });
   it("returns a clear failure for reference/desktop integrations", async () => {
     const r = await testIntegration(INTEGRATION_BY_ID["kdenlive"], {});
-    expect(r.ok).toBe(false); expect(fetch).not.toHaveBeenCalled();
+    expect(r.ok).toBe(false); expect(probeMock).not.toHaveBeenCalled();
   });
 });
 
 describe("ALO Education source-of-truth connector", () => {
-  beforeEach(() => { vi.stubGlobal("fetch", vi.fn()); });
-  afterEach(() => { vi.unstubAllGlobals(); });
+  let probeMock: ReturnType<typeof vi.fn<ConnectorProbeFn>>;
+  const makeResp = (status: number) => ({
+    ok: status >= 200 && status < 300,
+    status,
+    json: async () => ({}),
+  });
+  beforeEach(() => {
+    probeMock = vi.fn<ConnectorProbeFn>();
+    setConnectorProbeForTests(probeMock);
+  });
+  afterEach(() => { setConnectorProbeForTests(null); });
 
   it("is registered as the Education Services adapter with a dedicated connector", () => {
     const def = INTEGRATION_BY_ID["alo-education"];
@@ -90,40 +132,38 @@ describe("ALO Education source-of-truth connector", () => {
   });
 
   it("probes the referral destination endpoint first and reports success", async () => {
-    (fetch as ReturnType<typeof vi.fn>).mockResolvedValue(new Response("ok", { status: 200 }));
+    probeMock.mockResolvedValue(makeResp(200));
     const r = await testIntegration(INTEGRATION_BY_ID["alo-education"], { baseUrl: "https://aloeducation.com/" });
     expect(r.ok).toBe(true);
-    expect(String((fetch as ReturnType<typeof vi.fn>).mock.calls[0][0])).toBe("https://aloeducation.com/student/register");
+    expect(String(probeMock.mock.calls[0][0])).toBe("https://aloeducation.com/student/register");
     expect(r.message).toContain("Referral destination endpoint is live");
-    const init = (fetch as ReturnType<typeof vi.fn>).mock.calls[0][1] as RequestInit;
-    expect(init.redirect).toBe("manual");
   });
 
   it("falls through to other paths when the register endpoint errors", async () => {
-    (fetch as ReturnType<typeof vi.fn>)
-      .mockResolvedValueOnce(new Response("nope", { status: 500 }))
-      .mockResolvedValueOnce(new Response("ok", { status: 200 }));
+    probeMock
+      .mockResolvedValueOnce(makeResp(500))
+      .mockResolvedValueOnce(makeResp(200));
     const r = await testIntegration(INTEGRATION_BY_ID["alo-education"], {});
     expect(r.ok).toBe(true);
-    expect(String((fetch as ReturnType<typeof vi.fn>).mock.calls[1][0])).toBe("https://aloeducation.com/api/health");
+    expect(String(probeMock.mock.calls[1][0])).toBe("https://aloeducation.com/api/health");
   });
 
   it("defaults to the official ALO Education base URL", async () => {
-    (fetch as ReturnType<typeof vi.fn>).mockResolvedValue(new Response("ok", { status: 200 }));
+    probeMock.mockResolvedValue(makeResp(200));
     const r = await testIntegration(INTEGRATION_BY_ID["alo-education"], {});
     expect(r.ok).toBe(true);
-    expect(String((fetch as ReturnType<typeof vi.fn>).mock.calls[0][0])).toBe("https://aloeducation.com/student/register");
+    expect(String(probeMock.mock.calls[0][0])).toBe("https://aloeducation.com/student/register");
   });
 
   it("treats credential rejection as a failed test", async () => {
-    (fetch as ReturnType<typeof vi.fn>).mockResolvedValue(new Response("denied", { status: 401 }));
+    probeMock.mockResolvedValue(makeResp(401));
     const r = await testIntegration(INTEGRATION_BY_ID["alo-education"], { apiKey: "super-secret-key" });
     expect(r.ok).toBe(false); expect(r.status).toBe(401);
     expect(r.message).not.toContain("super-secret-key");
   });
 
   it("fails closed on unreachable hosts without leaking secrets", async () => {
-    (fetch as ReturnType<typeof vi.fn>).mockRejectedValue(new TypeError("fetch failed"));
+    probeMock.mockRejectedValue(new TypeError("fetch failed"));
     const r = await testIntegration(INTEGRATION_BY_ID["alo-education"], { apiKey: "super-secret-key" });
     expect(r.ok).toBe(false);
     expect(r.message).not.toContain("super-secret-key");
@@ -133,7 +173,7 @@ describe("ALO Education source-of-truth connector", () => {
   it("blocks the cloud metadata endpoint and non-http protocols", async () => {
     const r1 = await testIntegration(INTEGRATION_BY_ID["alo-education"], { baseUrl: "http://169.254.169.254" });
     const r2 = await testIntegration(INTEGRATION_BY_ID["alo-education"], { baseUrl: "file:///etc/passwd" });
-    expect(r1.ok).toBe(false); expect(fetch).not.toHaveBeenCalled();
-    expect(r2.ok).toBe(false); expect(fetch).not.toHaveBeenCalled();
+    expect(r1.ok).toBe(false); expect(probeMock).not.toHaveBeenCalled();
+    expect(r2.ok).toBe(false); expect(probeMock).not.toHaveBeenCalled();
   });
 });

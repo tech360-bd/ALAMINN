@@ -13,7 +13,8 @@ import { AUTH_COOKIE, verifyToken } from "./jwt";
 import { SESSION_COOKIE, SESSION_TTL_SECONDS, signToken } from "./token";
 import { resolveStaffSecret } from "./secret";
 import { authenticateStaffToken, staffTokenHash } from "./staff-token-session";
-import type { StaffRole } from "./rbac";
+import { mapUserRoleToStaffRole, type StaffRole } from "./rbac";
+import { MFA_CHALLENGE_COOKIE } from "./mfa-challenge";
 
 export interface SessionUser {
   sessionId: string;
@@ -62,29 +63,14 @@ export async function setSessionCookie(token: string, expiresAt: Date): Promise<
 
 export async function clearSessionCookie(): Promise<void> {
   const jar = await cookies();
-  jar.set(SESSION_COOKIE, "", { httpOnly: true, path: "/", maxAge: 0 });
-}
-
-function mapUserRoleToStaffRole(role: string): StaffRole | null {
-  switch (role) {
-    case "SUPER_ADMIN":
-    case "OWNER":
-      return "ADMIN";
-    case "CONTENT_MANAGER":
-    case "PROJECT_MANAGER":
-    case "PARTNERSHIP_MANAGER":
-      return "EDITOR";
-    case "CRM_MANAGER":
-    case "EXECUTIVE_ASSISTANT":
-    case "MARKETING_MANAGER":
-    case "AI_REVIEWER":
-      return "AGENT";
-    case "SECURITY_AUDITOR":
-    case "VIEWER":
-      return "VIEWER";
-    default:
-      return null;
-  }
+  jar.set(SESSION_COOKIE, "", {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    expires: new Date(0),
+    maxAge: 0,
+  });
 }
 
 /**
@@ -160,13 +146,42 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   }
 }
 
+/**
+ * Revoke both authentication domains when present (staff `alo_session` AND
+ * bridged Command Center `auth_token`) and clear all session/challenge cookies
+ * with matching attributes. If database revocation fails, cookies are still
+ * cleared and the error propagates so the caller does not falsely claim logout.
+ */
 export async function destroySession(): Promise<void> {
   const jar = await cookies();
-  const token = jar.get(SESSION_COOKIE)?.value;
-  if (token) {
-    await db.staffSession.deleteMany({ where: { tokenHash: staffTokenHash(token) } });
+  const staffToken = jar.get(SESSION_COOKIE)?.value;
+  const adminToken = jar.get(AUTH_COOKIE)?.value;
+  const clearOpts = {
+    httpOnly: true,
+    sameSite: "lax" as const,
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    expires: new Date(0),
+    maxAge: 0,
+  };
+  try {
+    if (staffToken) {
+      await db.staffSession.deleteMany({ where: { tokenHash: staffTokenHash(staffToken) } });
+    }
+    if (adminToken) {
+      const payload = await verifyToken(adminToken);
+      if (payload) {
+        await db.adminSession.deleteMany({
+          where: { id: payload.sessionId, userId: payload.userId },
+        });
+      }
+    }
+  } finally {
+    await clearSessionCookie();
+    jar.set(AUTH_COOKIE, "", clearOpts);
+    jar.set("alaminn_session", "", clearOpts);
+    jar.set(MFA_CHALLENGE_COOKIE, "", clearOpts);
   }
-  await clearSessionCookie();
 }
 
 export function newResetCode(): string {
