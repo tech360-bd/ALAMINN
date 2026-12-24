@@ -82,8 +82,9 @@ export const PATH_ROLE_GATE: { prefix: string; roles: StaffRole[] }[] = [
 ];
 
 export function rolesForPath(pathname: string): StaffRole[] | null {
+  // `pathname` never contains the query string; only exact and child paths match.
   const hit = PATH_ROLE_GATE.find(
-    (g) => pathname === g.prefix || pathname.startsWith(g.prefix + "/") || pathname.startsWith(g.prefix + "?"),
+    (g) => pathname === g.prefix || pathname.startsWith(g.prefix + "/"),
   );
   return hit ? hit.roles : null;
 }

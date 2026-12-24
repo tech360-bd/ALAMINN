@@ -2,8 +2,21 @@
  * Server-side session management (node runtime).
  * - Cookie: httpOnly, SameSite=Lax, Secure in production.
  * - Every token maps to a revocable StaffSession row (tokenHash = staffTokenHash(token)).
- * - getSessionUser() is the single source of truth for API routes: it verifies
- *   the HMAC, then confirms the session still exists and the account is active.
+ * - getSessionUser() is the source of truth for STAFF-domain API routes
+ *   (`/api/staff`, `/api/uci`, `/api/settings`, `/api/umc`, `/api/auth/mfa/*`):
+ *   it verifies the HMAC (or the bridged Command Center JWT), then confirms
+ *   the session still exists and the account is active.
+ *
+ * Authentication domains are deliberately separate — do not confuse them:
+ *   - Staff domain (`alo_session`, HMAC + `StaffSession`): `/login`,
+ *     `/admin/uci`, `/api/uci/**`, `/api/staff/**`, `/api/umc/**`,
+ *     `/api/settings`, and `/api/auth/mfa/*`. Enforced by `staffGate` in
+ *     `src/proxy.ts`, which bridges a valid `auth_token` JWT into a staff role.
+ *   - Command Center admin domain (`auth_token`, JWT + `AdminSession` +
+ *     `sessionVersion`/`passwordChangedAt`): `/admin/**` and
+ *     `/api/v1/admin/**`. Enforced by `adminGate` in `src/proxy.ts` and
+ *     `requireAuth`/`requirePermission` in `src/lib/auth.ts`; it intentionally
+ *     rejects `alo_session`-only requests.
  */
 import { createHmac, randomInt, randomUUID } from "node:crypto";
 import type { Prisma } from "@prisma/client";

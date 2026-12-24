@@ -14,7 +14,8 @@
  *   7. Free Speech-to-Text (Groq Whisper / Cloudflare Whisper)
  */
 
-import { createHash } from "crypto";
+import { createHash, randomUUID } from "crypto";
+import { isDevLoopbackHost, pinnedConfiguredRequest } from "@/lib/security/ssrf";
 import type { Session } from "@/lib/auth";
 import { hasPermission } from "@/lib/rbac";
 import { applySafetyGuardrails } from "@/lib/whatsapp/agent";
@@ -330,6 +331,10 @@ async function callOpenAiCompatibleProvider(
 }> {
   const normalizedBase = normalizeOpenAiBaseUrl(cfg.baseUrl);
   const url = `${normalizedBase}/chat/completions`;
+  // Custom base URLs are admin-configurable: resolve, validate and pin the IP
+  // on the actual connection so DNS rebinding cannot reach loopback/private IPs.
+  const targetHost = new URL(url).hostname.replace(/^\[|\]$/g, "");
+  const allowLocalOllama = cfg.spec.id === "ollama" && isDevLoopbackHost(targetHost);
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
     Accept: "application/json, text/event-stream",
@@ -372,11 +377,15 @@ async function callOpenAiCompatibleProvider(
     else opts.signal?.addEventListener("abort", abortFromCaller, { once: true });
 
     try {
-      const res = await fetch(url, {
+      const res = await pinnedConfiguredRequest(url, {
         method: "POST",
         headers,
         body: JSON.stringify(payload),
         signal: controller.signal,
+        timeoutMs,
+        allowLocalInProd: allowLocalOllama,
+        rejectRedirects: true,
+        maxResponseBytes: 8 * 1024 * 1024,
       });
 
       if (res.status === 429) {
@@ -386,8 +395,8 @@ async function callOpenAiCompatibleProvider(
         throw new Error(`Rate limited (HTTP 429) on ${cfg.spec.name}`);
       }
 
-      if (!res.ok) {
-        const errBody = await res.text().catch(() => "");
+      if (res.status < 200 || res.status >= 300) {
+        const errBody = res.body.toString("utf8");
         // If tool_choice/tools unsupported by this specific model, retry once without tools
         if (attempt === 0 && payload.tools && (res.status === 400 || res.status === 422)) {
           delete payload.tools;
@@ -398,12 +407,13 @@ async function callOpenAiCompatibleProvider(
           await sleep(350 * Math.pow(2, attempt) + Math.floor(Math.random() * 150));
           continue;
         }
-        throw new Error(`HTTP ${res.status}: ${errBody.slice(0, 180) || res.statusText}`);
+        throw new Error(`HTTP ${res.status}: ${errBody.slice(0, 180)}`);
       }
 
-      const contentType = (res.headers.get("content-type") || "").toLowerCase();
+      const contentType = (res.contentType || "").toLowerCase();
+      const rawResponseText = () => res.body.toString("utf8");
       if (contentType.includes("text/event-stream")) {
-        const sseText = await res.text();
+        const sseText = rawResponseText();
         const parsedSse = parseSseChatCompletionStream(sseText);
         if (!parsedSse.content && (!parsedSse.toolCalls || parsedSse.toolCalls.length === 0)) {
           throw new Error("Empty SSE completion stream");
@@ -411,7 +421,7 @@ async function callOpenAiCompatibleProvider(
         return parsedSse;
       }
 
-      const rawText = await res.text();
+      const rawText = rawResponseText();
       if (rawText.trimStart().startsWith("data:")) {
         const parsedSse = parseSseChatCompletionStream(rawText);
         if (parsedSse.content || (parsedSse.toolCalls && parsedSse.toolCalls.length > 0)) {
@@ -487,13 +497,16 @@ async function callZaiProvider(
   const requestSignal = signal
     ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)])
     : AbortSignal.timeout(timeoutMs);
-  const response = await fetch(`${provider.baseUrl}/chat/completions`, {
+  const response = await pinnedConfiguredRequest(`${provider.baseUrl}/chat/completions`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
       authorization: `Bearer ${provider.apiKey}`,
     },
     signal: requestSignal,
+    timeoutMs,
+    rejectRedirects: true,
+    maxResponseBytes: 2 * 1024 * 1024,
     body: JSON.stringify({
       model,
       messages: messages
@@ -504,9 +517,11 @@ async function callZaiProvider(
       thinking: { type: "disabled" },
     }),
   });
-  if (!response.ok) throw new Error(`Z.AI provider request failed (${response.status}).`);
+  if (response.status < 200 || response.status >= 300) {
+    throw new Error(`Z.AI provider request failed (${response.status}).`);
+  }
 
-  const completion = await response.json() as {
+  const completion = JSON.parse(response.body.toString("utf8")) as {
     choices?: Array<{ message?: { content?: unknown } }>;
     content?: unknown;
   };
@@ -1290,7 +1305,7 @@ export async function generateFreeEmbeddings(
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 8000);
     try {
-      const res = await fetch(`${normalizeOpenAiBaseUrl(cfg.baseUrl)}/embeddings`, {
+      const res = await pinnedConfiguredRequest(`${normalizeOpenAiBaseUrl(cfg.baseUrl)}/embeddings`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -1298,9 +1313,12 @@ export async function generateFreeEmbeddings(
         },
         body: JSON.stringify({ model, input: cleanTexts }),
         signal: controller.signal,
+        timeoutMs: 8000,
+        rejectRedirects: true,
+        maxResponseBytes: 8 * 1024 * 1024,
       });
-      if (!res.ok) continue;
-      const json = (await res.json()) as {
+      if (res.status < 200 || res.status >= 300) continue;
+      const json = JSON.parse(res.body.toString("utf8")) as {
         data?: Array<{ embedding?: number[] }>;
       };
       const vectors = (json.data || []).map((d) => d.embedding || []).filter((v) => v.length > 0);
@@ -1335,20 +1353,37 @@ export async function transcribeFreeSpeech(
   const groq = providers.find((p) => p.spec.id === "groq" && p.configured && p.enabled);
 
   if (groq) {
-    const form = new FormData();
-    form.append("file", audioBlob, filename);
-    form.append("model", "whisper-large-v3-turbo");
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 15000);
     try {
-      const res = await fetch(`${normalizeOpenAiBaseUrl(groq.baseUrl)}/audio/transcriptions`, {
+      // Build the multipart payload explicitly so it can travel through the
+      // DNS-pinned HTTP client as raw bytes (no unpinned fetch fallback).
+      const boundary = `alaminn-${randomUUID()}`;
+      const safeFilename = filename.replace(/[\r\n"\\]/g, "_").slice(0, 120);
+      const audioBytes = Buffer.from(await audioBlob.arrayBuffer());
+      const body = Buffer.concat([
+        Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="model"\r\n\r\nwhisper-large-v3-turbo\r\n`),
+        Buffer.from(
+          `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${safeFilename}"\r\n` +
+            `Content-Type: ${audioBlob.type || "application/octet-stream"}\r\n\r\n`,
+        ),
+        audioBytes,
+        Buffer.from(`\r\n--${boundary}--\r\n`),
+      ]);
+      const res = await pinnedConfiguredRequest(`${normalizeOpenAiBaseUrl(groq.baseUrl)}/audio/transcriptions`, {
         method: "POST",
-        headers: { Authorization: `Bearer ${groq.apiKey}` },
-        body: form,
+        headers: {
+          Authorization: `Bearer ${groq.apiKey}`,
+          "Content-Type": `multipart/form-data; boundary=${boundary}`,
+        },
+        body,
         signal: controller.signal,
+        timeoutMs: 15000,
+        rejectRedirects: true,
+        maxResponseBytes: 2 * 1024 * 1024,
       });
-      if (res.ok) {
-        const data = (await res.json()) as { text?: string };
+      if (res.status >= 200 && res.status < 300) {
+        const data = JSON.parse(res.body.toString("utf8")) as { text?: string };
         if (data.text) {
           return {
             text: data.text.trim(),
@@ -1371,8 +1406,8 @@ export async function transcribeFreeSpeech(
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 15000);
     try {
-      const bytes = await audioBlob.arrayBuffer();
-      const res = await fetch(
+      const bytes = Buffer.from(await audioBlob.arrayBuffer());
+      const res = await pinnedConfiguredRequest(
         `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(
           cf.accountId
         )}/ai/run/@cf/openai/whisper`,
@@ -1384,10 +1419,13 @@ export async function transcribeFreeSpeech(
           },
           body: bytes,
           signal: controller.signal,
+          timeoutMs: 15000,
+          rejectRedirects: true,
+          maxResponseBytes: 2 * 1024 * 1024,
         }
       );
-      if (res.ok) {
-        const data = (await res.json()) as { result?: { text?: string }; text?: string };
+      if (res.status >= 200 && res.status < 300) {
+        const data = JSON.parse(res.body.toString("utf8")) as { result?: { text?: string }; text?: string };
         const text = (data.result?.text || data.text || "").trim();
         if (text) {
           return {

@@ -2,7 +2,7 @@
  * tests/api/admin-auth.test.ts — admin endpoint authn guards
  *
  * Verifies that admin CRM endpoints reject unauthenticated callers with
- * HTTP 401. If the dev server is not reachable on port 3000, `beforeAll`
+ * HTTP 401. If the disposable dev server is not reachable on its allocated port, `beforeAll`
  * throws — which fails every test in this file with a clear message,
  * instead of silently skipping (so CI catches a missing dev server).
  */

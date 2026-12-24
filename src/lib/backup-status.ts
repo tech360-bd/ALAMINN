@@ -6,9 +6,11 @@
  * `/api/cron/backup` can answer the only question that matters between
  * backups: is there a recent, verified artifact, and is it still there?
  *
- * The module never touches the database and never performs a backup.
+ * The module never touches the database and never performs a backup. Status
+ * and artifact paths must be absolute regular files; symlinks are not followed.
  */
-import { closeSync, constants, fstatSync, openSync, readSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { closeSync, constants, fstatSync, lstatSync, openSync, readSync } from "node:fs";
 
 export type BackupProvider = "sqlite" | "mariadb";
 
@@ -36,6 +38,8 @@ export type BackupFreshness =
       record: BackupStatusRecord;
       ageMs: number;
       maxAgeMs: number;
+      /** Why the artifact was rejected (only set for `artifact_changed`). */
+      reason?: string;
     };
 
 /** A status file larger than this is a misconfiguration, not a status file. */
@@ -73,21 +77,68 @@ export function parseBackupStatus(raw: string): BackupStatusRecord | null {
 }
 
 /**
+ * Compute the SHA-256 hex digest of a regular file in bounded chunks.
+ * Returns null when the file cannot be opened/read or is not a regular file.
+ * A one-byte overflow read detects a file that grew past `expectedBytes`.
+ */
+export function hashBackupArtifact(
+  path: string,
+  expectedBytes: number,
+): string | null {
+  let fd: number | null = null;
+  try {
+    fd = openSync(
+      path,
+      constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0),
+    );
+    const info = fstatSync(fd);
+    if (!info.isFile() || info.size !== expectedBytes) return null;
+    const hash = createHash("sha256");
+    const buffer = Buffer.allocUnsafe(Math.min(1024 * 1024, Math.max(1, expectedBytes + 1)));
+    let total = 0;
+    for (;;) {
+      const want = Math.min(buffer.length, expectedBytes + 1 - total);
+      if (want <= 0) break;
+      const read = readSync(fd, buffer, 0, want, total);
+      if (read === 0) break;
+      hash.update(buffer.subarray(0, read));
+      total += read;
+      if (total > expectedBytes) return null;
+    }
+    return total === expectedBytes ? hash.digest("hex") : null;
+  } catch {
+    return null;
+  } finally {
+    if (fd !== null) {
+      try { closeSync(fd); } catch { /* already closed */ }
+    }
+  }
+}
+
+/**
  * Decide whether a parsed record describes an acceptable backup.
  * `artifactBytes` is the artifact's current size, or null when it cannot be
- * stat'ed (deleted, unreadable, different mount).
+ * stat'ed (deleted, unreadable, different mount). `artifactSha256`, when
+ * supplied, is checked against the published digest so same-size corruption
+ * or tampering cannot be reported as a fresh backup.
  */
 export function evaluateBackupFreshness(input: {
   record: BackupStatusRecord;
   now: Date;
   maxAgeMs: number;
   artifactBytes: number | null;
+  artifactSha256?: string | null;
 }): BackupFreshness {
-  const { record, now, maxAgeMs, artifactBytes } = input;
+  const { record, now, maxAgeMs, artifactBytes, artifactSha256 } = input;
   const ageMs = now.getTime() - Date.parse(record.completedAt);
 
   if (artifactBytes === null) return { state: "artifact_missing", record, ageMs, maxAgeMs };
-  if (artifactBytes !== record.bytes) return { state: "artifact_changed", record, ageMs, maxAgeMs };
+  if (artifactBytes !== record.bytes) {
+    return { state: "artifact_changed", record, ageMs, maxAgeMs, reason: "artifact size differs from published status" };
+  }
+  if (artifactSha256 !== undefined && artifactSha256 !== record.sha256) {
+    return { state: "artifact_changed", record, ageMs, maxAgeMs, reason: "artifact sha256 differs from published status" };
+  }
   return { state: ageMs > maxAgeMs ? "stale" : "fresh", record, ageMs, maxAgeMs };
 }
 
@@ -160,11 +211,22 @@ export function readBackupFreshness(input: {
   }
 
   let artifactBytes: number | null = null;
+  let artifactSha256: string | null = null;
   try {
-    artifactBytes = statSync(record.artifact).size;
+    // Do not follow symlinks: only a regular published artifact is acceptable.
+    const info = lstatSync(record.artifact);
+    if (!info.isFile()) {
+      return { state: "invalid", reason: "backup artifact is not a regular file" };
+    }
+    artifactBytes = info.size;
+    artifactSha256 = hashBackupArtifact(record.artifact, info.size);
   } catch {
     artifactBytes = null;
+    artifactSha256 = null;
+  }
+  if (artifactSha256 === null && artifactBytes !== null) {
+    return { state: "artifact_changed", record, ageMs: now.getTime() - Date.parse(record.completedAt), maxAgeMs, reason: "backup artifact cannot be verified" };
   }
 
-  return evaluateBackupFreshness({ record, now, maxAgeMs, artifactBytes });
+  return evaluateBackupFreshness({ record, now, maxAgeMs, artifactBytes, artifactSha256 });
 }

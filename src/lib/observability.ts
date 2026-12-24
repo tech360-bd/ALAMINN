@@ -44,7 +44,7 @@ function pathOf(req: NextRequest): string {
 }
 
 export function withObservability<TArgs = unknown>(handler: RouteHandler<TArgs>) {
-  return async (req: NextRequest, args: TArgs): Promise<Response> => {
+  return async (req: NextRequest, args?: TArgs): Promise<Response> => {
     // Prefer an ID propagated by middleware (X-Request-Id header),
     // otherwise generate one so every wrapped route always has a token.
     const incoming = req.headers.get("x-request-id");
@@ -60,7 +60,7 @@ export function withObservability<TArgs = unknown>(handler: RouteHandler<TArgs>)
     let response: Response;
 
     try {
-      response = await runWithRequestId(requestId, () => handler(req, args));
+      response = await runWithRequestId(requestId, () => handler(req, args as TArgs));
       status = response.status;
     } catch (err) {
       status = 500;

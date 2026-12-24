@@ -49,7 +49,7 @@
     "test:live:reset": "python3 scripts/reset_test_auth.py && node tests/run_all.mjs",
     "test:unit": "vitest run tests/unit tests/lib tests/components tests/integration",
     "test:watch": "vitest",
-    "typecheck": "tsc -p tsconfig.typecheck.json --noEmit",
+    "typecheck": "NODE_OPTIONS=\"--max-old-space-size=3072\" tsc -p tsconfig.typecheck.json --noEmit",
     "verify:production": "bash scripts/verify-production.sh",
     "grid:seed": "tsx scripts/seed-intelligence-grid.ts"
   },

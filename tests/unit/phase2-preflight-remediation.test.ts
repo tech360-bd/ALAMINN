@@ -340,6 +340,8 @@ describe("P2-03: prisma.release.config.mjs layered env loading and MySQL enforce
     );
     expect(mismatch.status).not.toBe(0);
 
+    // Explicit TLS options are normalized to `sslaccept=strict` for Prisma;
+    // unknown/unsupported options still fail closed.
     const qs = runPrismaReleaseConfig(
       {
         NODE_ENV: "production",
@@ -348,7 +350,17 @@ describe("P2-03: prisma.release.config.mjs layered env loading and MySQL enforce
       },
       dir,
     );
-    expect(qs.status).not.toBe(0);
+    expect(qs.status).toBe(0);
+    expect(qs.stdout).toContain("sslaccept=strict");
+    const badOpt = runPrismaReleaseConfig(
+      {
+        NODE_ENV: "production",
+        DATABASE_PROVIDER: "mysql",
+        DATABASE_URL: "mysql://u:p@127.0.0.1:3306/db?allowPublicKeyRetrieval=true",
+      },
+      dir,
+    );
+    expect(badOpt.status).not.toBe(0);
 
     const ph = runPrismaReleaseConfig(
       {

@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: ["main", "feature/ci-cd-pipeline"]
+    branches: ["main", "feature/ci-cd-pipeline", "arena/**"]
   pull_request:
     branches: ["main"]
 
