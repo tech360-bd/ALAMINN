@@ -32,7 +32,7 @@
 | `git diff --check` | Passed after current documentation refresh | Patch hygiene only. |
 | Provider/browser/cron schedule/staging/production | Not verified / blocked | No live provider request, browser/device E2E, deployed schedule, staging/production system or live DB was accessed. CI used synthetic fixtures only. |
 
-The checks do not prove deployed operation, provider health/data handling, the active database/schema or migrations beyond the tested disposable MariaDB path, production backup/restore readiness, production security or full UI acceptance. Current repository source inventory is 162 model blocks per schema, 21 SQLite migration directories, and 18 MySQL migration directories; these are not deployed database counts. See [`../agent-platform/TEST-EVIDENCE-INDEX.md`](../agent-platform/TEST-EVIDENCE-INDEX.md) for exact evidence boundaries.
+The checks do not prove deployed operation, provider health/data handling, the active database/schema or migrations beyond the tested disposable MariaDB path, production backup/restore readiness, production security or full UI acceptance. Current repository source inventory is 203 model blocks per schema, 35 SQLite migration directories, and 32 MySQL migration directories; these are not deployed database counts. See [`../agent-platform/TEST-EVIDENCE-INDEX.md`](../agent-platform/TEST-EVIDENCE-INDEX.md) for exact evidence boundaries.
 
 ## Unified ALAMINN Agent / Digital Twin request
 

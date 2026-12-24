@@ -1,3 +1,4 @@
+import { withObservability } from "@/lib/observability";
 import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
@@ -72,7 +73,7 @@ function attemptKey(clientDigest: string, email: string) {
  * completion at `POST /api/v1/auth/mfa/challenge`. Corrupted/undecryptable
  * MFA state fails closed (503).
  */
-export async function POST(req: NextRequest) {
+export const POST = withObservability(async function POST(req: NextRequest) {
   try {
     const auditIp = ipHash(req);
     const clientDigest = rlClientDigest(req);
@@ -362,4 +363,4 @@ export async function POST(req: NextRequest) {
     console.error("[auth/login] error", e);
     return fail("Internal error.", ["server_error"], 500);
   }
-}
+});

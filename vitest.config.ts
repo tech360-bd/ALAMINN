@@ -20,6 +20,9 @@ import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 
 const root = fileURLToPath(new URL("./", import.meta.url));
+// Offline coverage runs exclude the disposable-server API suites; they are
+// executed by `npm run test:integration` / `npm run test:disposable` instead.
+const coverageRun = process.argv.includes("--coverage");
 
 export default defineConfig({
   resolve: {
@@ -33,7 +36,13 @@ export default defineConfig({
     environment: "node",
     env: { NODE_ENV: "test" },
     include: ["tests/**/*.test.ts", "tests/**/*.test.tsx"],
-    exclude: ["node_modules/**", ".next/**", "dist/**", "out/**"],
+    exclude: [
+      "node_modules/**",
+      ".next/**",
+      "dist/**",
+      "out/**",
+      ...(coverageRun ? ["tests/api/**"] : []),
+    ],
     // Single shared setup file. It's a no-op in node env (only registers
     // jest-dom matchers when a DOM is present).
     setupFiles: ["tests/setup.ts"],
@@ -49,6 +58,8 @@ export default defineConfig({
         "node_modules/**",
         "**/*.d.ts",
         "**/*.config.*",
+        // Vendored third-party QR encoder (upstream MIT, not application code).
+        "src/lib/mfa/qrcode-generator.js",
         "tests/**",
       ],
       thresholds: {

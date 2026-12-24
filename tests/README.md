@@ -8,13 +8,17 @@ Run from the repository with dependencies installed from the lockfile:
 
 ```bash
 npm ci --no-audit --no-fund
+npm run db:generate
 npm run typecheck
 npm run lint
 npm run test:unit
+npm run test:coverage
 npm run test:disposable
 ```
 
-`npm run test:disposable` creates a fresh SQLite database by replaying the checked-in SQLite migrations, generates per-run test credentials, starts a local Next.js app on port 3000, runs API/integration checks and (with `--security`) security probes, and removes the fixture on exit. It refuses an unmarked or unreachable server; never override its fixture URL to target an existing service. Port 25253 is used for the local SMTP test receiver. No actual email, WhatsApp, social post, or other external message is sent.
+`npm run test:coverage` runs the offline suites (`tests/unit`, `tests/lib`, `tests/components`, `tests/integration`), enforces the coverage thresholds and emits `coverage/lcov.info`; it excludes `tests/api/**` because those suites require the live disposable application. Run `npm run test:integration` against a disposable server or `npm run test:disposable` to execute them.
+
+`npm run test:disposable` creates a fresh SQLite database by replaying the checked-in SQLite migrations, generates per-run test credentials, starts a local Next.js app on a dynamically allocated port (`ALAMINN_DISPOSABLE_PORT`), runs API/integration checks and (with `--security`) security probes, and removes the fixture on exit. It refuses an unmarked or unreachable server; never override its fixture URL to target an existing service. Port 25253 is used for the local SMTP test receiver. No actual email, WhatsApp, social post, or other external message is sent.
 
 The unit suite is a local test suite, not a substitute for a disposable-database integration test. Some legacy unit tests log missing-table/provider warnings while asserting pure or mocked behavior; such output is not evidence of persistence. The end-to-end API/security suite uses the disposable fixture.
 

@@ -1,4 +1,23 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
+
+// Vitest-only adapter: production `pinnedConfiguredRequest` uses node:http(s)
+// with DNS pinning; these legacy fetch-spy assertions override the module
+// boundary in test scope only (no test hook exists in production code).
+const ssrfBridge = vi.hoisted(() => ({ fn: null as ((url: string, init: {
+  headers?: Record<string, string>;
+  body?: string | Buffer;
+  signal?: AbortSignal;
+}) => Promise<unknown>) | null }));
+vi.mock("@/lib/security/ssrf", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/security/ssrf")>();
+  return {
+    ...actual,
+    pinnedConfiguredRequest: (url: string, init: Parameters<typeof actual.pinnedConfiguredRequest>[1]) =>
+      ssrfBridge.fn
+        ? ssrfBridge.fn(url, init as { headers?: Record<string, string>; body?: string | Buffer; signal?: AbortSignal })
+        : actual.pinnedConfiguredRequest(url, init),
+  };
+});
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -41,11 +60,32 @@ import { hasPermission } from "@/lib/rbac";
 const originalHome = process.env.HOME;
 const originalWorkingDirectory = process.cwd();
 
+
+async function bridgePinnedToFetch(
+  url: string,
+  init: { headers?: Record<string, string>; body?: string | Buffer; signal?: AbortSignal },
+) {
+  const response = await fetch(url, {
+    method: "POST",
+    headers: init.headers,
+    body: typeof init.body === "string" ? init.body : init.body ? new Uint8Array(init.body) : undefined,
+    signal: init.signal,
+  });
+  return {
+    status: response.status,
+    headers: Object.fromEntries(response.headers),
+    contentType: response.headers.get("content-type") ?? undefined,
+    body: Buffer.from(await response.arrayBuffer()),
+    finalUrl: url,
+  };
+}
+
 afterEach(() => {
   process.chdir(originalWorkingDirectory);
   if (originalHome === undefined) delete process.env.HOME;
   else process.env.HOME = originalHome;
   delete process.env.ZAI_API_KEY;
+  ssrfBridge.fn = null;
   vi.restoreAllMocks();
   delete process.env.UNOROUTER_API_KEY;
   delete process.env.UNOROUTER_BASE_URL;
@@ -214,6 +254,9 @@ describe("UnoRouter Primary Gateway + Free AI Provider Catalog", () => {
   });
 
   it("calls UnoRouter https://api.unorouter.com/v1/chat/completions with claude-opus-4-6-thinking and parses SSE streams", async () => {
+    // Bridge the existing fetch-mock assertions onto the DNS-pinned client,
+    // which uses node:http(s) instead of global fetch in production.
+    ssrfBridge.fn = bridgePinnedToFetch;
     process.env.UNOROUTER_API_KEY = "uno_test_key_placeholder_do_not_expose";
     // Even if user pastes the full endpoint URL from UnoRouter docs, router normalizes it cleanly
     process.env.UNOROUTER_BASE_URL = "https://api.unorouter.com/v1/chat/completions";
@@ -250,9 +293,13 @@ describe("UnoRouter Primary Gateway + Free AI Provider Catalog", () => {
     expect(res.modelUsed).toBe("claude-opus-4-6-thinking");
     expect(res.content).toBe("UnoRouter online — executive summary ready.");
     expect(res.reasoning).toContain("Evaluating pipeline metrics first.");
+    ssrfBridge.fn = null;
   });
 
   it("propagates caller cancellation to provider fetch and does not retry/fallback", async () => {
+    // Bridge the existing fetch-mock assertions onto the DNS-pinned client,
+    // which uses node:http(s) instead of global fetch in production.
+    ssrfBridge.fn = bridgePinnedToFetch;
     process.env.UNOROUTER_API_KEY = "test-cancellation-key";
     invalidateFreeAiSettingsCache();
     clearFreeRouterCache();
@@ -279,10 +326,12 @@ describe("UnoRouter Primary Gateway + Free AI Provider Catalog", () => {
     controller.abort();
     await expect(pending).rejects.toThrow();
     expect(fetchSpy).toHaveBeenCalledTimes(1);
+    ssrfBridge.fn = null;
   });
 
   it("uses the fixed official Z.AI endpoint and ignores an untrusted SDK config file", async () => {
     const cleanup = configureZaiTestHome();
+    ssrfBridge.fn = bridgePinnedToFetch;
     try {
       const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
         new Response(JSON.stringify({ choices: [{ message: { content: "ZAI provider ready." } }] }), {
@@ -316,6 +365,7 @@ describe("UnoRouter Primary Gateway + Free AI Provider Catalog", () => {
 
   it("aborts the actual ZAI request and does not fall back after cancellation", async () => {
     const cleanup = configureZaiTestHome();
+    ssrfBridge.fn = bridgePinnedToFetch;
     try {
       const controller = new AbortController();
       let markStarted!: () => void;

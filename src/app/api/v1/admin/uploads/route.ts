@@ -1,3 +1,4 @@
+import { withObservability } from "@/lib/observability";
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
@@ -48,7 +49,7 @@ const PRIVATE_CATEGORIES = new Set(["private", "governance", "evidence", "intern
  */
 export { resolveUploadStorageDir };
 
-export async function POST(req: NextRequest) {
+export const POST = withObservability(async function POST(req: NextRequest) {
   const guard = await requirePermission(req, "resources.create");
   if (guard.denied) return guard.response;
 
@@ -190,4 +191,4 @@ export async function POST(req: NextRequest) {
     console.error("[uploads] mediaAsset.create failed", e);
     return fail("Failed to record media asset.", [serverErrorId(e, "v1/admin/uploads")], 500);
   }
-}
+});

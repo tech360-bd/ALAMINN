@@ -277,10 +277,11 @@ const SECURITY_HEADERS: Record<string, string> = {
   "Permissions-Policy":
     "camera=(), microphone=(self), geolocation=()",
   // Content-Security-Policy — baseline restriction against XSS/data exfiltration.
-  // Staged hardening (Finding 3): production removes 'unsafe-eval'. 'unsafe-inline'
-  // remains for Next.js inline scripts/styles until nonce/hash CSP is rolled out.
-  // Remaining exception: script-src/style-src 'unsafe-inline' — removal requires
-  // nonce propagation through Next.js rendering pipeline; track as follow-up.
+  // `buildCsp` replaces the `script-src 'unsafe-inline'` below with a
+  // per-response nonce in every environment (browsers ignore 'unsafe-inline'
+  // whenever a nonce is present). Remaining exception: `style-src 'unsafe-inline'`
+  // for Next.js inline styles; dev additionally allows 'unsafe-eval' and the
+  // preview frame-ancestors allowlist.
   "Content-Security-Policy": [
     "default-src 'self'",
     "script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com",
@@ -343,8 +344,8 @@ function applySecurityHeaders(response: NextResponse, nonce?: string): NextRespo
 }
 
 export async function proxy(req: NextRequest) {
-  // Per-response CSP nonce (migration: 'unsafe-inline' retained until every
-  // inline script carries its nonce; see @/lib/security/nonce).
+  // Per-response CSP nonce (replaces 'unsafe-inline' in script-src;
+  // see @/lib/security/nonce).
   const nonce = generateNonce();
   // ── CSRF gate (cookie-authenticated mutations) ─────────────────────
   // Runs before any database work so a forged request is cheap to reject.
