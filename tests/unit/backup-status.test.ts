@@ -1,5 +1,6 @@
+import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, truncateSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { NextRequest } from "next/server";
@@ -31,7 +32,8 @@ import {
 
 const SECRET = "unit-test-cron-secret-0123456789abcdef";
 const HOUR = 3_600_000;
-const SHA = "a".repeat(64);
+const ARTIFACT_CONTENT = Buffer.alloc(4096, 1);
+const SHA = createHash("sha256").update(ARTIFACT_CONTENT).digest("hex");
 
 const record = (overrides: Partial<BackupStatusRecord> = {}): BackupStatusRecord => ({
   completedAt: new Date(Date.now() - 2 * HOUR).toISOString(),
@@ -60,7 +62,8 @@ afterEach(() => {
   delete process.env.CRON_SECRET;
 });
 
-const writeArtifact = (bytes = 4096) => writeFileSync(artifact, Buffer.alloc(bytes, 1));
+const writeArtifact = (bytes = 4096) =>
+  writeFileSync(artifact, bytes === ARTIFACT_CONTENT.length ? ARTIFACT_CONTENT : Buffer.alloc(bytes, 1));
 const writeStatus = (value: unknown) =>
   writeFileSync(statusFile, typeof value === "string" ? value : JSON.stringify(value));
 
@@ -126,6 +129,16 @@ describe("evaluateBackupFreshness", () => {
     expect(evaluateBackupFreshness({ record: old, now, maxAgeMs: 30 * HOUR, artifactBytes: 1 })).toMatchObject({
       state: "artifact_changed",
     });
+  });
+
+  it("rejects a same-size artifact whose sha256 differs from the published record", () => {
+    const fresh = record({ completedAt: now.toISOString() });
+    expect(
+      evaluateBackupFreshness({ record: fresh, now, maxAgeMs: 30 * HOUR, artifactBytes: 4096, artifactSha256: SHA }),
+    ).toMatchObject({ state: "fresh" });
+    expect(
+      evaluateBackupFreshness({ record: fresh, now, maxAgeMs: 30 * HOUR, artifactBytes: 4096, artifactSha256: "0".repeat(64) }),
+    ).toMatchObject({ state: "artifact_changed", reason: expect.stringContaining("sha256") });
   });
 });
 
@@ -293,6 +306,31 @@ describe("GET /api/cron/backup", () => {
     expect(body.success).toBe(false);
     expect(body.data.state).toBe(state);
     expect(body.errors).toEqual([state]);
+  });
+
+  it("answers 503 when a same-size artifact was modified after publication", async () => {
+    writeArtifact();
+    writeStatus(record({ artifact }));
+    // Flip one byte without changing the size or the status record.
+    writeFileSync(artifact, "X" + readFileSync(artifact, "utf8").slice(1));
+
+    const response = await GET(request());
+    expect(response.status).toBe(503);
+    expect(((await response.json()) as { data: { state: string } }).data.state).toBe("artifact_changed");
+  });
+
+  it("rejects symlink artifacts and truncated artifacts", async () => {
+    writeArtifact();
+    const link = join(root, "link.sqlite");
+    symlinkSync(artifact, link);
+    writeStatus(record({ artifact: link }));
+    expect((await GET(request())).status).toBe(503);
+
+    writeStatus(record({ artifact }));
+    truncateSync(artifact, 100);
+    const res = await GET(request());
+    expect(res.status).toBe(503);
+    expect(((await res.json()) as { data: { state: string } }).data.state).toBe("artifact_changed");
   });
 
   it("honours BACKUP_MAX_AGE_HOURS", async () => {

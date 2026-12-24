@@ -36,9 +36,12 @@ ALAMINN maintains strict 1:1 parity across **SQLite / LibSQL** (`prisma/schema.p
 All changes must pass strict multi-directory TypeScript (`noImplicitAny: true` across `src/`, `mini-services/`, `scripts/`, `prisma/`, `tests/`, and `server-ai-service.ts`), ESLint, unit/component/integration tests, and disposable API/security verification:
 
 ```bash
+npm ci --no-audit --no-fund
+npm run db:generate            # required for multi-directory typecheck and tests
 npm run db:schema:check
-npm run typecheck
+npm run typecheck              # sets NODE_OPTIONS=--max-old-space-size=3072
 npm run lint
 npm run test:unit
-npm run test:disposable
+npm run test:coverage          # offline unit/component/integration coverage + lcov
+npm run test:disposable        # live API & security checks against a disposable app
 ```

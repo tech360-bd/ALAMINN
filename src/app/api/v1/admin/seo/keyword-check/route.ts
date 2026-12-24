@@ -4,6 +4,7 @@ import { env } from "@/lib/env";
 import { kitAction, kitError, kitOk } from "@/lib/kits/api";
 import { auditHtml, safeSitePath } from "@/lib/kits/seo";
 import { KEYWORD_MAX_CHARS, checkKeyword } from "@/lib/seo/keyword-check";
+import { pinnedConfiguredRequest } from "@/lib/security/ssrf";
 
 export const dynamic = "force-dynamic";
 
@@ -31,35 +32,23 @@ export async function POST(req: NextRequest) {
     const url = new URL(path, env().siteUrl);
     try {
       const start = Date.now();
-      const response = await fetch(url, {
-        redirect: "error",
+      const response = await pinnedConfiguredRequest(url.toString(), {
+        method: "GET",
         signal: AbortSignal.timeout(12000),
         headers: {
           "User-Agent": "Alaminn-SEO-Keyword-Check/1.0",
           Accept: "text/html",
         },
-        cache: "no-store",
+        timeoutMs: 12000,
+        rejectRedirects: true,
+        maxResponseBytes: MAX_HTML_BYTES,
       });
-      if (!response.ok)
+      if (response.status < 200 || response.status >= 300)
         return kitError(`Page returned HTTP ${response.status}.`, 502);
-      if (!response.headers.get("content-type")?.includes("text/html")) {
+      if (!response.contentType?.includes("text/html")) {
         return kitError("The URL did not return an HTML page.", 422);
       }
-      const reader = response.body?.getReader();
-      if (!reader) return kitError("Empty response.", 502);
-      const chunks: Uint8Array[] = [];
-      let size = 0;
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        size += value.length;
-        if (size > MAX_HTML_BYTES) {
-          await reader.cancel();
-          return kitError("Page exceeds the 2 MB check limit.", 413);
-        }
-        chunks.push(value);
-      }
-      const html = new TextDecoder().decode(Buffer.concat(chunks));
+      const html = response.body.toString("utf8");
 
       let keyword;
       try {
@@ -78,6 +67,9 @@ export async function POST(req: NextRequest) {
         (e.name === "TimeoutError" || e.name === "AbortError")
       ) {
         return kitError("The page timed out after 12 seconds.", 504);
+      }
+      if (e instanceof Error && "code" in e && e.code === "RESPONSE_TOO_LARGE") {
+        return kitError("Page exceeds the 2 MB check limit.", 413);
       }
       return kitError(
         "Could not fetch this page. Check the configured site URL and make sure the server can reach it. Redirects are blocked for safety.",

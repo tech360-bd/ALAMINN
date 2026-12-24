@@ -54,23 +54,49 @@ export function requestHasSessionCookie(cookieHeader: string | null | undefined)
   return false;
 }
 
+const VALID_HOST = /^(?:[a-z0-9.-]+|\[[0-9a-f:]+\])(?::\d{1,5})?$/i;
+
 function addHost(target: Set<string>, value: string | null | undefined): void {
   if (!value) return;
   for (const host of value.split(",")) {
     const trimmed = host.trim().toLowerCase();
-    if (trimmed) target.add(trimmed);
+    if (trimmed && VALID_HOST.test(trimmed)) target.add(trimmed);
   }
 }
 
 /**
- * Hosts this request may legitimately originate from: the Host header, the
- * proxy-supplied X-Forwarded-Host, the request URL itself, and the configured
- * public site URL (useful when TLS is terminated in front of the app).
+ * Take only the leftmost forwarded host: a trusted reverse proxy sets the
+ * original client-facing host first, while later comma-separated values may
+ * be attacker-supplied. Accepting the whole chain would allow CSRF bypass.
  */
-export function allowedRequestHosts(headers: Headers, requestUrl?: URL): string[] {
+function addFirstHost(target: Set<string>, value: string | null | undefined): void {
+  if (!value) return;
+  addHost(target, value.split(",")[0]);
+}
+
+/** True only when the operator explicitly declared a trusted reverse proxy. */
+export function trustProxyEnabled(): boolean {
+  const raw = process.env.TRUST_PROXY?.trim().toLowerCase();
+  return raw === "true" || raw === "1";
+}
+
+/**
+ * Hosts this request may legitimately originate from: the Host header, the
+ * proxy-supplied X-Forwarded-Host (ONLY when `TRUST_PROXY=true`, since an
+ * untrusted client can forge this header and bypass the CSRF check), the
+ * request URL itself, and the configured public site URL (useful when TLS is
+ * terminated in front of the app).
+ */
+export function allowedRequestHosts(
+  headers: Headers,
+  requestUrl?: URL,
+  options: { trustProxy?: boolean } = {},
+): string[] {
   const hosts = new Set<string>();
   addHost(hosts, headers.get("host"));
-  addHost(hosts, headers.get("x-forwarded-host"));
+  if (options.trustProxy ?? trustProxyEnabled()) {
+    addFirstHost(hosts, headers.get("x-forwarded-host"));
+  }
   if (requestUrl) addHost(hosts, requestUrl.host);
   const site = process.env.NEXT_PUBLIC_SITE_URL;
   if (site) {
@@ -98,7 +124,7 @@ function httpHost(value: string): string | null {
  */
 export function verifySameOrigin(
   headers: Headers,
-  options: { requestUrl?: URL; strict?: boolean } = {},
+  options: { requestUrl?: URL; strict?: boolean; trustProxy?: boolean } = {},
 ): CsrfVerdict {
   const fetchSite = headers.get("sec-fetch-site")?.trim().toLowerCase();
   if (fetchSite) {
@@ -107,7 +133,7 @@ export function verifySameOrigin(
       : { ok: false, reason: "cross_site" };
   }
 
-  const hosts = allowedRequestHosts(headers, options.requestUrl);
+  const hosts = allowedRequestHosts(headers, options.requestUrl, { trustProxy: options.trustProxy });
   for (const header of ["origin", "referer"] as const) {
     const value = headers.get(header);
     if (!value) continue;

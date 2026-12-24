@@ -17,7 +17,7 @@
 | Standalone HTTP smoke | Prior smoke: `/` and `/admin/ai-chat` 200; cron endpoint 503 without `CRON_SECRET`. Latest recorded earlier: selected public routes 200, anonymous admin dashboard 401, readiness probe 200. | Historical local built-server checks with synthetic SQLite and test-only secrets; direct HTTP, not browser/E2E or current deployment acceptance. |
 | PR #112 GitHub Actions checks | All reported checks passed on code commit `84329a00d631ca938d94a2843d6e8e1426379017` | Quality gate, container readiness, MariaDB migration/persistence, Analyze, CodeQL, dependency review, gitleaks and npm audit. All run on isolated CI fixtures; not deployment verification. |
 | MariaDB migration/persistence | Passed in disposable MariaDB 11.4 CI service | Historical-state upgrade, fresh migration replay, schema parity, persistence and synthetic dump/restore fixture; no shared/live or deployed DB. |
-| Source inventory | 162 model blocks per schema; 21 SQLite / 18 MySQL migration directories | Source-history counts only; not deployed database evidence. |
+| Source inventory | 203 model blocks per schema; 35 SQLite / 32 MySQL migration directories | Source-history counts only; not deployed database evidence. |
 | `git diff --check` | Passed | Whitespace/error-marker check only. |
 
 ## Acceptance status and limits

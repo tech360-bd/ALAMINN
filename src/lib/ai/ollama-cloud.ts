@@ -46,6 +46,8 @@ export interface OllamaCloudConfig {
   enabled: boolean;
 }
 
+import { pinnedConfiguredRequest } from "@/lib/security/ssrf";
+
 const DEFAULT_CONFIG: OllamaCloudConfig = {
   apiKey: "",
   baseUrl: "https://ollama.com/api",
@@ -138,19 +140,22 @@ export async function discoverOllamaCloudModels(
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), cfg.timeoutMs);
 
-    const response = await fetch(`${cfg.baseUrl}/models`, {
+    const response = await pinnedConfiguredRequest(`${cfg.baseUrl}/models`, {
       method: "GET",
       headers: {
         Authorization: `Bearer ${cfg.apiKey}`,
         Accept: "application/json",
       },
       signal: controller.signal,
+      timeoutMs: cfg.timeoutMs,
+      rejectRedirects: true,
+      maxResponseBytes: 2 * 1024 * 1024,
     });
 
     clearTimeout(timeout);
 
-    if (!response.ok) {
-      const errorText = await response.text().catch(() => "");
+    if (response.status < 200 || response.status >= 300) {
+      const errorText = response.body.toString("utf8");
       return {
         models: [],
         fetchedAt: new Date().toISOString(),
@@ -168,7 +173,7 @@ export async function discoverOllamaCloudModels(
       capabilities?: string[];
       pricing?: { input?: number; output?: number };
     }
-    const data = (await response.json()) as { models?: RawOllamaModel[] };
+    const data = JSON.parse(response.body.toString("utf8")) as { models?: RawOllamaModel[] };
     const models: OllamaCloudModel[] = (data.models || []).map((m: RawOllamaModel) => ({
       name: m.name || m.model || String(m),
       sizeB: m.details?.parameter_size ? parseFloat(m.details.parameter_size) : undefined,
@@ -346,7 +351,7 @@ export async function ollamaCloudChat(
         opts.signal.addEventListener("abort", () => controller.abort());
       }
 
-      const response = await fetch(`${cfg.baseUrl}/chat`, {
+      const response = await pinnedConfiguredRequest(`${cfg.baseUrl}/chat`, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${cfg.apiKey}`,
@@ -355,6 +360,9 @@ export async function ollamaCloudChat(
         },
         body: JSON.stringify(requestBody),
         signal: controller.signal,
+        timeoutMs: cfg.timeoutMs,
+        rejectRedirects: true,
+        maxResponseBytes: 8 * 1024 * 1024,
       });
 
       clearTimeout(timeout);
@@ -373,12 +381,12 @@ export async function ollamaCloudChat(
         break;
       }
 
-      if (!response.ok) {
-        const errorText = await response.text().catch(() => "");
+      if (response.status < 200 || response.status >= 300) {
+        const errorText = response.body.toString("utf8");
         throw new Error(`Ollama Cloud API error ${response.status}: ${errorText.substring(0, 200)}`);
       }
 
-      const data = (await response.json()) as {
+      const data = JSON.parse(response.body.toString("utf8")) as {
         message?: { content?: string };
         choices?: Array<{ message?: { content?: string } }>;
         usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };

@@ -17,10 +17,12 @@ Use the version selected by `.nvmrc`, install from `package-lock.json`, and run 
 
 ```bash
 npm ci --no-audit --no-fund
-npm run typecheck
+npm run db:generate            # generates the Prisma client for the selected provider
+npm run typecheck              # sets NODE_OPTIONS=--max-old-space-size=3072 internally
 npm run lint
 npm run test:unit
-npm run test:disposable
+npm run test:coverage          # offline coverage + coverage/lcov.info (excludes tests/api/**)
+npm run test:disposable        # live API & security checks against a disposable app
 ```
 
 `npm run test:disposable` provisions its own temporary SQLite database, per-run test-only secrets, local app instance, and cleanup marker. It refuses unmarked targets and removes its fixture. Do not pass a custom database or base URL, source a deployment `.env`, or run against any shared or live service. See [`tests/README.md`](tests/README.md).

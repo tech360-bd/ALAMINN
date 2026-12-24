@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # ─────────────────────────────────────────────────────────────────────
-# deploy/deploy-release.sh — Deploy a specific commit (LEGACY / INCOMPLETE — Category D)
-# WARNING: Does NOT run pre-release DB backup, prisma generate, migrations,
-# `env:check`, or `NODE_OPTIONS="--max-old-space-size=3072"`. Do NOT run blindly
-# against production; follow docs/PRODUCTION-DEPLOYMENT-GUIDE.md.
+# deploy/deploy-release.sh — Deploy a specific commit (Category D SSH helper)
+# Runs pre-release backup, env check, Prisma generation, schema parity and
+# migrations before switching `current`; still prefer the Category A workflow
+# (scripts/verify-production.sh + docs/PRODUCTION-DEPLOYMENT-GUIDE.md) for
+# production releases.
 # ─────────────────────────────────────────────────────────────────────
 # Usage:
 #   ./deploy-release.sh <commit-sha>
@@ -32,6 +33,7 @@ HOST="${DEPLOY_HOST:-100.72.91.1}"
 USER="${DEPLOY_USER:-deploy}"
 PORT="${DEPLOY_PORT:-22}"
 APP_DIR="${APP_DIR:-$HOME/alaminn.info}"
+SSH_KEY="${DEPLOY_SSH_KEY:-$HOME/.ssh/deploy_key}"
 RELEASES_DIR="${APP_DIR}/releases"
 BRANCH="main"
 REPO="tech360-bd/ALAMINN"
@@ -44,7 +46,7 @@ echo "User: ${USER}"
 echo "App Dir: ${APP_DIR}"
 
 # Verify SSH connectivity
-if ! ssh -i ~/.ssh/deploy_key -p "$PORT" -o StrictHostKeyChecking=yes \
+if ! ssh -i "$SSH_KEY" -p "$PORT" -o StrictHostKeyChecking=yes \
      -o ConnectTimeout=10 -o BatchMode=yes \
      "${USER}@${HOST}" "echo 'SSH_OK'" 2>/dev/null; then
   echo "❌ SSH connection failed."
@@ -61,44 +63,64 @@ fi
 RELEASE_DIR="${RELEASES_DIR}/$(date +%Y%m%d-%H%M%S)"
 echo "Creating release directory: ${RELEASE_DIR}"
 
-ssh -i ~/.ssh/deploy_key -p "$PORT" -o StrictHostKeyChecking=yes \
+ssh -i "$SSH_KEY" -p "$PORT" -o StrictHostKeyChecking=yes \
     "${USER}@${HOST}" "mkdir -p ${RELEASES_DIR}"
 
 # Fetch the commit on the remote server
 echo "Fetching commit on remote server..."
-ssh -i ~/.ssh/deploy_key -p "$PORT" -o StrictHostKeyChecking=yes \
+ssh -i "$SSH_KEY" -p "$PORT" -o StrictHostKeyChecking=yes \
     "${USER}@${HOST}" "cd ${APP_DIR} && git fetch origin ${TARGET_SHA}"
 
 # Create git worktree from the target commit
 echo "Creating git worktree at ${RELEASE_DIR}..."
-ssh -i ~/.ssh/deploy_key -p "$PORT" -o StrictHostKeyChecking=yes \
+ssh -i "$SSH_KEY" -p "$PORT" -o StrictHostKeyChecking=yes \
     "${USER}@${HOST}" "cd ${APP_DIR} && git worktree add ${RELEASE_DIR} ${TARGET_SHA}"
 
 # Install dependencies (lockfile-based, no audit)
 echo "Installing dependencies..."
-ssh -i ~/.ssh/deploy_key -p "$PORT" -o StrictHostKeyChecking=yes \
+ssh -i "$SSH_KEY" -p "$PORT" -o StrictHostKeyChecking=yes \
     "${USER}@${HOST}" "cd ${RELEASE_DIR} && npm ci --no-audit --no-fund"
 
-# Build production version
+# A fresh git worktree has no gitignored .env.config; copy it from the active
+# release with strict permissions before any env/migration/build step. Never
+# print its contents.
+echo "Copying canonical environment file from the active release..."
+ssh -i "$SSH_KEY" -p "$PORT" -o StrictHostKeyChecking=yes \
+    "${USER}@${HOST}" "test -f '${APP_DIR}/current/.env.config' && install -m 600 '${APP_DIR}/current/.env.config' '${RELEASE_DIR}/.env.config'"
+
+# Pre-release safety gates: validate env, generate the provider-matched Prisma
+# client, check schema parity, and build BEFORE touching the database.
+echo "Validating environment and generating Prisma client..."
+ssh -i "$SSH_KEY" -p "$PORT" -o StrictHostKeyChecking=yes \
+    "${USER}@${HOST}" "cd ${RELEASE_DIR} && NODE_ENV=production npm run env:check && npm run db:generate && npm run db:schema:check"
+
 echo "Building production version..."
-ssh -i ~/.ssh/deploy_key -p "$PORT" -o StrictHostKeyChecking=yes \
-    "${USER}@${HOST}" "cd ${RELEASE_DIR} && npm run build"
+ssh -i "$SSH_KEY" -p "$PORT" -o StrictHostKeyChecking=yes \
+    "${USER}@${HOST}" "cd ${RELEASE_DIR} && NODE_OPTIONS=\"--max-old-space-size=3072\" npm run build"
+
+echo "Taking pre-release database backup..."
+ssh -i "$SSH_KEY" -p "$PORT" -o StrictHostKeyChecking=yes \
+    "${USER}@${HOST}" "cd ${RELEASE_DIR} && NODE_ENV=production npm run db:backup"
+
+echo "Applying production migrations..."
+ssh -i "$SSH_KEY" -p "$PORT" -o StrictHostKeyChecking=yes \
+    "${USER}@${HOST}" "cd ${RELEASE_DIR} && NODE_ENV=production npm run db:migrate:release"
 
 # Switch the symlink to the new release
 echo "Switching traffic to new release..."
-ssh -i ~/.ssh/deploy_key -p "$PORT" -o StrictHostKeyChecking=yes \
-    "${USER}@${HOST}" "cd ${APP_DIR} && ln -sfn ${RELEASE_DIR} current"
+ssh -i "$SSH_KEY" -p "$PORT" -o StrictHostKeyChecking=yes \
+    "${USER}@${HOST}" "cd ${APP_DIR} && ln -sfn '${RELEASE_DIR}' current"
 
 # Reload PM2 service
 echo "Reloading PM2 service..."
-ssh -i ~/.ssh/deploy_key -p "$PORT" -o StrictHostKeyChecking=yes \
+ssh -i "$SSH_KEY" -p "$PORT" -o StrictHostKeyChecking=yes \
     "${USER}@${HOST}" "pm2 reload alaminn-info --update-no-deps || pm2 restart alaminn-info || systemctl restart alaminn-info"
 
 # Health check with retry
 echo "Running health check..."
 HEALTH_OK=false
 for i in $(seq 1 15); do
-  HTTP_CODE=$(ssh -i ~/.ssh/deploy_key -p "$PORT" -o StrictHostKeyChecking=yes \
+  HTTP_CODE=$(ssh -i "$SSH_KEY" -p "$PORT" -o StrictHostKeyChecking=yes \
               -o ConnectTimeout=10 "${USER}@${HOST}" \
               "curl -s -o /dev/null -w '%{http_code}' ${HEALTH_URL}" 2>/dev/null || echo "000")
   echo "Attempt ${i}: HTTP ${HTTP_CODE}"
@@ -115,12 +137,16 @@ if [ "$HEALTH_OK" = true ]; then
   exit 0
 else
   echo "❌ Health check failed — rolling back..."
-  PREVIOUS=$(ssh -i ~/.ssh/deploy_key -p "$PORT" -o StrictHostKeyChecking=yes \
-             "${USER}@${HOST}" "ls -1dt ${RELEASES_DIR}/*/ 2>/dev/null | head -2 | tail -1 | xargs basename")
+  PREVIOUS=$(ssh -i "$SSH_KEY" -p "$PORT" -o StrictHostKeyChecking=yes \
+             "${USER}@${HOST}" "CURRENT_REAL=\$(readlink -f '${APP_DIR}/current' 2>/dev/null || true); \
+              for d in \$(ls -1dr '${RELEASES_DIR}'/*/ 2>/dev/null); do \
+                d=\${d%/}; \
+                if [ \"\$(readlink -f \"\$d\" 2>/dev/null)\" != \"\$CURRENT_REAL\" ]; then basename \"\$d\"; break; fi; \
+              done")
   if [ -n "$PREVIOUS" ]; then
-    ssh -i ~/.ssh/deploy_key -p "$PORT" -o StrictHostKeyChecking=yes \
-        "${USER}@${HOST}" "cd ${APP_DIR} && ln -sfn ${RELEASES_DIR}/${PREVIOUS} current"
-    ssh -i ~/.ssh/deploy_key -p "$PORT" -o StrictHostKeyChecking=yes \
+    ssh -i "$SSH_KEY" -p "$PORT" -o StrictHostKeyChecking=yes \
+        "${USER}@${HOST}" "cd ${APP_DIR} && ln -sfn '${RELEASES_DIR}/${PREVIOUS}' current"
+    ssh -i "$SSH_KEY" -p "$PORT" -o StrictHostKeyChecking=yes \
         "${USER}@${HOST}" "pm2 reload alaminn-info --update-no-deps || pm2 restart alaminn-info || systemctl restart alaminn-info"
     echo "✅ Rollback complete to ${PREVIOUS}"
   else

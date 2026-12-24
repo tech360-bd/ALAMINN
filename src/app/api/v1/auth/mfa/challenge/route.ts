@@ -1,3 +1,4 @@
+import { withObservability } from "@/lib/observability";
 import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { NextRequest } from "next/server";
 import { z } from "zod";
@@ -57,7 +58,7 @@ class ChallengeAbortError extends Error {
   }
 }
 
-export async function POST(req: NextRequest) {
+export const POST = withObservability(async function POST(req: NextRequest) {
   const challengeToken = readMfaChallengeCookie(req);
   const challenge = await verifyMfaChallengeToken(challengeToken);
   if (!challenge) {
@@ -438,4 +439,4 @@ export async function POST(req: NextRequest) {
   );
   clearMfaChallengeCookie(res);
   return res;
-}
+});
