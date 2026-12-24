@@ -4,7 +4,7 @@
  * The guard is the single control that protects every cookie-authenticated
  * mutation, so each branch of its decision table is pinned here.
  */
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   SAFE_METHODS,
   SESSION_COOKIE_NAMES,
@@ -39,14 +39,34 @@ describe("requestHasSessionCookie", () => {
 });
 
 describe("allowedRequestHosts", () => {
-  it("collects Host, X-Forwarded-Host and the request URL", () => {
-    const hosts = allowedRequestHosts(
-      new Headers({ host: "alaminn.info", "x-forwarded-host": "www.alaminn.info, internal" }),
-      new URL("https://alaminn.info/x"),
-    );
+  beforeEach(() => vi.stubEnv("TRUST_PROXY", undefined));
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("ignores X-Forwarded-Host unless a trusted proxy is explicitly enabled", () => {
+    const headers = new Headers({ host: "alaminn.info", "x-forwarded-host": "www.alaminn.info, internal" });
+    expect(allowedRequestHosts(headers, new URL("https://alaminn.info/x"))).toEqual(["alaminn.info"]);
+    vi.stubEnv("TRUST_PROXY", "true");
+    const hosts = allowedRequestHosts(headers, new URL("https://alaminn.info/x"));
     expect(hosts).toContain("alaminn.info");
     expect(hosts).toContain("www.alaminn.info");
-    expect(hosts).toContain("internal");
+    // Only the first (proxy-set) forwarded host is trusted; appended values
+    // may be attacker-controlled and must never become allowed origins.
+    expect(hosts).not.toContain("internal");
+  });
+
+  it("rejects malformed host headers and forged forwarded-host chains", () => {
+    vi.stubEnv("TRUST_PROXY", "true");
+    expect(
+      allowedRequestHosts(new Headers({ host: "alaminn.info:not-a-port" })),
+    ).toEqual([]);
+    const chained = verifySameOrigin(
+      new Headers({
+        host: "127.0.0.1:3000",
+        "x-forwarded-host": "alaminn.info, evil.example",
+        origin: "https://evil.example",
+      }),
+    );
+    expect(chained).toEqual({ ok: false, reason: "origin_mismatch" });
   });
 });
 
@@ -103,9 +123,18 @@ describe("verifySameOrigin", () => {
     expect(verifySameOrigin(new Headers(base))).toEqual({ ok: true, reason: "no_browser_headers" });
   });
 
-  it("trusts X-Forwarded-Host for the origin behind a reverse proxy", () => {
+  it("treats a forged X-Forwarded-Host as untrusted unless TRUST_PROXY is enabled", () => {
     const headers = new Headers({ host: "127.0.0.1:3000", "x-forwarded-host": "alaminn.info", origin: "https://alaminn.info" });
+    vi.stubEnv("TRUST_PROXY", undefined);
+    expect(verifySameOrigin(headers)).toEqual({ ok: false, reason: "origin_mismatch" });
+    expect(
+      checkCsrf(
+        request("POST", { cookie: "auth_token=x", ...Object.fromEntries(headers) }, "http://127.0.0.1:3000/api/v1/admin/users"),
+      ),
+    ).toEqual({ ok: false, reason: "origin_mismatch" });
+    vi.stubEnv("TRUST_PROXY", "true");
     expect(verifySameOrigin(headers)).toEqual({ ok: true, reason: "same_origin" });
+    vi.unstubAllEnvs();
   });
 });
 

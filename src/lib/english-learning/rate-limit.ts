@@ -1,15 +1,18 @@
 import { hitSharedWindow, resetSharedWindow } from "@/lib/security/rate-limit";
 
 /**
- * English Learning — simple in-memory rate limiter.
+ * English Learning — bounded in-memory rate limiter.
  * --------------------------------------------------------------------
- * Per-key request counter using a sliding 1-minute window stored in a
- * Map. Designed for use inside Next.js route handlers (one bucket per
- * IP hash, session ID, or any other stable identifier).
+ * Delegates to `hitSharedWindow` in `src/lib/security/rate-limit.ts`: one
+ * bounded, process-local fixed-window counter store (not a per-module Map,
+ * and not a sliding window). Keys are IP hashes, session IDs, or other
+ * stable identifiers supplied by the caller.
  *
  * Mirrors `src/lib/higher-study/rate-limit.ts`. NOT a distributed rate
- * limiter — acceptable for the public APIs where the primary goal is
- * to deter scripted abuse rather than enforce hard quotas.
+ * limiter (`limit × instances` across replicas) — acceptable for public
+ * APIs where the goal is to deter scripted abuse rather than enforce a
+ * hard quota; critical auth routes can use the optional Redis backend
+ * via `RATE_LIMIT_REDIS_URL`.
  */
 
 const WINDOW_MS = 60_000;

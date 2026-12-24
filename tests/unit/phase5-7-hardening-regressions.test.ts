@@ -134,7 +134,7 @@ describe("Docker provider preservation, binary forwarding, overlap guards, and d
 
   it("preserves binary payloads in UMC proxy & messaging-channel and allows spawning under VITEST", () => {
     const umcProxy = readFileSync(resolve(ROOT, "src/app/api/umc/[...path]/route.ts"), "utf8");
-    expect(umcProxy).toContain("new Uint8Array(body)");
+    expect(umcProxy).toContain("body: isSafe || !body ? undefined : body");
     expect(umcProxy).not.toContain('body?.toString("utf8")');
 
     const mc = readFileSync(resolve(ROOT, "mini-services/messaging-channel/index.ts"), "utf8");

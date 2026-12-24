@@ -150,6 +150,12 @@ export type DnsLookupAllFn = (
 export interface SafeUrlValidationOptions {
   requireHttps?: boolean;
   allowLoopbackInDev?: boolean;
+  /**
+   * Explicit opt-in for a trusted local service (e.g. local Ollama): permits
+   * loopback literals or `localhost` in any environment, while still blocking
+   * all private LAN / metadata addresses and requiring loopback DNS answers.
+   */
+  allowLocalService?: boolean;
   resolveDns?: boolean;
   signal?: AbortSignal;
   customLookup?: DnsLookupAllFn;
@@ -187,8 +193,9 @@ export function assertSafeOutboundUrlSync(
     Boolean(options.allowLoopbackInDev) &&
     process.env.NODE_ENV !== "production" &&
     isDevLoopbackHost(cleanHost);
+  const isLocalServiceAllowed = Boolean(options.allowLocalService) && isDevLoopbackHost(cleanHost);
 
-  if (!isDevLoopbackAllowed) {
+  if (!isDevLoopbackAllowed && !isLocalServiceAllowed) {
     if (isDisallowedHostname(cleanHost)) {
       throw new Error("URL must not target loopback, internal, or cloud metadata hosts.");
     }
@@ -225,9 +232,9 @@ export async function assertSafeOutboundUrl(
   }
 
   const allowLoopback =
-    Boolean(options.allowLoopbackInDev) &&
-    process.env.NODE_ENV !== "production" &&
-    isDevLoopbackHost(cleanHost);
+    isDevLoopbackHost(cleanHost) &&
+    (Boolean(options.allowLocalService) ||
+      (Boolean(options.allowLoopbackInDev) && process.env.NODE_ENV !== "production"));
 
   const signal = options.signal ?? AbortSignal.timeout(5_000);
   signal.throwIfAborted();
@@ -268,6 +275,41 @@ export async function assertSafeOutboundUrl(
   }
 }
 
+/**
+ * SSRF guard for operator-configured outbound endpoints (custom AI provider
+ * base URLs, Ollama Cloud overrides, configured site URL). Public hosts must
+ * use HTTPS and resolve exclusively to public IPs; loopback is permitted only
+ * as an explicit local-service opt-in (`allowLocalInProd` for trusted local
+ * daemons such as `ollama serve` on localhost).
+ */
+export async function resolveSafeConfiguredUrl(
+  rawUrl: string,
+  options: { allowLocalInProd?: boolean; signal?: AbortSignal } = {},
+): Promise<{ url: URL; allowLocal: boolean; pinnedAddress?: { address: string; family: 4 | 6 } }> {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    throw new Error("Invalid URL.");
+  }
+  const isLoopback = isDevLoopbackHost(parsed.hostname.replace(/^\[|\]$/g, ""));
+  const allowLocal =
+    isLoopback && (process.env.NODE_ENV !== "production" || options.allowLocalInProd === true);
+  const resolved = await assertSafeOutboundUrl(rawUrl, {
+    requireHttps: !allowLocal,
+    allowLocalService: allowLocal,
+    signal: options.signal ?? AbortSignal.timeout(5_000),
+  });
+  return { ...resolved, allowLocal };
+}
+
+export async function assertSafeConfiguredUrl(
+  rawUrl: string,
+  options: { allowLocalInProd?: boolean; signal?: AbortSignal } = {},
+): Promise<URL> {
+  return (await resolveSafeConfiguredUrl(rawUrl, options)).url;
+}
+
 export interface PinnedHttpRequestOptions {
   method?: string;
   headers?: Record<string, string>;
@@ -276,9 +318,11 @@ export interface PinnedHttpRequestOptions {
   signal?: AbortSignal;
   requireHttps?: boolean;
   allowLoopbackInDev?: boolean;
+  /** Explicit opt-in for a trusted local daemon (loopback only), in any environment. */
+  allowLocalService?: boolean;
   /** Maximum response bytes buffered (default 1 MiB). Set 0 to discard body. */
   maxResponseBytes?: number;
-  /** When true, rejects 3xx responses instead of returning them. */
+  /** Rejects 3xx responses instead of following them (default true, fail-closed). */
   rejectRedirects?: boolean;
   /** Skip reading body for non-2xx responses (returns empty buffer). */
   discardNon2xxBody?: boolean;
@@ -319,12 +363,14 @@ export async function pinnedHttpRequest(
         url: assertSafeOutboundUrlSync(urlStr, {
           requireHttps: options.requireHttps ?? true,
           allowLoopbackInDev: options.allowLoopbackInDev ?? false,
+          allowLocalService: options.allowLocalService ?? false,
         }),
         pinnedAddress: options.pinnedAddress,
       }
     : await assertSafeOutboundUrl(urlStr, {
         requireHttps: options.requireHttps ?? true,
         allowLoopbackInDev: options.allowLoopbackInDev ?? false,
+        allowLocalService: options.allowLocalService ?? false,
         resolveDns: true,
         signal,
         customLookup: options.customLookup,
@@ -365,7 +411,7 @@ export async function pinnedHttpRequest(
         const contentType =
           typeof res.headers["content-type"] === "string" ? res.headers["content-type"] : undefined;
 
-        if (options.rejectRedirects && status >= 300 && status < 400) {
+        if ((options.rejectRedirects ?? true) && status >= 300 && status < 400) {
           res.destroy();
           reject(
             Object.assign(new Error(`Redirects are not permitted (status ${status}).`), {
@@ -419,5 +465,34 @@ export async function pinnedHttpRequest(
       req.write(options.body);
     }
     req.end();
+  });
+}
+
+/**
+ * DNS-pinned request for operator-configured outbound endpoints.
+ *
+ * Validates and resolves the URL once, then hands the *exact* verified IP to
+ * `pinnedHttpRequest` so Node's HTTP client never performs a second DNS lookup
+ * (which would reintroduce a DNS-rebinding TOCTOU gap). The original hostname
+ * is retained for Host / TLS SNI / certificate verification, redirects are
+ * rejected by default, and responses are bounded.
+ */
+export async function pinnedConfiguredRequest(
+  rawUrl: string,
+  options: Omit<PinnedHttpRequestOptions, "requireHttps" | "allowLoopbackInDev" | "allowLocalService" | "pinnedAddress" | "customLookup"> & {
+    allowLocalInProd?: boolean;
+  },
+): Promise<PinnedHttpResponse> {
+  const { allowLocalInProd, ...rest } = options;
+  const resolved = await resolveSafeConfiguredUrl(rawUrl, {
+    allowLocalInProd,
+    signal: rest.signal,
+  });
+  return pinnedHttpRequest(resolved.url.toString(), {
+    ...rest,
+    requireHttps: !resolved.allowLocal,
+    allowLocalService: resolved.allowLocal,
+    pinnedAddress: resolved.pinnedAddress,
+    rejectRedirects: rest.rejectRedirects ?? true,
   });
 }

@@ -1,16 +1,19 @@
 import { hitSharedWindow, resetSharedWindow } from "@/lib/security/rate-limit";
 
 /**
- * Higher Study — simple in-memory rate limiter.
+ * Higher Study — bounded in-memory rate limiter.
  * --------------------------------------------------------------------
- * Per-key request counter using a sliding 1-minute window stored in a
- * Map. Designed for use inside Next.js route handlers (one bucket per
- * IP hash, session ID, or any other stable identifier).
+ * Delegates to `hitSharedWindow` in `src/lib/security/rate-limit.ts`: one
+ * bounded, process-local fixed-window counter store (not a per-module Map,
+ * and not a sliding window). Keys are IP hashes, session IDs, or other
+ * stable identifiers supplied by the caller.
  *
  * NOT a distributed rate limiter — requests across multiple server
- * instances would each maintain their own counter. Acceptable for the
- * Higher Study public APIs where the primary goal is to deter scripted
- * abuse rather than enforce hard quotas.
+ * instances each maintain their own counters, so the effective limit is
+ * `limit × instances`. Acceptable for the Higher Study public APIs where
+ * the goal is to deter scripted abuse rather than enforce a hard quota;
+ * critical auth routes additionally use the optional shared Redis backend
+ * (`RATE_LIMIT_REDIS_URL`) in `src/lib/security/rate-limit-distributed.ts`.
  *
  * Usage:
  *   import { rateLimit } from "@/lib/higher-study/rate-limit";

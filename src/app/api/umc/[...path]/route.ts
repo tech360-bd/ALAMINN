@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isDevLoopbackHost, pinnedConfiguredRequest } from "@/lib/security/ssrf";
 import { getSessionUser } from "@/lib/auth/session";
 import { can } from "@/lib/auth/rbac";
 import { SESSION_COOKIE } from "@/lib/auth/token";
@@ -7,6 +8,36 @@ import { SAFE_METHODS, verifySameOrigin } from "@/lib/security/csrf";
 export const dynamic = "force-dynamic";
 const UPSTREAM = process.env.UMC_SERVICE_URL ?? "http://127.0.0.1:3010";
 const responseHeaders = { "Cache-Control": "no-store" };
+const MAX_UPSTREAM_RESPONSE_BYTES = 10 * 1024 * 1024;
+
+/**
+ * UMC receives the raw staff session cookie, so the upstream must be a
+ * trusted local service (or an explicitly allowlisted HTTPS origin with
+ * `UMC_ALLOW_REMOTE_UPSTREAM=1`). Fail closed otherwise.
+ */
+export function validateUpstreamUrl(raw = UPSTREAM): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    throw new Error("Invalid UMC_SERVICE_URL");
+  }
+  const host = parsed.hostname.replace(/^\[|\]$/g, "");
+  const isLoopback = isDevLoopbackHost(host);
+  if (!isLoopback && process.env.UMC_ALLOW_REMOTE_UPSTREAM !== "1") {
+    throw new Error("UMC_SERVICE_URL must target a loopback service unless UMC_ALLOW_REMOTE_UPSTREAM=1");
+  }
+  if (parsed.username || parsed.password || parsed.hash) {
+    throw new Error("UMC_SERVICE_URL must not embed credentials or a fragment");
+  }
+  if (!isLoopback && parsed.protocol !== "https:") {
+    throw new Error("Remote UMC_SERVICE_URL must use HTTPS");
+  }
+  if (isLoopback && parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new Error("Loopback UMC_SERVICE_URL must use http:// or https://");
+  }
+  return raw;
+}
 
 async function handle(req: NextRequest, ctx: { params: Promise<{ path: string[] }> }) {
   const session = await getSessionUser();
@@ -50,7 +81,11 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ path: string[] 
       }
       body = Buffer.concat(chunks);
     }
-    const upstream = new URL(`/api/umc/${path.join("/")}`, UPSTREAM);
+    // Validate the configured upstream on each request: it carries the raw
+    // staff session cookie, so DNS pinning on the actual connection and a
+    // trusted-origin check are required before forwarding.
+    const upstreamBase = validateUpstreamUrl();
+    const upstream = new URL(`/api/umc/${path.join("/")}`, upstreamBase);
     upstream.search = query.toString();
     const upstreamHeaders: Record<string, string> = {
       cookie: `${SESSION_COOKIE}=${credential}`,
@@ -59,21 +94,30 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ path: string[] 
     if (reqContentType) upstreamHeaders["content-type"] = reqContentType;
     else if (!isSafe) upstreamHeaders["content-type"] = "application/json";
 
-    const result = await fetch(upstream, {
+    const result = await pinnedConfiguredRequest(upstream.toString(), {
       method,
       // Forward raw bytes so binary/multipart payloads are preserved verbatim.
-      body: isSafe || !body ? undefined : new Uint8Array(body),
+      body: isSafe || !body ? undefined : body,
       headers: upstreamHeaders,
-      redirect: "error",
-      signal: AbortSignal.timeout(30_000),
+      timeoutMs: 30_000,
+      allowLocalInProd: true,
+      rejectRedirects: true,
+      maxResponseBytes: MAX_UPSTREAM_RESPONSE_BYTES,
     });
     const outHeaders = new Headers(responseHeaders);
-    const upstreamType = result.headers.get("content-type");
-    if (upstreamType) outHeaders.set("content-type", upstreamType);
+    if (result.contentType) outHeaders.set("content-type", result.contentType);
     const nullBodyStatus = result.status === 204 || result.status === 205 || result.status === 304;
-    return new NextResponse(nullBodyStatus ? null : result.body, { status: result.status, headers: outHeaders });
-  } catch {
-    return NextResponse.json({ error: "Messaging service unreachable" }, { status: 502, headers: responseHeaders });
+    if (nullBodyStatus) {
+      return new NextResponse(null, { status: result.status, headers: outHeaders });
+    }
+    return new NextResponse(new Uint8Array(result.body), { status: result.status, headers: outHeaders });
+  } catch (error) {
+    const tooLarge =
+      error instanceof Error && "code" in error && error.code === "RESPONSE_TOO_LARGE";
+    return NextResponse.json(
+      { error: tooLarge ? "Messaging service response too large" : "Messaging service unreachable" },
+      { status: 502, headers: responseHeaders },
+    );
   }
 }
 

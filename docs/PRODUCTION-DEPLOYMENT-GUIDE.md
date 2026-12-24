@@ -294,4 +294,26 @@ Verify interactively in a browser:
 | **A — Active Production** | Supported, aligned with Node `22.22.3`, MySQL/SQLite explicit selection, port `3056`, loopback bind, `3072 MB` build heap, and `.env.config` | `server.js`, `ecosystem.config.cjs`, `deploy/ecosystem.pm2.cjs`, `prisma.release.config.mjs`, `scripts/check-env.mjs`, `scripts/secret-validation.cjs`, `scripts/prisma-generate.mjs`, `scripts/release-backup.mjs`, `scripts/database-catalog.mjs`, `scripts/backup-retention.mjs`, `scripts/verify-production.sh`, `scripts/apply-sqlite-migrations.mjs` (SQLite-only), `scripts/restore-db.ts` (SQLite-only isolated rehearsal), `deploy/cron/run-cron.sh`, `deploy/cron/backup.sh`, `deploy/cron/alaminn.crontab`, `deploy/alaminn-info.service` (alternative systemd unit), `deploy/alaminn-umc.service`, `deploy/nginx-alaminn-info.conf`, `deploy/ols-vhost.conf`, `deploy/mariadb-init.sql`, `deploy/rollback.sh` (SSH helper; pair with manual DB check), `deploy/healthcheck.sh` |
 | **B — CI / Testing Only** | Disposable-DB / migration / security testing; not for live production | `tests/fixtures/*`, `tests/migrations/*`, `scripts/security-tests.ts`, `prisma.config.ts`, `prisma.config.mysql.ts` (dev/CI schema validation), `deploy/tailscale-test.sh` (connectivity probe) |
 | **C — Legacy / Deprecated (Retained)** | Retained for backward compatibility; do **not** use for canonical Hostinger MySQL PM2 deploys | `start-prod.sh` (legacy single-host SQLite launcher; now defaults to `127.0.0.1:3056` + `3072 MB` heap), `deploy/deploy.sh` (Bun + port 3001 + `.env`), `deploy/install.sh` (Bun + port 3001 + `.env`), `deploy/cpanel/redeploy.sh` (cPanel + `bunx`), `deploy/cpanel/setup-cpanel.sh` (cPanel), `scripts/install-server.sh` (legacy server setup), `deploy/backup-sqlite.sh` / `deploy/restore-sqlite.sh` / `deploy/verify-backup.sh` (SQLite-only), `remote-setup.sh` (provisioning helper; use guide for canonical releases) |
-| **D — Unsafe / Incomplete for Blind Execution** | Marked with explicit warning header; missing backup/migration/env-check/heap steps | `deploy/deploy-release.sh` (SSH git-worktree helper; lacks backup, `prisma generate`, migrations, `env:check`, and `3072 MB` heap; health port updated `3076` → `3056` and flagged with warning header) |
+| **D — Manual SSH Release Helper** | Not the canonical automated pipeline; run only after reviewing the target release and confirming the remote `.env.config` | `deploy/deploy-release.sh` (SSH git-worktree helper; now runs `env:check`, `db:generate`, `db:schema:check`, pre-release backup, `db:migrate:release`, and `3072 MB` build heap before switching `current`; still requires manual supervision and post-deploy verification) |
+
+---
+
+## 10. Production Monitoring and Alerting Checklist
+
+The repository ships health endpoints (`/api/health`, `/api/health/ready`, `/api/health/deep`), `withObservability` instrumentation on critical API routes, a `X-Request-Id` correlation chain (`proxy` → `X-Request-Id` response header → sanitized `logger.ts` JSON), and `/api/cron/backup` freshness monitoring (503 triggers a non-zero `run-cron.sh` exit). **Host-level alert delivery is not defined in this repository**; operators must configure and verify the following before declaring production readiness:
+
+| Signal | Minimum check | Suggested threshold |
+| --- | --- | --- |
+| Application downtime | HTTPS GET `/api/health/ready` from an external probe | 2 consecutive failures → page operator |
+| Disk exhaustion | `df -h /` on the host and backup volume | warn at 85%, alert at 90% (leave ≥20% free for builds + backups) |
+| Database connectivity | `/api/health/deep` and read-only DB probe | any connection/authentication failure |
+| Backup failures | `/api/cron/backup` status + `.last-success.json` SHA-256 verification | any 503, stale artifact, or checksum mismatch |
+| High memory usage | PM2 / OS RSS + OOM kill count | >80% of 3072 MB build heap or repeated OOM kills |
+| Repeated process crashes | `pm2 jlist` `restarts` / `unstable_restarts` | ≥2 restarts within 15 minutes |
+| Authentication abuse | 429 rate-limit counts on login/MFA/password-reset routes | burst of repeated 429s or 401s per IP/account |
+
+Additional operational notes:
+- **Proxy header contract:** `Caddyfile`, `deploy/nginx-alaminn-info.conf`, and `deploy/ols-vhost.conf` explicitly overwrite `X-Forwarded-Host` with the verified host and `X-Forwarded-For` with the peer address. Only enable `TRUST_PROXY=true` after confirming the effective proxy config on the host; otherwise leave `TRUST_PROXY=false`.
+- **Health probe logging:** `deploy/nginx-alaminn-info.conf` sets `access_log off` on `/api/health`; keep external uptime-probe logs so request-ID correlation is not lost for health checks.
+- **Log redaction:** verify log shippers receive single-line JSON with sanitized `requestId` and `[redacted]` credential values (`src/lib/logger.ts`); never log `.env.config` contents.
+- **Least privilege:** restrict the safety-backup directory to mode `700` (env files must remain `600`), and prune old release worktrees, `.next`, and `node_modules` caches to prevent disk exhaustion.

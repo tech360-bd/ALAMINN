@@ -25,7 +25,7 @@ import {
   executeIsolatedWorktreeProposal,
   resolveContainerSandboxConfig,
 } from "../../scripts/coding-sandbox-worker";
-import { assertSafeOutboundUrl, pinnedHttpRequest } from "@/lib/security/ssrf";
+import { assertSafeConfiguredUrl, assertSafeOutboundUrl, pinnedHttpRequest } from "@/lib/security/ssrf";
 import { assertGeneratedClientMatchesUrl } from "@/lib/prisma-adapter";
 import { closeRateLimitRedisClients } from "@/lib/security/rate-limit-distributed";
 
@@ -198,6 +198,29 @@ describe("Phase 1.3 — SSRF validation and pinnedHttpRequest", () => {
         customLookup: async () => [{ address: "127.0.0.1", family: 4 }],
       }),
     ).rejects.toThrow();
+  });
+
+  it("allows an explicitly configured local daemon but never private LAN or metadata hosts", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    await expect(assertSafeConfiguredUrl("http://127.0.0.1:11434/v1", { allowLocalInProd: true }))
+      .resolves.toBeInstanceOf(URL);
+    // `localhost` is allowed only when every resolved address is loopback.
+    await expect(assertSafeConfiguredUrl("http://localhost:11434/v1", { allowLocalInProd: true }))
+      .resolves.toBeInstanceOf(URL);
+    await expect(assertSafeConfiguredUrl("http://127.0.0.1:11434/v1")).rejects.toThrow(/HTTPS/);
+    await expect(assertSafeConfiguredUrl("http://10.0.0.5:11434/v1", { allowLocalInProd: true }))
+      .rejects.toThrow();
+    await expect(assertSafeConfiguredUrl("https://169.254.169.254/latest/meta-data"))
+      .rejects.toThrow();
+    vi.stubEnv("NODE_ENV", "test");
+    await expect(assertSafeConfiguredUrl("http://localhost:11434/v1")).resolves.toBeInstanceOf(URL);
+    await expect(
+      assertSafeOutboundUrl("http://localhost:11434/v1", {
+        requireHttps: false,
+        allowLocalService: true,
+        customLookup: async () => [{ address: "127.0.0.1", family: 4 }],
+      }),
+    ).resolves.toMatchObject({ pinnedAddress: { address: "127.0.0.1", family: 4 } });
   });
 
   it("blocks DNS rebinding to IMDS and IPv4-mapped IPv6 loopback", async () => {

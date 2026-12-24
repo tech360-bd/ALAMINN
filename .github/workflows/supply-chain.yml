@@ -4,9 +4,9 @@ name: "Supply Chain"
 
 on:
   push:
-    branches: ["main", "develop"]
+    branches: ["main", "develop", "arena/**"]
   pull_request:
-    branches: ["main", "develop"]
+    branches: ["main", "develop", "arena/**"]
   schedule:
     # Every Monday at 04:00 UTC.
     - cron: "0 4 * * 1"

@@ -4,9 +4,9 @@ name: "CodeQL"
 
 on:
   push:
-    branches: ["main", "develop"]
+    branches: ["main", "develop", "arena/**"]
   pull_request:
-    branches: ["main", "develop"]
+    branches: ["main", "develop", "arena/**"]
   schedule:
     # Every Monday at 04:00 UTC.
     - cron: "0 4 * * 1"
@@ -26,7 +26,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@89716f1c7b395d312f59b6b513cd0a36c87abca5 # v4
+        uses: github/codeql-action/init@ae92842b0e1a71cb1096410484456aebdbfe6541 # v4
         with:
           languages: javascript-typescript
           # security-extended enables the additional security queries
@@ -34,9 +34,9 @@ jobs:
           queries: security-extended
 
       - name: Autobuild
-        uses: github/codeql-action/autobuild@89716f1c7b395d312f59b6b513cd0a36c87abca5 # v4
+        uses: github/codeql-action/autobuild@ae92842b0e1a71cb1096410484456aebdbfe6541 # v4
 
       - name: Perform CodeQL Analysis
-        uses: github/codeql-action/analyze@89716f1c7b395d312f59b6b513cd0a36c87abca5 # v4
+        uses: github/codeql-action/analyze@ae92842b0e1a71cb1096410484456aebdbfe6541 # v4
         with:
           category: "/language:javascript-typescript"

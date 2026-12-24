@@ -1,11 +1,11 @@
 /**
  * Per-response CSP nonce generation.
  *
- * Migration status: nonces are generated per response in src/proxy.ts,
- * propagated to server components via the `x-nonce` request header, and
- * added to `script-src`. `'unsafe-inline'` is retained during migration
- * (Next.js inline runtime scripts); remove it once every inline script
- * carries a nonce (tracked follow-up in proxy.ts CSP comments).
+ * Nonces are generated per response in `src/proxy.ts`, propagated to server
+ * components via the `x-nonce` request header, and replace `'unsafe-inline'`
+ * in `script-src` in all environments. `style-src 'unsafe-inline'` is retained
+ * for Next.js inline styles; development additionally allows `'unsafe-eval'`
+ * and the preview `frame-ancestors` allowlist.
  */
 import { randomBytes } from "node:crypto";
 
