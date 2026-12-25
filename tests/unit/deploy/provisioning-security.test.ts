@@ -85,6 +85,44 @@ describe("Task 01, 08, 10, 14, 15, 16 — Provisioning, CI, Portability & Repo H
     expect(ci).not.toContain("::warning::MariaDB Prisma catalog drift detected");
   });
 
+  it("CI is PR-only and read-only: no deployment, no protected-branch push, no auto-merge", () => {
+    const ci = readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8");
+    const supplyChain = readFileSync(join(ROOT, ".github/workflows/supply-chain.yml"), "utf8");
+    for (const [name, content] of [["ci", ci], ["supply-chain", supplyChain]] as const) {
+      // Trigger surface: pull requests and manual runs only — no push or
+      // schedule-triggered execution that could act outside the review flow.
+      expect(content, `${name} must trigger on pull_request`).toContain("pull_request");
+      expect(content, `${name} must not trigger on push events`).not.toMatch(/^on:\s*(?:\n\s+.*)?\n\s+push:/m);
+      // Least privilege: the workflow token stays read-only.
+      expect(content).toMatch(/^permissions:\s*\n\s*contents:\s*read/m);
+      // No deployment path from CI: no remote shell/copy, no deploy scripts,
+      // no PM2/systemd process control, no merge automation.
+      expect(content, `${name} must not run remote shell commands`).not.toMatch(/\b(ssh|scp|rsync)\b/);
+      expect(content, `${name} must not invoke deployment scripts`).not.toMatch(/deploy\/(deploy|deploy-release|rollback|install)\.sh/);
+      expect(content, `${name} must not control processes with pm2`).not.toContain("pm2 ");
+      expect(content, `${name} must not auto-merge pull requests`).not.toMatch(/gh pr merge|auto-merge/i);
+      // No repository secrets may be wired into workflow steps (per-run
+      // generated values only; GITHUB_TOKEN is provided by the runner).
+      const secretRefs = [...content.matchAll(/secrets\.([A-Z_0-9]+)/g)].map((m) => m[1]);
+      for (const ref of secretRefs) {
+        expect(ref, `${name} references non-runner secret ${ref}`).toBe("GITHUB_TOKEN");
+      }
+    }
+  });
+
+  it("the E2E job runs the standalone build and fails when zero tests executed", () => {
+    const ci = readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8");
+    const runner = readFileSync(join(ROOT, "tests/fixtures/run-e2e.mjs"), "utf8");
+    // The E2E job must exercise the production standalone bundle, not a dev server.
+    expect(ci).toContain("tests/fixtures/run-e2e.mjs");
+    expect(runner).toContain("server.js");
+    // Zero-executed runs must not present as successful coverage.
+    expect(runner).toContain("summary.executed === 0");
+    expect(runner).toContain("NOT successful coverage");
+    // Per-run disposable credentials only — nothing is read from repository secrets.
+    expect(runner).not.toMatch(/secrets\.[A-Z_0-9]+/);
+  });
+
   it("eliminates hardcoded /home/z/my-project developer paths from runtime, seed, and audit scripts", () => {
     const targets = [
       "src/app/api/uci/audit/route.ts",

@@ -1,0 +1,419 @@
+# ALAMINN — PR-only continuous integration
+# ----------------------------------------------------------------------------
+# Validation gate for every pull request (and manual re-runs). This workflow
+# NEVER deploys, NEVER touches production, and NEVER pushes branches:
+#   - trigger is pull_request / workflow_dispatch only (no push, no schedule)
+#   - top-level permissions are read-only; no repository secrets are referenced
+#     anywhere below (fork pull requests therefore cannot extract anything)
+#   - all credentials used by tests are generated per run inside the runner and
+#     discarded with the job
+#   - every third-party action is pinned to an immutable commit SHA
+# Deployment remains a manual, server-side operation (see deploy/ and
+# docs/CI-PIPELINE.md for the boundary).
+
+name: CI
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  quality:
+    name: Typecheck · lint · schema parity · unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node (.nvmrc)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies (pinned lockfile)
+        run: npm ci --no-audit --no-fund
+
+      - name: Provision per-run local secrets (discarded with the job)
+        run: |
+          mkdir -p db
+          {
+            echo "JWT_SECRET=$(openssl rand -hex 32)"
+            echo "AUTH_SECRET=$(openssl rand -hex 32)"
+            echo "SESSION_SECRET=$(openssl rand -hex 32)"
+            echo "CRON_SECRET=$(openssl rand -hex 32)"
+            echo "INTEGRATION_ENCRYPTION_KEY=$(openssl rand -hex 32)"
+            echo "MFA_ENCRYPTION_KEY=$(openssl rand -hex 32)"
+            echo "INTERNAL_SERVICE_SECRET=$(openssl rand -hex 32)"
+            echo "DATABASE_URL=file:$GITHUB_WORKSPACE/db/quality.db"
+            echo "NEXT_PUBLIC_SITE_URL=https://alaminn.info"
+            echo "EMAIL_FROM=ci@example.invalid"
+          } >> "$GITHUB_ENV"
+
+      - name: Prisma client generation
+        run: npm run db:generate
+
+      - name: Dual-schema validation & parity
+        run: npm run db:schema:check
+
+      - name: Environment configuration check
+        run: npm run env:check
+
+      - name: TypeScript (strict, multi-directory)
+        run: npm run typecheck
+
+      - name: ESLint
+        run: npm run lint
+
+      - name: Unit · lib · component · integration tests
+        run: npm run test:unit
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Python script syntax check (repository tooling)
+        run: python3 -m py_compile $(git ls-files 'scripts/*.py' 'alo-desktop/*.py')
+
+  integration:
+    name: Offline integration & security regression suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node (.nvmrc)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies (pinned lockfile)
+        run: npm ci --no-audit --no-fund
+
+      - name: Prisma client generation
+        run: npm run db:generate
+
+      # These tests create isolated SQLite fixtures and mock providers. The
+      # per-run secrets keep any ambient configuration fail-closed without
+      # contacting a shared database or external service.
+      - name: Provision per-run integration secrets
+        run: |
+          {
+            echo "JWT_SECRET=$(openssl rand -hex 32)"
+            echo "AUTH_SECRET=$(openssl rand -hex 32)"
+            echo "SESSION_SECRET=$(openssl rand -hex 32)"
+            echo "CRON_SECRET=$(openssl rand -hex 32)"
+            echo "INTEGRATION_ENCRYPTION_KEY=$(openssl rand -hex 32)"
+            echo "MFA_ENCRYPTION_KEY=$(openssl rand -hex 32)"
+            echo "INTERNAL_SERVICE_SECRET=$(openssl rand -hex 32)"
+            echo "EMAIL_FROM=ci@example.invalid"
+            echo "NEXT_PUBLIC_SITE_URL=https://alaminn.info"
+          } >> "$GITHUB_ENV"
+
+      - name: Run offline integration tests (serialized fixtures)
+        run: npm run test:integration:offline
+
+  disposable:
+    name: Disposable API & security suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node (.nvmrc)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies (pinned lockfile)
+        run: npm ci --no-audit --no-fund
+
+      - name: Prisma client generation
+        run: npm run db:generate
+
+      # The disposable fixture creates its own temporary SQLite database,
+      # per-run credentials, local SMTP receiver and cleanup marker, and
+      # refuses any pre-existing/shared target (see tests/README.md).
+      - name: Disposable application, API & security checks
+        run: npm run test:disposable
+
+  build:
+    name: Production build & standalone smoke (SQLite)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node (.nvmrc)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies (pinned lockfile)
+        run: npm ci --no-audit --no-fund
+
+      - name: Provision per-run build secrets (discarded with the job)
+        run: |
+          mkdir -p db
+          {
+            echo "JWT_SECRET=$(openssl rand -hex 32)"
+            echo "AUTH_SECRET=$(openssl rand -hex 32)"
+            echo "SESSION_SECRET=$(openssl rand -hex 32)"
+            echo "CRON_SECRET=$(openssl rand -hex 32)"
+            echo "INTEGRATION_ENCRYPTION_KEY=$(openssl rand -hex 32)"
+            echo "MFA_ENCRYPTION_KEY=$(openssl rand -hex 32)"
+            echo "INTERNAL_SERVICE_SECRET=$(openssl rand -hex 32)"
+            echo "EMAIL_FROM=ci@example.invalid"
+            echo "NEXT_PUBLIC_SITE_URL=https://alaminn.info"
+          } >> "$GITHUB_ENV"
+
+      - name: Generate SQLite Prisma client
+        run: node scripts/prisma-generate.mjs generate sqlite
+
+      - name: Initialize ephemeral build database (migrations replay)
+        run: |
+          DB_PATH=$(node tests/fixtures/init-sqlite.mjs)
+          echo "DATABASE_URL=file:$DB_PATH" >> "$GITHUB_ENV"
+
+      - name: Production build (standalone output)
+        run: npm run build
+
+      - name: Standalone HTTP smoke (production runtime validation)
+        run: |
+          PORT=3210 HOSTNAME=127.0.0.1 node server.js &
+          SERVER_PID=$!
+          for i in $(seq 1 60); do
+            if curl -fsS "http://127.0.0.1:3210/api/health" > /tmp/health.json 2>/dev/null; then
+              cat /tmp/health.json
+              grep -q '"status":"ok"' /tmp/health.json || { echo "health payload did not report ok"; exit 1; }
+              kill "$SERVER_PID" 2>/dev/null || true
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Standalone server did not answer /api/health within 120s"
+          kill "$SERVER_PID" 2>/dev/null || true
+          exit 1
+
+      - name: Package standalone bundle for the E2E job
+        run: tar -czf standalone-sqlite.tar.gz -C .next/standalone .
+
+      - name: Upload standalone bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: standalone-sqlite
+          path: standalone-sqlite.tar.gz
+          retention-days: 3
+
+  audit:
+    name: Production dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node (.nvmrc)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies (pinned lockfile)
+        run: npm ci --no-audit --no-fund
+
+      # Fails the job on any vulnerability in the production dependency tree.
+      # Overrides and removals must be explained in code/tests, never silenced
+      # with audit exceptions to obtain a green run.
+      - name: npm audit (production dependencies only)
+        run: npm audit --omit=dev
+
+  mysql-runtime:
+    name: MariaDB migrations · drift · runtime smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: alaminn_ci_root
+          MARIADB_DATABASE: alaminn_ci
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mariadb-admin ping -h 127.0.0.1 -palaminn_ci_root"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=30
+    env:
+      DATABASE_PROVIDER: mysql
+      DATABASE_URL: mysql://root:alaminn_ci_root@127.0.0.1:3306/alaminn_ci
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node (.nvmrc)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies (pinned lockfile)
+        run: npm ci --no-audit --no-fund
+
+      - name: Generate MariaDB Prisma client
+        run: DATABASE_PROVIDER=mysql node scripts/prisma-generate.mjs generate mysql
+
+      - name: Replay MariaDB migrations (prisma migrate deploy)
+        run: npm run db:migrate:release
+
+      - name: Create shadow databases for drift checks
+        run: |
+          node scripts/ci-mysql-smoke.mjs ensure-shadow alaminn_shadow_sqlite
+          node scripts/ci-mysql-smoke.mjs ensure-shadow alaminn_shadow_mysql
+
+      # Any non-zero diff exit (drift OR engine error) blocks the PR: the
+      # checked-in migrations must replay to exactly the checked-in schema.
+      - name: SQLite schema ↔ migration drift gate
+        run: |
+          set +e
+          npx prisma migrate diff \
+            --from-migrations prisma/migrations/sqlite \
+            --shadow-database-url file:/tmp/alaminn-shadow-sqlite.db \
+            --to-schema prisma/schema.prisma \
+            --exit-code > /tmp/sqlite-diff.txt 2>&1
+          status=$?
+          set -e
+          if [ "$status" -ne 0 ]; then
+            echo "::error::SQLite Prisma migrate diff failed with exit code $status — schema/migration drift (see step log)"
+            cat /tmp/sqlite-diff.txt
+            exit 1
+          fi
+          echo "SQLite migrations replay to the exact checked-in schema."
+
+      - name: MariaDB schema ↔ migration drift gate
+        run: |
+          set +e
+          npx prisma migrate diff \
+            --from-migrations prisma/migrations/mysql \
+            --shadow-database-url mysql://root:alaminn_ci_root@127.0.0.1:3306/alaminn_shadow_mysql \
+            --to-schema prisma/schema.mysql.prisma \
+            --exit-code > /tmp/mysql-diff.txt 2>&1
+          status=$?
+          set -e
+          if [ "$status" -ne 0 ]; then
+            echo "::error::MariaDB Prisma migrate diff failed with exit code $status — schema/migration drift (see step log)"
+            cat /tmp/mysql-diff.txt
+            exit 1
+          fi
+          echo "MariaDB migrations replay to the exact checked-in schema."
+
+      - name: MariaDB runtime persistence smoke (adapter + migrated tables)
+        run: node scripts/ci-mysql-smoke.mjs persistence
+
+      - name: Provision per-run build secrets (discarded with the job)
+        run: |
+          {
+            echo "JWT_SECRET=$(openssl rand -hex 32)"
+            echo "AUTH_SECRET=$(openssl rand -hex 32)"
+            echo "SESSION_SECRET=$(openssl rand -hex 32)"
+            echo "CRON_SECRET=$(openssl rand -hex 32)"
+            echo "INTEGRATION_ENCRYPTION_KEY=$(openssl rand -hex 32)"
+            echo "MFA_ENCRYPTION_KEY=$(openssl rand -hex 32)"
+            echo "INTERNAL_SERVICE_SECRET=$(openssl rand -hex 32)"
+            echo "EMAIL_FROM=ci@example.invalid"
+            echo "NEXT_PUBLIC_SITE_URL=https://alaminn.info"
+          } >> "$GITHUB_ENV"
+
+      # MySQL container build check: the production bundle must build and boot
+      # against the MariaDB-generated client, exactly like the Docker image.
+      - name: Production build with MariaDB client
+        run: |
+          node scripts/prisma-generate.mjs generate mysql
+          rm -rf .next/standalone/node_modules/.prisma/client
+          mkdir -p .next/standalone/node_modules/.prisma
+          cp -R node_modules/.prisma/client .next/standalone/node_modules/.prisma/client
+          npm run build
+
+      - name: Standalone smoke on MariaDB (node server.js)
+        run: |
+          PORT=3211 HOSTNAME=127.0.0.1 node server.js &
+          SERVER_PID=$!
+          for i in $(seq 1 60); do
+            if curl -fsS "http://127.0.0.1:3211/api/health" > /tmp/health-mysql.json 2>/dev/null; then
+              cat /tmp/health-mysql.json
+              grep -q '"status":"ok"' /tmp/health-mysql.json || { echo "health payload did not report ok"; exit 1; }
+              kill "$SERVER_PID" 2>/dev/null || true
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "MariaDB standalone server did not answer /api/health within 120s"
+          kill "$SERVER_PID" 2>/dev/null || true
+          exit 1
+
+  e2e:
+    name: Playwright E2E (standalone build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    needs: build
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node (.nvmrc)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies (pinned lockfile)
+        run: npm ci --no-audit --no-fund
+
+      - name: Prisma client generation (for seed scripts)
+        run: npm run db:generate
+
+      - name: Download standalone bundle from the build job
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: standalone-sqlite
+
+      - name: Extract standalone bundle into the production layout
+        run: |
+          mkdir -p .next/standalone
+          tar -xzf standalone-sqlite.tar.gz -C .next/standalone
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      # Provisions its own disposable SQLite database + per-run credentials,
+      # boots the standalone production build, runs the suite, and FAILS when
+      # zero tests executed (skipped-only runs are not coverage).
+      - name: Run Playwright E2E against the disposable standalone app
+        run: node tests/fixtures/run-e2e.mjs
+
+      - name: Upload E2E execution summary
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: e2e-summary
+          path: tests/e2e-report/e2e-summary.json
+          retention-days: 7

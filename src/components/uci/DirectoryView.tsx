@@ -296,7 +296,7 @@ export function DirectoryView() {
                     <p className="font-medium">Planning to apply to {detail.institution.canonicalName}?</p>
                     <p className="text-muted-foreground text-xs">ALO Education counsellors verify every requirement with the official university source before you apply.</p>
                   </div>
-                  <a href="https://alaminn.info" target="_blank" rel="noopener noreferrer">
+                  <a href="/" target="_blank" rel="noopener noreferrer">
                     <Button style={{ backgroundColor: "#E8501A" }} className="text-white">
                       <BadgeCheck className="h-4 w-4 mr-1" /> Enquire with ALO Education
                     </Button>

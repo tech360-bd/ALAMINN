@@ -10,6 +10,8 @@
 
 import type { Metadata } from "next";
 
+import { resolveSiteUrl } from "@/lib/site-url";
+
 import type {
   BreadcrumbItem,
   Course,
@@ -18,11 +20,10 @@ import type {
 } from "@/lib/english-learning/types";
 
 /** Root URL for canonical links and JSON-LD `@id` references. */
-export const ENGLISH_LEARNING_BASE_URL = "https://alaminn.info";
+export const ENGLISH_LEARNING_BASE_URL = resolveSiteUrl();
 
 /** Default OG image used by English Learning pages. */
-export const ENGLISH_LEARNING_DEFAULT_OG_IMAGE =
-  "https://alaminn.info/brand/portrait.jpg";
+export const ENGLISH_LEARNING_DEFAULT_OG_IMAGE = `${ENGLISH_LEARNING_BASE_URL}/brand/portrait.jpg`;
 
 // ─── Next.js Metadata builder ────────────────────────────────────────
 

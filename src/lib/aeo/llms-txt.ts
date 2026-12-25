@@ -10,6 +10,7 @@
  */
 
 import { db } from "@/lib/db";
+import { resolveSiteUrl } from "@/lib/site-url";
 
 export interface LlmsSectionStats {
   universities: number;
@@ -21,7 +22,7 @@ export interface LlmsSectionStats {
 
 /** Resolve the public site URL at call time (testable per env). */
 export function getSiteUrl(): string {
-  return process.env.NEXT_PUBLIC_SITE_URL || "https://alaminn.info";
+  return resolveSiteUrl();
 }
 
 /** Collect live counts (bounded) for the llms.txt header. */

@@ -124,7 +124,7 @@ export default function Page() {
           </p>
           <p className="flex items-center gap-3">
             <span>Source levels: 1 official · 2 platform · 3 public</span>
-            <a href="https://alaminn.info" className="font-medium underline" style={{ color: "#0066CC" }}>alaminn.info</a>
+            <a href="/" className="font-medium underline" style={{ color: "#0066CC" }}>alaminn.info</a>
           </p>
         </div>
       </footer>

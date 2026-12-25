@@ -14,6 +14,7 @@
  * Rate limit: 5 requests per minute per IP hash (in-memory).
  */
 import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
+import { siteUrlPath } from "@/lib/site-url";
 import { NextRequest, NextResponse } from "next/server";
 import { randomBytes } from "crypto";
 import { db } from "@/lib/db";
@@ -187,7 +188,7 @@ export const POST = withObservability(async (req: NextRequest) => {
           referralCode,
           source: "ALAMINN_CONSULTATION",
           referralType: "consultation",
-          targetUrl: "https://alaminn.info/higher-study/book-consultation",
+          targetUrl: siteUrlPath("/higher-study/book-consultation"),
           countrySlug: countrySlug || null,
           studyLevel: studyLevel || null,
           consentGiven: true,

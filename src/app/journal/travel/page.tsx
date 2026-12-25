@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { withShareCard } from "@/lib/seo/page-metadata";
 import { safeJsonLdStringify } from "@/lib/json-ld";
+import { siteUrlPath } from "@/lib/site-url";
 import { JournalListing } from "@/components/site/journal-listing";
 import { SECTION_META, loadSectionStories } from "@/lib/journal/content";
 
@@ -27,7 +28,7 @@ export default async function JournalTravelPage() {
             "@type": "CollectionPage",
             name: `${SECTION_META.travel.title} — Journal — Al Aminn`,
             description: SECTION_META.travel.description,
-            url: "https://alaminn.info/journal/travel",
+            url: siteUrlPath("/journal/travel"),
             isPartOf: { "@type": "WebSite", name: "Alaminn.info" },
           }),
         }}

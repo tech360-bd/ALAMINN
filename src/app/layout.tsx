@@ -6,6 +6,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as SonnerToaster } from "sonner";
 import { ThemeProvider } from "next-themes";
 import { RegisterSW } from "@/components/site/pwa/register-sw";
+import { resolveSiteUrl } from "@/lib/site-url";
 
 // ─── Self-hosted fonts (OFL-licensed, committed in src/fonts) ──────
 // Switched from `next/font/google` to `next/font/local` so builds are
@@ -44,7 +45,10 @@ const dmSerif = localFont({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://alaminn.info"),
+  // Canonical origin from the validated environment configuration
+  // (NEXT_PUBLIC_SITE_URL, production default https://alaminn.info) — never
+  // derived from request headers.
+  metadataBase: new URL(resolveSiteUrl()),
   title: {
     default: "Al Aminn — Executive Operations, Growth & AI Systems",
     template: "%s · Al Aminn",
@@ -87,13 +91,13 @@ export const metadata: Metadata = {
     title: "Al Aminn — Transforming Strategy Into Scalable Operations, Growth & Intelligent Systems",
     description:
       "Executive operations leader, sales strategist, education-business growth specialist and AI-powered systems builder. Based in Bangladesh. Working globally.",
-    url: "https://alaminn.info",
+    url: resolveSiteUrl(),
     siteName: "Alaminn.info",
     type: "website",
     locale: "en_US",
     images: [
       {
-        url: "https://alaminn.info/brand/portrait.jpg",
+        url: `${resolveSiteUrl()}/brand/portrait.jpg`,
         width: 1280,
         height: 1280,
         alt: "Portrait of Al Aminn",
@@ -105,7 +109,7 @@ export const metadata: Metadata = {
     title: "Al Aminn — Executive Operations, Growth & AI Systems",
     description:
       "Transforming strategy into scalable operations, growth and intelligent systems.",
-    images: ["https://alaminn.info/brand/portrait.jpg"],
+    images: [`${resolveSiteUrl()}/brand/portrait.jpg`],
   },
   robots: {
     index: true,

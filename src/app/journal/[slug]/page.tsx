@@ -7,6 +7,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { shareMetadata } from "@/lib/seo/page-metadata";
+import { resolveSiteUrl, siteUrlPath } from "@/lib/site-url";
 import { serializeJsonLd } from "@/lib/json-ld";
 import { JournalStory } from "@/components/site/journal-story";
 import { SECTION_META, loadArticleBySlug, loadJournalStory } from "@/lib/journal/content";
@@ -65,16 +66,16 @@ export default async function JournalStoryPage({ params }: Params) {
             headline: story.title,
             description: story.summary,
             image: story.cover ? [story.cover.url] : undefined,
-            author: { "@type": "Person", name: "Al Aminn", url: "https://alaminn.info" },
+            author: { "@type": "Person", name: "Al Aminn", url: resolveSiteUrl() },
             publisher: {
               "@type": "Organization",
               name: "Alaminn.info",
-              url: "https://alaminn.info",
+              url: resolveSiteUrl(),
             },
             datePublished: story.date,
             mainEntityOfPage: {
               "@type": "WebPage",
-              "@id": `https://alaminn.info/journal/${encodeURIComponent(slug)}`,
+              "@id": siteUrlPath(`/journal/${encodeURIComponent(slug)}`),
             },
             articleSection: story.kindLabel,
             inLanguage: "en",

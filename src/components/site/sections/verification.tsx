@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
+import { resolveSiteUrl } from "@/lib/site-url";
 import {
   Search,
   X,
@@ -97,7 +98,7 @@ const FILTER_ORDER: FilterKey[] = [
 // (`#verification-<id>`) that matches the card anchor rendered below.
 // ────────────────────────────────────────────────────────────────────────────
 function buildItemListSchema() {
-  const BASE_URL = "https://alaminn.info";
+  const BASE_URL = resolveSiteUrl();
   return {
     "@context": "https://schema.org",
     "@type": "ItemList",

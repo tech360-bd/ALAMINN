@@ -20,7 +20,8 @@
 | DB | prisma 6.19.0, @prisma/client 6.19.0, @prisma/adapter-libsql 6.19.0, @libsql/client ^0.18.0 | Dual schema (SQLite/MySQL) |
 | UI | 29 × @radix-ui/*, tailwind-merge, class-variance-authority, lucide-react, framer-motion ^12, recharts ^2.15, @tanstack/react-query ^5, @tanstack/react-table ^8, zustand ^5, cmdk, vaul, sonner, embla-carousel | Design system intact |
 | Forms/validation | react-hook-form ^7.60, @hookform/resolvers ^5.1, zod ^4 | — |
-| Email | nodemailer ^9.0.3, react-email ^6.7, @react-email/components ^1.0.12 | — |
+| Email | nodemailer (hand-rolled templates in `src/lib/email/`) | `react-email` + `@react-email/components` removed 2026-12-25 — they were unused and dragged the vulnerable domutils/htmlparser2 chain into the production tree (see `tests/unit/dependency-audit.test.ts`) |
+| Overrides | npm `overrides` pin `mysql2 ^3.25.0` (prisma CLI transitive) | GHSA-f763-mv98-7rv9 / CVE-2026-139877 (NO_BACKSLASH_ESCAPES SQL injection); runtime queries use `@prisma/adapter-mariadb`, not mysql2 |
 | AI | z-ai-web-dev-sdk ^0.0.18 + in-repo provider clients | Hand-rolled providers |
 | Content | @mdxeditor/editor ^3.39, react-markdown ^10, react-syntax-highlighter ^15 | Content Studio base |
 | i18n/theme | next-intl ^4.3, next-themes ^0.4 | — |

@@ -12,6 +12,7 @@ import Link from "next/link";
 import { BookOpen } from "lucide-react";
 import { withShareCard } from "@/lib/seo/page-metadata";
 import { safeJsonLdStringify } from "@/lib/json-ld";
+import { siteUrlPath } from "@/lib/site-url";
 import { PublicPage } from "@/components/site/public-chrome";
 import { PageHero } from "@/components/site/page-hero";
 import { JournalNav } from "@/components/site/journal-nav";
@@ -63,7 +64,7 @@ export default async function JournalHubPage() {
             "@context": "https://schema.org",
             "@type": "CollectionPage",
             name: "Journal — Al Aminn",
-            url: "https://alaminn.info/journal",
+            url: siteUrlPath("/journal"),
             isPartOf: { "@type": "WebSite", name: "Alaminn.info" },
           }),
         }}
