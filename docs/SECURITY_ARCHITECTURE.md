@@ -27,6 +27,8 @@ Read-only `npm audit --package-lock-only` against a copied lockfile:
 - Other direct high/moderate entries include nodemailer, prisma, sharp, zod, uuid, react-email, MDX editor and syntax highlighter. Some fixes are semver-major.
 - Evidence: `audit/agentos-phase0/evidence-manifest.json` points to external `repository-audit/npm-audit*.json`.
 
+> **Current remediation note (2026-12-25):** the snapshot above is retained as historical evidence. The unused `react-email`/`@react-email/components` packages were subsequently removed, and the Prisma CLI's `mysql2` transitive dependency is pinned to `^3.25.0` (resolved 3.27.0). See `docs/ALAMINN_DEPENDENCY_MATRIX.md` and `tests/unit/dependency-audit.test.ts` for the current state; this note does not rewrite the dated audit snapshot.
+
 **Rule:** no AgentOS worker receives production credentials until critical/high reachable paths are triaged, patched or formally risk-accepted with compensating controls.
 
 ## 3. Threat model

@@ -13,6 +13,7 @@ import { db } from "@/lib/db";
 import { PUBLIC_CASE_STUDY_WHERE } from "@/lib/journal/visibility";
 import { JournalCover } from "@/components/site/journal-cover";
 import { safeJsonLdStringify } from "@/lib/json-ld";
+import { siteUrlPath } from "@/lib/site-url";
 import { PublicPage } from "@/components/site/public-chrome";
 import { PageHero, PageSectionHeader } from "@/components/site/page-hero";
 import { PAGE_IMAGES } from "@/lib/section-images";
@@ -83,7 +84,7 @@ export default async function CaseStudiesListingPage() {
             "@context": "https://schema.org",
             "@type": "CollectionPage",
             name: "Case Studies — Al Aminn",
-            url: "https://alaminn.info/case-studies",
+            url: siteUrlPath("/case-studies"),
             numberOfItems: caseStudies.length,
             isPartOf: { "@type": "WebSite", name: "Alaminn.info" },
           }),

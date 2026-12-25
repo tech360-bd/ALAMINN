@@ -16,6 +16,8 @@
 
 import type { Metadata } from "next";
 
+import { resolveSiteUrl } from "@/lib/site-url";
+
 import type {
   BreadcrumbItem,
   Course,
@@ -26,11 +28,10 @@ import type {
 } from "@/lib/higher-study/types";
 
 /** Root URL for canonical links and JSON-LD `@id` references. */
-export const HIGHER_STUDY_BASE_URL = "https://alaminn.info";
+export const HIGHER_STUDY_BASE_URL = resolveSiteUrl();
 
 /** Default OG image used by Higher Study pages if none is provided. */
-export const HIGHER_STUDY_DEFAULT_OG_IMAGE =
-  "https://alaminn.info/brand/portrait.jpg";
+export const HIGHER_STUDY_DEFAULT_OG_IMAGE = `${HIGHER_STUDY_BASE_URL}/brand/portrait.jpg`;
 
 // ─── Next.js Metadata builder ────────────────────────────────────────
 

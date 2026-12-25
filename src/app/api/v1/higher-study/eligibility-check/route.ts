@@ -13,6 +13,7 @@
  * Rate limit: 10 requests per minute per IP hash (in-memory).
  */
 import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
+import { siteUrlPath } from "@/lib/site-url";
 import { NextRequest } from "next/server";
 import { createHash } from "crypto";
 import { db } from "@/lib/db";
@@ -201,7 +202,7 @@ export async function POST(req: NextRequest) {
           referralCode: `ELIG-${Date.now().toString(36).toUpperCase()}`,
           source: "ALAMINN_ELIGIBILITY_CHECK",
           referralType: "eligibility-check",
-          targetUrl: "https://alaminn.info/higher-study/eligibility-check",
+          targetUrl: siteUrlPath("/higher-study/eligibility-check"),
           countrySlug: countrySlug || null,
           studyLevel: studyLevel || null,
           consentGiven: true,

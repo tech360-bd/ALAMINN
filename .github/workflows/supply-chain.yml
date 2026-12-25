@@ -1,0 +1,48 @@
+# ALAMINN — supply-chain verification (PR-only)
+# ----------------------------------------------------------------------------
+# Secret scanning (gitleaks, full history) and dependency review for every
+# pull request. No deployment, no merge, no write permissions: the workflow
+# token is read-only and the only secret referenced is the runtime-provided
+# GITHUB_TOKEN scoped by the top-level `permissions` block.
+
+name: Supply chain
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  secret-scanning:
+    name: Gitleaks (full history)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository (full history)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Run gitleaks
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # Detection rules live in .gitleaks.toml at the repository root.
+
+  dependency-review:
+    name: Dependency review (fail on high)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Reviews vulnerable/invalid/malicious dependency changes introduced by
+      # the pull request and fails on high-severity findings or incompatible
+      # licenses. Runs on pull_request events only.
+      - name: Review dependency changes
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high

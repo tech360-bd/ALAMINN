@@ -1,4 +1,6 @@
-# Contributing to ALAMINN
+# Contributing
+
+See the [CI remediation and verification report](docs/CI-REMEDIATION-REPORT.md) for current gate results, CI-only checks, and the Phase H review boundary. to ALAMINN
 
 This guide defines the non-destructive engineering workflow, environment configuration contract, dual-database schema parity rules, and mandatory verification checks for contributors.
 
@@ -41,7 +43,8 @@ npm run db:generate            # required for multi-directory typecheck and test
 npm run db:schema:check
 npm run typecheck              # sets NODE_OPTIONS=--max-old-space-size=3072
 npm run lint
-npm run test:unit
+npm run test:unit              # fast unit/component/lib suite
+npm run test:integration:offline  # serialized offline integration/security suite
 npm run test:coverage          # offline unit/component/integration coverage + lcov
 npm run test:disposable        # live API & security checks against a disposable app
 ```

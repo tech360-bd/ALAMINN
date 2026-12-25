@@ -8,6 +8,7 @@ import Link from "next/link";
 import { ChevronRight, Home } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { safeJsonLdStringify } from "@/lib/json-ld";
+import { siteUrlPath } from "@/lib/site-url";
 
 export interface BreadcrumbItem {
   label: string;
@@ -36,7 +37,7 @@ export function EnglishLearningBreadcrumb({
       "@type": "ListItem",
       position: idx + 1,
       name: item.label,
-      ...(item.href ? { item: `https://alaminn.info${item.href}` } : {}),
+      ...(item.href ? { item: siteUrlPath(item.href) } : {}),
     })),
   };
 

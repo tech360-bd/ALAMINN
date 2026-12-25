@@ -1,6 +1,7 @@
 import type { ArticleItem } from "@/components/site/sections/insights";
 import type { ProjectItem } from "@/components/site/sections/ecosystem";
 import type { ResourceItem } from "@/components/site/sections/resources";
+import { resolveSiteUrl } from "@/lib/site-url";
 import { PROFILE, NAV_LINKS, ECOSYSTEM, FACEBOOK_URL } from "@/lib/site-data";
 
 // Re-export types from section components so consumers can pass typed data
@@ -8,7 +9,7 @@ export type { ArticleItem } from "@/components/site/sections/insights";
 export type { ProjectItem } from "@/components/site/sections/ecosystem";
 export type { ResourceItem } from "@/components/site/sections/resources";
 
-const BASE_URL = "https://alaminn.info";
+const BASE_URL = resolveSiteUrl();
 
 /** Props accepted by the top-level <JsonLd /> component. */
 export interface JsonLdProps {

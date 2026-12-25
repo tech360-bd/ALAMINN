@@ -16,6 +16,10 @@ vi.mock("@/lib/admin-api-server", () => ({ writeAudit: vi.fn(async () => undefin
 vi.mock("@/lib/social/crypto", () => ({ decryptToken: vi.fn(() => "test-token") }));
 vi.mock("@/lib/db", () => ({
   db: {
+    // Mirror Prisma's interactive transaction API so the shared ingestion
+    // path is exercised with the same callback contract as production.
+    $transaction: async (callback: (tx: unknown) => Promise<unknown>) =>
+      callback((await import("@/lib/db")).db),
     socialAccount: {
       findFirst: async ({ where }: { where: { platform: string; externalId?: string; id?: string } }) =>
         where.externalId === "PAGE-1" || where.id === "acc1" || where.id === "google-account"

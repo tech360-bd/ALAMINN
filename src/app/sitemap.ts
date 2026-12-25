@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { db } from "@/lib/db";
+import { resolveSiteUrl } from "@/lib/site-url";
 import { PUBLIC_PROJECT_WHERE } from "@/lib/projects/visibility";
 import {
   JOURNAL_SECTIONS,
@@ -33,7 +34,7 @@ import {
 export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const siteUrl = "https://alaminn.info";
+  const siteUrl = resolveSiteUrl();
   const now = new Date();
 
   // ─── Static routes (homepage + main sections) ──────────────────────────

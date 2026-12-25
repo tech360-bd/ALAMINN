@@ -16,21 +16,41 @@ ALAMINN is a Next.js application repository containing public executive, Higher 
 - `mini-services/` — loopback-bound (`127.0.0.1`) internal workers (`audit-worker`, `notification-service`, `health-monitor`, `email-worker`, `ai-worker`, `messaging-channel`) authenticated via `INTERNAL_SERVICE_SECRET` and Prisma 7 driver adapters. Only `messaging-channel` is started by a deploy artefact; the others are optional and their health probes are opt-in — see [`docs/MINI-SERVICES.md`](docs/MINI-SERVICES.md).
 - `src/lib/higher-study/`, `src/lib/english-learning/`, `src/lib/social/`, and UCI/UMC modules — centralized capability-aware admin CRUD factories and product-specific services.
 - `prisma/` — dual SQLite (`schema.prisma`) and MySQL/MariaDB (`schema.mysql.prisma`) schemas in full 203-model parity, with `prisma.release.config.mjs` supporting production container and packaged release migrations.
-- `tests/` — unit, component, integration, disposable API/security (dynamic port allocation), migration-replay, and schema-parity coverage.
+- `tests/` — unit, component, integration, disposable API/security (dynamic port allocation), migration-replay, and schema-parity coverage. Pull requests are validated by the PR-only GitHub Actions pipeline in [`docs/CI-PIPELINE.md`](docs/CI-PIPELINE.md) (typecheck, lint, tests, disposable suite, production build, production dependency audit, MariaDB migration/drift gates, and Playwright E2E against the standalone build).
 
 ## Safe local checks
 
 Use the pinned npm lockfile. API/security integration tests must use the generated, disposable SQLite fixture; do not point tests or seed scripts at an existing/shared database or live service.
 
 ```bash
+# 1. Install the pinned dependency tree.
 npm ci --no-audit --no-fund
+
+# 2. Create your local configuration from the template, then replace every
+#    <REPLACE_WITH_...> placeholder with fresh local secrets
+#    (openssl rand -hex 32). For SQLite, also replace the template's relative
+#    DATABASE_URL example with an absolute file:/... path. This step is
+#    REQUIRED: scripts/check-env.mjs refuses to run without a configured
+#    JWT_SECRET.
+cp .env.config.example .env.config
+
+# 3. Run the gates. CI (see docs/CI-PIPELINE.md) enforces the same chain on
+#    every pull request.
 npm run env:check
 npm run db:schema:check
 npm run typecheck
 npm run lint
 npm run test:unit
+npm run test:integration:offline
 npm run test:disposable
 ```
+
+`npm run test:unit` covers unit/component/lib tests. The heavier offline
+integration cases, including the slow final-verification directive audit, run
+separately with `npm run test:integration:offline`; they use isolated
+disposable databases and mocked providers. The API suite remains available
+against the disposable application through `npm run test:integration` or
+`npm run test:disposable`.
 
 `npm run test:disposable` creates a new temporary SQLite database and test-only credentials, starts a local app, runs integration/security checks, and removes its fixture on exit. See [`tests/README.md`](tests/README.md). Do not run these commands with a production environment loaded.
 

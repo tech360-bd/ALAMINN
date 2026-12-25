@@ -10,7 +10,7 @@ async function main() {
   if (!adminPassword) {
     console.error("\n[FATAL] ADMIN_BOOTSTRAP_PASSWORD environment variable is required for seeding.");
     console.error("Generate one with: openssl rand -base64 18");
-    console.error("Then run: ADMIN_BOOTSTRAP_PASSWORD='<your-password>' bun run db:seed\n");
+    console.error("Then run: ADMIN_BOOTSTRAP_PASSWORD='<your-password>' npm run db:seed\n");
     process.exit(1);
   }
   if (adminPassword.length < 8) {

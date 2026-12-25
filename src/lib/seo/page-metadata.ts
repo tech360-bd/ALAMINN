@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 
+import { resolveSiteUrl } from "@/lib/site-url";
+
 /**
  * Page-level SEO helpers.
  *
@@ -9,8 +11,13 @@ import type { Metadata } from "next";
  * `shareMetadata` does that in one call and also sets the page canonical.
  */
 
-/** Canonical origin; also used for the absolute URLs required by JSON-LD. */
-export const SITE_URL = "https://alaminn.info";
+/**
+ * Canonical origin — resolved from the validated environment configuration
+ * (`NEXT_PUBLIC_SITE_URL`, defaulting to the production origin) instead of a
+ * hardcoded production host, so staging/preview deployments emit their own
+ * absolute canonicals. Also used for the absolute URLs required by JSON-LD.
+ */
+export const SITE_URL = resolveSiteUrl();
 export const SITE_NAME = "Alaminn.info";
 /** Portrait used when a page has no cover image of its own. */
 export const DEFAULT_SHARE_IMAGE = `${SITE_URL}/brand/portrait.jpg`;

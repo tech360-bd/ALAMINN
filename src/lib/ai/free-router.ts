@@ -15,6 +15,7 @@
  */
 
 import { createHash, randomUUID } from "crypto";
+import { resolveSiteUrl } from "@/lib/site-url";
 import { isDevLoopbackHost, pinnedConfiguredRequest } from "@/lib/security/ssrf";
 import type { Session } from "@/lib/auth";
 import { hasPermission } from "@/lib/rbac";
@@ -343,7 +344,7 @@ async function callOpenAiCompatibleProvider(
     headers.Authorization = `Bearer ${cfg.apiKey}`;
   }
   if (cfg.spec.id === "openrouter") {
-    headers["HTTP-Referer"] = process.env.NEXT_PUBLIC_SITE_URL || "https://alaminn.info";
+    headers["HTTP-Referer"] = resolveSiteUrl();
     headers["X-Title"] = "Alaminn Command Center AI Agent";
   }
 
