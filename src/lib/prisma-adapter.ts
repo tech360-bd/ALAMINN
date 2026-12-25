@@ -73,7 +73,7 @@ function resolveMysqlSsl(
   }
   const ssl: { ca?: string; rejectUnauthorized: boolean } = { rejectUnauthorized: true };
   if (caPath) {
-    ssl.ca = fs.readFileSync(caPath, "utf8");
+    ssl.ca = fs.readFileSync(/*turbopackIgnore: true*/ caPath, "utf8");
   }
   return ssl;
 }
