@@ -54,8 +54,9 @@ guidelines/saved-sync tests) · `npm run build` PASS (193 static pages).
    a deliberate new identity decision (email verification, abuse control,
    role model) — not a silent addition.
 4. **Destination photography in production data:** `HigherStudyCountry.imageUrl`
-   is mostly null; UI/PDF fall back gracefully, but kings/queens remain
-   blank until admins curate verified local assets or allowlisted URLs.
+   is mostly null; UI/PDF fall back gracefully (flag
+   placeholder / branded cover), but destination cards stay imageless
+   until admins curate verified local assets or allowlisted URLs.
 5. **Browser-level QA (Playwright e2e, responsive 360→1920, Lighthouse):**
    NOT VERIFIED — no browser binaries available offline in this sandbox.
    SSR HTML + unit/integration evidence only.
