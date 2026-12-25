@@ -85,10 +85,10 @@ export function Impact({ items }: { items: ImpactItem[] }) {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: "-60px" }}
               transition={{ duration: 0.4, delay: i * 0.05 }}
-              className="gb-card gb-card--6 group relative overflow-hidden rounded-2xl border border-ink-200 dark:border-blue-800/30 bg-white dark:bg-ink-900 p-5 text-left shadow-soft dark:shadow-none transition-all hover:-translate-y-1 hover:shadow-card dark:hover:shadow-none card-hover-sweep hover-glow-blue card-bottom-reveal"
+              className="gb-card gb-card--6 group relative overflow-hidden rounded-xl border border-ink-200 dark:border-blue-800/30 bg-white dark:bg-ink-900 p-6 text-left shadow-soft dark:shadow-none transition-all hover:-translate-y-1 hover:shadow-card dark:hover:shadow-none card-bottom-reveal"
             >
               {/* Hover glow overlay */}
-              <div className="pointer-events-none absolute inset-0 rounded-2xl opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+              <div className="pointer-events-none absolute inset-0 rounded-xl opacity-0 transition-opacity duration-300 group-hover:opacity-100"
                 style={{ boxShadow: "inset 0 0 0 1px rgba(11,99,206,0.08), 0 0 20px rgba(11,99,206,0.06)" }}
               />
               <div className="gb-head flex items-start justify-between gap-3">
@@ -166,7 +166,7 @@ export function Impact({ items }: { items: ImpactItem[] }) {
             <a
               href="#contact"
               onClick={() => setActive(null)}
-              className="inline-flex h-10 items-center gap-2 rounded-xl bg-orange-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-orange-700"
+              className="inline-flex h-10 items-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
             >
               <ArrowUpRight className="h-4 w-4" />
               Start a similar engagement
@@ -203,7 +203,7 @@ export function Impact({ items }: { items: ImpactItem[] }) {
             {/* Emerald, like the card's outcome and `evidenceTone()`: orange is
                 reserved for a challenge that still needs attention, so an
                 outcome must not wear it. */}
-            <div className="rounded-2xl border border-emerald-200 dark:border-emerald-800/30 bg-emerald-50/60 dark:bg-emerald-900/20 p-5">
+            <div className="rounded-xl border border-emerald-200 dark:border-emerald-800/30 bg-emerald-50/60 dark:bg-emerald-900/20 p-6">
               <div className="flex items-center gap-1.5 text-label font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
                 <ShieldCheck className="h-3.5 w-3.5" />
                 {evidenceTone(active.evidenceStatus) === "outcome"

@@ -880,7 +880,7 @@ export function IntelligenceGridConsole({
             audit centre.
           </p>
           <Link
-            href="/admin/audit"
+            href="/admin/audit-logs"
             className="mt-2 inline-flex h-8 items-center gap-1.5 rounded-lg border border-ink-300 bg-white px-2.5 text-[0.75rem] font-semibold text-ink-800 hover:bg-ink-50 dark:border-blue-800 dark:bg-ink-950 dark:text-blue-100"
           >
             Open the audit trail

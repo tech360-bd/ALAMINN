@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   CheckCircle2,
@@ -24,8 +24,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
 import { INQUIRY_TYPES } from "@/lib/site-data";
 import { captureUtmParams, type UtmParams } from "@/lib/utm";
-import { SECTION_IMAGES } from "@/lib/section-images";
-import { SectionImage } from "./section-primitives";
 import {
   GB_LABEL,
   GB_META_DARK,
@@ -67,11 +65,9 @@ export function ContactFinale() {
   const [reference, setReference] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  // UTM / referral params captured from the URL on mount (client-only).
-  const [utm, setUtm] = useState<UtmParams>({});
-  useEffect(() => {
-    setUtm(captureUtmParams());
-  }, []);
+  // UTM / referral params captured from the URL (client-only; the helper
+  // returns {} during SSR). Read lazily so no effect-setState is needed.
+  const [utm] = useState<UtmParams>(() => captureUtmParams());
   const [form, setForm] = useState<FormState>({
     type: "",
     fullName: "",
@@ -174,27 +170,12 @@ export function ContactFinale() {
   };
 
   return (
-    <section id="contact" className="relative overflow-hidden bg-ink-950 px-4 py-16 text-white sm:px-6 sm:py-20 lg:py-24">
-      {/* controlled orange-blue light field */}
-      <div
-        className="pointer-events-none absolute inset-0 opacity-80"
-        style={{
-          background:
-            "radial-gradient(circle at 18% 12%, rgba(11,99,206,0.32), transparent 42%), radial-gradient(circle at 82% 8%, rgba(242,97,19,0.26), transparent 38%), radial-gradient(circle at 50% 110%, rgba(242,97,19,0.14), transparent 50%)",
-        }}
-      />
-      <div className="absolute inset-0 grid-bg opacity-20" />
+    <section id="contact" className="relative overflow-hidden bg-slate-900 px-4 py-16 text-white sm:px-6 sm:py-20 lg:py-24">
 
       <div className="relative mx-auto max-w-[1320px]">
         <div className="mx-auto max-w-2xl text-center">
-          <SectionImage
-            {...SECTION_IMAGES.contactFinale}
-            dark
-            sizes="112px"
-            className="mx-auto mb-5 w-28"
-          />
-          <div className="inline-flex items-center gap-2 rounded-full border border-orange-400/30 bg-orange-500/10 px-3 py-1.5 text-label font-semibold uppercase tracking-[0.18em] text-orange-300">
-            <span className="h-1.5 w-1.5 rounded-full bg-orange-500 node-active" />
+          <div className="inline-flex items-center gap-2.5 text-[12px] font-semibold uppercase tracking-[0.18em] text-slate-300">
+            <span className="h-1.5 w-1.5 rounded-full bg-blue-400" aria-hidden="true" />
             Conversion Finale
           </div>
           <h2 className="mt-4 font-display text-[clamp(2rem,4vw,3.25rem)] font-extrabold leading-tight text-white text-balance">
@@ -207,7 +188,7 @@ export function ContactFinale() {
         </div>
 
         <div className="mx-auto mt-10 max-w-3xl">
-          <div className="overflow-hidden rounded-3xl border border-white/10 bg-white/[0.04] backdrop-blur-sm">
+          <div className="overflow-hidden rounded-xl border border-white/10 bg-white/[0.04] backdrop-blur-sm">
             {/* Progress bar */}
             <div className="border-b border-white/10 p-5 sm:p-6">
               {/* One grid row: the step columns take their natural width and
@@ -221,7 +202,7 @@ export function ContactFinale() {
                         className={cn(
                           "inline-flex h-9 w-9 items-center justify-center rounded-full border-2 font-display text-xs font-extrabold transition-all duration-300",
                           i < step && "border-emerald-400 bg-emerald-500 text-white scale-100",
-                          i === step && "border-orange-400 bg-orange-500 text-white shadow-orange animate-step-glow scale-110",
+                          i === step && "border-blue-400 bg-blue-600 text-white scale-110",
                           i > step && "border-white/20 text-blue-200 scale-100"
                         )}
                       >
@@ -240,7 +221,7 @@ export function ContactFinale() {
                     {i < STEPS.length - 1 && (
                       <div className="mx-1 mt-[18px] h-0.5 flex-1 rounded-full bg-white/10 sm:mx-2">
                         <div
-                          className="h-full rounded-full bg-gradient-to-r from-orange-500 to-blue-500 transition-all duration-500"
+                          className="h-full rounded-full bg-blue-500 transition-all duration-500"
                           style={{ width: i < step ? "100%" : "0%" }}
                         />
                       </div>
@@ -278,12 +259,12 @@ export function ContactFinale() {
                       Thank you. Your inquiry has been logged and routed securely.
                     </p>
 
-                    <div className={cn("mx-auto mt-6 max-w-sm rounded-2xl border p-5", TONE_BOX_DARK.meta)}>
+                    <div className={cn("mx-auto mt-6 max-w-sm rounded-xl border p-6", TONE_BOX_DARK.meta)}>
                       <div className={cn(GB_LABEL, TONE_LABEL_DARK.meta)}>
                         Inquiry reference
                       </div>
                       <div className="mt-1 flex items-center justify-center gap-2">
-                        <span className="font-display text-lg font-extrabold tracking-wider text-orange-300">
+                        <span className="font-display text-lg font-extrabold tracking-wider text-blue-300">
                           {reference}
                         </span>
                         <button
@@ -310,7 +291,7 @@ export function ContactFinale() {
                       </a>
                       <a
                         href="#resources"
-                        className="inline-flex h-11 items-center gap-2 rounded-xl bg-orange-600 px-5 text-sm font-semibold text-white shadow-orange hover:bg-orange-700"
+                        className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#0B63CE] px-5 text-sm font-semibold text-white shadow-sm hover:bg-blue-700"
                       >
                         Relevant resource
                       </a>
@@ -338,11 +319,11 @@ export function ContactFinale() {
                               type="button"
                               onClick={() => set("type", t.id)}
                               className={cn(
-                                "gb-card rounded-2xl border px-3 py-3 text-left text-xs font-semibold transition-all duration-200",
+                                "gb-card rounded-xl border px-3 py-3 text-left text-xs font-semibold transition-all duration-200",
                                 form.type === t.id
                                   ? cn(
                                       TONE_BOX_DARK.challenge,
-                                      "border-orange-400 text-orange-200 shadow-orange",
+                                      "border-blue-400 text-blue-200",
                                     )
                                   : cn(
                                       TONE_BOX_DARK.meta,
@@ -354,7 +335,7 @@ export function ContactFinale() {
                                 <span
                                   className={cn(
                                     "h-1.5 w-1.5 rounded-full",
-                                    form.type === t.id ? "bg-orange-400" : "bg-blue-400/60"
+                                    form.type === t.id ? "bg-blue-400" : "bg-blue-400/60"
                                   )}
                                 />
                                 {t.label}
@@ -571,7 +552,7 @@ export function ContactFinale() {
                             />
                           )}
                         </div>
-                        <div className={cn("mt-5 rounded-2xl border p-4", TONE_BOX_DARK.outcome)}>
+                        <div className={cn("mt-5 rounded-xl border p-4", TONE_BOX_DARK.outcome)}>
                           <div className="flex items-start gap-2.5">
                             <ShieldCheck className="h-5 w-5 shrink-0 text-emerald-300" />
                             <p className="text-xs leading-relaxed text-blue-100">
@@ -584,8 +565,8 @@ export function ContactFinale() {
 
                         {/* Referral source indicator — only shown when UTM/ref was captured */}
                         {Object.keys(utm).length > 0 && (
-                          <div className={cn("mt-3 flex flex-wrap items-center gap-2 rounded-2xl border px-4 py-2.5", TONE_BOX_DARK.challenge)}>
-                            <Tag className="h-3.5 w-3.5 shrink-0 text-orange-300" />
+                          <div className={cn("mt-3 flex flex-wrap items-center gap-2 rounded-xl border px-4 py-2.5", TONE_BOX_DARK.challenge)}>
+                            <Tag className="h-3.5 w-3.5 shrink-0 text-blue-300" />
                             <span className={cn(GB_LABEL, TONE_LABEL_DARK.challenge)}>
                               Referral tracked
                             </span>
@@ -636,7 +617,7 @@ export function ContactFinale() {
                     <Button
                       type="button"
                       onClick={next}
-                      className="h-11 gap-1.5 rounded-xl bg-orange-600 px-6 text-sm font-semibold text-white shadow-orange hover:bg-orange-700"
+                      className="h-11 gap-1.5 rounded-xl bg-[#0B63CE] px-6 text-sm font-semibold text-white shadow-sm hover:bg-blue-700"
                     >
                       Continue
                       <ChevronRight className="h-4 w-4" />
@@ -648,7 +629,7 @@ export function ContactFinale() {
                       disabled={submitting}
                       data-analytics="cta-click"
                       data-cta="contact-submit"
-                      className="h-11 gap-2 rounded-xl bg-orange-600 px-6 text-sm font-semibold text-white shadow-orange hover:bg-orange-700 animate-glow-pulse"
+                      className="h-11 gap-2 rounded-xl bg-[#0B63CE] px-6 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 animate-glow-pulse"
                     >
                       {submitting ? (
                         <>
@@ -681,7 +662,7 @@ export function ContactFinale() {
                     );
                   }
                 }}
-                className="inline-flex items-center gap-2 rounded-xl border border-orange-400/40 bg-orange-500/10 px-4 py-2 font-semibold text-orange-200 transition-colors hover:bg-orange-500/20"
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-600 bg-white/5 px-4 py-2 font-semibold text-slate-100 transition-colors hover:bg-white/10"
               >
                 <Calendar className="h-4 w-4" />
                 Schedule a meeting
@@ -734,7 +715,7 @@ function Field({
     <div>
       <Label className="text-xs font-semibold text-blue-100">
         {label}
-        {required && <span className="ml-1 text-orange-300">*</span>}
+        {required && <span className="ml-1 text-blue-300">*</span>}
       </Label>
       <div className="mt-1.5">{children}</div>
     </div>
@@ -757,14 +738,14 @@ function ConsentRow({
   return (
     <label
       className={cn(
-        "flex cursor-pointer items-start gap-3 rounded-2xl border p-4 transition-colors",
-        checked ? TONE_BOX_DARK.challenge : cn(TONE_BOX_DARK.meta, "hover:bg-white/10"),
+        "flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors",
+        checked ? TONE_BOX_DARK.solution : cn(TONE_BOX_DARK.meta, "hover:bg-white/10"),
       )}
     >
       <Checkbox
         checked={checked}
         onCheckedChange={(v) => onChange(!!v)}
-        className="mt-0.5 border-white/30 data-[state=checked]:bg-orange-500 data-[state=checked]:border-orange-500"
+        className="mt-0.5 border-white/30 data-[state=checked]:bg-blue-500 data-[state=checked]:border-blue-500"
       />
       <div className="flex-1">
         <div className="text-sm font-semibold text-white">

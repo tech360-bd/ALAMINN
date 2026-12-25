@@ -123,11 +123,11 @@ export const GB_ACTION_DARK =
 
 /** The card surface: one radius, one border, one shadow, one hover. */
 export const GB_CARD_SURFACE =
-  "rounded-2xl border border-ink-200 bg-white shadow-soft transition-all hover:-translate-y-1 hover:border-blue-300 hover:shadow-card dark:border-blue-800/30 dark:bg-ink-900 dark:shadow-none dark:hover:border-blue-600/50 dark:hover:shadow-none";
+  "rounded-xl border border-slate-200 bg-white transition-colors hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700";
 
 /** The footer row of a card: a hairline, meta on the left, action on the right. */
 export const GB_FOOT =
-  "gb-foot mt-4 flex items-center justify-between gap-2 border-t border-ink-100 pt-3 dark:border-blue-800/20";
+  "gb-foot mt-4 flex items-center justify-between gap-2 border-t border-slate-200 pt-3 dark:border-slate-800";
 
 /** The meta text in a card footer. */
 export const GB_META = "text-label text-ink-500 dark:text-ink-600";

@@ -56,7 +56,7 @@ export function MyWork() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.5 }}
-            className="inline-flex items-center gap-2 rounded-full border border-orange-200 bg-orange-50 px-3.5 py-1.5 text-eyebrow text-orange-700"
+            className="inline-flex items-center gap-2.5 text-eyebrow text-slate-500 dark:text-slate-400"
           >
             <Workflow className="h-3.5 w-3.5" />
             My Work
@@ -93,7 +93,7 @@ export function MyWork() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, margin: "-60px" }}
                 transition={{ duration: 0.5, delay: (i % 3) * 0.08 }}
-                className="gb-card gb-card--4 group relative overflow-hidden rounded-2xl border border-blue-900/10 bg-white shadow-soft transition-all duration-300 hover:-translate-y-1.5 hover:shadow-lg"
+                className="gb-card gb-card--4 group relative overflow-hidden rounded-xl border border-blue-900/10 bg-white shadow-soft transition-all duration-300 hover:-translate-y-1.5 hover:shadow-sm"
               >
                 {/* Icon header */}
                 <div className="relative flex items-center gap-3 border-b border-ink-100 bg-gradient-to-br from-blue-500/10 to-blue-600/5 p-5">

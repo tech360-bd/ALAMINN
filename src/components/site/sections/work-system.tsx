@@ -131,16 +131,16 @@ export function WorkSystem() {
                 aria-expanded={hydrated ? isActive : undefined}
                 aria-controls={hydrated ? `ws-panel-${s.id}` : undefined}
                 style={{ "--ws-order": i * 2 + 1 } as CSSProperties}
-                className={`ws-node group relative flex w-full items-center gap-3 rounded-2xl px-2 py-2 text-left md:w-auto md:flex-col md:items-center md:gap-0 md:p-0 md:text-center ${
+                className={`ws-node group relative flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left md:w-auto md:flex-col md:items-center md:gap-0 md:p-0 md:text-center ${
                   isActive
                     ? "is-active bg-orange-50/70 md:bg-transparent dark:bg-orange-950/20 dark:md:bg-transparent"
                     : ""
                 } ${isDone ? "is-done" : ""} ${leg}`}
               >
                 <span
-                  className={`ws-node__badge inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border-2 font-display text-base font-extrabold transition-colors duration-300 ${
+                  className={`ws-node__badge inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 font-display text-base font-extrabold transition-colors duration-300 ${
                     isActive
-                      ? "border-orange-500 bg-orange-600 text-white shadow-orange ring-4 ring-orange-500/20"
+                      ? "border-orange-500 bg-blue-600 text-white shadow-sm ring-4 ring-orange-500/20"
                       : isDone
                         ? "border-blue-300 bg-blue-600 text-white"
                         : "border-ink-200 bg-white text-ink-500 group-hover:border-blue-400 dark:border-blue-800/30 dark:bg-ink-900 dark:text-ink-400 dark:group-hover:border-blue-600/50"
@@ -153,7 +153,7 @@ export function WorkSystem() {
                   )}
                 </span>
                 <span
-                  className={`ws-node__card flex min-w-0 flex-col md:mt-3 md:w-full md:rounded-2xl md:border md:px-2 md:py-3 ${
+                  className={`ws-node__card flex min-w-0 flex-col md:mt-3 md:w-full md:rounded-xl md:border md:px-2 md:py-3 ${
                     isActive
                       ? "md:border-orange-300 md:bg-white md:shadow-card dark:md:border-orange-500/40 dark:md:bg-ink-900"
                       : "md:border-ink-200 md:bg-white md:shadow-soft dark:md:border-blue-800/30 dark:md:bg-ink-900 dark:md:shadow-none"
@@ -190,7 +190,7 @@ export function WorkSystem() {
               <div className="ws-panel__grid grid items-stretch gap-3 lg:grid-cols-12 lg:gap-0">
                 {/* base layer — stretches with the field grid so the panel
                     does not end in a dead band under the gradient card. */}
-                <div className="ws-summary grad-intelligence flex flex-col rounded-2xl p-6 text-white lg:col-span-4 lg:rounded-3xl lg:p-7">
+                <div className="ws-summary grad-intelligence flex flex-col rounded-xl p-6 text-white lg:col-span-4 lg:rounded-xl lg:p-7">
                   <div className="eyebrow text-orange-300">
                     Stage {String(i + 1).padStart(2, "0")} / 08
                   </div>
@@ -220,7 +220,7 @@ export function WorkSystem() {
                       <div
                         key={field.key}
                         style={{ "--ws-i": j } as CSSProperties}
-                        className="ws-field x-card rounded-2xl border border-ink-200 bg-white p-5 shadow-soft dark:border-blue-800/30 dark:bg-ink-900 dark:shadow-none"
+                        className="ws-field x-card rounded-xl border border-ink-200 bg-white p-6 shadow-soft dark:border-blue-800/30 dark:bg-ink-900 dark:shadow-none"
                       >
                         <dt className="flex items-center gap-2">
                           <span

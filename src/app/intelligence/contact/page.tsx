@@ -86,7 +86,7 @@ export default function ContactPage() {
               <p className="mt-2 text-[0.8125rem] leading-relaxed text-ink-600 dark:text-blue-200/75">
                 Your details are stored to answer this enquiry. Your IP is recorded only as a hash, for
                 abuse prevention.{" "}
-                <Link href="/privacy" className="font-semibold text-blue-700 hover:underline dark:text-blue-300">
+                <Link href="/legal/privacy" className="font-semibold text-blue-700 hover:underline dark:text-blue-300">
                   Privacy notice
                 </Link>
                 .

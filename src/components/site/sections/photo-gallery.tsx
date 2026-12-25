@@ -64,7 +64,7 @@ export function PhotoGallery() {
       <div className="relative mx-auto max-w-[1320px] px-4 sm:px-6">
         {/* Heading */}
         <div className="mx-auto max-w-2xl text-center">
-          <div className="rise-in inline-flex items-center gap-2 rounded-full border border-orange-200 bg-orange-50 px-3.5 py-1.5 text-xs font-semibold uppercase tracking-[0.16em] text-orange-700">
+          <div className="rise-in inline-flex items-center gap-2.5 text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
             <Camera className="h-3.5 w-3.5" />
             Photo Gallery
           </div>
@@ -97,7 +97,7 @@ export function PhotoGallery() {
                 // orange-700, not orange-600: white on the brand orange is
                 // 3.2:1, under the 4.5:1 the small chip label needs.
                 filter === cat
-                  ? "border-orange-300 bg-orange-chip text-white shadow-orange"
+                  ? "border-orange-300 bg-orange-chip text-white shadow-sm"
                   : "border-ink-200 bg-white text-ink-600 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700",
               )}
             >
@@ -118,7 +118,7 @@ export function PhotoGallery() {
               onClick={() => openAt(item)}
               style={{ animationDelay: `${(i % 4) * 70}ms` }}
               className={cn(
-                "pg-card pg-rise group relative block w-full break-inside-avoid rounded-2xl border border-blue-900/10 bg-white shadow-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/40 focus-visible:ring-offset-2",
+                "pg-card pg-rise group relative block w-full break-inside-avoid rounded-xl border border-blue-900/10 bg-white shadow-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/40 focus-visible:ring-offset-2",
               )}
             >
               {/* The photo plane: image, caption backing and glare. The

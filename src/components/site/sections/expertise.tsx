@@ -119,7 +119,7 @@ export function Expertise() {
           <a
             href="#contact"
             onClick={() => setActive(null)}
-            className="inline-flex h-11 items-center gap-2 rounded-xl bg-orange-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-orange-700 focus-outline"
+            className="inline-flex h-11 items-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-blue-700 focus-outline"
           >
             <ArrowUpRight className="h-4 w-4" aria-hidden="true" /> Discuss this expertise
           </a>

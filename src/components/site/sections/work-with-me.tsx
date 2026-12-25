@@ -20,7 +20,6 @@ import {
 } from "lucide-react";
 import { SectionHeading, SectionWrap } from "./section-primitives";
 import { DetailModal, ModalField } from "../detail-modal";
-import { SECTION_IMAGES } from "@/lib/section-images";
 import {
   BitBox,
   FieldRow,
@@ -129,7 +128,6 @@ export function WorkWithMe() {
   return (
     <SectionWrap id="work-with-me" className="bg-ink-50/60 dark:bg-ink-900/50">
       <SectionHeading
-        image={SECTION_IMAGES.workWithMe}
         eyebrow="Work With Me"
         title={
           <>
@@ -150,7 +148,7 @@ export function WorkWithMe() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, margin: "-60px" }}
             transition={{ duration: 0.4, delay: i * 0.04 }}
-            className="gb-card gb-card--7 group relative flex flex-col rounded-2xl border border-blue-100 bg-white p-5 text-left shadow-soft transition-all hover:-translate-y-1 hover:border-blue-300 hover:shadow-card dark:border-blue-800/30 dark:bg-ink-900 dark:shadow-none dark:hover:border-blue-600/50 dark:hover:shadow-none card-hover-sweep hover-glow-blue"
+            className="gb-card gb-card--7 group relative flex flex-col rounded-xl border border-blue-100 bg-white p-6 text-left shadow-soft transition-all hover:-translate-y-1 hover:border-blue-300 hover:shadow-card dark:border-blue-800/30 dark:bg-ink-900 dark:shadow-none dark:hover:border-blue-600/50 dark:hover:shadow-none"
           >
             {/* Accent top bar */}
             <div
@@ -201,7 +199,7 @@ export function WorkWithMe() {
           <a
             href="#contact"
             onClick={() => setActive(null)}
-            className="inline-flex h-10 items-center gap-2 rounded-xl bg-orange-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-orange-700"
+            className="inline-flex h-10 items-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
           >
             <ArrowUpRight className="h-4 w-4" />
             Start this inquiry

@@ -326,7 +326,7 @@ export function Faq() {
           >
             <a
               href="#contact"
-              className="group btn-sheen inline-flex h-12 items-center gap-2 rounded-xl bg-orange-600 px-6 text-sm font-semibold text-white shadow-orange transition-all hover:bg-orange-700 hover:shadow-lg"
+              className="group btn-sheen inline-flex h-12 items-center gap-2 rounded-xl bg-blue-600 px-6 text-sm font-semibold text-white shadow-sm transition-all hover:bg-blue-700 hover:shadow-sm"
             >
               <MessageCircleQuestion className="h-4 w-4" />
               Ask your own question
@@ -439,7 +439,7 @@ export function Faq() {
                     className={cn(
                       "group inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition-all",
                       isActive
-                        ? "bg-orange-chip text-white shadow-orange/30 shadow-sm"
+                        ? "bg-orange-chip text-white shadow-sm/30 shadow-sm"
                         : cn("border hover:shadow-sm", TONE_PILL.solution),
                     )}
                   >
@@ -491,7 +491,7 @@ export function Faq() {
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.3 }}
-              className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-ink-200 bg-ink-50/50 px-6 py-12 text-center dark:border-blue-800/40 dark:bg-ink-900/40"
+              className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-ink-200 bg-ink-50/50 px-6 py-12 text-center dark:border-blue-800/40 dark:bg-ink-900/40"
             >
               <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-ink-100 text-ink-400 dark:bg-blue-900/30 dark:text-blue-200/60">
                 <Search className="h-5 w-5" />
@@ -514,7 +514,7 @@ export function Faq() {
                   setActiveCategory("All");
                   setOpenItems(["0"]);
                 }}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-orange-600 px-4 text-xs font-semibold text-white shadow-orange transition-colors hover:bg-orange-700"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-blue-600 px-4 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-blue-700"
               >
                 <X className="h-3.5 w-3.5" />
                 Clear search
@@ -551,7 +551,7 @@ export function Faq() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, margin: "-40px" }}
             transition={{ duration: 0.5, delay: 0.2 }}
-            className="card-hover-sweep mt-6 flex flex-col items-start justify-between gap-4 rounded-2xl border border-ink-200 dark:border-blue-800/30 bg-gradient-to-br from-blue-50/60 to-orange-50/40 p-6 dark:from-blue-900/20 dark:to-orange-900/10 sm:flex-row sm:items-center"
+            className="card-hover-sweep mt-6 flex flex-col items-start justify-between gap-4 rounded-xl border border-ink-200 dark:border-blue-800/30 bg-gradient-to-br from-blue-50/60 to-orange-50/40 p-6 dark:from-blue-900/20 dark:to-orange-900/10 sm:flex-row sm:items-center"
           >
             <div className="flex items-start gap-3">
               <span
@@ -604,13 +604,13 @@ function FaqRow({
     <AccordionItem
       value={String(index)}
       className={cn(
-        "card-hover-sweep group overflow-hidden rounded-2xl border border-b bg-white px-5 shadow-soft transition-all duration-300 dark:bg-ink-900/60 dark:shadow-none",
+        "card-hover-sweep group overflow-hidden rounded-xl border border-b bg-white px-5 shadow-soft transition-all duration-300 dark:bg-ink-900/60 dark:shadow-none",
         // Override shadcn default `last:border-b-0` — every card keeps its bottom border.
         "last:border-b",
         // Default border
         "border-ink-200 dark:border-blue-800/30",
         // Orange accent on open state
-        "data-[state=open]:border-orange-300 data-[state=open]:shadow-card dark:data-[state=open]:border-orange-500/40 dark:data-[state=open]:shadow-orange/20",
+        "data-[state=open]:border-orange-300 data-[state=open]:shadow-card dark:data-[state=open]:border-orange-500/40 dark:data-[state=open]:shadow-sm/20",
         // Hover lift on closed items
         "hover:border-orange-200 dark:hover:border-orange-500/30 hover:shadow-soft dark:hover:shadow-none"
       )}

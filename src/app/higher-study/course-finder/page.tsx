@@ -1,19 +1,33 @@
 /**
  * /higher-study/course-finder
  * --------------------------------------------------------------------
- * Advanced course finder with comprehensive filters: keyword, country,
- * city, university, study level (33 options), subject, specialisation,
- * intake, duration, study mode, tuition range, scholarship
- * availability, funding availability, English requirement, academic
- * requirement, work-experience requirement, portfolio requirement,
- * research component, placement availability, application deadline,
- * verified status.
+ * Two access levels share one results query:
+ *
+ *  - Public Quick Finder (dark panel): keyword, university, subject,
+ *    study level, destination country and optional intake, plus the
+ *    destination Guidelines PDF download for the selected country.
+ *  - Advanced Finder (signed-in students, enforced server-side via the
+ *    existing session): the full filter panel — study mode, tuition
+ *    range, scholarship / work-experience / portfolio / interview /
+ *    featured flags — on top of the same quick fields.
  *
  * 12 per page. Search bar with course-title suggestions.
  */
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { Search, GraduationCap, BookOpen, DollarSign, Clock } from "lucide-react";
+import {
+  Search,
+  GraduationCap,
+  BookOpen,
+  DollarSign,
+  Clock,
+  Download,
+  Lock,
+  MapPin,
+} from "lucide-react";
+import Image from "next/image";
+import Link from "next/link";
+import { getSessionUser } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import {
   COUNTRIES_LIST,
@@ -179,6 +193,7 @@ async function fetchCourses(params: Record<string, string | string[] | undefined
   const featured = getBooleanParam(params, "featured");
   const universitySlug = getStringParam(params, "universitySlug");
   const subjectSlug = getStringParam(params, "subjectSlug");
+  const intakeSlug = getStringParam(params, "intakeSlug");
   const maxTuition = getNumberParam(params, "maxTuitionFee");
 
   const where: Prisma.HigherStudyCourseWhereInput = {
@@ -191,6 +206,7 @@ async function fetchCourses(params: Record<string, string | string[] | undefined
   if (studyMode) where.studyMode = studyMode;
   if (universitySlug) where.university = { slug: universitySlug };
   if (subjectSlug) where.subject = { slug: subjectSlug };
+  if (intakeSlug) where.intake = { slug: intakeSlug };
   if (typeof scholarshipAvailable === "boolean") where.scholarshipAvailable = scholarshipAvailable;
   if (typeof workExperienceRequired === "boolean") where.workExperienceRequired = workExperienceRequired;
   if (typeof portfolioRequired === "boolean") where.portfolioRequired = portfolioRequired;
@@ -297,6 +313,20 @@ async function fetchSuggestions(q: string) {
   }
 }
 
+const QUICK_CONTROL =
+  "h-11 w-full rounded-lg border border-white/15 bg-white/10 px-3 text-sm text-white placeholder:text-slate-400 [color-scheme:dark] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400";
+
+function QuickField({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="block">
+      <span className="mb-1.5 block text-[11px] font-semibold tracking-[0.16em] text-slate-300 uppercase">
+        {label}
+      </span>
+      {children}
+    </label>
+  );
+}
+
 export default async function CourseFinderPage({ searchParams }: PageProps) {
   const params = await searchParams;
   const { items, meta, error } = await fetchCourses(params);
@@ -330,6 +360,74 @@ export default async function CourseFinderPage({ searchParams }: PageProps) {
   } catch {
     /* ignore */
   }
+
+  // Two-tier access: the Advanced Finder panel is rendered only for a
+  // signed-in session (checked here on the server, never client-side).
+  const sessionUser = await getSessionUser().catch(() => null);
+
+  const selectedCountrySlug = getStringParam(params, "countrySlug") ?? "";
+  const selectedUniversitySlug = getStringParam(params, "universitySlug") ?? "";
+  const selectedSubjectSlug = getStringParam(params, "subjectSlug") ?? "";
+  const selectedIntakeSlug = getStringParam(params, "intakeSlug") ?? "";
+  const selectedCountryConstant = COUNTRIES_LIST.find((c) => c.slug === selectedCountrySlug);
+
+  let quickUniversities: { slug: string; officialName: string }[] = [];
+  let quickSubjects: { slug: string; name: string }[] = [];
+  let quickIntakes: { slug: string; name: string }[] = [];
+  let destination: {
+    name: string;
+    overview: string | null;
+    region: string | null;
+    majorStudentCities: string | null;
+    imageUrl: string | null;
+    lastVerifiedAt: Date | null;
+  } | null = selectedCountryConstant
+    ? { name: selectedCountryConstant.name, overview: null, region: selectedCountryConstant.region, majorStudentCities: null, imageUrl: null, lastVerifiedAt: null }
+    : null;
+  try {
+    const [universities, subjects, intakes] = await Promise.all([
+      db.higherStudyUniversity.findMany({
+        where: { publicationStatus: "published" },
+        select: { slug: true, officialName: true },
+        orderBy: { officialName: "asc" },
+        take: 300,
+      }),
+      db.higherStudySubject.findMany({
+        select: { slug: true, name: true },
+        orderBy: { name: "asc" },
+        take: 200,
+      }),
+      db.higherStudyIntake.findMany({
+        where: { status: { in: ["open", "upcoming"] } },
+        select: { slug: true, name: true },
+        orderBy: { startDate: "asc" },
+        take: 100,
+      }),
+    ]);
+    quickUniversities = universities;
+    quickSubjects = subjects;
+    quickIntakes = intakes;
+    if (selectedCountrySlug) {
+      const dbCountry = await db.higherStudyCountry.findUnique({
+        where: { slug: selectedCountrySlug },
+        select: { name: true, overview: true, region: true, majorStudentCities: true, imageUrl: true, lastVerifiedAt: true },
+      });
+      if (dbCountry) destination = dbCountry;
+    }
+  } catch {
+    /* Quick Finder falls back to constants-only options. */
+  }
+
+  const destinationImage =
+    destination?.imageUrl &&
+    (destination.imageUrl.startsWith("/") ||
+      /^https:\/\/(alaminn\.info|www\.alaminn\.info|image\.pollinations\.ai)\//.test(destination.imageUrl))
+      ? destination.imageUrl
+      : null;
+  const guidelineCountrySlug = selectedCountrySlug || "uk";
+  const guidelineCountryName =
+    destination?.name ?? COUNTRIES_LIST.find((c) => c.slug === guidelineCountrySlug)?.name ?? "United Kingdom";
+  const guidelineHref = `/api/v1/higher-study/guidelines?country=${encodeURIComponent(guidelineCountrySlug)}`;
 
   const itemListLd = items.length > 0 ? {
     "@context": "https://schema.org",
@@ -372,7 +470,168 @@ export default async function CourseFinderPage({ searchParams }: PageProps) {
         />
       </PageHero>
 
+      {/* ── Public Quick Finder (dark) ─────────────────────────────── */}
+      <div className="mx-auto max-w-[1320px] px-4 pt-8 sm:px-6">
+        <section
+          aria-label="Quick course finder"
+          className="rounded-2xl bg-slate-950 p-5 text-white shadow-sm sm:p-8"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-[11px] font-semibold tracking-[0.18em] text-blue-300 uppercase">
+                Quick Finder
+              </p>
+              <h2 className="mt-1 font-display text-xl font-bold sm:text-2xl">
+                Find your course in under a minute
+              </h2>
+              <p className="mt-1 max-w-xl text-sm text-slate-300">
+                Search by course, university, subject, study level and destination — then download
+                the official guidelines for your chosen country.
+              </p>
+            </div>
+            <a
+              href={guidelineHref}
+              download
+              className="inline-flex h-11 items-center gap-2 rounded-lg bg-white px-4 text-sm font-semibold whitespace-nowrap text-slate-950 transition-colors hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
+            >
+              <Download className="h-4 w-4" aria-hidden="true" />
+              Download the Guidelines — {guidelineCountryName}
+            </a>
+          </div>
+
+          <form method="get" action="/higher-study/course-finder" className="mt-6">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <QuickField label="Courses">
+                <input
+                  type="search"
+                  name="q"
+                  defaultValue={searchValue}
+                  placeholder="Course title or keyword"
+                  className={QUICK_CONTROL}
+                />
+              </QuickField>
+              <QuickField label="Universities">
+                <select name="universitySlug" defaultValue={selectedUniversitySlug} className={QUICK_CONTROL}>
+                  <option value="">All universities</option>
+                  {quickUniversities.map((u) => (
+                    <option key={u.slug} value={u.slug}>{u.officialName}</option>
+                  ))}
+                </select>
+              </QuickField>
+              <QuickField label="Subject">
+                <select name="subjectSlug" defaultValue={selectedSubjectSlug} className={QUICK_CONTROL}>
+                  <option value="">All subjects</option>
+                  {quickSubjects.map((sub) => (
+                    <option key={sub.slug} value={sub.slug}>{sub.name}</option>
+                  ))}
+                </select>
+              </QuickField>
+              <QuickField label="Study Level">
+                <select name="studyLevel" defaultValue={getStringParam(params, "studyLevel") ?? ""} className={QUICK_CONTROL}>
+                  <option value="">All study levels</option>
+                  {STUDY_LEVELS.map((l) => (
+                    <option key={l.value} value={l.value}>{l.label}</option>
+                  ))}
+                </select>
+              </QuickField>
+              <QuickField label="Destination Country">
+                <select name="countrySlug" defaultValue={selectedCountrySlug} className={QUICK_CONTROL}>
+                  <option value="">All destinations</option>
+                  {COUNTRIES_LIST.map((c) => (
+                    <option key={c.slug} value={c.slug}>{c.flagEmoji} {c.name}</option>
+                  ))}
+                </select>
+              </QuickField>
+              <QuickField label="Intake (optional)">
+                <select name="intakeSlug" defaultValue={selectedIntakeSlug} className={QUICK_CONTROL}>
+                  <option value="">Any intake</option>
+                  {quickIntakes.map((i) => (
+                    <option key={i.slug} value={i.slug}>{i.name}</option>
+                  ))}
+                </select>
+              </QuickField>
+            </div>
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              <button
+                type="submit"
+                className="inline-flex h-11 items-center gap-2 rounded-lg bg-blue-600 px-6 text-sm font-semibold text-white transition-colors hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
+              >
+                <Search className="h-4 w-4" aria-hidden="true" />
+                Search courses
+              </button>
+              <p className="text-xs text-slate-400">
+                Signed-in students can refine further with the Advanced Finder below.
+              </p>
+            </div>
+          </form>
+
+          {selectedCountrySlug && destination && (
+            <div className="mt-6 grid overflow-hidden rounded-xl bg-white text-slate-900 sm:grid-cols-[240px_1fr]">
+              {destinationImage ? (
+                <div className="relative h-40 sm:h-full">
+                  <Image
+                    src={destinationImage}
+                    alt={`${destination.name} destination photograph`}
+                    fill
+                    sizes="(max-width: 640px) 100vw, 240px"
+                    className="object-cover"
+                  />
+                </div>
+              ) : (
+                <div className="flex h-40 flex-col items-center justify-center bg-slate-100 sm:h-full" aria-hidden="true">
+                  <span className="text-5xl">{selectedCountryConstant?.flagEmoji ?? "🌍"}</span>
+                  <span className="mt-2 text-xs font-semibold tracking-[0.14em] text-slate-500 uppercase">
+                    {destination.name}
+                  </span>
+                </div>
+              )}
+              <div className="p-5">
+                <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.16em] text-blue-700 uppercase">
+                  <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+                  Destination{selectedCountryConstant ? ` · ${selectedCountryConstant.region}` : ""}
+                </p>
+                <h3 className="mt-1 font-display text-lg font-bold">{destination.name}</h3>
+                <p className="mt-1 line-clamp-3 text-sm leading-relaxed text-slate-600">
+                  {destination.overview ||
+                    "A verified overview for this destination is being compiled — download the Guidelines PDF below for the recorded tuition, intake and checklist information."}
+                </p>
+                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+                  {destination.majorStudentCities && <span>Student cities: {destination.majorStudentCities}</span>}
+                  <span>
+                    {destination.lastVerifiedAt
+                      ? `Last verified ${destination.lastVerifiedAt.toISOString().slice(0, 10)}`
+                      : "Verification date not yet recorded"}
+                  </span>
+                </div>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <Link
+                    href={`/higher-study/destinations/${selectedCountrySlug}`}
+                    className="inline-flex h-9 items-center rounded-lg border border-slate-300 px-3.5 text-sm font-semibold text-slate-900 transition-colors hover:border-blue-600 hover:text-blue-700"
+                  >
+                    View destination
+                  </Link>
+                  <a
+                    href={guidelineHref}
+                    download
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-slate-950 px-3.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
+                  >
+                    <Download className="h-4 w-4" aria-hidden="true" />
+                    Guidelines PDF
+                  </a>
+                </div>
+              </div>
+            </div>
+          )}
+        </section>
+      </div>
+
       <div className="mx-auto max-w-[1320px] px-4 py-8 sm:px-6 sm:py-12">
+        {sessionUser ? (
+        <>
+        <p className="mb-3 text-sm font-semibold text-ink-900">
+          Advanced Finder{" "}
+          <span className="font-normal text-ink-500">— signed in as {sessionUser.email}</span>
+        </p>
         <ListPageControls
           searchPlaceholder="Search courses by title, qualification, specialisation…"
           searchValue={searchValue}
@@ -384,6 +643,28 @@ export default async function CourseFinderPage({ searchParams }: PageProps) {
           orderValue={orderValue}
           searchAriaLabel="Search courses"
         />
+        </>
+        ) : (
+          <div className="rounded-xl border border-slate-300 bg-slate-50 p-6 text-center sm:p-8">
+            <span className="mx-auto inline-flex h-11 w-11 items-center justify-center rounded-full bg-white text-slate-700 ring-1 ring-slate-200">
+              <Lock className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <h2 className="mt-3 font-display text-lg font-bold text-ink-900">
+              Advanced Finder is for signed-in students
+            </h2>
+            <p className="mx-auto mt-1 max-w-xl text-sm leading-relaxed text-ink-600">
+              Sign in to unlock tuition-range, scholarship, study-mode, work-experience,
+              portfolio, interview and featured filters — plus saved searches and compare.
+              The Quick Finder above stays open to everyone.
+            </p>
+            <Link
+              href="/login?next=%2Fhigher-study%2Fcourse-finder"
+              className="mt-4 inline-flex h-11 items-center rounded-lg bg-slate-950 px-5 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
+            >
+              Sign in to continue
+            </Link>
+          </div>
+        )}
 
         <div className="mt-5">
           {error ? (

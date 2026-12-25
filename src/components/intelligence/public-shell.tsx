@@ -117,7 +117,7 @@ export function IntelligenceShell({
                 </li>
                 <li>
                   <Link
-                    href="/privacy"
+                    href="/legal/privacy"
                     className="text-[0.8125rem] text-ink-600 hover:text-blue-700 dark:text-blue-200/75 dark:hover:text-blue-300"
                   >
                     Privacy

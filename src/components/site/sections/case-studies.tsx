@@ -79,7 +79,7 @@ export function CaseStudies({ items }: { items: CaseStudyItem[] }) {
               viewport={{ once: true, margin: "-60px" }}
               transition={{ duration: 0.45, delay: i * 0.08 }}
               className={cn(
-                "gb-card gb-card--9 group relative flex flex-col overflow-hidden rounded-3xl border border-ink-200 dark:border-blue-800/30 bg-white dark:bg-ink-900 text-left shadow-soft dark:shadow-none transition-all duration-300 hover:-translate-y-1.5 hover:shadow-2xl hover:shadow-orange-500/10 dark:hover:shadow-none hover:border-orange-200 dark:hover:border-orange-700/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2 card-hover-sweep hover-glow-blue",
+                "gb-card gb-card--9 group relative flex flex-col overflow-hidden rounded-xl border border-ink-200 dark:border-blue-800/30 bg-white dark:bg-ink-900 text-left shadow-soft dark:shadow-none transition-all duration-300 hover:-translate-y-1.5 hover:shadow-sm hover:shadow-sm-500/10 dark:hover:shadow-none hover:border-orange-200 dark:hover:border-orange-700/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2",
                 (c.coverImage || anyCover) && "gb-card--10",
               )}
             >
@@ -231,7 +231,7 @@ export function CaseStudies({ items }: { items: CaseStudyItem[] }) {
             <a
               href="#contact"
               onClick={() => setActive(null)}
-              className="inline-flex h-10 items-center gap-2 rounded-xl bg-orange-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-orange-700"
+              className="inline-flex h-10 items-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
             >
               <ArrowUpRight className="h-4 w-4" />
               Discuss a similar engagement
@@ -287,7 +287,7 @@ export function CaseStudies({ items }: { items: CaseStudyItem[] }) {
                   Verified outcome
                 </span>
               }
-              className="rounded-2xl p-5"
+              className="rounded-xl p-6"
               valueClassName="mt-2 text-base font-medium text-ink-800 dark:text-ink-200"
             >
               {active.outcome}
