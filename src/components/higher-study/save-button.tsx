@@ -3,22 +3,22 @@
 /**
  * SaveButton — bookmark an entity for later.
  *
- * For anonymous visitors: stores in localStorage (`alaminn:hs:saved`).
- * For authenticated users (when a `userId` prop is passed or when
- * the auth context is available — future enhancement): also POSTs
- * to `/api/v1/higher-study/saved` for server-side persistence.
- *
- * The current implementation always mirrors to localStorage and
- * additionally fires a POST to the saved-items API when the user
- * is authenticated (detected via a `data-authed` attribute on
- * `<html>` — set by future login UI). When the request fails, the
- * localStorage mirror is still kept so the UI is consistent.
+ * Always mirrors to localStorage (`alaminn:hs:saved`) for instant UI,
+ * then best-effort syncs to `/api/v1/higher-study/saved` (see
+ * `@/lib/higher-study/saved-sync`): scoped to the signed-in ALAMINN
+ * account when a session cookie exists, otherwise to the anonymous
+ * browser session. Sync failures never block the UI; the saved page
+ * reconciles local and server lists on mount.
  */
 import { useCallback, useEffect, useState } from "react";
 import { Bookmark, BookmarkCheck, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { EntityType } from "@/lib/higher-study/types";
+import {
+  deleteSavedItemFromServer,
+  postSavedItemToServer,
+} from "@/lib/higher-study/saved-sync";
 
 const STORAGE_KEY = "alaminn:hs:saved";
 
@@ -67,7 +67,7 @@ export interface SaveButtonProps
 
 /**
  * Render a save / bookmark toggle. Persists to localStorage and
- * attempts a server POST when the visitor is authenticated.
+ * best-effort syncs the change to the server (account or anon session).
  */
 export function SaveButton({
   entityType,
@@ -83,7 +83,6 @@ export function SaveButton({
   const [saved, setSaved] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [authed, setAuthed] = useState(false);
 
   useEffect(() => {
     // setHydrated must run in an effect so SSR and client render
@@ -98,17 +97,9 @@ export function SaveButton({
     refresh();
     window.addEventListener("alaminn:hs:saved-change", refresh);
     window.addEventListener("storage", refresh);
-    // Detect authentication state (set by future login UI as <html data-authed="true">).
-    const html = document.documentElement;
-    const updateAuthed = () =>
-      setAuthed(html.getAttribute("data-authed") === "true");
-    updateAuthed();
-    const observer = new MutationObserver(updateAuthed);
-    observer.observe(html, { attributes: true, attributeFilter: ["data-authed"] });
     return () => {
       window.removeEventListener("alaminn:hs:saved-change", refresh);
       window.removeEventListener("storage", refresh);
-      observer.disconnect();
     };
   }, [entityType, entitySlug]);
 
@@ -135,25 +126,24 @@ export function SaveButton({
     writeStorage(data);
     setSaved(nextSaved);
 
-    // If authenticated, also mirror to server (best-effort, no UI blocking on failure).
-    if (authed) {
-      try {
-        await fetch("/api/v1/higher-study/saved", {
-          method: nextSaved ? "POST" : "DELETE",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            entityType,
-            entitySlug,
-            entityName,
-            notes,
-          }),
+    // Best-effort server sync — never blocks the UI. The saved page
+    // reconciles local and server lists on its next mount, so a missed
+    // sync here self-heals.
+    void (async () => {
+      if (nextSaved) {
+        await postSavedItemToServer({
+          entityType,
+          slug: entitySlug,
+          name: entityName,
+          savedAt: new Date().toISOString(),
+          notes,
         });
-      } catch {
-        // Server sync failed — localStorage mirror is the source of truth.
+      } else {
+        await deleteSavedItemFromServer({ entityType, slug: entitySlug });
       }
-    }
+    })();
     setBusy(false);
-  }, [busy, entityType, entitySlug, entityName, saved, authed, notes]);
+  }, [busy, entityType, entitySlug, entityName, saved, notes]);
 
   // SSR placeholder.
   if (!hydrated) {
