@@ -142,6 +142,42 @@ async function runPlaywright() {
   return { status, stdout };
 }
 
+// Republish runner/test failures as GitHub check-run annotations so they
+// are readable via the API (runner logs may not be). Locations and first
+// error lines only -- never credentials or page secrets.
+function annotate(errorText) {
+  if (!process.env.GITHUB_ACTIONS) return;
+  const escMsg = (s) => String(s).replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
+  console.log(`::error title=run-e2e::${escMsg(String(errorText).split('\n')[0].slice(0, 300))}`);
+}
+function annotateSpecFailures(jsonText) {
+  if (!process.env.GITHUB_ACTIONS) return;
+  let parsed;
+  try { parsed = JSON.parse(jsonText); } catch { return; }
+  const escMsg = (s) => String(s).replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
+  const escProp = (s) => escMsg(s).replaceAll(':', '%3A').replaceAll(',', '%2C');
+  const failures = [];
+  const walk = (suite) => {
+    for (const spec of suite.specs ?? []) {
+      for (const t of spec.tests ?? []) {
+        for (const r of t.results ?? []) {
+          if (r.status === 'passed' || r.status === 'skipped') continue;
+          const loc = spec.location ?? {};
+          const file = String(loc.file ?? '').startsWith(process.cwd())
+            ? String(loc.file).slice(process.cwd().length + 1) : String(loc.file ?? '');
+          const msg = (r.errors?.[0]?.message ?? r.error?.message ?? '').split('\n')[0].slice(0, 300);
+          failures.push({ file, line: loc.line ?? '', title: spec.title ?? '', msg });
+        }
+      }
+    }
+    for (const child of suite.suites ?? []) walk(child);
+  };
+  for (const suite of parsed.suites ?? []) walk(suite);
+  for (const f of failures.slice(0, 50)) {
+    console.log(`::error file=${escProp(f.file)},line=${f.line},title=Playwright failure::${escMsg(`${f.title} -- ${f.msg}`)}`);
+  }
+}
+
 function summarize(jsonText) {
   const parsed = JSON.parse(jsonText);
   const stats = parsed.stats ?? {};
@@ -168,6 +204,7 @@ try {
 
   console.log(`[run-e2e] running Playwright suite against ${baseUrl}`);
   const { status, stdout } = await runPlaywright();
+  annotateSpecFailures(stdout);
 
   let summary;
   try {
@@ -196,6 +233,7 @@ try {
   }
 } catch (error) {
   console.error('[run-e2e]', error);
+  annotate(error instanceof Error ? error.message : error);
   exitCode = 1;
 } finally {
   await stopApp();

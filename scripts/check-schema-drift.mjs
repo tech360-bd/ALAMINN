@@ -335,17 +335,39 @@ async function runMysql() {
     }
     const fkRows = rows(
       await db.$queryRawUnsafe(
-        `SELECT k.TABLE_NAME AS \`table\`, k.COLUMN_NAME AS \`from\`, k.REFERENCED_TABLE_NAME AS refTable, k.REFERENCED_COLUMN_NAME AS refCol
+        `SELECT k.TABLE_NAME AS \`table\`, k.CONSTRAINT_NAME AS constraintName, k.COLUMN_NAME AS \`from\`,
+                k.REFERENCED_TABLE_NAME AS refTable, k.REFERENCED_COLUMN_NAME AS refCol, k.ORDINAL_POSITION AS ord
          FROM information_schema.KEY_COLUMN_USAGE k
          JOIN information_schema.REFERENTIAL_CONSTRAINTS rc
            ON rc.CONSTRAINT_SCHEMA = k.CONSTRAINT_SCHEMA AND rc.CONSTRAINT_NAME = k.CONSTRAINT_NAME AND rc.TABLE_NAME = k.TABLE_NAME
-         WHERE k.TABLE_SCHEMA = DATABASE() AND k.REFERENCED_TABLE_NAME IS NOT NULL`,
+         WHERE k.TABLE_SCHEMA = DATABASE() AND k.REFERENCED_TABLE_NAME IS NOT NULL
+         ORDER BY k.TABLE_NAME, k.CONSTRAINT_NAME, k.ORDINAL_POSITION`,
       ),
     );
+    const fkSequences = new Map(); // table -> Set<"col1,col2"> (FK from-column sequences, in order)
     for (const fk of fkRows) {
       actual.get(fk.table)?.fks.add(`${fk.from}->${fk.refTable}.${fk.refCol}`);
+      if (!fkSequences.has(fk.table)) fkSequences.set(fk.table, new Map());
+      const byConstraint = fkSequences.get(fk.table);
+      if (!byConstraint.has(fk.constraintName)) byConstraint.set(fk.constraintName, []);
+      byConstraint.get(fk.constraintName).push(fk.from);
     }
     const expected = parsePrismaSchema(readFileSync("prisma/schema.mysql.prisma", "utf8"), "mysql");
+    // MySQL auto-creates a plain index for every FK whose columns have no
+    // suitable declared index. Those support indexes are an engine detail,
+    // not schema drift (the declared @@index/@unique set is what counts),
+    // so drop non-unique actual indexes that merely back an FK sequence
+    // and are not declared in the schema.
+    for (const [table, info] of actual) {
+      const sequences = new Set([...(fkSequences.get(table)?.values() ?? [])].map((cols) => cols.join(",")));
+      if (!sequences.size) continue;
+      for (const sig of [...info.indexes]) {
+        const cols = sig.slice(2);
+        if (sig.startsWith("I|") && sequences.has(cols) && !expected.get(table)?.indexes.has(sig)) {
+          info.indexes.delete(sig);
+        }
+      }
+    }
     return { expected, drift: compareStructures(expected, actual) };
   } finally {
     await db.$disconnect().catch(() => {});
@@ -360,11 +382,23 @@ if (isMain) {
     if (drift.length) {
       console.error(`[${provider}] schema drift detected (${drift.length}):`);
       for (const line of drift) console.error(`  ${line}`);
+      if (process.env.GITHUB_ACTIONS) {
+        // Republish as check-run annotations (readable via the API even
+        // where runner logs are not). Escape workflow-command metachars.
+        const esc = (s) => String(s).replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A");
+        for (const line of drift.slice(0, 100)) {
+          console.log(`::error title=Schema drift (${provider})::${esc(line)}`);
+        }
+      }
       process.exit(1);
     }
     console.log(`[${provider}] migrations replay to the checked-in schema structure (${expected.size} tables, defaults ignored by design).`);
   } catch (error) {
     console.error(`[${provider}] drift check failed:`, error instanceof Error ? error.message : error);
+    if (process.env.GITHUB_ACTIONS) {
+      const esc = (s) => String(s).replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A");
+      console.log(`::error title=Schema drift check error (${provider})::${esc(error instanceof Error ? error.message : error)}`);
+    }
     process.exit(1);
   }
 }
