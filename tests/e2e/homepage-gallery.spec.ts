@@ -253,7 +253,8 @@ test("hover lifts and turns the card when motion is allowed", async ({
   // The caption plane sits 1.25rem above the photo.
   expect(lifted.captionTransform).toMatch(/^matrix3d\(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 20, 1\)$/);
   expect(lifted.image).toBe("matrix(1.05, 0, 0, 1.05, 0, 0)");
-  expect(lifted.shadow).toContain("0px 28px 48px -20px");
+  // Hover shadow from globals.css (composed after the ring layers).
+  expect(lifted.shadow).toContain("0px 4px 16px");
 
   // The glare is the last thing to settle (700ms); wait for it so the
   // hovered card is at rest.

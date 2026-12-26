@@ -143,9 +143,11 @@ test.describe("operating model section", () => {
       const label = labels.nth(i);
       const box = await label.boundingBox();
       if (!box || box.width < 1 || box.height < 1) continue;
-      const shot = await page.screenshot({
-        clip: { x: box.x, y: box.y, width: box.width, height: box.height },
-      });
+      // Element screenshot scrolls the label into view first. A page
+      // screenshot clipped to the (possibly off-viewport) box throws
+      // "Clipped area is either empty or outside the resulting image"
+      // on small viewports where most labels start below the fold.
+      const shot = await label.screenshot();
       if (darkPixels(decodePng(shot)) < LABEL_MIN_DARK_PX) blank.push((await label.innerText()).trim());
     }
 
