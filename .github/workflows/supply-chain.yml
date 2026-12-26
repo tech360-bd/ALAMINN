@@ -25,11 +25,41 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Run gitleaks
-        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        # Detection rules live in .gitleaks.toml at the repository root.
+      # Pinned gitleaks binary run directly (2026-12-26), replacing
+      # gitleaks-action: this workflow's token is read-only
+      # (`contents: read`), so the action could neither annotate nor
+      # comment its findings — failures were opaque. Running the binary
+      # keeps the same full-history scan + .gitleaks.toml rules, and this
+      # step republishes each finding (rule + file:line only, never the
+      # secret value) as a check-run annotation via ::error.
+      - name: Run gitleaks (full history, pinned binary)
+        run: |
+          GITLEAKS_VERSION=8.30.1
+          curl -fsSL -o /tmp/gitleaks.tar.gz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          set +e
+          /tmp/gitleaks detect --source . --config .gitleaks.toml \
+            --report-format json --report-path /tmp/gitleaks-report.json \
+            --verbose > /tmp/gitleaks-stdout.txt 2> /tmp/gitleaks-stderr.txt
+          status=$?
+          set -e
+          python3 - <<'PY'
+          import json, pathlib
+          report = pathlib.Path("/tmp/gitleaks-report.json")
+          findings = []
+          if report.exists():
+              try:
+                  findings = json.loads(report.read_text() or "[]")
+              except Exception:
+                  findings = []
+          for f in findings[:100]:
+              print(f"::error file={f.get('File','')},line={f.get('StartLine','')},title=Gitleaks {f.get('RuleID','')}::{f.get('Description','')} at {f.get('File','')}:{f.get('StartLine','')}")
+          print(f"gitleaks findings: {len(findings)}")
+          stderr = pathlib.Path("/tmp/gitleaks-stderr.txt").read_text(errors="ignore").strip().splitlines()
+          for line in stderr[:3]:
+              print(f"::error title=Gitleaks stderr::{line[:300]}")
+          PY
+          exit $status
 
   dependency-review:
     name: Dependency review (fail on high)

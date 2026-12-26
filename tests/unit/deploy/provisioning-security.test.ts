@@ -70,7 +70,11 @@ describe("Task 01, 08, 10, 14, 15, 16 — Provisioning, CI, Portability & Repo H
     expect(ci).toMatch(/actions\/setup-node@[0-9a-f]{40}\s+#\s*v7/);
     expect(ci).toMatch(/actions\/setup-python@[0-9a-f]{40}\s+#\s*v7/);
     expect(ci).toMatch(/actions\/upload-artifact@[0-9a-f]{40}\s+#\s*v7/);
-    expect(supplyChain).toMatch(/gitleaks\/gitleaks-action@[0-9a-f]{40}\s+#\s*v3/);
+    // Gitleaks runs as a pinned direct binary download (supply-chain.yml):
+    // the gitleaks-action is not used because the read-only workflow token
+    // cannot post its annotations/PR comments, which made findings opaque.
+    expect(supplyChain).not.toContain("gitleaks/gitleaks-action@");
+    expect(supplyChain).toContain("gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz");
     // All non-local workflow action refs must be SHA-pinned.
     for (const [name, content] of [["ci", ci], ["supply-chain", supplyChain]] as const) {
       const uses = [...content.matchAll(/^\s*-?\s*uses:\s*([^\s#]+)/gm)].map((m) => m[1]);
