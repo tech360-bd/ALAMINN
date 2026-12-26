@@ -27,7 +27,15 @@ export async function GET(req: Request) {
   const testKey = process.env.ALAMINN_TEST_INSTANCE;
   const presented = Buffer.from(req.headers.get("x-alaminn-test-instance") ?? "");
   const expected = Buffer.from(testKey ?? "");
-  if (process.env.NODE_ENV !== "production" && expected.length >= 32 && presented.length === expected.length && timingSafeEqual(presented, expected) &&
+  // Disposable-instance challenge for the local test harnesses
+  // (tests/fixtures/run-api.mjs, run-e2e.mjs). Deliberately NOT gated on
+  // NODE_ENV: the E2E runner boots the production standalone bundle, whose
+  // server.js forces NODE_ENV=production, so a production gate made the
+  // harness permanently unready. The remaining guards are sufficient and
+  // cannot hold on a real deployment: ALAMINN_TEST_INSTANCE is a per-run
+  // random secret that production never sets, and DATABASE_URL must be a
+  // disposable fixture path (…/alaminn-test-…/test.sqlite).
+  if (expected.length >= 32 && presented.length === expected.length && timingSafeEqual(presented, expected) &&
       /^file:.*\/alaminn-test-[^/]+\/test\.sqlite$/.test(process.env.DATABASE_URL ?? "")) {
     headers["x-alaminn-test-instance"] = "verified";
   }
