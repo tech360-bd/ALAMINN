@@ -207,6 +207,36 @@ export const BUILTIN_SKILL_SEEDS: BuiltinSkillSeed[] = [
     requiredScopes: ["knowledge:read"],
     executionLimits: { maxDurationMs: 15000, maxTokens: 3000 },
   },
+  {
+    slug: "ai-visibility-audit",
+    name: "AI Visibility & Readiness Audit (Zero-Key)",
+    category: "monitoring",
+    description: "Scores AI crawler access, structured data, llms.txt, meta basics, and sitemap for a public domain. Zero LLM calls, zero spend. Adapted from Optifeed Radar (MIT) — see docs/agent-skills/SOURCES.md.",
+    visibility: "private",
+    requiredTools: ["run_ai_readiness_audit"],
+    requiredScopes: ["projects:read"],
+    executionLimits: { maxDurationMs: 20000, maxTokens: 2000 },
+  },
+  {
+    slug: "session-hindsight",
+    name: "Session Hindsight Lesson Distillation",
+    category: "monitoring",
+    description: "Proposes proved/suggested process lessons from recent AI task history for human-approved agent memory writes. Never writes without approval. Adapted from Hindsight (MIT) — see docs/agent-skills/SOURCES.md.",
+    visibility: "private",
+    requiredTools: ["distill_session_lessons"],
+    requiredScopes: ["knowledge:write"],
+    executionLimits: { maxDurationMs: 10000, maxTokens: 4000 },
+  },
+  {
+    slug: "dashboard-design-qa",
+    name: "Honest Dashboard Design & Screenshot QA",
+    category: "reporting",
+    description: "Applies honest-dashboard rules (delta-with-baseline KPIs, problem-first salience, designed loading/empty/error/stale states) and screenshot QA to admin screens. Adapted from dashboard-design-skill (MIT) — see docs/agent-skills/SOURCES.md.",
+    visibility: "private",
+    requiredTools: ["get_dashboard_snapshot"],
+    requiredScopes: ["projects:read"],
+    executionLimits: { maxDurationMs: 8000, maxTokens: 2000 },
+  },
 ];
 
 const UNSAFE_SKILL_PATTERNS: Array<{ re: RegExp; note: string }> = [
