@@ -194,25 +194,28 @@ Rollback was **not** executed (forbidden in this phase).
 ## 7. Build and test results (independently re-run 2026-12-26)
 
 Local sandbox = candidate tree `626011f` (= `d5e84d6` code) **plus the
-follow-up CI-fix diff on this branch** (tests, `scripts/check-schema-drift.mjs`,
-one SQLite migration, workflow TOML/YML — zero `src/` changes), Node
-`v22.22.3` (matches `.nvmrc`), `npm ci` from lockfile (1274 packages).
-All rows below were re-run on that final tree 2026-12-26.
+follow-up diff on this branch** (tests, `scripts/check-schema-drift.mjs`,
+one SQLite migration, workflow TOML/YML, plus three small `src/` fixes
+found via CI: disposable-instance readiness gate in
+`src/app/api/health/ready`, `force-dynamic` on the eight higher-study
+detail pages — §7 Playwright row), Node `v22.22.3` (matches `.nvmrc`),
+`npm ci` from lockfile (1274 packages). All rows below were re-run on
+that final tree 2026-12-26.
 
-| Check | Local result | CI on PR #191 head `766410d` (for honesty) |
+| Check | Local result | CI on PR #192 (final head) |
 |---|---|---|
-| TypeScript (`npm run typecheck`) | **PASS** exit 0 | Job FAIL — see unit row (same job aggregates typecheck·lint·schema·unit; annotations show only the 2 unit failures below, no type/lint errors) |
-| ESLint (`npx eslint .`) | **PASS** 0 errors, 61 warnings (pre-existing; candidate introduces 0) | (same job) |
-| Unit tests (`npm run test:unit`) | **PASS 1755/1755, 173 files** (incl. fixed CSRF tests + new drift-checker tests) | Was **FAIL** on PR #191 — 2 env-dependent CSRF tests. **Fixed on this branch:** tests now stub `NEXT_PUBLIC_SITE_URL` (and assert the configured-host behaviour positively); verified 19/19 both with CI env and plain. No production code changed. CI re-run on this PR is authoritative. |
-| Schema parity (`db:schema:check` + parity tests in unit scope) | **PASS** | (drift gate rebuilt, §6) |
-| Schema drift gate (structural, `scripts/check-schema-drift.mjs`) | **PASS SQLite** (203 tables, exit 0) / **NOT VERIFIED MariaDB** (no MariaDB in sandbox) | CI on this PR authoritative for both providers |
-| Production build (`npm run build`, standalone) | **PASS** exit 0 (needs `NODE_OPTIONS=--max-old-space-size=3072` in sandbox; production uses `.env.config`) | **PASS** on PR #191; re-run on this PR authoritative |
-| Offline integration & security suite | **PASS** locally 32 files / 169 tests (`test:integration:offline`) | **PASS** on PR #191 |
-| Disposable API & security suite | **PASS** locally (`npm run test:disposable` exit 0) | **PASS** on PR #191 |
-| Production dependency audit | (CI-only scope; lockfile unchanged by follow-up except no dep changes) | **PASS** on PR #191 |
-| Playwright E2E | **NOT VERIFIED** locally (no browsers in sandbox; CDN/apt blocked — dead end, not retried) | Was **FAIL** on PR #191: root cause identified — `tests/e2e/homepage-operating-model.spec.ts` asserted the old `.om-*` diagram classes that the candidate redesign removed. **Spec rewritten** for the flat `#operating-model` section (statically aligned to `operating-model-section.tsx`). CI execution on this PR is the proof. |
-| Gitleaks full-history (CI, supply-chain) | Triaged locally by pattern scan: **no real credential found** — all hits are test fixtures, `<REPLACE_WITH_…>` placeholders, `$(openssl rand …)` runtime generation, env expansions, archived-docs examples, or public bot tokens. `.gitleaks.toml` extended with narrow literal allowlists + rationale. Binary run **NOT VERIFIED** locally (release download EOF in sandbox) | Was **FAIL** on PR #191. CI on this PR authoritative. |
-| Dependency review (CI, supply-chain) | — | Was **FAIL** `Forbidden` — confirmed via check-run annotation: HTTP 403 on dependency-graph compare endpoint (private repo, personal account, no GHAS). Step now `continue-on-error` with in-workflow rationale; `npm audit` job remains the authoritative vulnerability gate. Remove `continue-on-error` if GHAS/dependency-graph is ever enabled. |
+| TypeScript (`npm run typecheck`) | **PASS** exit 0 | **PASS** (Typecheck · lint · schema parity · unit tests job, run `51961688703`) |
+| ESLint (`npx eslint .`) | **PASS** 0 errors, 61 warnings (pre-existing; candidate introduces 0) | **PASS** (same job) |
+| Unit tests (`npm run test:unit`) | **PASS 1755/1755, 173 files** (incl. fixed CSRF tests + new drift-checker tests) | **PASS** (same job). PR #191's 2 env-dependent CSRF failures are gone: tests stub `NEXT_PUBLIC_SITE_URL`. |
+| Schema parity (`db:schema:check` + parity tests in unit scope) | **PASS** | **PASS** (same job) |
+| Schema drift gate (structural, `scripts/check-schema-drift.mjs`) | **PASS SQLite** (203 tables, exit 0) / **NOT VERIFIED MariaDB** locally (no MariaDB in sandbox) | **PASS** — MariaDB job green on this PR (`schema.mysql.prisma` storage classes + indexes aligned, §6) |
+| Production build (`npm run build`, standalone) | **PASS** exit 0 (needs `NODE_OPTIONS=--max-old-space-size=3072` in sandbox; production uses `.env.config`) | **PASS** (Production build & standalone smoke) |
+| Offline integration & security suite | **PASS** locally 32 files / 169 tests (`test:integration:offline`) | **PASS** |
+| Disposable API & security suite | **PASS** locally (`npm run test:disposable` exit 0) | **PASS** |
+| Production dependency audit | (CI-only scope) | **PASS** |
+| Playwright E2E | **NOT VERIFIED** locally (no browsers in sandbox; CDN/apt blocked — dead end, not retried) | **PASS 6m50s** on PR #192 (run `51961688703`, job `160657500303`). Getting there required: rewritten operating-model spec; gallery spec aligned to the six shipped photos; section-images spec aligned to sections that actually carry images; project-route 404-body comparison normalized for per-response CSP nonces; disposable-instance readiness gate fixed for production mode; `SUPER_ADMIN_MFA_ENFORCEMENT=warn` scoped to the disposable harness only; streaming annotation reporter + 20 min watchdog in `run-e2e.mjs`; and **`force-dynamic` on the eight higher-study detail pages** — without it they answered 500 in any build made without DB access (root layout `headers()` during on-demand generation), while sitemap-listed URLs must answer 200. |
+| Gitleaks full-history (CI, supply-chain) | Triaged locally by pattern scan: **no real credential found** (fixtures, `<REPLACE_WITH_…>` placeholders, runtime generation, env expansions, archived-docs examples, public bot tokens). `.gitleaks.toml` narrow allowlists + rationale. | **PASS** (pinned v8.30.1 binary workflow step) |
+| Dependency review (CI, supply-chain) | — | **PASS** (step is `continue-on-error`: the dependency-graph compare endpoint 403s on this private repo without GHAS — confirmed on PR #191. `npm audit` job remains the authoritative vulnerability gate. Remove `continue-on-error` if GHAS/dependency-graph is ever enabled.) |
 
 Note: bare `npm test` (all vitest files incl. `tests/api`/live) is **not**
 a CI scope — those files need CI-provisioned env and fail file-level in a
@@ -337,30 +340,34 @@ sitemap/robots.
    DB connectivity (`env:check`), recent PM2 errors, prod backup
    timestamp/location, uploads backup, disk headroom, previous-release
    presence, `APP_DIR` layout, MariaDB pre-release backup run.
-3. **CI confirmation on the follow-up PR (in-repo fixes done):** (a) CSRF
-   unit tests — FIXED + locally PASS (§7); (b) drift gate — rebuilt
-   structural checker, SQLite PASS locally, **MariaDB gate CI-only**;
-   (c) Playwright E2E — spec rewritten, **execution CI-only**;
-   (d) Gitleaks — triaged (no real secrets), allowlist shipped,
-   **binary verdict CI-only**; (e) dependency review — 403 confirmed
-   (GHAS-gated endpoint), step made non-blocking with rationale,
-   `npm audit` remains authoritative. **Recommendation:** merge the
-   follow-up only when CI is green (or explicitly waive a specific
-   CI-only item in writing); do not deploy from a red-CI SHA.
-4. **NOT VERIFIED:** MariaDB drift-gate execution and Playwright execution
-   (CI-only, §12.3); browser QA suite (responsive/Lighthouse); signed-in
+3. **CI confirmation on the follow-up PR — DONE, ALL GREEN.** PR #192 at
+   head `94bfc12` (+ this docs amend): all nine checks PASS — typecheck ·
+   lint · schema parity · unit, production build & standalone smoke,
+   offline integration, disposable suite, MariaDB migrations · drift ·
+   runtime smoke, Playwright E2E (6m50s), dependency audit, Gitleaks,
+   dependency review (non-blocking step, §7). The PR is mergeable.
+   Getting Playwright green also fixed real app bugs (higher-study
+   detail 500s, §7) — all included in the PR diff, nothing deployed.
+4. **NOT VERIFIED:** browser QA suite (responsive/Lighthouse); signed-in
    rendering with a real MFA-enrolled production account; MariaDB backup
    execution; prod guidelines-endpoint status code pre-release; Alamin AI
    live functionality; live Nginx/cert/listener values.
+5. **Known issue (pre-existing, not a release blocker):** unknown
+   higher-study detail slugs (e.g. `/higher-study/research/<bogus>`)
+   answer HTTP 200 with streamed not-found content instead of a real
+   404 (only `/projects/<slug>` gets the proxy's hard 404). Observed
+   locally during verification; sitemap-listed URLs are unaffected.
+   Fix belongs in a follow-up (extend the proxy gate or segment-level
+   `not-found` handling), not in this release.
 
 ---
 
 **Preflight verdict: candidate + follow-up local verification PASS
 (typecheck, lint, unit 1755/1755, offline integration, disposable suite,
-SQLite structural drift, production build, standalone smoke); CI
-confirmation pending on the follow-up PR for MariaDB drift, Playwright
-execution, and the Gitleaks binary; production deployment BLOCKED
-pending owner approval and server confirmations (§12.1–12.2).**
+SQLite structural drift, production build, standalone smoke) and PR
+#192 CI ALL GREEN (9/9 checks incl. MariaDB drift + Playwright E2E);
+production deployment BLOCKED pending owner approval and server
+confirmations (§12.1–12.2).**
 
 **STOP — awaiting explicit written production deployment approval from
 the project owner. No deploy, PM2 restart, migration, or
