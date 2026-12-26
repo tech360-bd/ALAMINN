@@ -78,6 +78,13 @@ import type { BreadcrumbItem } from "@/components/higher-study/breadcrumb";
 import type { Scholarship } from "@/lib/higher-study/types";
 import { FUNDING_TYPE_MAP, STUDY_LEVEL_MAP } from "@/lib/higher-study/constants";
 
+// DB-driven detail page with time-sensitive content (deadlines).
+// force-dynamic (not static-eligible): the root layout reads headers()
+// for the CSP nonce, and a static-eligible route generated on demand
+// throws DYNAMIC_SERVER_USAGE from that call in builds without DB access
+// at build time (CI/disposable). Same pattern as /projects/[slug].
+export const dynamic = "force-dynamic";
+
 // ─── Static params ────────────────────────────────────────────────────
 
 export async function generateStaticParams() {
