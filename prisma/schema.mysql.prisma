@@ -12,12 +12,12 @@ datasource db {
 
 // ─── Identity & Auth ──────────────────────────────────────────────
 model User {
-  id                     String       @id @default(cuid()) @db.VarChar(191)
-  email                  String       @unique @db.VarChar(191)
-  name                   String       @db.VarChar(500)
-  role                   String       @default("VIEWER") @db.VarChar(191) // SUPER_ADMIN | OWNER | EXECUTIVE_ASSISTANT | CRM_MANAGER | PARTNERSHIP_MANAGER | CONTENT_MANAGER | MARKETING_MANAGER | PROJECT_MANAGER | AI_REVIEWER | SECURITY_AUDITOR | VIEWER
-  status                 String       @default("active") @db.VarChar(191) // active | suspended | inactive
-  passwordHash           String?      @db.VarChar(500)
+  id                     String       @id @default(cuid()) @db.VarChar(30)
+  email                  String       @unique @db.VarChar(255)
+  name                   String       @db.VarChar(255)
+  role                   String       @default("VIEWER") @db.VarChar(50) // SUPER_ADMIN | OWNER | EXECUTIVE_ASSISTANT | CRM_MANAGER | PARTNERSHIP_MANAGER | CONTENT_MANAGER | MARKETING_MANAGER | PROJECT_MANAGER | AI_REVIEWER | SECURITY_AUDITOR | VIEWER
+  status                 String       @default("active") @db.VarChar(20) // active | suspended | inactive
+  passwordHash           String?      @db.VarChar(255)
   passwordResetToken     String?      @db.VarChar(500)
   passwordResetExpiresAt DateTime?
   sessionVersion         Int          @default(1)
@@ -51,6 +51,8 @@ model User {
   companionDevices        CompanionDeviceCredential[]
 
   @@index([passwordResetToken])
+  @@index([status])
+  @@index([role])
 }
 
 model AdminSession {
@@ -65,8 +67,8 @@ model AdminSession {
 }
 
 model Contact {
-  id               String            @id @default(cuid()) @db.VarChar(191)
-  fullName         String            @db.VarChar(500)
+  id               String            @id @default(cuid()) @db.VarChar(30)
+  fullName         String            @db.VarChar(255)
   email            String            @unique @db.VarChar(191)
   phone            String?           @db.VarChar(500)
   whatsapp         String?           @db.VarChar(500)
