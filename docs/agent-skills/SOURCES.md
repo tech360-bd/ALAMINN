@@ -54,3 +54,61 @@ admin API (`POST` review/rollback in `stageSkillPackage` /
    spends, or deletes.
 5. Never print or commit secrets; never connect hosted third-party MCP
    endpoints without a separate owner-approved decision.
+
+---
+
+## Tranche 2 (2026-12-26) — owner's second list, every link checked
+
+The owner supplied 22 links (21 unique; `higurashi-ai/Haru` appeared
+twice). Each repo's licence, description, size, and HEAD were checked via
+the GitHub API; READMEs/SKILL.md files were read before any adaptation.
+Verdicts: **adapted** (licence-clean, fitting, not already present),
+**reference/discovery**, **duplicate** (ALAMINN already has it), **fit**
+(platform/model/desktop app — nothing portable into this web codebase),
+**licence** (copyleft/no licence — no code copied).
+
+### Adapted in tranche 2
+
+| ALAMINN artifact | Source repo | Source commit | Licence | Adaptation |
+|---|---|---|---|---|
+| `src/lib/ai/shortform-planner.ts` + `POST /api/v1/admin/shortform/plan` + seed `shortform-clip-planner` | `zhouxiaoka/autoclip` | `4acdc2d88a7c` | MIT (`licenses/autoclip-MIT.txt`) | Moment-finding concept only: SRT-cue scoring (questions/numbers/hooks/density/pauses) → ranked, non-overlapping clip candidates. AutoClip's desktop rendering pipeline not ported; planner renders/posts nothing, human approves first. |
+| Template `recent_signal_brief` + seed `recent-signal-research` | `mvanhorn/last30days-skill` | `d95277f2d684` | MIT (`licenses/last30days-MIT.txt`) | Dated-window research method on existing `web_instant_search` tool. No paid social APIs/keys added (tranche-1 review stands). |
+| Templates `systematic_debugging_loop`, `test_first_guarded_change`, `plan_execute_verify` | `obra/superpowers` | `522986dabe61` | MIT (`licenses/superpowers-MIT.txt`) | Methodology adapted in own words from `systematic-debugging`, `test-driven-development`, `writing-plans`, `executing-plans`, `verification-before-completion` SKILL.md files (all read). |
+| Template `pr_walkthrough_diagram` | `tt-a1i/archify` | `61a8366a3cb5` | Apache-2.0 (`licenses/archify-Apache-2.0.txt`) | One-page summary + diagram-per-claim + verify-against-diff walkthrough method from its README. No upstream HTML/templates copied. |
+
+### Checked — reference / discovery only (nothing copied)
+
+| Source | Licence/commit | Verdict |
+|---|---|---|
+| `google/skills` | Apache-2.0 @ `5e1c6af1a26e` | Official Google agent skills (categories: ads, analytics, cloud, developers, identity, platform-devices). Credential-bound to Google product APIs; none staged — recorded as a discovery source for per-skill review through the existing safety-scan flow if ever needed. |
+| `sickn33/agentic-awesome-skills` | MIT/CC-BY-4.0 @ `c7653760d6f3` | 3,978-skill catalogue. ALAMINN's registry already implements governed discover→review→quarantine→approve→activate; catalogue noted as a discovery source, no bulk import. |
+| `mutonby/openshorts` | MIT (tranche 1) | Heavy Docker/GPU clipping pipeline (face tracking, dubbing). The portable planning core is covered by the AutoClip adaptation above. |
+| `ag-ui-protocol/ag-ui` | MIT (tranche 1) | Agent–frontend protocol framework; ALAMINN already has its own chat/agent UI stack. |
+
+### Checked — duplicate (ALAMINN already has this)
+
+| Source | Why duplicate |
+|---|---|
+| `ChrisCompton/omniroute` (MIT) | Multi-provider LLM gateway (routing, fallbacks, rate limits). ALAMINN already routes providers via `src/lib/ai/free-router.ts` + `chat-providers.ts` + `inference-engine.ts`. |
+| `didvc/opencode-bwrap` (MIT) | Bubblewrap sandbox for a CLI coding agent. ALAMINN already has an isolated-workspace coding sandbox (`personal-intelligence/coding-sandbox.ts`, `isolated_worktree_code_change` template). |
+
+### Checked — licence excludes (copyleft; no code copied)
+
+| Source | Licence |
+|---|---|
+| `coworkinc/mailflare` | AGPL-3.0 |
+| `odysseus-dev/odysseus` | AGPL-3.0 (self-hosted AI workspace; ALAMINN has its own dashboard agents) |
+| `debpalash/VoiceStudio` | AGPL-3.0 (local TTS/dubbing studio; ALAMINN has voice-session capabilities) |
+
+### Checked — fit excludes (platforms/models/desktop apps; nothing portable)
+
+| Source | Checked fact |
+|---|---|
+| `stablyai/orca` (MIT) | Desktop/mobile "fleet of bots with your own subscription" app; 6.5 GB repo. A developer tool, not integrable web code. |
+| `y5ez3g/facadecode` (MIT) | IDE agent-panel collaboration framework — IDE plugin surface, not this web platform. |
+| `Osmantic/ODS` (Apache-2.0) | Local-AI desktop app (models/chat/agents for Linux/macOS/Windows). ALAMINN already has the Ollama Cloud library path. |
+| `higurashi-ai/Haru` (Apache-2.0) | Low-latency multilingual full-duplex spoken-dialogue **model** (weights/runtime), not a web-service component. Listed twice by owner; checked once. |
+| `SesameAILabs/ClearerVoice-Studio` (Apache-2.0) | Speech-enhancement ML toolkit + pretrained models (289 MB). Model repo, not portable TS. |
+| `invent.kde.org/multimedia/haruna` | Qt/QML + libmpv **desktop media player** (verified by reading the project page). No fit with the web agent system. |
+| `NVIDIA/auto-ontology` (Apache-2.0) | Python semantic-graph framework. Possible future knowledge-graph direction; no framework dependency added now. |
+| `titechprabhasolutions` (user "Buildonaut", 7 repos) | Brahma-AI family: Windows/Electron desktop assistants + one Chrome-OS extension; licences MIT ×2, NOASSERTION ×2, GPL-3.0 ×1, none ×1. Desktop apps — fit-excluded; GPL/unclear ones also licence-excluded. Nothing copied. |
