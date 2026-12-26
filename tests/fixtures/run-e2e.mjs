@@ -67,6 +67,13 @@ const env = {
   STAFF_BOOTSTRAP_NAME: 'Disposable staff administrator',
   ADMIN_BOOTSTRAP_EMAIL: adminEmail,
   ADMIN_BOOTSTRAP_PASSWORD: adminPassword,
+  // The seeded SUPER_ADMIN has no MFA enrollment, and production policy
+  // fails closed (403 mfa_enrollment_required) without it — which made
+  // every admin spec time out at the login redirect. This disposable
+  // harness uses the documented explicit warn override instead; the
+  // production deployment does not set it. (run-api.mjs gets the same
+  // behaviour implicitly via NODE_ENV=development.)
+  SUPER_ADMIN_MFA_ENFORCEMENT: 'warn',
   EMAIL_FROM: 'ci@example.invalid',
   SMTP_HOST: '127.0.0.1',
   SMTP_PORT: '25253',

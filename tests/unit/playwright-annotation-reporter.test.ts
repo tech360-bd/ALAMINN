@@ -60,7 +60,7 @@ describe("playwright-annotation-reporter", () => {
     ]);
     expect(summary.lastStarted.title).toContain("skips");
 
-    const written = stderrSpy.mock.calls.map((c) => String(c[0])).join("");
+    const written = stderrSpy.mock.calls.map((call: Array<unknown>) => String(call[0])).join("");
     expect(written).toContain("::error file=tests/e2e/example.spec.ts,line=42,title=Playwright failure::");
     expect(written).toContain("expect(locator).toBeVisible() failed");
     // The second error line (stack) must not leak into the annotation.
