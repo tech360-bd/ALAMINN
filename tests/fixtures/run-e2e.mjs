@@ -2,7 +2,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import { once } from 'node:events';
 import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:net';
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { verifyDisposableTarget } from './disposable-target.mjs';
 
@@ -120,10 +120,16 @@ async function startApp() {
   }
 }
 
+// Overall budget for the suite. The job timeout is 45m; without a watchdog
+// a hanging suite is killed externally and leaves no summary or failure
+// annotations at all (observed 2026-12-26). The annotation reporter streams
+// per-test failures and partial summaries, and annotates the last started
+// test when this watchdog terminates Playwright.
+const WATCHDOG_MS = Number(process.env.PLAYWRIGHT_WATCHDOG_MS ?? 20 * 60_000);
 async function runPlaywright() {
   const child = spawn(
     'npx',
-    ['playwright', 'test', '--reporter=json'],
+    ['playwright', 'test', '--reporter=./tests/fixtures/playwright-annotation-reporter.mjs'],
     {
       env: {
         ...env,
@@ -133,13 +139,17 @@ async function runPlaywright() {
         ADMIN_E2E_PASSWORD: adminPassword,
       },
       detached: true,
+      stdio: 'inherit',
     },
   );
-  let stdout = '';
-  child.stdout.on('data', (chunk) => { stdout += chunk; });
-  child.stderr.on('data', (chunk) => process.stderr.write(chunk));
+  const watchdog = setTimeout(() => {
+    annotate(`Playwright watchdog: suite exceeded ${WATCHDOG_MS}ms budget; terminating (see reporter annotation for the last started test)`);
+    try { process.kill(-child.pid, 'SIGTERM'); } catch { /* already gone */ }
+    setTimeout(() => { try { process.kill(-child.pid, 'SIGKILL'); } catch { /* already gone */ } }, 30_000);
+  }, WATCHDOG_MS);
   const [status] = await once(child, 'exit');
-  return { status, stdout };
+  clearTimeout(watchdog);
+  return { status };
 }
 
 // Republish runner/test failures as GitHub check-run annotations so they
@@ -150,51 +160,10 @@ function annotate(errorText) {
   const escMsg = (s) => String(s).replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
   console.log(`::error title=run-e2e::${escMsg(String(errorText).split('\n')[0].slice(0, 300))}`);
 }
-function annotateSpecFailures(jsonText) {
-  if (!process.env.GITHUB_ACTIONS) return;
-  let parsed;
-  try { parsed = JSON.parse(jsonText); } catch { return; }
-  const escMsg = (s) => String(s).replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
-  const escProp = (s) => escMsg(s).replaceAll(':', '%3A').replaceAll(',', '%2C');
-  const failures = [];
-  const walk = (suite) => {
-    for (const spec of suite.specs ?? []) {
-      for (const t of spec.tests ?? []) {
-        for (const r of t.results ?? []) {
-          if (r.status === 'passed' || r.status === 'skipped') continue;
-          const loc = spec.location ?? {};
-          const file = String(loc.file ?? '').startsWith(process.cwd())
-            ? String(loc.file).slice(process.cwd().length + 1) : String(loc.file ?? '');
-          const msg = (r.errors?.[0]?.message ?? r.error?.message ?? '').split('\n')[0].slice(0, 300);
-          failures.push({ file, line: loc.line ?? '', title: spec.title ?? '', msg });
-        }
-      }
-    }
-    for (const child of suite.suites ?? []) walk(child);
-  };
-  for (const suite of parsed.suites ?? []) walk(suite);
-  for (const f of failures.slice(0, 50)) {
-    console.log(`::error file=${escProp(f.file)},line=${f.line},title=Playwright failure::${escMsg(`${f.title} -- ${f.msg}`)}`);
-  }
-}
-
-function summarize(jsonText) {
-  const parsed = JSON.parse(jsonText);
-  const stats = parsed.stats ?? {};
-  const expected = Number(stats.expected ?? 0);
-  const unexpected = Number(stats.unexpected ?? 0);
-  const flaky = Number(stats.flaky ?? 0);
-  const skipped = Number(stats.skipped ?? 0);
-  return {
-    baseUrl,
-    executed: expected + unexpected + flaky,
-    expected,
-    unexpected,
-    flaky,
-    skipped,
-    finishedAt: new Date().toISOString(),
-  };
-}
+// Per-test failure annotations and the summary file are produced by
+// tests/fixtures/playwright-annotation-reporter.mjs (streaming), replacing
+// the previous end-of-run JSON-stdout parsing, which lost everything when
+// the job was killed at its timeout.
 
 let exitCode = 0;
 try {
@@ -203,21 +172,25 @@ try {
   await startApp();
 
   console.log(`[run-e2e] running Playwright suite against ${baseUrl}`);
-  const { status, stdout } = await runPlaywright();
-  annotateSpecFailures(stdout);
+  const { status } = await runPlaywright();
 
+  // The annotation reporter owns tests/e2e-report/e2e-summary.json
+  // (rewritten after every test). If Playwright never started, synthesize
+  // the failure summary so the artifact upload still has a file.
+  const reportPath = join(process.cwd(), 'tests', 'e2e-report', 'e2e-summary.json');
   let summary;
   try {
-    summary = summarize(stdout);
+    summary = JSON.parse(readFileSync(reportPath, 'utf8'));
   } catch {
-    console.error('[run-e2e] could not parse Playwright JSON output; last 2000 chars:');
-    console.error(stdout.slice(-2000));
-    summary = { baseUrl, executed: 0, error: 'unparseable playwright output' };
+    console.error('[run-e2e] missing Playwright summary file');
+    annotate('Playwright produced no summary file (suite did not start or was killed before first test)');
+    summary = { baseUrl, executed: 0, expected: 0, unexpected: 0, flaky: 0, skipped: 0, error: 'missing playwright summary' };
+    mkdirSync(dirname(reportPath), { recursive: true });
+    writeFileSync(reportPath, `${JSON.stringify(summary, null, 2)}\n`);
   }
-
-  const reportDir = join(process.cwd(), 'tests', 'e2e-report');
-  mkdirSync(reportDir, { recursive: true });
-  writeFileSync(join(reportDir, 'e2e-summary.json'), `${JSON.stringify(summary, null, 2)}\n`);
+  if (summary.finished === false) {
+    annotate(`Playwright run did not finish (killed by watchdog or crash); partial counts executed=${summary.executed} failed=${summary.unexpected}`);
+  }
 
   console.log(
     `[run-e2e] executed=${summary.executed} passed=${summary.expected} failed=${summary.unexpected} flaky=${summary.flaky} skipped=${summary.skipped}`,
