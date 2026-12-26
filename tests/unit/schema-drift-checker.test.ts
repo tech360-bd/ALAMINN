@@ -54,11 +54,13 @@ describe("parsePrismaSchema (sqlite)", () => {
 });
 
 describe("parsePrismaSchema (mysql)", () => {
-  it("maps @db annotations to MySQL type families", () => {
+  it("maps @db annotations to width-less MySQL type families", () => {
     const parsed = parsePrismaSchema(MYSQL_SCHEMA, "mysql");
-    expect(parsed.get("User")?.columns.get("id")?.type).toBe("varchar(30)");
-    expect(parsed.get("User")?.columns.get("email")?.type).toBe("varchar(255)");
-    expect(parsed.get("User")?.columns.get("bio")?.type).toBe("longtext");
+    // Widths are deliberately not tracked (bulk @db annotations vs migrated
+    // DDL); only the storage class matters.
+    expect(parsed.get("User")?.columns.get("id")?.type).toBe("varchar");
+    expect(parsed.get("User")?.columns.get("email")?.type).toBe("varchar");
+    expect(parsed.get("User")?.columns.get("bio")?.type).toBe("text");
     expect(parsed.get("User")?.columns.get("note")).toEqual({ type: "text", nullable: true });
   });
 });

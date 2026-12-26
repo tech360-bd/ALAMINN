@@ -16,7 +16,11 @@
  * convention (it flags every default-only difference), which is why this
  * checker exists. Index *names* and FK *actions* are likewise ignored —
  * names/actions are cosmetic here; the columns/uniqueness/endpoints are
- * structural.
+ * structural. MySQL string WIDTHS are likewise not compared (varchar(n)
+ * lengths, text vs longtext): schema.mysql.prisma @db widths are
+ * bulk-applied (191/500) and never tracked the migrated DDL (30..2048);
+ * the storage class (varchar/char/text/int/bool/datetime/json) is what is
+ * structural — and SQLite text has no widths at all.
  *
  * Usage:
  *   node scripts/check-schema-drift.mjs sqlite   # replay migrations locally
@@ -42,6 +46,12 @@ const SQLITE_TYPES = {
 };
 
 function mysqlTypeFamily(prismaType, dbAnnotation) {
+  // Families are deliberately width-less for strings: schema.mysql.prisma
+  // @db.VarChar(n)/@db.Text/@db.LongText annotations are bulk-applied
+  // (191/500) and do NOT track the migrated DDL widths (30..2048), the
+  // project parity contract ignores @db annotations, and SQLite text has
+  // no widths at all. What is structural is the storage class:
+  // varchar vs char vs text-family vs int vs tinyint(1) vs datetime/json.
   switch (prismaType) {
     case "Int":
       return "int";
@@ -56,13 +66,9 @@ function mysqlTypeFamily(prismaType, dbAnnotation) {
     case "Json":
       return "json";
     case "String": {
-      const varchar = dbAnnotation?.match(/@db\.VarChar\((\d+)\)/);
-      if (varchar) return `varchar(${varchar[1]})`;
-      const char = dbAnnotation?.match(/@db\.Char\((\d+)\)/);
-      if (char) return `char(${char[1]})`;
-      if (/@db\.LongText\b/.test(dbAnnotation ?? "")) return "longtext";
-      if (/@db\.Text\b/.test(dbAnnotation ?? "")) return "text";
-      return "varchar(191)"; // Prisma's MySQL default for String
+      if (/@db\.Char\(/.test(dbAnnotation ?? "")) return "char";
+      if (/@db\.(?:LongText|MediumText|Text|TinyText)\b/.test(dbAnnotation ?? "")) return "text";
+      return "varchar"; // includes Prisma's unannotated-String default
     }
     default:
       return prismaType.toLowerCase();
@@ -313,7 +319,9 @@ async function runMysql() {
       const target = actual.get(c.table);
       if (!target) continue;
       let type = String(c.dataType).toLowerCase();
-      if (type === "varchar" || type === "char") type = `${type}(${c.charLen})`;
+      // Width-less families, mirroring mysqlTypeFamily (see its rationale):
+      // varchar(n)/char(n) -> varchar/char; all text widths -> text.
+      if (["tinytext", "text", "mediumtext", "longtext"].includes(type)) type = "text";
       else if (type === "tinyint") type = `tinyint(${String(c.columnType).match(/\((\d+)\)/)?.[1] ?? ""})`;
       target.columns.set(c.name, { type, nullable: c.isNullable === "YES" });
     }
@@ -384,11 +392,15 @@ if (isMain) {
       for (const line of drift) console.error(`  ${line}`);
       if (process.env.GITHUB_ACTIONS) {
         // Republish as check-run annotations (readable via the API even
-        // where runner logs are not). Escape workflow-command metachars.
+        // where runner logs are not). GitHub surfaces only the first ~10
+        // annotations, so also emit one combined annotation carrying the
+        // full list. Escape workflow-command metachars.
         const esc = (s) => String(s).replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A");
-        for (const line of drift.slice(0, 100)) {
+        for (const line of drift.slice(0, 10)) {
           console.log(`::error title=Schema drift (${provider})::${esc(line)}`);
         }
+        const all = drift.map((l) => esc(l)).join("%0A");
+        console.log(`::error title=Schema drift full list (${provider}, ${drift.length})::${all.slice(0, 12000)}`);
       }
       process.exit(1);
     }
