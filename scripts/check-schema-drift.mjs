@@ -323,7 +323,7 @@ async function runMysql() {
       // varchar(n)/char(n) -> varchar/char; all text widths -> text.
       if (["tinytext", "text", "mediumtext", "longtext"].includes(type)) type = "text";
       else if (type === "tinyint") type = `tinyint(${String(c.columnType).match(/\((\d+)\)/)?.[1] ?? ""})`;
-      target.columns.set(c.name, { type, nullable: c.isNullable === "YES" });
+      target.columns.set(c.name, { type, nullable: c.isNullable === "YES", raw: String(c.dataType).toLowerCase() });
     }
     const idxRows = rows(
       await db.$queryRawUnsafe(
@@ -361,6 +361,17 @@ async function runMysql() {
       byConstraint.get(fk.constraintName).push(fk.from);
     }
     const expected = parsePrismaSchema(readFileSync("prisma/schema.mysql.prisma", "utf8"), "mysql");
+    // MariaDB implements JSON as a LONGTEXT alias and reports it as such in
+    // INFORMATION_SCHEMA. A schema Json column whose DB type is longtext is
+    // therefore the same column, not drift (real TEXT columns still differ).
+    for (const [table, exp] of expected) {
+      const act = actual.get(table);
+      if (!act) continue;
+      for (const [col, ec] of exp.columns) {
+        const ac = act.columns.get(col);
+        if (ac && ec.type === "json" && ac.raw === "longtext") ac.type = "json";
+      }
+    }
     // MySQL auto-creates a plain index for every FK whose columns have no
     // suitable declared index. Those support indexes are an engine detail,
     // not schema drift (the declared @@index/@unique set is what counts),
@@ -391,16 +402,13 @@ if (isMain) {
       console.error(`[${provider}] schema drift detected (${drift.length}):`);
       for (const line of drift) console.error(`  ${line}`);
       if (process.env.GITHUB_ACTIONS) {
-        // Republish as check-run annotations (readable via the API even
-        // where runner logs are not). GitHub surfaces only the first ~10
-        // annotations, so also emit one combined annotation carrying the
-        // full list. Escape workflow-command metachars.
+        // Republish as a check-run annotation (readable via the API even
+        // where runner logs are not). GitHub stores only ~10 annotations
+        // per check run, so emit ONE combined annotation with the full
+        // list instead of per-line annotations. Escape metachars.
         const esc = (s) => String(s).replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A");
-        for (const line of drift.slice(0, 10)) {
-          console.log(`::error title=Schema drift (${provider})::${esc(line)}`);
-        }
         const all = drift.map((l) => esc(l)).join("%0A");
-        console.log(`::error title=Schema drift full list (${provider}, ${drift.length})::${all.slice(0, 12000)}`);
+        console.log(`::error title=Schema drift full list (${provider}, ${drift.length})::${all.slice(0, 60000)}`);
       }
       process.exit(1);
     }
