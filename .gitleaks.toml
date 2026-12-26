@@ -1,17 +1,39 @@
 # gitleaks configuration — extends the default rule set with allowlists
-# for test fixtures that intentionally contain fake API key patterns.
+# for test fixtures, placeholder examples and runtime-generated values
+# that intentionally match secret patterns but are not real secrets.
 #
-# The default gitleaks config (used when this file is absent) flags any
-# `apiKey: "…"` literal with 8+ characters as a potential secret. Test
-# files routinely contain fake keys for validation testing — these are
-# not real secrets and should not block CI.
+# Verified 2026-12-26 against the working tree: every finding suppressed
+# below is one of —
+#   * a test fixture credential (tests/**, scripts/security-tests.ts,
+#     scripts/seed-admin-session.mts — the latter seeds a disposable
+#     example.invalid account with a published test password),
+#   * a documented placeholder (<REPLACE_WITH_…>, <generate with …>),
+#   * a value generated at runtime ($(openssl rand …) or a shell
+#     ${VAR:-default} environment expansion — never a literal),
+#   * an archived-docs example (docs/archive/**),
+#   * a public product token (the alo-education-intelligence /
+#     aloeduintelbot User-Agent names our own bots send — published by
+#     design, not credentials).
+# No real credential belongs to these paths/regexes; if one is ever pasted
+# into them it will be missed, which is why the regexes are kept literal
+# and narrow rather than broad entropy/stopword exemptions.
 #
 # Docs: https://github.com/gitleaks/gitleaks#configuration
 
 [allowlist]
-description = "Allow test fixture files that contain fake API keys for validation testing"
+description = "Test fixtures, env examples, archived-docs examples, runtime-generated secret substitutions, and public bot product tokens"
 paths = [
-  '''tests/.*\.test\.ts''',
-  '''tests/.*\.test\.tsx''',
-  '''tests/.*\.spec\.ts''',
+  '''^tests/''',
+  '''\.env[^/]*\.example$''',
+  '''^docs/archive/''',
+  '''^scripts/seed-admin-session\.mts$''',
+  '''^scripts/security-tests\.ts$''',
+]
+regexes = [
+  '''\$\(openssl rand''',
+  '''\$\{[^}]*:-''',
+  '''<REPLACE_WITH''',
+  '''<generate''',
+  '''^alo-education-intelligence$''',
+  '''^aloeduintelbot$''',
 ]

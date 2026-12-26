@@ -25,11 +25,41 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Run gitleaks
-        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        # Detection rules live in .gitleaks.toml at the repository root.
+      # Pinned gitleaks binary run directly (2026-12-26), replacing
+      # gitleaks-action: this workflow's token is read-only
+      # (`contents: read`), so the action could neither annotate nor
+      # comment its findings — failures were opaque. Running the binary
+      # keeps the same full-history scan + .gitleaks.toml rules, and this
+      # step republishes each finding (rule + file:line only, never the
+      # secret value) as a check-run annotation via ::error.
+      - name: Run gitleaks (full history, pinned binary)
+        run: |
+          GITLEAKS_VERSION=8.30.1
+          curl -fsSL -o /tmp/gitleaks.tar.gz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          set +e
+          /tmp/gitleaks detect --source . --config .gitleaks.toml \
+            --report-format json --report-path /tmp/gitleaks-report.json \
+            --verbose > /tmp/gitleaks-stdout.txt 2> /tmp/gitleaks-stderr.txt
+          status=$?
+          set -e
+          python3 - <<'PY'
+          import json, pathlib
+          report = pathlib.Path("/tmp/gitleaks-report.json")
+          findings = []
+          if report.exists():
+              try:
+                  findings = json.loads(report.read_text() or "[]")
+              except Exception:
+                  findings = []
+          for f in findings[:100]:
+              print(f"::error file={f.get('File','')},line={f.get('StartLine','')},title=Gitleaks {f.get('RuleID','')}::{f.get('Description','')} at {f.get('File','')}:{f.get('StartLine','')}")
+          print(f"gitleaks findings: {len(findings)}")
+          stderr = pathlib.Path("/tmp/gitleaks-stderr.txt").read_text(errors="ignore").strip().splitlines()
+          for line in stderr[:3]:
+              print(f"::error title=Gitleaks stderr::{line[:300]}")
+          PY
+          exit $status
 
   dependency-review:
     name: Dependency review (fail on high)
@@ -42,7 +72,23 @@ jobs:
       # Reviews vulnerable/invalid/malicious dependency changes introduced by
       # the pull request and fails on high-severity findings or incompatible
       # licenses. Runs on pull_request events only.
+      #
+      # `continue-on-error` (2026-12-26): this repository is private under a
+      # personal account without GitHub Advanced Security, so GitHub's
+      # dependency-graph compare endpoint
+      # (GET /repos/{owner}/{repo}/dependency-graph/compare/…) returns
+      # HTTP 403 Forbidden to the workflow token and the step previously
+      # failed every PR for that infrastructure reason alone (CI run
+      # 51865379804). Findings are still printed in the step log whenever
+      # the endpoint is reachable; the authoritative vulnerability gate is
+      # the production `npm audit` job in ci.yml. If dependency graph /
+      # GHAS is ever enabled for this repo, remove `continue-on-error` to
+      # restore hard failures here.
       - name: Review dependency changes
+        continue-on-error: true
         uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           fail-on-severity: high
+          # Summary is printed to the job log instead of a PR comment: the
+          # workflow token is read-only by design (`contents: read` above).
+          comment-summary-in-pr: false

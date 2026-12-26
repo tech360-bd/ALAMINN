@@ -70,7 +70,11 @@ describe("Task 01, 08, 10, 14, 15, 16 — Provisioning, CI, Portability & Repo H
     expect(ci).toMatch(/actions\/setup-node@[0-9a-f]{40}\s+#\s*v7/);
     expect(ci).toMatch(/actions\/setup-python@[0-9a-f]{40}\s+#\s*v7/);
     expect(ci).toMatch(/actions\/upload-artifact@[0-9a-f]{40}\s+#\s*v7/);
-    expect(supplyChain).toMatch(/gitleaks\/gitleaks-action@[0-9a-f]{40}\s+#\s*v3/);
+    // Gitleaks runs as a pinned direct binary download (supply-chain.yml):
+    // the gitleaks-action is not used because the read-only workflow token
+    // cannot post its annotations/PR comments, which made findings opaque.
+    expect(supplyChain).not.toContain("gitleaks/gitleaks-action@");
+    expect(supplyChain).toContain("gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz");
     // All non-local workflow action refs must be SHA-pinned.
     for (const [name, content] of [["ci", ci], ["supply-chain", supplyChain]] as const) {
       const uses = [...content.matchAll(/^\s*-?\s*uses:\s*([^\s#]+)/gm)].map((m) => m[1]);
@@ -79,8 +83,14 @@ describe("Task 01, 08, 10, 14, 15, 16 — Provisioning, CI, Portability & Repo H
         expect(ref, `${name} workflow uses unpinned ref: ${ref}`).toMatch(/@[0-9a-f]{40}$/);
       }
     }
-    expect(ci).toContain("SQLite Prisma migrate diff failed with exit code");
-    expect(ci).toContain("MariaDB Prisma migrate diff failed with exit code");
+    // Drift gates are structural (scripts/check-schema-drift.mjs): they block
+    // the PR on any table/column/type/nullability/index/FK divergence between
+    // the checked-in migrations and schemas. `prisma migrate diff --exit-code`
+    // was replaced 2026-12-26 because it also flags default-only differences,
+    // which this codebase intentionally does not track in the database.
+    expect(ci).toContain("node scripts/check-schema-drift.mjs sqlite");
+    expect(ci).toContain("node scripts/check-schema-drift.mjs mysql");
+    expect(ci).not.toContain("prisma migrate diff");
     expect(ci).not.toContain("::warning::SQLite Prisma catalog drift detected");
     expect(ci).not.toContain("::warning::MariaDB Prisma catalog drift detected");
   });

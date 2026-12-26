@@ -1,22 +1,34 @@
 import { expect, test } from "@playwright/test";
 
 /**
- * The operating-model diagram paints its eight domain labels inside a CSS 3D
- * scene. Both labels and core are transformed, so a label can measure as
- * visible, unoccluded and correctly coloured while painting zero pixels: the
- * element's box is 0x0 and the browser flattens it out of the 3D context and
- * culls the overflowing text.
- *
- * DOM assertions cannot see that, and the diagram's `aria-label` keeps screen
- * readers correct either way, so this asserts on painted pixels instead.
- * Verified to fail with the regression (0 dark pixels on all eight labels).
+ * The operating model used to be a CSS 3D circular diagram crowded into the
+ * hero. That component was removed in the premium homepage redesign: the
+ * model now lives in its own flat section (`#operating-model`) further down
+ * the page as a hairline grid — one accountable core and the eight domains
+ * around it (`OperatingModelSection`). The old `.om-scene` / `.om-node__text`
+ * selectors no longer exist anywhere in `src/`, so this spec pins the new
+ * section instead: every domain label renders, paints real pixels (a label
+ * can measure as visible while painting nothing — DOM assertions alone
+ * cannot see that), stays at or above the 12px floor, and stays inside the
+ * viewport.
  */
+
+const DOMAINS = [
+  "Operations",
+  "Sales",
+  "Education",
+  "Partnerships",
+  "AI",
+  "CRM",
+  "Marketing",
+  "Teams",
+];
 
 /**
  * A blank label renders as an empty plate, so the failure mode is zero dark
- * pixels. The smallest real label ("AI", two glyphs at 12px) paints ~12, so a
- * threshold of 1 separates "painted something" from "painted nothing" without
- * being sensitive to glyph count or viewport.
+ * pixels. The smallest real label ("AI", two glyphs) paints far more than
+ * the threshold of 1, which separates "painted something" from "painted
+ * nothing" without being sensitive to glyph count or viewport.
  */
 const LABEL_MIN_DARK_PX = 1;
 
@@ -76,7 +88,7 @@ function decodePng(buf: Buffer): Rgb {
   return { data: out, stride, ch, w, h };
 }
 
-/** Number of pixels darker than the label's own background halo. */
+/** Number of pixels darker than the labels' own background. */
 function darkPixels({ data, stride, ch, w, h }: Rgb): number {
   let dark = 0;
   for (let y = 0; y < h; y++) {
@@ -89,44 +101,76 @@ function darkPixels({ data, stride, ch, w, h }: Rgb): number {
   return dark;
 }
 
-test.describe("operating model diagram", () => {
+test.describe("operating model section", () => {
+  test("renders the flat section with the core and eight domains", async ({ page }) => {
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+
+    const section = page.locator("#operating-model");
+    await expect(section).toBeVisible();
+    await section.scrollIntoViewIfNeeded();
+
+    // The removed 3D diagram must not come back.
+    await expect(page.locator(".om-scene")).toHaveCount(0);
+    await expect(page.locator(".om-node__text")).toHaveCount(0);
+
+    await expect(section).toContainText("Operating Model");
+    await expect(section).toContainText("Complexity");
+    await expect(section).toContainText("Clarity");
+    await expect(section).toContainText("Al Aminn");
+
+    const items = section.locator("ul > li");
+    await expect(items).toHaveCount(8);
+    for (const domain of DOMAINS) {
+      await expect(items.locator("h3", { hasText: domain }).first()).toBeVisible();
+    }
+  });
+
   test("every domain label actually paints", async ({ page }) => {
     await page.goto("/", { waitUntil: "domcontentloaded" });
 
-    const scene = page.locator(".om-scene").first();
-    await scene.scrollIntoViewIfNeeded();
-    // The scene animates in; letting it settle avoids sampling mid-transition.
+    const section = page.locator("#operating-model");
+    await section.scrollIntoViewIfNeeded();
+    // The section can animate in (“rise-in”); letting it settle avoids
+    // sampling mid-transition.
     await page.waitForTimeout(900);
 
-    const labels = page.locator(".om-node__text");
+    const labels = section.locator("ul > li h3");
     const count = await labels.count();
-    expect(count, "the diagram should render one label per domain").toBeGreaterThanOrEqual(8);
+    expect(count, "the section should render one label per domain").toBe(8);
 
     const blank: string[] = [];
     for (let i = 0; i < count; i++) {
       const label = labels.nth(i);
       const box = await label.boundingBox();
       if (!box || box.width < 1 || box.height < 1) continue;
-      const shot = await page.screenshot({
-        clip: { x: box.x, y: box.y, width: box.width, height: box.height },
-      });
+      // Element screenshot scrolls the label into view first. A page
+      // screenshot clipped to the (possibly off-viewport) box throws
+      // "Clipped area is either empty or outside the resulting image"
+      // on small viewports where most labels start below the fold.
+      const shot = await label.screenshot();
       if (darkPixels(decodePng(shot)) < LABEL_MIN_DARK_PX) blank.push((await label.innerText()).trim());
     }
 
     expect(blank, `domain labels that painted nothing: ${blank.join(", ")}`).toEqual([]);
   });
 
-  test("the core name stays at or above the 12px floor", async ({ page }) => {
+  test("the core name and labels stay at or above the 12px floor", async ({ page }) => {
     await page.goto("/", { waitUntil: "domcontentloaded" });
-    await page.locator(".om-scene").first().scrollIntoViewIfNeeded();
+    await page.locator("#operating-model").scrollIntoViewIfNeeded();
     await page.waitForTimeout(900);
 
-    const sizes = await page.evaluate(() =>
-      [".om-core__name", ".om-core__tag", ".om-node__text"].map((sel) => {
-        const el = document.querySelector(sel);
-        return { sel, px: el ? parseFloat(getComputedStyle(el).fontSize) : 0 };
-      }),
-    );
+    const sizes = await page.evaluate(() => {
+      const core = [...document.querySelectorAll("#operating-model figure p")].find((el) =>
+        el.textContent?.includes("Al Aminn"),
+      );
+      const label = document.querySelector("#operating-model figure ul li h3");
+      const index = document.querySelector("#operating-model figure ul li p");
+      return [
+        { sel: "core name", px: core ? parseFloat(getComputedStyle(core).fontSize) : 0 },
+        { sel: "domain label (h3)", px: label ? parseFloat(getComputedStyle(label).fontSize) : 0 },
+        { sel: "domain index", px: index ? parseFloat(getComputedStyle(index).fontSize) : 0 },
+      ];
+    });
 
     for (const { sel, px } of sizes) {
       expect(px, `${sel} should not fall below 12px`).toBeGreaterThanOrEqual(12);
@@ -135,12 +179,12 @@ test.describe("operating model diagram", () => {
 
   test("labels stay inside the viewport", async ({ page }) => {
     await page.goto("/", { waitUntil: "domcontentloaded" });
-    await page.locator(".om-scene").first().scrollIntoViewIfNeeded();
+    await page.locator("#operating-model").scrollIntoViewIfNeeded();
     await page.waitForTimeout(900);
 
     const outside = await page.evaluate(() => {
       const vw = document.documentElement.clientWidth;
-      return [...document.querySelectorAll(".om-node__text")]
+      return [...document.querySelectorAll("#operating-model figure ul li h3")]
         .filter((el) => {
           const r = el.getBoundingClientRect();
           return r.width > 0 && (r.left < -2 || r.right > vw + 2);

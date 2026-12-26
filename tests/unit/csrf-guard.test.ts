@@ -39,8 +39,29 @@ describe("requestHasSessionCookie", () => {
 });
 
 describe("allowedRequestHosts", () => {
-  beforeEach(() => vi.stubEnv("TRUST_PROXY", undefined));
+  // Pin both env inputs the guard reads: CI/production shells export
+  // NEXT_PUBLIC_SITE_URL=https://alaminn.info, which legitimately adds that
+  // host (see the dedicated test below) and must not leak into the exact-set
+  // assertions that pin Host / forwarded-host handling.
+  beforeEach(() => {
+    vi.stubEnv("TRUST_PROXY", undefined);
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", undefined);
+  });
   afterEach(() => vi.unstubAllEnvs());
+
+  it("includes the configured public site URL host when one is set", () => {
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://alaminn.info");
+    expect(
+      allowedRequestHosts(new Headers({ host: "127.0.0.1:3000" })),
+    ).toEqual(["127.0.0.1:3000", "alaminn.info"]);
+    // TLS-terminated deployments: the browser Origin is the public host even
+    // though the app itself only sees the loopback Host.
+    expect(
+      verifySameOrigin(
+        new Headers({ host: "127.0.0.1:3000", origin: "https://alaminn.info" }),
+      ),
+    ).toEqual({ ok: true, reason: "same_origin" });
+  });
 
   it("ignores X-Forwarded-Host unless a trusted proxy is explicitly enabled", () => {
     const headers = new Headers({ host: "alaminn.info", "x-forwarded-host": "www.alaminn.info, internal" });
@@ -72,6 +93,15 @@ describe("allowedRequestHosts", () => {
 
 describe("verifySameOrigin", () => {
   const base = { host: "alaminn.info" };
+
+  // Same env isolation as allowedRequestHosts above: a shell-provided
+  // NEXT_PUBLIC_SITE_URL must not turn alaminn.info into an allowed origin
+  // for requests that arrive on any other Host.
+  beforeEach(() => {
+    vi.stubEnv("TRUST_PROXY", undefined);
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", undefined);
+  });
+  afterEach(() => vi.unstubAllEnvs());
 
   it("accepts Sec-Fetch-Site same-origin and none", () => {
     for (const value of ["same-origin", "none", "Same-Origin"]) {
