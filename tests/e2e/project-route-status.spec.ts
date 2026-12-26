@@ -134,15 +134,27 @@ test("project addresses answer 200 or 404 according to who may see the project",
       expect(head.status(), `${label} project answers 404 to HEAD`).toBe(404);
     }
 
-    // The three hidden answers are the same page.
+    // The three hidden answers are the same page. Bodies are compared by
+    // shape: per-request randomness is normalized away — generated ids and
+    // the per-response CSP nonce that src/proxy.ts stamps into every
+    // inline script (as nonce="…" attributes and as escaped
+    // \"nonce\":\"…\" in the flight payload). The record itself (name,
+    // summary, slug) is asserted absent above, so what remains is purely
+    // "does a hidden record change the answer's shape?"
+    const normalize404 = (html: string): string => {
+      let out = html.replace(/[0-9a-f]{8}-[0-9a-f-]{27}|[0-9a-f]{40,}/gi, "");
+      const nonces = new Set<string>();
+      for (const m of out.matchAll(/nonce="([^"]+)"/g)) nonces.add(m[1]);
+      for (const m of out.matchAll(/nonce\\?"\s*:\s*\\?"([^"\\]+)\\?"/g)) nonces.add(m[1]);
+      for (const nonce of nonces) out = out.replaceAll(nonce, "NONCE");
+      return out;
+    };
     const bodies = await Promise.all(
       [SLUG.missing, SLUG.unpublished, SLUG.private].map((slug) =>
         request.get(`/projects/${slug}`).then((r) => r.text()),
       ),
     );
-    const withoutIds = bodies.map((html) =>
-      html.replace(/[0-9a-f]{8}-[0-9a-f-]{27}|[0-9a-f]{40,}/gi, ""),
-    );
+    const withoutIds = bodies.map(normalize404);
     expect(withoutIds[1], "unpublished answers exactly like missing").toBe(withoutIds[0]);
     expect(withoutIds[2], "private answers exactly like missing").toBe(withoutIds[0]);
 

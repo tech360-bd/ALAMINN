@@ -41,19 +41,15 @@ const PHOTOS = [
     caption: "Evening portrait",
     category: "Portrait",
   },
-  {
-    alt: "Project dashboard screenshot",
-    caption: "Project dashboard — systems in action",
-    category: "Project",
-  },
 ];
 
+// Mirrors GALLERY_ITEMS in src/lib/site-data.ts (six real photos; the
+// gallery carries no "Project" category).
 const FILTERS = [
   ["Portrait", 3],
   ["Workspace", 1],
-  ["Project", 1],
   ["Event", 2],
-  ["All", 7],
+  ["All", 6],
 ] as const;
 
 const WIDTHS = [360, 390, 768, 1024, 1280, 1440];
@@ -66,7 +62,7 @@ const viewer = (page: Page) =>
 async function openHome(page: Page) {
   await page.goto("/");
   await expect(page.locator("#gallery")).toBeVisible();
-  await expect(cards(page)).toHaveCount(7);
+  await expect(cards(page)).toHaveCount(6);
 }
 
 /** Scroll through the section so every lazy image loads, then wait for them. */
@@ -89,7 +85,7 @@ async function settle(page: Page) {
           ].filter((img) => img.complete && img.naturalWidth > 0).length,
       ),
     )
-    .toBe(7);
+    .toBe(6);
   await revealed(page);
 }
 
@@ -140,7 +136,7 @@ async function backingReachesScreen(page: Page, card: Locator): Promise<number> 
   }, png.toString("base64"));
 }
 
-test("shows the seven photos with their captions", async ({ page }) => {
+test("shows the six photos with their captions", async ({ page }) => {
   await openHome(page);
   await settle(page);
 
@@ -164,7 +160,7 @@ test("the filters narrow the grid", async ({ page }) => {
   await openHome(page);
 
   const filters = page.locator("#gallery button[aria-pressed]");
-  await expect(filters).toHaveCount(5);
+  await expect(filters).toHaveCount(4);
   for (const [label, count] of FILTERS) {
     await filters.getByText(label, { exact: true }).click();
     await expect(cards(page)).toHaveCount(count);
@@ -328,8 +324,8 @@ test("a touch device shows every caption without hover", async ({
     };
   });
   expect(state.hover).toBe(false);
-  expect(state.captions).toEqual(Array(7).fill("1"));
-  expect(state.transforms).toEqual(Array(7).fill("none"));
+  expect(state.captions).toEqual(Array(6).fill("1"));
+  expect(state.transforms).toEqual(Array(6).fill("none"));
   expect(state.overflow).toBeLessThanOrEqual(0);
   expect(
     await backingReachesScreen(page, cards(page).nth(1)),
@@ -360,7 +356,7 @@ test("nothing overflows at every width", async ({ page }) => {
     });
 
     expect(boxes.overflow, `overflow at ${width}`).toBeLessThanOrEqual(0);
-    expect(boxes.cards).toBe(7);
+    expect(boxes.cards).toBe(6);
     expect(boxes.left, `cards inside the viewport at ${width}`).toBeGreaterThanOrEqual(0);
     expect(boxes.right, `cards inside the viewport at ${width}`).toBeLessThanOrEqual(width);
   }
@@ -369,12 +365,12 @@ test("nothing overflows at every width", async ({ page }) => {
 test.describe("without JavaScript", () => {
   test.use({ javaScriptEnabled: false });
 
-  test("the heading and the seven photos are visible", async ({ page }) => {
+  test("the heading and the six photos are visible", async ({ page }) => {
     await page.goto("/");
     await expect(page.locator("#gallery")).toBeVisible();
     await expect(page.locator("#gallery h2")).toHaveCSS("opacity", "1");
-    await expect(cards(page)).toHaveCount(7);
-    await expect(page.locator("#gallery img")).toHaveCount(7);
+    await expect(cards(page)).toHaveCount(6);
+    await expect(page.locator("#gallery img")).toHaveCount(6);
     for (const card of await cards(page).all()) {
       await expect(card).toHaveCSS("opacity", "1");
       await expect(card.locator("img")).toBeVisible();

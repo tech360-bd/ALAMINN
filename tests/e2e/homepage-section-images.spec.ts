@@ -5,10 +5,11 @@ import { expect, test } from "@playwright/test";
  * so this runs against any instance, in each project's own viewport.
  *
  * `recommendations` is left out: it only renders when the instance has
- * endorsements or a profile URL.
+ * endorsements or a profile URL. `home` (the hero) is left out: the hero is
+ * intentionally typographic — no portrait/avatar by design (see
+ * hero.tsx). Its existence/visibility is still asserted below.
  */
 const SECTIONS = [
-  "home",
   "connect-profile",
   "expertise",
   "my-work",
