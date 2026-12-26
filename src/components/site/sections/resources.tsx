@@ -169,7 +169,7 @@ export function Resources({ items }: { items: ResourceItem[] }) {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: "-60px" }}
               transition={{ duration: 0.35, delay: i * 0.04 }}
-              className="gb-card gb-card--5 group relative flex flex-col rounded-2xl border border-ink-200 dark:border-blue-800/30 bg-white dark:bg-ink-900 p-5 text-left shadow-soft dark:shadow-none transition-all duration-300 hover:-translate-y-1.5 hover:shadow-xl hover:shadow-orange-500/5 hover:border-orange-300 dark:hover:border-orange-700/40 dark:hover:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2 card-hover-sweep hover-glow-blue card-bottom-reveal"
+              className="gb-card gb-card--5 group relative flex flex-col rounded-xl border border-ink-200 dark:border-blue-800/30 bg-white dark:bg-ink-900 p-6 text-left shadow-soft dark:shadow-none transition-all duration-300 hover:-translate-y-1.5 hover:shadow-sm hover:shadow-sm-500/5 hover:border-orange-300 dark:hover:border-orange-700/40 dark:hover:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2 card-bottom-reveal"
             >
               <div className="gb-head flex items-start justify-between">
                 <span
@@ -222,7 +222,7 @@ export function Resources({ items }: { items: ResourceItem[] }) {
           <a
             href="#contact"
             onClick={() => setActive(null)}
-            className="inline-flex h-10 items-center gap-2 rounded-xl bg-orange-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-orange-700"
+            className="inline-flex h-10 items-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
           >
             {access && <access.icon className="h-4 w-4" />}
             {access?.cta ?? "Request access"}
@@ -274,7 +274,7 @@ export function Resources({ items }: { items: ResourceItem[] }) {
             {/* Clear, type-driven access CTA — replaces any ambiguity about
                 whether the resource is downloadable, external, or read on-site.
                 Truth governance: no fake "Download now" buttons. */}
-            <div className={`rounded-2xl border p-5 ${TONE_BG[access.tone]}`}>
+            <div className={`rounded-xl border p-6 ${TONE_BG[access.tone]}`}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
                   <div className="text-label font-semibold uppercase tracking-wider text-ink-400">
@@ -297,7 +297,7 @@ export function Resources({ items }: { items: ResourceItem[] }) {
               <a
                 href="#contact"
                 onClick={() => setActive(null)}
-                className={`mt-4 inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-orange-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-orange-700 sm:w-auto`}
+                className={`mt-4 inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-blue-700 sm:w-auto`}
               >
                 <access.icon className="h-4 w-4" />
                 {access.cta}

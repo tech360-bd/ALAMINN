@@ -213,7 +213,7 @@ function ArticleReadingProgress({
             exit={{ opacity: 0, scale: 0.7, y: 8 }}
             transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
             aria-label="Back to top of article"
-            className="fixed bottom-6 left-1/2 z-30 inline-flex h-10 -translate-x-1/2 items-center gap-1.5 rounded-full border border-blue-900/10 bg-white px-3.5 text-xs font-semibold text-blue-700 shadow-lg transition-colors hover:bg-blue-50 hover:text-blue-800 dark:border-blue-700/40 dark:bg-ink-900 dark:text-blue-200 dark:hover:bg-blue-900/60 sm:left-auto sm:right-6 sm:translate-x-0"
+            className="fixed bottom-6 left-1/2 z-30 inline-flex h-10 -translate-x-1/2 items-center gap-1.5 rounded-full border border-blue-900/10 bg-white px-3.5 text-xs font-semibold text-blue-700 shadow-sm transition-colors hover:bg-blue-50 hover:text-blue-800 dark:border-blue-700/40 dark:bg-ink-900 dark:text-blue-200 dark:hover:bg-blue-900/60 sm:left-auto sm:right-6 sm:translate-x-0"
           >
             <ArrowUp className="h-3.5 w-3.5" />
             Back to top
@@ -259,7 +259,7 @@ export function Insights({ items }: { items: ArticleItem[] }) {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, margin: "-60px" }}
             transition={{ duration: 0.45 }}
-            className="group relative flex flex-col overflow-hidden rounded-3xl border border-ink-200 dark:border-blue-800/30 bg-white dark:bg-ink-900 text-left shadow-soft dark:shadow-none transition-all hover:shadow-card dark:hover:shadow-none hover:-translate-y-1 card-hover-sweep hover-glow-blue lg:col-span-7"
+            className="group relative flex flex-col overflow-hidden rounded-xl border border-ink-200 dark:border-blue-800/30 bg-white dark:bg-ink-900 text-left shadow-soft dark:shadow-none transition-all hover:shadow-card dark:hover:shadow-none hover:-translate-y-1 lg:col-span-7"
           >
             <div className="relative grad-intelligence p-7 text-white">
               <div className="flex items-center gap-2">
@@ -314,7 +314,7 @@ export function Insights({ items }: { items: ArticleItem[] }) {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: "-60px" }}
               transition={{ duration: 0.4, delay: i * 0.06 }}
-              className="gb-card group rounded-3xl border border-ink-200 dark:border-blue-800/30 bg-white dark:bg-ink-900 p-5 text-left shadow-soft dark:shadow-none transition-all hover:-translate-y-1 hover:shadow-card dark:hover:shadow-none card-hover-sweep hover-glow-blue"
+              className="gb-card group rounded-xl border border-ink-200 dark:border-blue-800/30 bg-white dark:bg-ink-900 p-6 text-left shadow-soft dark:shadow-none transition-all hover:-translate-y-1 hover:shadow-card dark:hover:shadow-none"
             >
               <div className="gb-head flex items-center gap-2">
                 <span
@@ -356,7 +356,7 @@ export function Insights({ items }: { items: ArticleItem[] }) {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.35, delay: i * 0.05 }}
-            className="gb-card gb-card--3 group rounded-2xl border border-ink-200 dark:border-blue-800/30 bg-white dark:bg-ink-900 p-4 text-left shadow-soft dark:shadow-none transition-all hover:border-blue-300 dark:hover:border-blue-600/50 hover:-translate-y-0.5 card-hover-sweep hover-glow-blue"
+            className="gb-card gb-card--3 group rounded-xl border border-ink-200 dark:border-blue-800/30 bg-white dark:bg-ink-900 p-4 text-left shadow-soft dark:shadow-none transition-all hover:border-blue-300 dark:hover:border-blue-600/50 hover:-translate-y-0.5"
           >
             <div className={cn("gb-head flex items-center gap-1.5", GB_LABEL, TONE_LABEL.solution)}>
               <Tag className="h-3 w-3" />
@@ -392,7 +392,7 @@ export function Insights({ items }: { items: ArticleItem[] }) {
             <a
               href="#contact"
               onClick={() => setActive(null)}
-              className="inline-flex h-10 items-center gap-2 rounded-xl bg-orange-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-orange-700"
+              className="inline-flex h-10 items-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
             >
               <FileText className="h-4 w-4" />
               Request full article
@@ -475,7 +475,7 @@ export function Insights({ items }: { items: ArticleItem[] }) {
 
             {/* Article body — markdown rendered */}
             {active.body && active.body.trim().length > 0 && (
-              <div className="rounded-xl border border-ink-100 dark:border-blue-800/20 bg-ink-50/30 dark:bg-ink-800/30 p-5">
+              <div className="rounded-xl border border-ink-100 dark:border-blue-800/20 bg-ink-50/30 dark:bg-ink-800/30 p-6">
                 <div className="mb-3 flex items-center justify-between">
                   <div className="text-label font-semibold uppercase tracking-wider text-ink-500">
                     Article body

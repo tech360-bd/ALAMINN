@@ -6,7 +6,7 @@ export const PROFILE = {
   platform: "Alaminn.info",
   positioning:
     "Executive Operations Leader, Sales Strategist, Education-Business Growth Specialist and AI-Powered Systems Builder",
-  headline: "Transforming Strategy Into Scalable Operations, Growth and Intelligent Systems",
+  headline: "Transforming Strategy Into Scalable Operations & AI Systems.",
   altHeadline: "Building the Systems Behind Sustainable Growth",
   promise:
     "Turn complicated goals, disconnected workflows and growth challenges into structured, measurable, secure and scalable systems.",

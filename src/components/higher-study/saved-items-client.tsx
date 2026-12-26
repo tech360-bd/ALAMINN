@@ -1,10 +1,13 @@
 "use client";
 
 /**
- * SavedItemsClient — renders the saved-items dashboard from localStorage.
+ * SavedItemsClient — renders the saved-items dashboard.
  *
- * Reads from `alaminn:hs:saved` (the same key SaveButton writes to),
- * groups by entity type, and renders each item with a remove button.
+ * Reads from `alaminn:hs:saved` (the same key SaveButton writes to) for
+ * instant render, then reconciles with the server list
+ * (`/api/v1/higher-study/saved`) via `@/lib/higher-study/saved-sync`:
+ * account scope when signed in, anonymous browser session otherwise.
+ * Local-only items backfill to the server; removals propagate.
  *
  * Cross-instance sync: listens for the `alaminn:hs:saved-change`
  * custom event + the `storage` event so removing from one tab updates
@@ -30,6 +33,15 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { EmptyState } from "./empty-state";
 import type { EntityType } from "@/lib/higher-study/types";
+import {
+  deleteSavedItemFromServer,
+  fetchServerSavedItems,
+  getLastSyncAt,
+  groupSavedItems,
+  mergeSavedItems,
+  postSavedItemToServer,
+  setLastSyncAt,
+} from "@/lib/higher-study/saved-sync";
 
 const STORAGE_KEY = "alaminn:hs:saved";
 
@@ -99,6 +111,7 @@ function readStorage(): SavedStorage {
 export function SavedItemsClient() {
   const [storage, setStorage] = useState<SavedStorage>({});
   const [mounted, setMounted] = useState(false);
+  const [syncState, setSyncState] = useState<"local" | "synced" | "account">("local");
 
   useEffect(() => {
     // setMounted must run in an effect so SSR and client render the same
@@ -109,10 +122,43 @@ export function SavedItemsClient() {
     setMounted(true);
     setStorage(readStorage());
 
+    let cancelled = false;
+    // Reconcile with the server list (account scope when signed in,
+    // anonymous browser session otherwise). Merged results are written
+    // back to localStorage so SaveButtons elsewhere reflect them.
+    void (async () => {
+      const fetched = await fetchServerSavedItems();
+      if (!fetched || cancelled) return;
+      const localFlat = Object.values(readStorage()).flat();
+      const { merged, missingOnServer } = mergeSavedItems(
+        localFlat,
+        fetched.items,
+        getLastSyncAt(),
+      );
+      const grouped = groupSavedItems(merged) as SavedStorage;
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(grouped));
+      } catch {
+        /* ignore */
+      }
+      setLastSyncAt(new Date().toISOString());
+      if (cancelled) return;
+      setStorage(grouped);
+      setSyncState(fetched.authenticated ? "account" : "synced");
+      window.dispatchEvent(new CustomEvent("alaminn:hs:saved-change"));
+      // Backfill items saved on this device before first sync (bounded
+      // to respect the API's per-minute write limit).
+      for (const item of missingOnServer.slice(0, 25)) {
+        await postSavedItemToServer(item);
+        if (cancelled) return;
+      }
+    })();
+
     const refresh = () => setStorage(readStorage());
     window.addEventListener("alaminn:hs:saved-change", refresh);
     window.addEventListener("storage", refresh);
     return () => {
+      cancelled = true;
       window.removeEventListener("alaminn:hs:saved-change", refresh);
       window.removeEventListener("storage", refresh);
     };
@@ -128,6 +174,7 @@ export function SavedItemsClient() {
         window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
         window.dispatchEvent(new CustomEvent("alaminn:hs:saved-change"));
         setStorage(next);
+        void deleteSavedItemFromServer({ entityType, slug });
         toast.success(`Removed “${name}” from saved`);
       } catch {
         toast.error("Could not remove item");
@@ -138,10 +185,22 @@ export function SavedItemsClient() {
 
   const onClearAll = useCallback(() => {
     if (typeof window === "undefined") return;
-    if (!window.confirm("Remove ALL saved items from this device?")) return;
+    if (!window.confirm("Remove ALL saved items from this device and your synced list?")) return;
     window.localStorage.removeItem(STORAGE_KEY);
+    setLastSyncAt(new Date().toISOString());
     window.dispatchEvent(new CustomEvent("alaminn:hs:saved-change"));
     setStorage({});
+    void (async () => {
+      const fetched = await fetchServerSavedItems();
+      if (!fetched) return;
+      for (const item of fetched.items.slice(0, 60)) {
+        await deleteSavedItemFromServer({
+          id: item.id,
+          entityType: item.entityType,
+          slug: item.slug,
+        });
+      }
+    })();
     toast.success("All saved items cleared");
   }, []);
 
@@ -164,7 +223,7 @@ export function SavedItemsClient() {
     return (
       <EmptyState
         title="No saved items yet"
-        description="Bookmark universities, courses, scholarships and more — they'll appear here for quick access. Saved items stay on this device unless you sign in."
+        description="Bookmark universities, courses, scholarships and more — they'll appear here for quick access. Items sync to your account when you sign in."
         icon={Bookmark}
         action={{
           label: "Browse universities",
@@ -182,7 +241,11 @@ export function SavedItemsClient() {
             {totalItems} saved item{totalItems === 1 ? "" : "s"}
           </p>
           <p className="text-xs text-ink-500">
-            Stored on this device only. Sign in to sync across devices.
+            {syncState === "account"
+              ? "Synced to your ALAMINN account — available on your other devices."
+              : syncState === "synced"
+                ? "Synced to this browser session. Sign in to keep saved items across devices."
+                : "Stored on this device. Sign in to sync across devices."}
           </p>
         </div>
         <Button

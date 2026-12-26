@@ -99,27 +99,27 @@
 
 :root {
   --radius: 0.75rem;
-  --nav-height: 72px;
+  --nav-height: 64px;
   --nav-z: 50;
-  --background: #FFFFFF;
-  --foreground: #101828;
+  --background: #F8FAFC;
+  --foreground: #0F172A;
   --card: #FFFFFF;
-  --card-foreground: #101828;
+  --card-foreground: #0F172A;
   --popover: #FFFFFF;
-  --popover-foreground: #101828;
-  /* Primary = orange (action / momentum) */
-  --primary: #F26113;
+  --popover-foreground: #0F172A;
+  /* Primary = refined royal blue (action); deep slate carries the ink. */
+  --primary: #0B63CE;
   --primary-foreground: #FFFFFF;
   /* Secondary = deep blue (trust / structure) */
   --secondary: #E5F1FF;
   --secondary-foreground: #082044;
-  --muted: #F2F4F7;
+  --muted: #F1F5F9;
   --muted-foreground: #475467;
-  --accent: #FFF7F1;
-  --accent-foreground: #A53800;
+  --accent: #EFF6FF;
+  --accent-foreground: #0B63CE;
   --destructive: #C93636;
-  --border: rgba(16, 24, 40, 0.08);
-  --input: rgba(16, 24, 40, 0.10);
+  --border: #E2E8F0;
+  --input: #CBD5E1;
   --ring: #0B63CE;
   --chart-1: #1677E8;
   --chart-2: #F26113;
@@ -128,7 +128,7 @@
   --chart-5: #75B5FF;
   --sidebar: #06162F;
   --sidebar-foreground: #E5F1FF;
-  --sidebar-primary: #FF751F;
+  --sidebar-primary: #0B63CE;
   --sidebar-primary-foreground: #FFFFFF;
   --sidebar-accent: #082044;
   --sidebar-accent-foreground: #E5F1FF;
@@ -137,21 +137,20 @@
 
   /* Signature gradients */
   --grad-intelligence: linear-gradient(135deg, #06162F 0%, #0B63CE 55%, #1677E8 100%);
-  /* Kept inside the range where every stop clears 3:1 on white, because this
-     token is clipped to text in 12 headings (`.text-grad-momentum`). #FF751F
-     is 2.69:1 and #FFB27E is 1.76:1; both left the lightest third of every
-     gradient heading unreadable. #F26113 is 3.23:1. */
-  --grad-momentum: linear-gradient(135deg, #D84A06 0%, #E85C0C 55%, #F26113 100%);
-  --grad-connected: linear-gradient(120deg, #0B63CE 0%, #1677E8 48%, #F26113 100%);
-  --grad-ambient: radial-gradient(circle at 15% 20%, rgba(22,119,232,.12), transparent 34%), radial-gradient(circle at 85% 18%, rgba(255,117,31,.13), transparent 30%), linear-gradient(180deg, #FFFFFF 0%, #F6FAFF 100%);
+  /* Royal-blue ramp. Every stop clears 3:1 on white because this token is
+     clipped to text in section headings (`.text-grad-momentum`); orange is
+     reserved for tiny micro-indicators and no longer paints headings. */
+  --grad-momentum: linear-gradient(135deg, #0A4A9E 0%, #0B63CE 55%, #1677E8 100%);
+  --grad-connected: linear-gradient(120deg, #0B63CE 0%, #1677E8 100%);
+  --grad-ambient: linear-gradient(180deg, #F8FAFC 0%, #FFFFFF 100%);
 
   /* Shadows */
-  --shadow-xs: 0 1px 2px rgba(16, 24, 40, .05);
-  --shadow-sm: 0 4px 12px rgba(16, 24, 40, .06);
-  --shadow-md: 0 12px 32px rgba(16, 24, 40, .09);
-  --shadow-lg: 0 24px 70px rgba(6, 22, 47, .14);
-  --shadow-blue: 0 18px 60px rgba(11, 99, 206, .18);
-  --shadow-orange: 0 18px 48px rgba(242, 97, 19, .18);
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, .04);
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, .05);
+  --shadow-md: 0 1px 3px rgba(15, 23, 42, .06);
+  --shadow-lg: 0 4px 16px rgba(15, 23, 42, .07);
+  --shadow-blue: 0 2px 8px rgba(11, 99, 206, .10);
+  --shadow-orange: 0 2px 8px rgba(242, 97, 19, .10);
 
   /* Motion */
   --motion-fast: 120ms;
@@ -166,7 +165,7 @@
      the matching .type-* utility. Clamped so headlines stay legible from
      360 px to 1920 px without a separate mobile scale. Bengali body text
      falls back to system Bengali fonts via the font stacks in layout.tsx. */
-  --type-display: clamp(3.25rem, 5.2vw, 4.25rem);   /* hero 52-68px */
+  --type-display: clamp(2.5rem, 4.6vw, 3.5rem);   /* hero 40-56px */
   --type-page-title: clamp(2.375rem, 3.6vw, 3rem);   /* section 38-48px */
   --type-section: clamp(1.625rem, 2.2vw, 2rem);      /* subsection 26-32px */
   --type-subsection: clamp(1.25rem, 1.7vw, 1.5rem);  /* card-heading 20-24px */
@@ -223,28 +222,28 @@
 .dark {
   /* The ambient gradient carries its own base fill, so it needs a dark value.
      Without it the hero, My Work and the photo gallery stay light on dark. */
-  --grad-ambient: radial-gradient(circle at 15% 20%, rgba(59,145,245,.16), transparent 34%), radial-gradient(circle at 85% 18%, rgba(255,117,31,.12), transparent 30%), linear-gradient(180deg, #06162F 0%, #082044 100%);
-  --background: #06162F;
-  --foreground: #F3F8FF;
-  --card: #082044;
-  --card-foreground: #F3F8FF;
-  --popover: #082044;
-  --popover-foreground: #F3F8FF;
-  --primary: #FF751F;
-  --primary-foreground: #06162F;
-  --secondary: #0A3268;
-  --secondary-foreground: #E5F1FF;
-  --muted: #0A3268;
-  --muted-foreground: #98A2B3;
-  --accent: #481700;
-  --accent-foreground: #FFB27E;
+  --grad-ambient: linear-gradient(180deg, #0F172A 0%, #0B1220 100%);
+  --background: #0F172A;
+  --foreground: #F8FAFC;
+  --card: #1E293B;
+  --card-foreground: #F8FAFC;
+  --popover: #1E293B;
+  --popover-foreground: #F8FAFC;
+  --primary: #0B63CE;
+  --primary-foreground: #FFFFFF;
+  --secondary: #1E293B;
+  --secondary-foreground: #E2E8F0;
+  --muted: #1E293B;
+  --muted-foreground: #94A3B8;
+  --accent: #172554;
+  --accent-foreground: #75B5FF;
   --destructive: #C93636;
-  --border: rgba(229, 241, 255, 0.10);
-  --input: rgba(229, 241, 255, 0.12);
+  --border: rgba(226, 232, 240, 0.12);
+  --input: rgba(226, 232, 240, 0.16);
   --ring: #3B91F5;
   --sidebar: #030d1f;
   --sidebar-foreground: #E5F1FF;
-  --sidebar-primary: #FF751F;
+  --sidebar-primary: #3B91F5;
   --sidebar-accent: #082044;
   --sidebar-border: rgba(229, 241, 255, 0.08);
 
@@ -306,8 +305,8 @@
     text-rendering: optimizeLegibility;
   }
   ::selection {
-    background: rgba(242, 97, 19, 0.22);
-    color: #06162F;
+    background: rgba(11, 99, 206, 0.18);
+    color: #0F172A;
   }
 }
 
@@ -351,7 +350,7 @@
     font-weight: 600;
   }
   .type-card-title { font-size: var(--type-card-title); line-height: 1.35; letter-spacing: -0.006em; font-weight: 600; }
-  .type-body { font-size: var(--type-body); line-height: 1.65; }
+  .type-body { font-size: var(--type-body); line-height: 1.6; }
   .type-secondary { font-size: var(--type-secondary); line-height: 1.6; }
   .type-label { font-size: var(--type-label); line-height: 1.4; font-weight: 600; }
   .type-meta { font-size: var(--type-meta); line-height: 1.35; letter-spacing: 0.04em; }
@@ -483,7 +482,7 @@
   .scroll-area::-webkit-scrollbar { width: 8px; height: 8px; }
   .scroll-area::-webkit-scrollbar-track { background: transparent; }
   .scroll-area::-webkit-scrollbar-thumb {
-    background: linear-gradient(180deg, rgba(11,99,206,0.4), rgba(242,97,19,0.4));
+    background: linear-gradient(180deg, rgba(11,99,206,0.35), rgba(100,116,139,0.35));
     border-radius: 999px;
   }
 
@@ -605,7 +604,7 @@
     bottom: -2px;
     width: 0;
     height: 1px;
-    background: linear-gradient(90deg, #0B63CE, #F26113);
+    background: #0B63CE;
     transition: width 0.3s ease;
   }
   .hover-underline:hover::after {
@@ -614,8 +613,8 @@
 
   /* Step dot glow */
   @keyframes step-glow {
-    0%, 100% { box-shadow: 0 0 0 0 rgba(242, 97, 19, 0.4); }
-    50% { box-shadow: 0 0 0 6px rgba(242, 97, 19, 0); }
+    0%, 100% { box-shadow: 0 0 0 0 rgba(11, 99, 206, 0.3); }
+    50% { box-shadow: 0 0 0 6px rgba(11, 99, 206, 0); }
   }
   .animate-step-glow {
     animation: step-glow 2s ease-in-out infinite;
@@ -651,8 +650,8 @@
 
   /* Glow pulse for active elements */
   @keyframes glow-pulse {
-    0%, 100% { box-shadow: 0 0 0 0 rgba(242, 97, 19, 0.2); }
-    50% { box-shadow: 0 0 20px 4px rgba(242, 97, 19, 0.15); }
+    0%, 100% { box-shadow: 0 0 0 0 rgba(11, 99, 206, 0.12); }
+    50% { box-shadow: 0 0 12px 2px rgba(11, 99, 206, 0.10); }
   }
   .animate-glow-pulse {
     animation: glow-pulse 2.5s ease-in-out infinite;
@@ -798,7 +797,7 @@
 
 /* Smooth focus ring for keyboard navigation */
 *:focus-visible {
-  outline: 2px solid rgb(242 97 19);
+  outline: 2px solid rgb(11 99 206);
   outline-offset: 2px;
   border-radius: 4px;
 }
@@ -909,6 +908,10 @@
 .dark .text-grad-intelligence {
   background-image: linear-gradient(135deg, var(--dark-text-secondary) 0%, var(--dark-text-accent) 50%, var(--dark-text-blue) 100%);
 }
+.dark .text-grad-momentum,
+.dark .text-grad-connected {
+  background-image: linear-gradient(135deg, var(--dark-text-accent) 0%, var(--dark-text-blue) 55%, var(--dark-text-accent) 100%);
+}
 
 .dark .ring-ink-100 { --tw-ring-color: color-mix(in srgb, var(--dark-border-ink) 8%, transparent); }
 .dark .ring-ink-200 { --tw-ring-color: color-mix(in srgb, var(--dark-border-ink) 10%, transparent); }
@@ -973,7 +976,7 @@
   inset: 0;
   border-radius: inherit;
   padding: 1px;
-  background: linear-gradient(135deg, #F26113, #0B63CE);
+  background: linear-gradient(135deg, #0B63CE, #1677E8);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
@@ -1012,7 +1015,7 @@
 
 /* Glow ring on focus for cards */
 .card-focus-ring:focus-visible {
-  outline: 2px solid #F26113;
+  outline: 2px solid #0B63CE;
   outline-offset: 4px;
 }
 
@@ -1099,8 +1102,8 @@
   transition: border-color 0.3s ease, box-shadow 0.3s ease;
 }
 .border-shift-hover:hover {
-  border-color: rgba(255, 145, 77, 0.30);
-  box-shadow: 0 0 0 1px rgba(255, 145, 77, 0.08);
+  border-color: rgba(11, 99, 206, 0.35);
+  box-shadow: 0 0 0 1px rgba(11, 99, 206, 0.08);
 }
 
 /* === Card Gradient Bottom Bar Reveal === */
@@ -1114,7 +1117,7 @@
   left: 0;
   right: 0;
   height: 2px;
-  background: linear-gradient(90deg, #0B63CE, #F26113);
+  background: #0B63CE;
   transform: scaleX(0);
   transform-origin: left;
   transition: transform 0.4s ease;
@@ -1125,8 +1128,8 @@
 }
 
 /* ============================================================
-   HERO — ambient depth, entrance, CTA motion and the CSS-3D
-   operating model. Everything here is plain CSS: the hero is
+   HERO — clean solid surface, entrance and CTA motion.
+   Everything here is plain CSS: the hero is
    complete in the server HTML and needs no JavaScript to render.
    ============================================================ */
 
@@ -1139,72 +1142,6 @@
 }
 .hero-rise {
   animation: hero-rise 700ms var(--ease-enter) both;
-}
-
-/* --- Ambient orbs: slow drift, compositor-only ------------------ */
-@keyframes hero-drift-a {
-  0%, 100% { transform: translate3d(0, 0, 0); }
-  50% { transform: translate3d(-2.5rem, 1.5rem, 0); }
-}
-@keyframes hero-drift-b {
-  0%, 100% { transform: translate3d(0, 0, 0); }
-  50% { transform: translate3d(2.5rem, -1.5rem, 0); }
-}
-.hero-orb {
-  position: absolute;
-  pointer-events: none;
-  border-radius: 50%;
-}
-.hero-orb--orange {
-  top: -10rem;
-  right: -8rem;
-  width: 34rem;
-  height: 34rem;
-  background: radial-gradient(circle, rgba(242, 97, 19, 0.16), transparent 62%);
-  animation: hero-drift-a 26s ease-in-out infinite;
-}
-.hero-orb--blue {
-  top: 10rem;
-  left: -10rem;
-  width: 34rem;
-  height: 34rem;
-  background: radial-gradient(circle, rgba(11, 99, 206, 0.18), transparent 62%);
-  animation: hero-drift-b 32s ease-in-out infinite;
-}
-.dark .hero-orb--orange {
-  background: radial-gradient(circle, rgba(255, 117, 31, 0.14), transparent 62%);
-}
-.dark .hero-orb--blue {
-  background: radial-gradient(circle, rgba(59, 145, 245, 0.16), transparent 62%);
-}
-
-/* --- Subtle film-grain noise texture overlay ---
-   SVG fractalNoise rendered to a tileable background, layered
-   with overlay blend mode for a tactile premium feel. */
-.noise-overlay {
-  background-image: url("data:image/svg+xml;utf8,<svg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.55 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
-  background-repeat: repeat;
-  background-size: 200px 200px;
-  mix-blend-mode: overlay;
-}
-.dark .noise-overlay {
-  mix-blend-mode: soft-light;
-}
-
-/* --- Layered radial depth gradients for hero ---
-   Multiple radial gradients at different positions create a
-   sense of layered depth (not flat). */
-.hero-depth {
-  background-image:
-    radial-gradient(ellipse 80% 60% at 50% 0%, rgba(242, 97, 19, 0.06), transparent 60%),
-    radial-gradient(ellipse 60% 50% at 100% 50%, rgba(11, 99, 206, 0.07), transparent 60%),
-    radial-gradient(ellipse 70% 50% at 0% 80%, rgba(242, 97, 19, 0.04), transparent 60%);
-}
-.dark .hero-depth {
-  background-image:
-    radial-gradient(ellipse 80% 60% at 50% 0%, rgba(255, 117, 31, 0.08), transparent 60%),
-    radial-gradient(ellipse 60% 50% at 100% 50%, rgba(59, 145, 245, 0.10), transparent 60%),
-    radial-gradient(ellipse 70% 50% at 0% 80%, rgba(255, 117, 31, 0.05), transparent 60%);
 }
 
 /* --- Grid with a horizon fade --- */
@@ -1222,42 +1159,20 @@
     linear-gradient(90deg, rgba(59, 145, 245, 0.10) 1px, transparent 1px);
 }
 
-/* --- Headline accents -------------------------------------------
-   "Scalable Operations": blue to orange.
-   "Intelligent": one orange with a highlight that sweeps through.
-   Both keep at least 4.5:1 against their background when the
-   sweep is at rest; the highlight is only ever in transit. */
+/* --- Headline accent -------------------------------------------
+   One solid colour (royal blue #0B63CE), AA on white, with a lighter
+   step on dark surfaces. Kept as named classes for compatibility. */
 .hero-text-connected {
-  background-image: linear-gradient(120deg, #0B63CE 0%, #1677E8 48%, #F26113 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  color: transparent;
+  color: #0B63CE;
 }
 .dark .hero-text-connected {
-  background-image: linear-gradient(120deg, #75B5FF 0%, #3B91F5 48%, #FF914D 100%);
+  color: #75B5FF;
 }
 .hero-text-intelligent {
-  /* The shimmer used to sweep through #FFB27E, which is 1.76:1 on white —
-     the word "Intelligent" dropped below the 3:1 large-text minimum for a
-     third of every six-second cycle. #E85C0C is the lightest stop that still
-     clears 3:1 with headroom (3.64:1), so the sweep stays visible and legible. */
-  background-image: linear-gradient(110deg, #D84A06 0%, #D84A06 33.33%, #E85C0C 50%, #D84A06 66.67%, #D84A06 100%);
-  background-size: 300% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  color: transparent;
-  filter: drop-shadow(0 0.06em 0.3em rgba(242, 97, 19, 0.26));
-  animation: text-shimmer-pan 6s linear infinite;
+  color: #0B63CE;
 }
 .dark .hero-text-intelligent {
-  background-image: linear-gradient(110deg, #FF914D 0%, #FF914D 33.33%, #FFF7F1 50%, #FF914D 66.67%, #FF914D 100%);
-  filter: drop-shadow(0 0.06em 0.4em rgba(255, 117, 31, 0.34));
-}
-@keyframes text-shimmer-pan {
-  0% { background-position: 0% 50%; }
-  100% { background-position: 100% 50%; }
+  color: #75B5FF;
 }
 
 /* --- Slow, elegant shimmer sweep for primary CTA --- */
@@ -1269,18 +1184,10 @@
   animation: cta-shimmer-slow 5.5s ease-in-out infinite;
 }
 
-/* --- Subtle pulsing glow on idle CTA (premium attention cue) --- */
+/* --- Idle CTA emphasis: a flat, hairline shadow only --- */
 @keyframes cta-glow-pulse {
-  0%, 100% {
-    box-shadow:
-      0 10px 28px -8px rgba(242, 97, 19, 0.40),
-      0 0 0 0 rgba(242, 97, 19, 0);
-  }
-  50% {
-    box-shadow:
-      0 16px 42px -8px rgba(242, 97, 19, 0.50),
-      0 0 0 5px rgba(242, 97, 19, 0.10);
-  }
+  0%, 100% { box-shadow: var(--shadow-sm); }
+  50% { box-shadow: var(--shadow-sm); }
 }
 .animate-cta-glow-pulse {
   animation: cta-glow-pulse 3.6s ease-in-out infinite;
@@ -1289,16 +1196,8 @@
   animation-name: cta-glow-pulse-dark;
 }
 @keyframes cta-glow-pulse-dark {
-  0%, 100% {
-    box-shadow:
-      0 10px 28px -8px rgba(255, 117, 31, 0.45),
-      0 0 0 0 rgba(255, 117, 31, 0);
-  }
-  50% {
-    box-shadow:
-      0 16px 42px -8px rgba(255, 117, 31, 0.55),
-      0 0 0 5px rgba(255, 117, 31, 0.12);
-  }
+  0%, 100% { box-shadow: var(--shadow-sm); }
+  50% { box-shadow: var(--shadow-sm); }
 }
 
 /* --- Scroll indicator bounce --- */
@@ -1314,322 +1213,11 @@
    "Pause motion" and leaving the viewport both set data-motion on
    the hero section; every looping animation in the hero stops. */
 [data-motion="paused"] :is(
-  .om-anim,
-  .hero-orb,
-  .hero-text-intelligent,
   .animate-cta-glow-pulse,
   .animate-cta-shimmer-slow,
   .animate-scroll-bounce
 ) {
   animation-play-state: paused !important;
-}
-
-/* ============================================================
-   OPERATING MODEL — CSS-only 3D scene
-   ------------------------------------------------------------
-   The stage is a flat 72em square tilted in 3D. Everything on it
-   is positioned in em, and the stage font-size is 1.3889cqi, so the
-   whole scene scales with its container and stays sharp at any
-   width. No canvas, no WebGL, no JavaScript needed to render it.
-   ============================================================ */
-.om-scene {
-  position: relative;
-  container-type: inline-size;
-  aspect-ratio: 100 / 66;
-  /* light theme */
-  --om-plate-top: #FFFFFF;
-  --om-plate-top-edge: #E5F1FF;
-  --om-plate-side: #B7D9FF;
-  --om-plate-edge: #0B63CE;
-  --om-plate-border: rgba(11, 99, 206, 0.20);
-  --om-shadow: rgba(6, 22, 47, 0.26);
-  --om-ring: rgba(11, 99, 206, 0.30);
-  --om-ring-soft: rgba(11, 99, 206, 0.14);
-  --om-link: rgba(11, 99, 206, 0.55);
-  --om-link-fade: rgba(11, 99, 206, 0.06);
-  --om-stem: rgba(11, 99, 206, 0.50);
-  --om-node-halo: rgba(11, 99, 206, 0.22);
-  --om-node-side: #0A4A9E;
-  --om-core-glow: rgba(11, 99, 206, 0.26);
-  --om-label: #1D2939;
-  --om-label-halo: rgba(255, 255, 255, 0.92);
-}
-.dark .om-scene {
-  --om-plate-top: #0A3268;
-  --om-plate-top-edge: #06162F;
-  --om-plate-side: #0A3268;
-  --om-plate-edge: #030D1F;
-  --om-plate-border: rgba(117, 181, 255, 0.24);
-  --om-shadow: rgba(0, 0, 0, 0.55);
-  --om-ring: rgba(117, 181, 255, 0.34);
-  --om-ring-soft: rgba(117, 181, 255, 0.16);
-  --om-link: rgba(117, 181, 255, 0.60);
-  --om-link-fade: rgba(117, 181, 255, 0.08);
-  --om-stem: rgba(117, 181, 255, 0.55);
-  --om-node-halo: rgba(59, 145, 245, 0.30);
-  --om-node-side: #082044;
-  --om-core-glow: rgba(59, 145, 245, 0.32);
-  --om-label: #E5F1FF;
-  --om-label-halo: rgba(6, 22, 47, 0.92);
-}
-
-.om-view {
-  position: absolute;
-  inset: 0;
-  perspective: 1300px;
-  perspective: 260cqi;
-  perspective-origin: 50% 46%;
-}
-.om-stage {
-  position: absolute;
-  left: 50%;
-  top: calc(50% - 1em);
-  width: 72em;
-  height: 72em;
-  margin: -36em 0 0 -36em;
-  font-size: 6px;
-  font-size: clamp(4px, 1.3889cqi, 7.2px);
-  transform-style: preserve-3d;
-  transform:
-    rotateX(calc(58deg + var(--om-tilt-x, 0deg)))
-    rotateZ(calc(-32deg + var(--om-tilt-y, 0deg)));
-  transition: transform 600ms var(--ease-standard);
-}
-
-/* Platform: stacked plates give the disc its thickness. */
-.om-plate,
-.om-plate-shadow,
-.om-ring,
-.om-core-shadow {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  border-radius: 50%;
-}
-.om-plate {
-  width: 62em;
-  height: 62em;
-  margin: -31em 0 0 -31em;
-  background: color-mix(
-    in srgb,
-    var(--om-plate-edge) calc(var(--om-depth, 0) * 10%),
-    var(--om-plate-side)
-  );
-}
-.om-plate--top {
-  background: radial-gradient(
-    circle at 50% 46%,
-    var(--om-plate-top) 0%,
-    var(--om-plate-top) 52%,
-    var(--om-plate-top-edge) 100%
-  );
-  box-shadow: inset 0 0 0 1px var(--om-plate-border);
-}
-.om-plate-shadow {
-  width: 70em;
-  height: 70em;
-  margin: -35em 0 0 -35em;
-  transform: translateZ(-4em);
-  background: radial-gradient(circle, var(--om-shadow) 0%, transparent 68%);
-}
-
-/* Floor markings. */
-.om-ring--orbit {
-  width: 48em;
-  height: 48em;
-  margin: -24em 0 0 -24em;
-  transform: translateZ(0.15em);
-}
-.om-ring--orbit > span {
-  display: block;
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  border: max(1px, 0.2em) dashed var(--om-ring);
-  animation: om-orbit 120s linear infinite;
-}
-.om-ring--inner {
-  width: 27em;
-  height: 27em;
-  margin: -13.5em 0 0 -13.5em;
-  transform: translateZ(0.15em);
-  border: 1px solid var(--om-ring-soft);
-}
-.om-core-shadow {
-  width: 18em;
-  height: 18em;
-  margin: -9em 0 0 -9em;
-  background: radial-gradient(circle, var(--om-core-glow) 0%, transparent 64%);
-  animation: om-halo 6s ease-in-out infinite;
-}
-@keyframes om-orbit {
-  to { transform: rotate(360deg); }
-}
-@keyframes om-halo {
-  0%, 100% { transform: translateZ(0.16em) scale(1); opacity: 0.7; }
-  50% { transform: translateZ(0.16em) scale(1.1); opacity: 1; }
-}
-
-/* Links: one line per domain, from the core to the node. */
-.om-link {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 24em;
-  height: max(1px, 0.2em);
-  margin-top: calc(max(1px, 0.2em) / -2);
-  transform-origin: 0 50%;
-  background: linear-gradient(90deg, var(--om-link-fade) 0%, var(--om-link) 100%);
-}
-.om-link__pulse {
-  position: absolute;
-  left: 0;
-  top: 50%;
-  width: 0.9em;
-  height: 0.9em;
-  margin: -0.45em 0 0 -0.45em;
-  border-radius: 50%;
-  background: #FF751F;
-  box-shadow: 0 0 1em rgba(255, 117, 31, 0.75);
-  /* Hidden unless the animation is running, so a reduced-motion
-     visitor never sees a pulse parked at the centre. */
-  opacity: 0;
-  animation: om-pulse 4.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-}
-@keyframes om-pulse {
-  0% { transform: translateX(7em) scale(0.5); opacity: 0; }
-  12% { opacity: 1; }
-  82% { opacity: 1; }
-  100% { transform: translateX(22.5em) scale(1); opacity: 0; }
-}
-
-/* Domains: a short pillar, a stem and a label that faces the viewer. */
-.om-node,
-.om-core {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 0;
-  height: 0;
-  transform-style: preserve-3d;
-}
-.om-node > span,
-.om-core > span {
-  position: absolute;
-  left: 0;
-  top: 0;
-}
-.om-node__base {
-  width: 6em;
-  height: 6em;
-  margin: -3em 0 0 -3em;
-  border-radius: 50%;
-  background: radial-gradient(circle, var(--om-node-halo) 0%, transparent 68%);
-}
-.om-node__side,
-.om-node__top {
-  width: 3.6em;
-  height: 3.6em;
-  margin: -1.8em 0 0 -1.8em;
-  border-radius: 50%;
-}
-.om-node__side {
-  background: var(--om-node-side);
-}
-.om-node__top {
-  background: linear-gradient(135deg, #3B91F5 0%, #0B63CE 100%);
-  box-shadow: inset 0 0 0 max(1px, 0.14em) rgba(255, 255, 255, 0.55);
-}
-.om-node__stem,
-.om-core__stem {
-  width: max(1px, 0.18em);
-  margin-left: calc(max(1px, 0.18em) / -2);
-  transform-origin: 50% 0;
-  /* After rotateX(90deg) the element's bottom edge is its top in space. */
-  background: linear-gradient(to bottom, transparent 0%, var(--om-stem) 100%);
-}
-.om-node__label {
-  width: 0;
-  height: 0;
-  /* The label is a positioned origin, not a box: the text is absolutely placed
-     from it. Without `preserve-3d` the browser flattens this 0x0 element and
-     culls the text overflowing it, so all eight domain labels rendered blank
-     even though they measured as visible. Keeping the 3D context lets the text
-     paint on the label's plane. */
-  transform-style: preserve-3d;
-}
-.om-node__text {
-  position: absolute;
-  left: 0;
-  top: 0;
-  transform: translate(-50%, -100%);
-  padding-bottom: 0.5em;
-  white-space: nowrap;
-  font-family: var(--font-manrope), "Inter", system-ui, sans-serif;
-  /* An absolute floor, not `max(11px, 2em)`: `2em` resolved against the 3D
-     scene's own tiny font size and landed at 5.8px, so the ecosystem node
-     labels were unreadable on the homepage. */
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.1;
-  letter-spacing: -0.01em;
-  color: var(--om-label);
-  text-shadow: 0 0 0.35em var(--om-label-halo), 0 0 0.7em var(--om-label-halo);
-}
-
-/* Core: a floating orb that faces the viewer. */
-.om-core__stem {
-  height: 4.2em;
-  transform: translateZ(0.16em) rotateX(90deg);
-}
-.om-core__lift {
-  transform-style: preserve-3d;
-  transform: translateZ(4.6em);
-  animation: om-bob 6s ease-in-out infinite;
-}
-.om-core__orb {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  /* 14.5em with a matching negative margin keeps the orb centred while
-     leaving room for the 12px name/tag floor at small scene widths. */
-  width: 14.5em;
-  height: 14.5em;
-  margin: -7.25em 0 0 -7.25em;
-  border-radius: 50%;
-  text-align: center;
-  transform: rotateZ(32deg) rotateX(-58deg);
-  background: radial-gradient(circle at 32% 28%, #75B5FF 0%, #1677E8 34%, #0B63CE 62%, #06162F 100%);
-  box-shadow:
-    inset 0 0 0 max(1px, 0.16em) rgba(255, 255, 255, 0.35),
-    0 0 0 0.5em rgba(255, 117, 31, 0.16),
-    0 0 0 calc(0.5em + max(1px, 0.14em)) rgba(255, 117, 31, 0.55);
-}
-.om-core__name {
-  font-family: var(--font-manrope), "Inter", system-ui, sans-serif;
-  /* Matches the 12px floor used by the node labels: `1.9em` resolved to 11px
-     at desktop width and 10px on mobile, making the founder's name the
-     smallest text in the diagram. */
-  font-size: max(12px, 1.9em);
-  font-weight: 700;
-  line-height: 1.1;
-  letter-spacing: -0.01em;
-  color: #FFFFFF;
-}
-.om-core__tag {
-  margin-top: 0.35em;
-  /* 1.05em resolved to 7px inside the 3D scene's tiny font size, which is
-     below the 12px floor the rest of the diagram text uses. */
-  font-size: max(12px, 1.05em);
-  font-weight: 600;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: #B7D9FF;
-}
-@keyframes om-bob {
-  0%, 100% { transform: translateZ(4.6em); }
-  50% { transform: translateZ(5.8em); }
 }
 
 /* ─── Content reveal ──────────────────────────────────────────────────
@@ -1654,18 +1242,16 @@
       background-color 300ms ease;
   }
   .depth-grid .x-card:hover {
-    transform: translate3d(0, -0.5rem, 1.75rem);
-    box-shadow: 0 1.5rem 2.75rem -1rem rgba(6, 22, 47, 0.22);
-    border-color: var(--color-blue-300);
+    border-color: #CBD5E1;
   }
   .dark .depth-grid .x-card:hover {
-    border-color: var(--color-blue-600);
+    border-color: #475569;
   }
   .depth-grid .x-card:hover .x-card__icon {
     background-image: var(--grad-momentum);
     background-color: transparent;
     color: #fff;
-    box-shadow: var(--shadow-orange);
+    box-shadow: none;
   }
 }
 
@@ -1694,11 +1280,11 @@
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .id-card:hover .id-card__body {
-    transform: rotateY(-5deg) rotateX(3deg);
+    transform: none;
   }
   .id-card:hover .id-card__media {
-    transform: translateZ(1.75rem);
-    box-shadow: 0 1.5rem 2.5rem -1rem rgba(6, 22, 47, 0.35);
+    transform: none;
+    box-shadow: none;
   }
 }
 
@@ -1706,7 +1292,7 @@
 .ws {
   --ws-line: var(--color-ink-200);
   --ws-line-done: #0B63CE;
-  --ws-line-current: #F26113;
+  --ws-line-current: #0B63CE;
 }
 .dark .ws {
   --ws-line: rgba(59, 145, 245, 0.28);
@@ -1795,7 +1381,7 @@
   }
   .ws-node.is-active .ws-node__card {
     transform: translate3d(0, -0.5rem, 1.5rem);
-    box-shadow: 0 1.25rem 2.5rem -1rem rgba(6, 22, 47, 0.3);
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.10);
   }
   .ws-node.is-active .ws-node__badge {
     transform: translate3d(0, -0.25rem, 1rem);
@@ -1990,7 +1576,7 @@ html:not(.js) .ws-fields {
       var(--tw-inset-ring-shadow, 0 0 #0000),
       var(--tw-ring-offset-shadow, 0 0 #0000),
       var(--tw-ring-shadow, 0 0 #0000),
-      0 1.75rem 3rem -1.25rem rgb(var(--pg-shade) / 0.45);
+      0 4px 16px rgb(var(--pg-shade) / 0.18);
   }
   .dark .pg-card:hover {
     box-shadow:
@@ -1998,7 +1584,7 @@ html:not(.js) .ws-fields {
       var(--tw-inset-ring-shadow, 0 0 #0000),
       var(--tw-ring-offset-shadow, 0 0 #0000),
       var(--tw-ring-shadow, 0 0 #0000),
-      0 1.75rem 3rem -1.25rem rgb(0 0 0 / 0.6);
+      0 4px 16px rgb(0 0 0 / 0.35);
   }
   .dark .pg-card::before {
     background: rgb(0 0 0 / 0.55);
@@ -2059,7 +1645,7 @@ html:not(.js) .ws-fields {
       var(--tw-inset-ring-shadow, 0 0 #0000),
       var(--tw-ring-offset-shadow, 0 0 #0000),
       var(--tw-ring-shadow, 0 0 #0000),
-      0 1.5rem 2.75rem -1.25rem rgb(6 22 47 / 0.3);
+      0 4px 16px rgb(6 22 47 / 0.12);
   }
   .dark .rec-card:hover {
     box-shadow:
@@ -2067,7 +1653,7 @@ html:not(.js) .ws-fields {
       var(--tw-inset-ring-shadow, 0 0 #0000),
       var(--tw-ring-offset-shadow, 0 0 #0000),
       var(--tw-ring-shadow, 0 0 #0000),
-      0 1.5rem 2.75rem -1.25rem rgb(0 0 0 / 0.55);
+      0 4px 16px rgb(0 0 0 / 0.35);
   }
   .rec-card:hover .rec-card__mark {
     transform: translateZ(2rem);
@@ -2085,7 +1671,7 @@ html:not(.js) .ws-fields {
       var(--tw-inset-ring-shadow, 0 0 #0000),
       var(--tw-ring-offset-shadow, 0 0 #0000),
       var(--tw-ring-shadow, 0 0 #0000),
-      0 1.25rem 2.5rem -1.25rem rgb(6 22 47 / 0.25);
+      0 4px 16px rgb(6 22 47 / 0.12);
   }
   .dark .rec-panel:hover {
     box-shadow:
@@ -2093,7 +1679,7 @@ html:not(.js) .ws-fields {
       var(--tw-inset-ring-shadow, 0 0 #0000),
       var(--tw-ring-offset-shadow, 0 0 #0000),
       var(--tw-ring-shadow, 0 0 #0000),
-      0 1.25rem 2.5rem -1.25rem rgb(0 0 0 / 0.5);
+      0 4px 16px rgb(0 0 0 / 0.35);
   }
   .rec-panel:hover .rec-panel__icon {
     transform: translateZ(1.5rem);
@@ -2190,10 +1776,13 @@ html:not(.js) .ws-fields {
 .imgf {
   position: relative;
   overflow: hidden;
-  border-radius: 1.5rem;
-  border: 1px solid var(--color-ink-200);
+  border-radius: 0.75rem;
+  border: 1px solid #E2E8F0;
   background-color: var(--color-ink-900);
-  box-shadow: var(--shadow-sm);
+  box-shadow: none;
+}
+.dark .imgf {
+  border-color: #1E293B;
 }
 .imgf--dark {
   border-color: rgb(255 255 255 / 0.1);
@@ -2302,8 +1891,8 @@ html:not(.js) .ws-fields {
       box-shadow 500ms var(--ease-standard);
   }
   .imgf:hover {
-    transform: translate3d(0, -0.375rem, 0);
-    box-shadow: 0 1.5rem 2.75rem -1.25rem rgb(6 22 47 / 0.35);
+    transform: none;
+    box-shadow: none;
   }
   .imgf-disc:hover .imgf-disc__frame {
     transform: rotateY(-10deg) rotateX(6deg);
@@ -2380,7 +1969,7 @@ html:not(.js) .ws-fields {
 /* Keep Bengali (and other complex scripts) from clipping: generous
    line height and no forced letter-spacing on body text. */
 p, li, .type-body, .text-supporting, .text-label {
-  line-height: 1.7;
+  line-height: 1.6;
 }
 
 /* ─── Stack deck: tall cards stepped one at a time ────────────────────────
@@ -2430,10 +2019,10 @@ p, li, .type-body, .text-supporting, .text-label {
   display: flex;
   gap: 0.875rem;
   padding: 1.25rem 1.375rem;
-  border-radius: 1.125rem;
-  border: 1px solid var(--color-ink-200);
+  border-radius: 0.75rem;
+  border: 1px solid #E2E8F0;
   background: #fff;
-  box-shadow: 0 1rem 2rem -1.5rem rgba(6, 22, 47, 0.3);
+  box-shadow: none;
   transform-origin: 50% 50%;
   transition:
     transform 420ms var(--ease-standard),
@@ -2449,8 +2038,8 @@ p, li, .type-body, .text-supporting, .text-label {
    written by JS, so without JS every card simply rests flat and readable. */
 .sd__card[data-state="current"] {
   transform: translate3d(0, 0, 2.5rem);
-  border-color: var(--color-blue-300);
-  box-shadow: 0 1.5rem 2.75rem -1.25rem rgba(6, 22, 47, 0.28);
+  border-color: #CBD5E1;
+  box-shadow: none;
 }
 .dark .sd__card[data-state="current"] {
   border-color: var(--color-blue-600);

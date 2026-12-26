@@ -56,7 +56,7 @@ export function Profile() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, margin: "-60px" }}
             transition={{ duration: 0.45 }}
-            className="sticky top-24 overflow-hidden rounded-3xl border border-ink-200 dark:border-blue-800/30 bg-white dark:bg-ink-900 shadow-card dark:shadow-none hover:shadow-lg dark:hover:shadow-xl transition-shadow"
+            className="sticky top-24 overflow-hidden rounded-xl border border-ink-200 dark:border-blue-800/30 bg-white dark:bg-ink-900 shadow-card dark:shadow-none hover:shadow-sm dark:hover:shadow-sm transition-shadow"
           >
             {/* Main professional portrait */}
             <div ref={portraitRef} className="relative aspect-[4/5] overflow-hidden">
@@ -75,8 +75,8 @@ export function Profile() {
               <div className="absolute inset-0 bg-gradient-to-t from-ink-950/70 via-transparent to-transparent" />
               <div className="absolute bottom-0 left-0 right-0 p-5 text-white">
                 <div className="flex items-center gap-2">
-                  <BadgeCheck className="h-4 w-4 text-orange-300" />
-                  <span className="text-label font-semibold uppercase tracking-widest text-orange-200">
+                  <BadgeCheck className="h-4 w-4 text-blue-300" aria-hidden="true" />
+                  <span className="text-label font-semibold uppercase tracking-widest text-blue-200">
                     Executive Profile
                   </span>
                 </div>
@@ -105,7 +105,7 @@ export function Profile() {
               <div className="absolute inset-0 bg-gradient-to-r from-ink-950/60 via-transparent to-ink-950/30" />
               <div className="absolute inset-0 flex items-center justify-between px-5">
                 <div className="text-white">
-                  <div className="text-label font-semibold uppercase tracking-widest text-orange-200">
+                  <div className="text-label font-semibold uppercase tracking-widest text-blue-200">
                     Beyond the desk
                   </div>
                   <div className="text-label text-blue-100/90">Dhaka · Working globally</div>
@@ -185,20 +185,20 @@ export function Profile() {
           />
 
           <div className="mt-7 grid gap-6 sm:grid-cols-2">
-            <div className="rounded-2xl border border-ink-200 dark:border-blue-800/30 bg-white dark:bg-ink-900 p-5 shadow-soft dark:shadow-none">
+            <div className="rounded-xl border border-ink-200 dark:border-blue-800/30 bg-white dark:bg-ink-900 p-6 shadow-soft dark:shadow-none">
               <div className="eyebrow text-blue-600">Core expertise</div>
               <ul className="mt-3 space-y-2">
                 {RESPONSIBILITIES.map((r) => (
                   <li key={r} className="flex items-start gap-2 text-sm text-ink-700">
-                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-orange-500" />
+                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-600" aria-hidden="true" />
                     {r}
                   </li>
                 ))}
               </ul>
             </div>
 
-            <div className="rounded-2xl border border-ink-200 bg-ink-950 p-5 text-white shadow-card">
-              <div className="eyebrow text-orange-300">Leadership principles</div>
+            <div className="rounded-xl border border-ink-200 bg-ink-950 p-6 text-white shadow-card">
+              <div className="eyebrow text-blue-300">Leadership principles</div>
               <div className="mt-3 flex flex-wrap gap-2">
                 {LEADERSHIP_PRINCIPLES.map((p) => (
                   <span
@@ -218,7 +218,7 @@ export function Profile() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, margin: "-60px" }}
             transition={{ duration: 0.45, delay: 0.05 }}
-            className="mt-6 overflow-hidden rounded-2xl border border-ink-200 dark:border-blue-800/30 bg-gradient-to-br from-white to-blue-50/40 dark:from-ink-900 dark:to-blue-900/20 p-6 shadow-soft dark:shadow-none"
+            className="mt-6 overflow-hidden rounded-xl border border-ink-200 dark:border-blue-800/30 bg-gradient-to-br from-white to-blue-50/40 dark:from-ink-900 dark:to-blue-900/20 p-6 shadow-soft dark:shadow-none"
           >
             <div className="flex items-start justify-between gap-4">
               <div>
@@ -301,13 +301,13 @@ export function Profile() {
           </motion.div>
 
           {/* Timeline preview */}
-          <div className="mt-6 rounded-2xl border border-ink-200 dark:border-blue-800/30 bg-white dark:bg-ink-900 p-5 shadow-soft dark:shadow-none sm:p-6">
+          <div className="mt-6 rounded-xl border border-ink-200 dark:border-blue-800/30 bg-white dark:bg-ink-900 p-6 shadow-soft dark:shadow-none sm:p-6">
             <div className="eyebrow text-blue-600">Career timeline preview</div>
             <div className="mt-4 space-y-4">
               {TIMELINE.map((t, i) => (
                 <div key={i} className="flex gap-4">
                   <div className="flex flex-col items-center">
-                    <span className="inline-flex h-3 w-3 rounded-full bg-orange-500 ring-4 ring-orange-100" />
+                    <span className="inline-flex h-3 w-3 rounded-full bg-blue-600 ring-4 ring-blue-100 dark:ring-blue-900/40" aria-hidden="true" />
                     {i < TIMELINE.length - 1 && (
                       <span className="mt-1 w-px flex-1 bg-ink-200" />
                     )}

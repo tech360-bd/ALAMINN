@@ -56,11 +56,11 @@ export function AudiencePathways() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: "-60px" }}
               transition={{ duration: 0.4, delay: i * 0.06 }}
-              className={`gb-card gb-card--3 group relative overflow-hidden rounded-3xl border border-ink-200 dark:border-blue-800/30 bg-gradient-to-br ${a.gradient} p-6 shadow-soft dark:shadow-none transition-all hover:-translate-y-1 hover:shadow-xl dark:hover:shadow-none card-hover-sweep sm:p-7`}
+              className={`gb-card gb-card--3 group relative overflow-hidden rounded-xl border border-ink-200 dark:border-blue-800/30 bg-gradient-to-br ${a.gradient} p-6 shadow-soft dark:shadow-none transition-all hover:-translate-y-1 hover:shadow-sm dark:hover:shadow-none sm:p-7`}
             >
               {/* Gradient border on hover — blue → orange */}
               <span
-                className="pointer-events-none absolute inset-0 rounded-3xl opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+                className="pointer-events-none absolute inset-0 rounded-xl opacity-0 transition-opacity duration-300 group-hover:opacity-100"
                 style={{
                   background: "linear-gradient(135deg, rgba(11,99,206,0.12), rgba(242,97,19,0.12))",
                   mask: "linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)",
@@ -82,7 +82,7 @@ export function AudiencePathways() {
 
               <div className="gb-head flex items-start gap-4">
                 <span
-                  className={`inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${a.bg} ${a.text} ring-1 ${a.ring} transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-3`}
+                  className={`inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${a.bg} ${a.text} ring-1 ${a.ring} transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-3`}
                 >
                   <Icon className="h-6 w-6" />
                 </span>

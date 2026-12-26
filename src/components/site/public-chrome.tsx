@@ -37,25 +37,21 @@ export function PublicNav() {
     <header
       className={cn(
         "fixed inset-x-0 top-0 z-[var(--nav-z)] h-[var(--nav-height)] flex-shrink-0",
-        "border-b border-ink-200/60 bg-white/95 backdrop-blur-md shadow-soft",
+        "border-b border-slate-200 bg-white/95 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95",
         "transition-all duration-300"
       )}
     >
       <div className="mx-auto max-w-[1320px] px-4 sm:px-6 flex items-center justify-between h-full">
         {/* Logo → "/" */}
         <Link href="/" className="flex items-center gap-3 shrink-0">
-          <span className="relative inline-flex h-9 w-9 items-center justify-center rounded-xl grad-intelligence shadow-blue">
-            <span className="absolute inset-0 rounded-xl ring-1 ring-white/20" />
-            <span className="relative z-10 font-display text-[15px] font-extrabold leading-none tracking-tight text-white">
-              A
-            </span>
-            <span className="absolute -bottom-0.5 -right-0.5 z-10 h-2 w-2 rounded-full bg-orange-500 ring-2 ring-white" />
+          <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white font-display text-[15px] font-bold leading-none text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+            A
           </span>
           <div className="leading-tight block">
-            <div className="font-display text-[17px] font-extrabold tracking-tight text-ink-900">
+            <div className="font-display text-[17px] font-bold tracking-tight text-slate-900 dark:text-white">
               Al Aminn
             </div>
-            <div className="text-label font-medium uppercase tracking-[0.16em] text-ink-500">
+            <div className="text-[11px] font-medium uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
               Alaminn.info
             </div>
           </div>
@@ -70,17 +66,17 @@ export function PublicNav() {
                 key={l.label}
                 href={l.href}
                 className={cn(
-                  "relative flex h-full items-center gap-1 rounded-lg px-3 py-2 text-sm font-medium transition-colors focus-outline",
+                  "relative flex h-full items-center gap-1 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors focus-outline",
                   active
-                    ? "text-blue-700 bg-blue-50"
-                    : "text-ink-700 hover:bg-blue-50 hover:text-blue-700"
+                    ? "text-[#0B63CE] bg-blue-50 dark:bg-slate-800 dark:text-blue-300"
+                    : "text-slate-700 hover:bg-blue-50 hover:text-[#0B63CE] dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-blue-300"
                 )}
               >
-                {l.label}
+                {l.href === "/about" ? "About" : l.label}
                 {active && (
                   <motion.span
                     layoutId="nav-active-pill"
-                    className="absolute -bottom-px left-1/2 -translate-x-1/2 h-[2px] w-[calc(100%-1rem)] rounded-full grad-momentum"
+                    className="absolute -bottom-px left-1/2 -translate-x-1/2 h-[2px] w-[calc(100%-1rem)] rounded-full bg-blue-600"
                     transition={{ type: "spring", stiffness: 350, damping: 30 }}
                   />
                 )}
@@ -91,7 +87,7 @@ export function PublicNav() {
         <div className="hidden items-center gap-2 lg:flex">
           <Button
             size="sm"
-            className="h-10 gap-1.5 rounded-xl bg-orange-600 px-4 text-sm font-semibold text-white shadow-orange focus-outline hover:bg-orange-700 hover:shadow-lg transition-all"
+            className="h-10 gap-1.5 rounded-lg bg-[#0F172A] px-4 text-sm font-semibold text-white focus-outline transition-colors hover:bg-[#0B63CE]"
             onClick={() => {
               if (typeof window !== "undefined") {
                 window.dispatchEvent(new CustomEvent("alaminn:open-schedule-meeting"));
@@ -103,7 +99,7 @@ export function PublicNav() {
           </Button>
         </div>
         <button
-          className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-ink-200 bg-white/70 text-ink-800 lg:hidden focus-outline"
+          className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white/80 text-slate-800 lg:hidden focus-outline dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
           onClick={() => setOpen((o) => !o)}
           aria-label="Toggle menu"
         >
@@ -127,7 +123,7 @@ export function PublicNav() {
                     : "text-muted-foreground hover:text-foreground hover:bg-muted"
                 )}
               >
-                {l.label}
+                {l.href === "/about" ? "About" : l.label}
               </Link>
             ))}
             <Button

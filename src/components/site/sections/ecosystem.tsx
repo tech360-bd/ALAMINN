@@ -80,7 +80,7 @@ function FilterChip({
       className={cn(
         "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors",
         isActive
-          ? "bg-orange-chip text-white shadow-orange dark:shadow-none"
+          ? "bg-orange-chip text-white shadow-sm dark:shadow-none"
           : "border border-ink-200 bg-white text-ink-700 hover:border-orange-300 hover:text-orange-700 dark:border-blue-800/30 dark:bg-ink-900 dark:text-blue-300 dark:hover:border-orange-500/50 dark:hover:text-orange-300"
       )}
     >
@@ -238,7 +238,7 @@ export function Ecosystem({ projects }: { projects: ProjectItem[] }) {
               <div className="animate-center-pulse absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
                 <div className="relative">
                   <div className="absolute inset-0 rounded-full grad-intelligence blur-md opacity-60" />
-                  <div className="relative flex h-20 w-20 items-center justify-center rounded-full grad-intelligence text-white shadow-blue">
+                  <div className="relative flex h-20 w-20 items-center justify-center rounded-full grad-intelligence text-white shadow-sm">
                     <div className="text-center">
                       <div className="font-display text-label font-extrabold">Al Aminn</div>
                       <div className="text-[8px] uppercase tracking-widest text-blue-200">Center</div>
@@ -302,7 +302,7 @@ export function Ecosystem({ projects }: { projects: ProjectItem[] }) {
                         className={cn(
                           "inline-flex h-11 w-11 items-center justify-center rounded-full border-2 bg-white dark:bg-ink-900 font-display text-xs font-extrabold transition-all",
                           isActive
-                            ? "border-orange-500 text-orange-600 shadow-orange dark:shadow-none scale-110"
+                            ? "border-orange-500 text-orange-600 shadow-sm dark:shadow-none scale-110"
                             : "border-blue-200 dark:border-blue-700/40 text-blue-700 dark:text-blue-300 hover:border-blue-400 dark:hover:border-blue-500"
                         )}
                       >
@@ -322,7 +322,7 @@ export function Ecosystem({ projects }: { projects: ProjectItem[] }) {
               initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.3 }}
-              className="rounded-3xl border border-ink-200 dark:border-blue-800/30 bg-white dark:bg-ink-900 p-6 shadow-card dark:shadow-none sm:p-8 hover:shadow-lg dark:hover:shadow-xl transition-shadow"
+              className="rounded-xl border border-ink-200 dark:border-blue-800/30 bg-white dark:bg-ink-900 p-6 shadow-card dark:shadow-none sm:p-8 hover:shadow-sm dark:hover:shadow-sm transition-shadow"
             >
               {(() => {
                 const cover = projectCover(activeProject as unknown as ProjectRecord);
@@ -330,7 +330,7 @@ export function Ecosystem({ projects }: { projects: ProjectItem[] }) {
                   <ProjectPicture
                     picture={cover}
                     showCaption={false}
-                    className="mb-6 rounded-2xl"
+                    className="mb-6 rounded-xl"
                   />
                 ) : null;
               })()}
@@ -413,7 +413,7 @@ export function Ecosystem({ projects }: { projects: ProjectItem[] }) {
                   </button>
                   <Link
                     href={`/projects/${activeProject.slug}`}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-orange-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-orange-700 hover:shadow-sm"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-blue-700 hover:shadow-sm"
                   >
                     <BookOpen className="h-3.5 w-3.5" />
                     Read the case study
@@ -425,14 +425,14 @@ export function Ecosystem({ projects }: { projects: ProjectItem[] }) {
         </div>
       ) : (
         /* Defensive empty state — shown only if a category somehow yields zero projects. */
-        <div className="mt-10 flex flex-col items-center justify-center gap-4 rounded-3xl border border-dashed border-ink-200 bg-white p-12 text-center dark:border-blue-800/30 dark:bg-ink-900">
+        <div className="mt-10 flex flex-col items-center justify-center gap-4 rounded-xl border border-dashed border-ink-200 bg-white p-12 text-center dark:border-blue-800/30 dark:bg-ink-900">
           <p className="text-sm text-ink-500 dark:text-ink-400">
             No projects in this category.
           </p>
           <button
             type="button"
             onClick={() => handleCategoryChange(null)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-orange-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-orange-700"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-blue-700"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             Reset filter
@@ -475,7 +475,7 @@ export function Ecosystem({ projects }: { projects: ProjectItem[] }) {
               <a
                 href="#contact"
                 onClick={() => setModalProject(null)}
-                className="inline-flex h-10 items-center gap-2 rounded-xl bg-orange-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-orange-700"
+                className="inline-flex h-10 items-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
               >
                 <ArrowUpRight className="h-4 w-4" />
                 Discuss this project

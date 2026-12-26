@@ -4,11 +4,15 @@ import { expect, test, type Page } from "@playwright/test";
  * Block 1 — Hero. The public homepage needs no credentials, so these tests
  * run against any instance. Layout is checked at five widths inside each
  * project, which covers desktop, tablet and mobile in one suite.
+ *
+ * The hero is deliberately plain: headline, supporting line, two actions
+ * and a trust bar. The operating model that used to crowd the hero now
+ * lives in its own flat section (`#operating-model`) further down.
  */
 
 const WIDTHS = [360, 390, 768, 1024, 1440];
 const HEADLINE =
-  "Transforming Strategy Into Scalable Operations, Growth and Intelligent Systems";
+  "Transforming Strategy Into Scalable Operations & AI Systems.";
 const DOMAINS = [
   "Operations",
   "Sales",
@@ -43,9 +47,7 @@ function watchPageErrors(page: Page): string[] {
 async function openHome(page: Page) {
   await page.goto("/");
   await expect(page.locator("#home")).toBeVisible();
-  // The diagram sets this on mount, which means the page's client code is live
-  // and the floating controls have had their first chance to step aside.
-  await expect(page.locator("#home")).toHaveAttribute("data-motion", "running");
+  await expect(page.locator("#home h1")).toBeVisible();
 }
 
 const heightFor = (width: number) => (width >= 1024 ? 900 : 844);
@@ -61,32 +63,27 @@ test("states the promise, offers two actions and shows the operating model", asy
 
   const hero = page.locator("#home");
   await expect(
-    hero.getByRole("link", { name: "Schedule a Strategic Conversation" }),
+    hero.getByRole("link", { name: "Schedule a Meeting" }),
   ).toHaveAttribute("href", "#contact");
   await expect(
-    hero.getByRole("link", { name: "Explore the Ecosystem" }),
-  ).toHaveAttribute("href", "#projects");
+    hero.getByRole("link", { name: "Explore Impact & Work" }),
+  ).toHaveAttribute("href", "#impact");
   await expect(hero).toContainText("Executive Operations");
-  await expect(hero).toContainText("Based in Bangladesh.");
-  await expect(hero).toContainText("Evidence-controlled publishing");
-  await expect(hero).toContainText("Bangladesh-based");
-  await expect(hero).toContainText("8 expertise modules");
+  await expect(hero).toContainText("Bangladesh-Based · Global Reach");
+  await expect(hero).toContainText("8 Expertise Modules");
+  await expect(hero).toContainText("AI & CRM Systems");
+  await expect(hero).toContainText("UK/Global Higher Ed");
 
-  const figure = hero.locator("figure");
-  await expect(figure).toContainText("Operating model");
-  await expect(figure).toContainText("Complexity");
-  await expect(figure).toContainText("Clarity");
-  await expect(figure.locator(".om-node__text")).toHaveCount(8);
+  // The operating model is its own flat section further down the page.
+  const model = page.locator("#operating-model");
+  await expect(model).toContainText("Operating Model");
+  await expect(model).toContainText("Complexity");
+  await expect(model).toContainText("Clarity");
+  await expect(model).toContainText("Al Aminn");
+  await expect(model.locator("ul > li")).toHaveCount(8);
   for (const domain of DOMAINS) {
-    await expect(
-      figure.locator(".om-node__text", { hasText: domain }),
-    ).toHaveCount(1);
+    await expect(model.locator("li", { hasText: domain }).first()).toBeVisible();
   }
-  await expect(figure.locator(".om-core__name")).toHaveText("Al Aminn");
-  await expect(figure.getByRole("img")).toHaveAttribute(
-    "aria-label",
-    /Al Aminn at the centre of eight connected domains/,
-  );
 
   const body = await page.locator("body").innerText();
   for (const pattern of WITHDRAWN) {
@@ -108,13 +105,7 @@ test("keeps every action and label inside the viewport at every width", async ({
     const report = await page.evaluate(() => {
       const viewport = window.innerWidth;
       const section = document.querySelector("#home")!.getBoundingClientRect();
-      const selectors = [
-        "h1",
-        "[data-hero-chrome] a",
-        "figcaption",
-        ".om-node__text",
-        ".om-core__orb",
-      ];
+      const selectors = ["h1", "[data-hero-chrome] a", "#home [data-hero-trust] li"];
       const outside = [
         ...document.querySelectorAll(selectors.join(",")),
       ].flatMap((element) => {
@@ -164,9 +155,10 @@ test("the theme picker lives in the header, not over the page", async ({ page })
   }
 
   // One copy is in the DOM for each breakpoint and CSS hides the other, so
-  // match the rendered one rather than the first in document order.
+  // match the rendered one rather than the first in document order. It is a
+  // single icon button that toggles light/dark.
   const theme = page
-    .locator("[role='radiogroup'][aria-label='Color theme']")
+    .getByRole("button", { name: /Switch to (dark|light) theme/ })
     .filter({ visible: true });
   await expect(theme).toHaveCount(1);
   await expect(theme).toBeVisible();
@@ -187,7 +179,7 @@ test("the theme picker lives in the header, not over the page", async ({ page })
   // Never a second floating copy over the page body.
   await expect(
     page
-      .locator("[role='radiogroup'][aria-label='Color theme']")
+      .getByRole("button", { name: /Switch to (dark|light) theme/ })
       .filter({ visible: true }),
   ).toHaveCount(1);
 });
@@ -233,67 +225,6 @@ test("floating chrome never covers the hero's actions", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test.describe("motion", () => {
-  test.use({ reducedMotion: "no-preference" });
-
-  test("can be paused and resumed", async ({ page }) => {
-    const errors = watchPageErrors(page);
-    await openHome(page);
-    const hero = page.locator("#home");
-    await expect(hero).toHaveAttribute("data-motion", "running");
-
-    await page.getByRole("button", { name: "Pause motion" }).click();
-    await expect(hero).toHaveAttribute("data-motion", "paused");
-    await expect(
-      page.getByRole("button", { name: "Play motion" }),
-    ).toBeVisible();
-    const states = await page.evaluate(() =>
-      [".om-core__lift", ".om-link__pulse", ".animate-cta-glow-pulse"].map(
-        (selector) =>
-          getComputedStyle(document.querySelector(selector)!)
-            .animationPlayState,
-      ),
-    );
-    expect(states).toEqual(["paused", "paused", "paused"]);
-
-    await page.getByRole("button", { name: "Play motion" }).click();
-    await expect(hero).toHaveAttribute("data-motion", "running");
-    expect(errors).toEqual([]);
-  });
-
-  test("tilts with the pointer and stops while the hero is off screen", async ({
-    page,
-  }) => {
-    const errors = watchPageErrors(page);
-    await openHome(page);
-    const hero = page.locator("#home");
-    await expect(hero).toHaveAttribute("data-motion", "running");
-
-    const box = (await page
-      .locator(".om-scene")
-      .scrollIntoViewIfNeeded()
-      .then(() => page.locator(".om-scene").boundingBox()))!;
-    await page.mouse.move(box.x + box.width * 0.9, box.y + box.height * 0.2);
-    await expect
-      .poll(() =>
-        page.evaluate(() =>
-          Number.parseFloat(
-            getComputedStyle(
-              document.querySelector(".om-stage")!,
-            ).getPropertyValue("--om-tilt-y"),
-          ),
-        ),
-      )
-      .toBeGreaterThan(1);
-
-    await page.evaluate(() =>
-      window.scrollTo(0, document.documentElement.scrollHeight),
-    );
-    await expect(hero).toHaveAttribute("data-motion", "paused");
-    expect(errors).toEqual([]);
-  });
-});
-
 test.describe("without JavaScript", () => {
   test.use({ javaScriptEnabled: false });
 
@@ -303,17 +234,16 @@ test.describe("without JavaScript", () => {
     await expect(page.locator(".route-fallback")).toBeHidden();
     await expect(page.locator("h1")).toHaveText(HEADLINE);
     await expect(page.locator("h1")).toBeVisible();
-    await expect(page.locator(".om-node__text")).toHaveCount(8);
-    await expect(page.locator(".om-core__name")).toHaveText("Al Aminn");
+    await expect(page.locator("#operating-model")).toContainText("Al Aminn");
+    await expect(page.locator("#operating-model ul > li")).toHaveCount(8);
     const hero = page.locator("#home");
     await expect(
-      hero.getByRole("link", { name: "Schedule a Strategic Conversation" }),
+      hero.getByRole("link", { name: "Schedule a Meeting" }),
     ).toBeVisible();
     await expect(
-      hero.getByRole("link", { name: "Explore the Ecosystem" }),
+      hero.getByRole("link", { name: "Explore Impact & Work" }),
     ).toBeVisible();
-    const box = (await page.locator(".om-plate--top").boundingBox())!;
-    expect(box.width).toBeGreaterThan(200);
+    await expect(hero.locator("[data-hero-trust]")).toBeVisible();
     // The floating controls need JavaScript, so they are not shown.
     await expect(
       page.locator("button[aria-label='Open search (Cmd+K)']"),

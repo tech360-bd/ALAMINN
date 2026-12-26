@@ -4,16 +4,22 @@ import { PROFILE } from "@/lib/site-data";
 import { renderedText } from "../support/jsx-text";
 
 /**
- * Guards the content and the claim rules of the homepage hero (Block 1).
+ * Guards the content and the claim rules of the homepage hero (Block 1)
+ * and of the flat operating-model section that replaced the hero's 3D
+ * diagram.
  *
- * The hero is the one place where wording is hand-set around the gradient
- * spans, so the headline is compared with `PROFILE.headline` here instead of
- * being read from it. The claims the owner withdrew must not come back in the
- * hero, in its diagram or in the footer that ships with the same page.
+ * The hero is the one place where wording is hand-set around the accent
+ * span, so the headline is compared with `PROFILE.headline` here instead
+ * of being read from it. The claims the owner withdrew must not come back
+ * in the hero, in its successor section or in the footer that ships with
+ * the same page.
  */
 
 const hero = readFileSync("src/components/site/sections/hero.tsx", "utf8");
-const model = readFileSync("src/components/site/operating-model.tsx", "utf8");
+const model = readFileSync(
+  "src/components/site/sections/operating-model-section.tsx",
+  "utf8",
+);
 const footer = readFileSync("src/components/site/footer.tsx", "utf8");
 const chrome = readFileSync("src/components/site/site-chrome.tsx", "utf8");
 
@@ -41,36 +47,40 @@ describe("hero content", () => {
   it("keeps both actions and their anchors", () => {
     const contact =
       hero.match(/<Link\s+href="#contact"[\s\S]*?<\/Link>/)?.[0] ?? "";
-    const projects =
-      hero.match(/<Link\s+href="#projects"[\s\S]*?<\/Link>/)?.[0] ?? "";
-    expect(contact).toContain("Schedule a Strategic Conversation");
-    expect(projects).toContain("Explore the Ecosystem");
+    const impact =
+      hero.match(/<Link\s+href="#impact"[\s\S]*?<\/Link>/)?.[0] ?? "";
+    expect(contact).toContain("Schedule a Meeting");
+    expect(impact).toContain("Explore Impact & Work");
   });
 
-  it("keeps the eyebrow, supporting paragraph, differentiators and trust row", () => {
+  it("keeps the eyebrow, supporting paragraph and trust bar", () => {
     const text = published(hero);
     expect(text).toContain("Executive Operations");
     expect(text).toContain("Growth");
     expect(text).toContain("AI Systems");
     expect(text).toContain("{PROFILE.supporting}");
-    expect(text).toContain("{PROFILE.trustLine}");
-    expect(text).toContain("Evidence-controlled publishing");
-    expect(text).toContain("Verified operating context");
-    expect(text).toContain("No fabricated metrics");
-    const differentiators = hero
-      .match(/const DIFFERENTIATORS = \[([\s\S]*?)\];/)?.[1]
+    for (const item of [
+      "Bangladesh-Based · Global Reach",
+      "8 Expertise Modules",
+      "AI & CRM Systems",
+      "UK/Global Higher Ed",
+    ]) {
+      expect(text).toContain(item);
+    }
+    const trustBar = hero
+      .match(/const TRUST_BAR = \[([\s\S]*?)\];/)?.[1]
       .match(/"([^"]+)"/g)
       ?.map((item) => item.slice(1, -1));
-    expect(differentiators).toEqual([
-      "Bangladesh-based",
-      "Global reach",
-      "8 expertise modules",
+    expect(trustBar).toEqual([
+      "Bangladesh-Based · Global Reach",
+      "8 Expertise Modules",
+      "AI & CRM Systems",
+      "UK/Global Higher Ed",
     ]);
   });
 
-  it("keeps the section anchor and the scroll cue", () => {
+  it("keeps the section anchor", () => {
     expect(hero).toContain('id="home"');
-    expect(published(hero)).toContain("Scroll to explore");
   });
 });
 
@@ -78,7 +88,7 @@ describe("hero claims", () => {
   it("publishes none of the claims the owner withdrew", () => {
     for (const [name, source] of [
       ["hero", hero],
-      ["operating model", model],
+      ["operating model section", model],
       ["footer", footer],
     ] as const) {
       const text = published(source);
@@ -91,8 +101,8 @@ describe("hero claims", () => {
   });
 });
 
-describe("operating model", () => {
-  it("keeps the eight domains around the centre", () => {
+describe("operating model section", () => {
+  it("keeps the eight domains around the core", () => {
     const block =
       model.match(/const DOMAINS = \[([\s\S]*?)\] as const;/)?.[1] ?? "";
     const labels = [...block.matchAll(/label: "([^"]+)"/g)].map(
@@ -113,13 +123,13 @@ describe("operating model", () => {
     expect(published(model)).toContain("Clarity");
   });
 
-  it("is plain markup with a text alternative and a pause control", () => {
-    expect(published(model)).not.toMatch(/<canvas|webgl|three/i);
-    expect(model).toContain('role="img"');
-    expect(model).toContain("aria-label=");
-    expect(published(model)).toContain("Pause motion");
-    expect(published(model)).toContain("Play motion");
-    expect(published(model)).toContain("prefers-reduced-motion");
+  it("is a flat, server-rendered section with a text alternative", () => {
+    expect(published(model)).not.toMatch(/<canvas|webgl/i);
+    expect(model).not.toContain('"use client"');
+    expect(model).toContain(
+      'aria-label="The eight operating model domains around the core"',
+    );
+    expect(published(model)).toContain("eight connected domains");
   });
 
   it("renders the hero copy on the server, without a client boundary", () => {
@@ -131,9 +141,8 @@ describe("operating model", () => {
 });
 
 describe("floating chrome", () => {
-  it("steps aside for the hero's actions and diagram", () => {
+  it("steps aside for the hero's actions", () => {
     expect(hero).toContain("data-hero-chrome");
-    expect(model).toContain("data-hero-chrome");
     expect(chrome).toContain("[data-hero-chrome]");
   });
 });

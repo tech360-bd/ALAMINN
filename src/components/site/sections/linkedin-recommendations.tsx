@@ -45,7 +45,7 @@ function RecommendationCard({
 }) {
   const href = item.linkedinUrl || profileUrl;
   return (
-    <article className="rec-card group relative flex h-full flex-col rounded-3xl border border-ink-200 bg-white p-6 shadow-soft dark:border-blue-800/30 dark:bg-ink-900 dark:shadow-none dark:hover:border-blue-700/40">
+    <article className="rec-card group relative flex h-full flex-col rounded-xl border border-ink-200 bg-white p-6 shadow-soft dark:border-blue-800/30 dark:bg-ink-900 dark:shadow-none dark:hover:border-blue-700/40">
       <Quote
         aria-hidden="true"
         className="rec-card__mark h-7 w-7 shrink-0 fill-orange-500/15 text-orange-500/70 dark:fill-orange-400/10 dark:text-orange-400/70"
@@ -146,7 +146,7 @@ export function LinkedInRecommendations({
             ))}
           </div>
 
-          <div className="mt-8 flex flex-col items-center justify-between gap-4 rounded-2xl border border-blue-100 bg-blue-50/50 px-5 py-4 dark:border-blue-800/30 dark:bg-blue-900/20 sm:flex-row">
+          <div className="mt-8 flex flex-col items-center justify-between gap-4 rounded-xl border border-blue-100 bg-blue-50/50 px-5 py-4 dark:border-blue-800/30 dark:bg-blue-900/20 sm:flex-row">
             <p className="flex items-center gap-2.5 text-center text-xs leading-relaxed text-ink-600 dark:text-blue-200 sm:text-left">
               <ShieldCheck className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" />
               <span>
@@ -174,8 +174,8 @@ export function LinkedInRecommendations({
           </div>
         </>
       ) : (
-        <div className="rec-panel mt-10 flex flex-col items-center gap-5 rounded-3xl border border-ink-200 bg-white p-7 text-center shadow-soft dark:border-blue-800/30 dark:bg-ink-900 dark:shadow-none sm:flex-row sm:text-left">
-          <span className="rec-panel__icon flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#0A66C2]/10 text-[#0A66C2] dark:bg-blue-500/15 dark:text-blue-400">
+        <div className="rec-panel mt-10 flex flex-col items-center gap-5 rounded-xl border border-ink-200 bg-white p-7 text-center shadow-soft dark:border-blue-800/30 dark:bg-ink-900 dark:shadow-none sm:flex-row sm:text-left">
+          <span className="rec-panel__icon flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-[#0A66C2]/10 text-[#0A66C2] dark:bg-blue-500/15 dark:text-blue-400">
             <LinkedInIcon className="h-7 w-7" />
           </span>
           <div className="flex-1">

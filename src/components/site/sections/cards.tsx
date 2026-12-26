@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
    borders, radius, hover and focus states stay identical.
    ───────────────────────────────────────────────────────────── */
 const CARD_BASE =
-  "relative flex h-full flex-col rounded-xl border border-ink-200 bg-white shadow-soft transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-ink-300 hover:shadow-card focus-within:shadow-card dark:border-blue-800/30 dark:bg-ink-900 dark:shadow-none dark:hover:border-blue-700/50 motion-reduce:transition-none motion-reduce:hover:translate-y-0";
+  "relative flex h-full flex-col rounded-xl border border-slate-200 bg-white transition-colors duration-200 hover:border-slate-300 focus-within:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700 motion-reduce:transition-none";
 
 const ACTION_LINK =
   "inline-flex items-center gap-1.5 text-label font-semibold text-blue-700 underline-offset-4 hover:underline dark:text-blue-300 focus-outline";
@@ -277,7 +277,7 @@ export function PartnerCard({
           <span
             className={cn(
               "mt-1 inline-flex h-2.5 w-2.5 shrink-0 rounded-full",
-              featured ? "bg-orange-600" : "bg-blue-600",
+              featured ? "bg-blue-600" : "bg-blue-600",
             )}
             aria-hidden="true"
           />
@@ -345,7 +345,7 @@ export function CtaPanel({
   return (
     <section
       className={cn(
-        "relative overflow-hidden rounded-2xl border p-8 md:p-12",
+        "relative overflow-hidden rounded-xl border p-8 md:p-12",
         dark
           ? "border-blue-800/40 bg-ink-950 text-blue-100"
           : "border-ink-200 bg-ink-50 text-ink-900 dark:border-blue-800/30 dark:bg-blue-950/30",
@@ -384,7 +384,7 @@ export function CtaPanel({
         {primary && (
           <Link
             href={primary.href}
-            className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-orange-600 px-6 text-sm font-semibold text-white shadow-orange transition-colors hover:bg-orange-700 focus-outline"
+            className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 focus-outline"
           >
             {primary.label}
             <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
@@ -455,7 +455,7 @@ export function ImageTextBlock({
           {children}
         </div>
         <div className="lg:col-span-5">
-          <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl border border-ink-200 bg-ink-100 dark:border-blue-800/30 dark:bg-blue-950">
+          <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl border border-ink-200 bg-ink-100 dark:border-blue-800/30 dark:bg-blue-950">
             <img
               src={src}
               alt={alt}

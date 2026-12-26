@@ -78,7 +78,7 @@ export function SkillsRadar() {
   });
 
   return (
-    <div className="rounded-2xl border border-ink-200 bg-gradient-to-br from-white to-blue-50/30 p-5 shadow-soft sm:p-6">
+    <div className="rounded-xl border border-ink-200 bg-gradient-to-br from-white to-blue-50/30 p-6 shadow-soft sm:p-6">
       <div className="mb-1 flex items-center justify-between">
         <div className="eyebrow text-blue-600">Expertise radar</div>
         <span className="text-label font-medium text-ink-400">
@@ -221,7 +221,7 @@ export function SkillsRadar() {
                 <span className="font-display text-sm font-bold text-ink-900">
                   {SKILLS[hovered].label}
                 </span>
-                <span className="inline-flex items-center gap-1 rounded-full bg-orange-600 px-2 py-0.5 text-label font-bold text-white">
+                <span className="inline-flex items-center gap-1 rounded-full bg-blue-600 px-2 py-0.5 text-label font-bold text-white">
                   {SKILLS[hovered].value}/100
                 </span>
               </div>

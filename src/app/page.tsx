@@ -6,6 +6,7 @@ import { Footer } from "@/components/site/footer";
 import { Hero } from "@/components/site/sections/hero";
 import { ContactProfileSocial } from "@/components/site/sections/contact-profile-social";
 import { Expertise } from "@/components/site/sections/expertise";
+import { OperatingModelSection } from "@/components/site/sections/operating-model-section";
 import { MyWork } from "@/components/site/sections/my-work";
 import { WorkSystem } from "@/components/site/sections/work-system";
 import { Impact, type ImpactItem } from "@/components/site/sections/impact";
@@ -100,7 +101,7 @@ export default async function Home() {
   const data = await getPublicData();
 
   return (
-    <div className="relative flex min-h-screen flex-col bg-white dark:bg-background">
+    <div className="relative flex min-h-screen flex-col bg-slate-50 dark:bg-background">
       <JsonLd articles={data.articles} projects={data.projects} resources={data.resources} />
       <Navbar />
       <main id="main-content" className="flex-1">
@@ -108,6 +109,7 @@ export default async function Home() {
         <Hero />
         <ContactProfileSocial />
         <Expertise />
+        <OperatingModelSection />
         <MyWork />
         <WorkSystem />
         <Impact items={data.impacts} />

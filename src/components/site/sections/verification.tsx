@@ -231,7 +231,7 @@ export function Verification() {
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, margin: "-60px" }}
         transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-        className="card-hover-sweep mt-8 overflow-hidden rounded-2xl border border-ink-200 bg-gradient-to-br from-blue-50/70 via-white to-orange-50/60 p-5 dark:border-blue-800/30 dark:from-blue-900/20 dark:via-ink-900/40 dark:to-orange-900/10 sm:p-6"
+        className="card-hover-sweep mt-8 overflow-hidden rounded-xl border border-ink-200 bg-gradient-to-br from-blue-50/70 via-white to-orange-50/60 p-6 dark:border-blue-800/30 dark:from-blue-900/20 dark:via-ink-900/40 dark:to-orange-900/10 sm:p-6"
       >
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
           <span
@@ -312,10 +312,10 @@ export function Verification() {
                 onClick={() => setFilter(filter === status ? "all" : status)}
                 aria-pressed={filter === status}
                 className={cn(
-                  "gb-card gb-card--2 group relative overflow-hidden rounded-2xl border p-4 text-left transition-all hover:-translate-y-0.5 hover:shadow-soft dark:hover:shadow-none",
+                  "gb-card gb-card--2 group relative overflow-hidden rounded-xl border p-4 text-left transition-all hover:-translate-y-0.5 hover:shadow-soft dark:hover:shadow-none",
                   TONE_BOX[meta.tone],
                   filter === status &&
-                    "border-orange-400 shadow-orange/20 dark:border-orange-500/50",
+                    "border-orange-400 shadow-sm/20 dark:border-orange-500/50",
                 )}
               >
                 <div className="flex items-center justify-between">
@@ -416,7 +416,7 @@ export function Verification() {
                 className={cn(
                   "group inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all",
                   isActive
-                    ? "bg-orange-chip text-white shadow-sm shadow-orange/30"
+                    ? "bg-orange-chip text-white shadow-sm shadow-sm/30"
                     : cn("border hover:shadow-sm", TONE_PILL.solution),
                 )}
               >
@@ -448,7 +448,7 @@ export function Verification() {
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.3 }}
-          className="mt-8 flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-ink-200 bg-ink-50/50 px-6 py-12 text-center dark:border-blue-800/40 dark:bg-ink-900/40"
+          className="mt-8 flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-ink-200 bg-ink-50/50 px-6 py-12 text-center dark:border-blue-800/40 dark:bg-ink-900/40"
         >
           <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-ink-100 text-ink-400 dark:bg-blue-900/30 dark:text-blue-200/60">
             <Search className="h-5 w-5" />
@@ -468,7 +468,7 @@ export function Verification() {
               setQuery("");
               setFilter("all");
             }}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-orange-600 px-4 text-xs font-semibold text-white shadow-orange transition-colors hover:bg-orange-700"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-blue-600 px-4 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-blue-700"
           >
             <X className="h-3.5 w-3.5" />
             Clear filters
@@ -487,7 +487,7 @@ export function Verification() {
                 viewport={{ once: true, margin: "-60px" }}
                 transition={{ duration: 0.4, delay: i * 0.04 }}
                 className={cn(
-                  "gb-card gb-card--5 card-hover-sweep group relative overflow-hidden rounded-2xl border border-ink-200 bg-white p-5 shadow-soft transition-all hover:-translate-y-1 hover:shadow-card dark:border-blue-800/30 dark:bg-ink-900/60 dark:shadow-none dark:hover:shadow-none",
+                  "gb-card gb-card--5 group relative overflow-hidden rounded-xl border border-ink-200 bg-white p-6 shadow-soft transition-all hover:-translate-y-1 hover:shadow-card dark:border-blue-800/30 dark:bg-ink-900/60 dark:shadow-none dark:hover:shadow-none",
                   // Left accent bar — colour-coded by status
                   "before:absolute before:inset-y-0 before:left-0 before:w-1",
                   meta.bar
@@ -570,7 +570,7 @@ export function Verification() {
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, margin: "-40px" }}
         transition={{ duration: 0.5, delay: 0.15 }}
-        className="mt-8 flex flex-col items-start justify-between gap-4 rounded-2xl border border-ink-200 bg-gradient-to-br from-orange-50/50 to-blue-50/40 p-5 dark:border-blue-800/30 dark:from-orange-900/10 dark:to-blue-900/20 sm:flex-row sm:items-center"
+        className="mt-8 flex flex-col items-start justify-between gap-4 rounded-xl border border-ink-200 bg-gradient-to-br from-orange-50/50 to-blue-50/40 p-6 dark:border-blue-800/30 dark:from-orange-900/10 dark:to-blue-900/20 sm:flex-row sm:items-center"
       >
         <div className="flex items-start gap-3">
           <span

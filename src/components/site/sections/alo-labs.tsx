@@ -60,7 +60,7 @@ export function AloLabs() {
         />
 
         {/* Workflow visual */}
-        <div className="mt-10 rounded-3xl border border-white/10 bg-white/5 p-6 backdrop-blur-sm sm:p-8">
+        <div className="mt-10 rounded-xl border border-white/10 bg-white/5 p-6 backdrop-blur-sm sm:p-8">
           <div className="mb-5 flex items-center justify-between">
             <div className="eyebrow text-orange-300">Governed AI Workflow</div>
             <div className={GB_META_DARK}>8-stage approval pipeline</div>
@@ -81,7 +81,7 @@ export function AloLabs() {
                 >
                   <div
                     className={cn(
-                      "flex h-full flex-col rounded-2xl border p-3 transition-colors",
+                      "flex h-full flex-col rounded-xl border p-3 transition-colors",
                       isGate
                         ? TONE_BOX_DARK.challenge
                         : cn(TONE_BOX_DARK.solution, "hover:bg-blue-500/20"),
@@ -151,7 +151,7 @@ export function AloLabs() {
                 viewport={{ once: true }}
                 transition={{ duration: 0.35, delay: i * 0.05 }}
                 whileHover={{ y: -3 }}
-                className="gb-card gb-card--3 group rounded-2xl border border-white/10 bg-white/5 p-4 transition-all hover:border-white/20 hover:bg-white/10 hover:shadow-lg hover:shadow-blue-500/10 card-hover-sweep"
+                className="gb-card gb-card--3 group rounded-xl border border-white/10 bg-white/5 p-4 transition-all hover:border-white/20 hover:bg-white/10 hover:shadow-sm hover:shadow-sm-500/10"
               >
                 <div className="flex items-start justify-between gap-2">
                   <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-blue-500/20 text-blue-200 transition-transform group-hover:scale-110 group-hover:bg-blue-500/30">
@@ -177,7 +177,7 @@ export function AloLabs() {
         </div>
 
         {/* governance note */}
-        <div className={cn("mt-6 rounded-2xl border p-5", TONE_BOX_DARK.challenge)}>
+        <div className={cn("mt-6 rounded-xl border p-6", TONE_BOX_DARK.challenge)}>
           <div className="flex items-start gap-3">
             <span
               className={cn(

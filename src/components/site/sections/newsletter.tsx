@@ -294,7 +294,7 @@ export function Newsletter({ subscriberCount = 0 }: { subscriberCount?: number }
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.35, delay: i * 0.08 }}
-                className="gb-card gb-card--4 group relative rounded-2xl border border-white/[0.08] bg-white/[0.04] p-4 backdrop-blur-md transition-colors hover:border-orange-500/20 hover:bg-white/[0.07]"
+                className="gb-card gb-card--4 group relative rounded-xl border border-white/[0.08] bg-white/[0.04] p-4 backdrop-blur-md transition-colors hover:border-orange-500/20 hover:bg-white/[0.07]"
               >
                 <span className={cn(GB_LABEL, TONE_LABEL_DARK.meta)}>
                   {edition.month}
@@ -372,7 +372,7 @@ export function Newsletter({ subscriberCount = 0 }: { subscriberCount?: number }
             <div className="mt-6 flex items-center gap-3">
               {subscriberCount > 0 && (
                 <div className="flex -space-x-1.5">
-                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-ink-950 bg-orange-600/80 text-label font-bold text-white">
+                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-ink-950 bg-blue-600/80 text-label font-bold text-white">
                     A
                   </span>
                   <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-ink-950 bg-blue-600/80 text-label font-bold text-white">
@@ -409,7 +409,7 @@ export function Newsletter({ subscriberCount = 0 }: { subscriberCount?: number }
             className="lg:col-span-7 lg:self-center"
           >
             {submitState === "success" ? (
-              <div className="relative flex flex-col items-center gap-3 overflow-hidden rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-8 text-center">
+              <div className="relative flex flex-col items-center gap-3 overflow-hidden rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-8 text-center">
                 {/* Confetti-like dots */}
                 {[...Array(8)].map((_, idx) => {
                   const colors = ["#0B63CE", "#F26113", "#3B91F5", "#FF751F", "#1677E8", "#FFB27E", "#75B5FF", "#FF914D"];
@@ -445,7 +445,7 @@ export function Newsletter({ subscriberCount = 0 }: { subscriberCount?: number }
             ) : (
               <form
                 onSubmit={handleSubmit}
-                className="space-y-4 rounded-2xl border border-white/10 bg-white/5 p-6 backdrop-blur-sm sm:p-8"
+                className="space-y-4 rounded-xl border border-white/10 bg-white/5 p-6 backdrop-blur-sm sm:p-8"
               >
                 <div className="mb-2 flex items-center gap-2 text-xs text-blue-300/60">
                   <Mail className="h-3.5 w-3.5" />
@@ -501,7 +501,7 @@ export function Newsletter({ subscriberCount = 0 }: { subscriberCount?: number }
                     id="nl-consent"
                     checked={consent}
                     onCheckedChange={(checked) => setConsent(checked === true)}
-                    className="mt-0.5 border-white/30 data-[state=checked]:bg-orange-600 data-[state=checked]:border-orange-600"
+                    className="mt-0.5 border-white/30 data-[state=checked]:bg-blue-600 data-[state=checked]:border-orange-600"
                   />
                   <Label
                     htmlFor="nl-consent"
@@ -527,7 +527,7 @@ export function Newsletter({ subscriberCount = 0 }: { subscriberCount?: number }
                   /* Halving the opacity of orange over navy reads as a muddy
                      brown, not as "disabled", so the disabled state gets its
                      own neutral surface. */
-                  className="group relative h-11 w-full overflow-hidden bg-orange-600 text-white hover:bg-orange-700 disabled:bg-white/10 disabled:text-blue-200/50 sm:w-auto sm:px-8"
+                  className="group relative h-11 w-full overflow-hidden bg-blue-600 text-white hover:bg-blue-700 disabled:bg-white/10 disabled:text-blue-200/50 sm:w-auto sm:px-8"
                 >
                   {submitState === "loading" ? (
                     <>

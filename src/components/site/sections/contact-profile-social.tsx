@@ -75,9 +75,9 @@ export function ContactProfileSocial() {
           {/* ─── LEFT: identity card ─────────────────────────────────── */}
           <div className="rise-in lg:col-span-5">
             <div className="id-card">
-              <div className="id-card__body group rounded-3xl border border-ink-200/80 bg-white shadow-card">
+              <div className="id-card__body group rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
                 {/* Portrait plane — lifted forward when the card is pointed at */}
-                <div className="id-card__media relative aspect-[4/5] overflow-hidden rounded-t-3xl">
+                <div className="id-card__media relative aspect-[4/5] overflow-hidden rounded-t-xl">
                   <Image
                     src="/brand/portrait.jpg"
                     alt="Portrait of Al Aminn — executive operations leader"
@@ -117,7 +117,7 @@ export function ContactProfileSocial() {
                 </div>
 
                 {/* Social icon row — real links, clickable */}
-                <div className="flex items-center justify-between gap-3 rounded-b-3xl border-t border-ink-100 p-4 sm:p-5">
+                <div className="flex items-center justify-between gap-3 rounded-b-xl border-t border-ink-100 p-4 sm:p-6">
                   <div className="flex flex-wrap items-center gap-2">
                     {SOCIAL_ROW.map((s) => {
                       const Icon = BRAND_ICONS[s.icon];
@@ -132,7 +132,7 @@ export function ContactProfileSocial() {
                           title={`${s.label} — ${s.handle}`}
                           data-analytics="cta-click"
                           data-cta={`profile-social-${s.label.toLowerCase()}`}
-                          className="group/icon relative inline-flex h-9 w-9 items-center justify-center rounded-xl border border-ink-200 bg-white text-ink-500 transition-all duration-200 hover:scale-110 hover:border-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400/50 focus-visible:ring-offset-1"
+                          className="group/icon relative inline-flex h-9 w-9 items-center justify-center rounded-xl border border-ink-200 bg-white text-ink-500 transition-all duration-200 hover:scale-110 hover:border-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/50 focus-visible:ring-offset-1"
                         >
                           <Icon className="relative h-4 w-4 transition-colors duration-200 group-hover/icon:text-white" />
                           {/* Brand-color hover wash */}
@@ -153,8 +153,8 @@ export function ContactProfileSocial() {
           {/* ─── RIGHT: statement + expertise + contact + CTA ─────────── */}
           <div className="rise-in flex flex-col justify-center lg:col-span-7 [animation-delay:120ms]">
             {/* Eyebrow */}
-            <div className="inline-flex w-fit items-center gap-2 rounded-full bg-orange-50 px-3 py-1 text-label font-semibold uppercase tracking-[0.18em] text-orange-700 ring-1 ring-orange-200">
-              <span className="h-1.5 w-1.5 rounded-full bg-orange-500 node-active" />
+            <div className="inline-flex w-fit items-center gap-2.5 text-[12px] font-semibold uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">
+              <span className="h-1.5 w-1.5 rounded-full bg-blue-600" aria-hidden="true" />
               Who I Am
             </div>
 
@@ -187,7 +187,7 @@ export function ContactProfileSocial() {
                     className="rise-in inline-flex items-center gap-1.5 rounded-full border border-ink-200 bg-white px-3 py-1.5 text-xs font-semibold text-ink-700 shadow-sm transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
                     style={{ animationDelay: `${180 + i * 50}ms` }}
                   >
-                    <span className="h-1.5 w-1.5 rounded-full bg-gradient-to-br from-blue-500 to-orange-500" />
+                    <span className="h-1.5 w-1.5 rounded-full bg-blue-600" aria-hidden="true" />
                     {area}
                   </li>
                 ))}
@@ -198,9 +198,9 @@ export function ContactProfileSocial() {
             <div className="mt-6 grid gap-2.5 sm:grid-cols-2">
               <a
                 href="mailto:hello@alaminn.info"
-                className="group flex items-center gap-3 rounded-2xl border border-ink-200 bg-white p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-orange-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400/40 focus-visible:ring-offset-1"
+                className="group flex items-center gap-3 rounded-xl border border-ink-200 bg-white p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/40 focus-visible:ring-offset-1"
               >
-                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-600 transition-colors group-hover:bg-orange-100">
+                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 transition-colors group-hover:bg-blue-100 dark:bg-blue-900/30">
                   <Mail className="h-5 w-5" />
                 </span>
                 <span className="min-w-0">
@@ -211,14 +211,14 @@ export function ContactProfileSocial() {
                     hello@alaminn.info
                   </span>
                 </span>
-                <ArrowUpRight className="ml-auto h-4 w-4 shrink-0 text-ink-300 transition-all group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-orange-500" />
+                <ArrowUpRight className="ml-auto h-4 w-4 shrink-0 text-ink-300 transition-all group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-blue-600" />
               </a>
 
               <a
                 href={whatsappLink("Hi Al Aminn, I'd like to explore working together.")}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group flex items-center gap-3 rounded-2xl border border-ink-200 bg-white p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/40 focus-visible:ring-offset-1"
+                className="group flex items-center gap-3 rounded-xl border border-ink-200 bg-white p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/40 focus-visible:ring-offset-1"
               >
                 <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 transition-colors group-hover:bg-emerald-100">
                   <BRAND_ICONS.whatsapp className="h-5 w-5" />
@@ -243,7 +243,7 @@ export function ContactProfileSocial() {
                 rel="noopener noreferrer"
                 data-analytics="cta-click"
                 data-cta="profile-connect-facebook"
-                className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-[#1877F2] px-6 text-sm font-bold text-white shadow-sm transition-all duration-200 hover:bg-[#0E5FC9] hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/50 focus-visible:ring-offset-2 btn-sheen"
+                className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-[#1877F2] px-6 text-sm font-bold text-white shadow-sm transition-all duration-200 hover:bg-[#0E5FC9] hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/50 focus-visible:ring-offset-2 btn-sheen"
               >
                 <BRAND_ICONS.facebook className="h-4 w-4" />
                 Connect on Facebook
@@ -253,7 +253,7 @@ export function ContactProfileSocial() {
                 href="/contact"
                 data-analytics="cta-click"
                 data-cta="profile-contact-page"
-                className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border-2 border-ink-900 bg-white px-6 text-sm font-bold text-ink-900 transition-all duration-200 hover:bg-ink-900 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-900/30 focus-visible:ring-offset-2 dark:border-ink-300 dark:hover:bg-ink-100 dark:hover:text-ink-950"
+                className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border-2 border-ink-900 bg-white px-6 text-sm font-bold text-ink-900 transition-all duration-200 hover:bg-ink-900 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-900/30 focus-visible:ring-offset-2 dark:border-ink-300 dark:hover:bg-ink-100 dark:hover:text-ink-950"
               >
                 Schedule a Meeting
                 <ArrowUpRight className="h-4 w-4" />

@@ -156,20 +156,24 @@ export function SectionHeading({
       {eyebrow && (
         <div
           className={cn(
-            "mb-4 inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-eyebrow",
-            dark
-              ? "bg-white/10 text-orange-300"
-              : "bg-orange-50 text-orange-700 ring-1 ring-orange-200",
+            "mb-4 inline-flex items-center gap-2.5 text-eyebrow",
+            dark ? "text-slate-300" : "text-slate-500",
           )}
         >
-          <span className="h-1.5 w-1.5 rounded-full bg-orange-500 node-active" />
+          <span
+            className={cn(
+              "h-1.5 w-1.5 rounded-full",
+              dark ? "bg-blue-400" : "bg-blue-600",
+            )}
+            aria-hidden="true"
+          />
           {eyebrow}
         </div>
       )}
       <h2
         className={cn(
           "font-display text-[clamp(2.25rem,3vw,3rem)] font-bold leading-[1.08] tracking-[-0.028em] text-balance",
-          dark ? "text-white" : "text-ink-950",
+          dark ? "text-white" : "text-slate-900",
         )}
       >
         {title}
@@ -178,7 +182,7 @@ export function SectionHeading({
         <p
           className={cn(
             "type-body mt-4 text-pretty",
-            dark ? "text-blue-200" : "text-ink-600",
+            dark ? "text-slate-300" : "text-slate-600",
           )}
         >
           {description}
@@ -240,25 +244,14 @@ export function SectionWrap({
       id={id}
       className={cn(
         "relative scroll-mt-24 overflow-x-clip px-4 py-16 sm:px-6 sm:py-20 lg:py-24",
-        dark ? "bg-ink-950 text-blue-100" : "bg-white dark:bg-background",
+        dark ? "bg-slate-900 text-slate-200" : "bg-white dark:bg-background",
         className,
       )}
     >
-      {/* Top gradient divider line with glow effect */}
+      {/* Hairline divider — the one separator every section shares. */}
       <div
-        className="absolute inset-x-0 top-0 h-px opacity-50"
-        style={{
-          background:
-            "linear-gradient(90deg, transparent, #0B63CE 25%, #F26113 75%, transparent)",
-        }}
-      />
-      {/* Subtle glow under the divider */}
-      <div
-        className="pointer-events-none absolute inset-x-0 top-0 h-8 opacity-20 dark:opacity-10"
-        style={{
-          background:
-            "linear-gradient(180deg, rgba(11,99,206,0.08), transparent)",
-        }}
+        className="absolute inset-x-0 top-0 h-px bg-slate-200 dark:bg-slate-800"
+        aria-hidden="true"
       />
       <div className="mx-auto max-w-[1320px]">{children}</div>
     </section>

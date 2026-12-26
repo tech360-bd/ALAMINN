@@ -111,7 +111,7 @@ export function SocialHub() {
                 rel={isExternal ? "noopener noreferrer" : undefined}
                 data-analytics="cta-click"
                 data-cta={`social-${social.label.toLowerCase()}`}
-                className="gb-card gb-card--3 group relative overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04] p-5 transition-all duration-300 hover:-translate-y-1 hover:border-white/20 hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400/50 focus-visible:ring-offset-2 focus-visible:ring-offset-ink-950"
+                className="gb-card gb-card--3 group relative overflow-hidden rounded-xl border border-white/10 bg-white/[0.04] p-6 transition-all duration-300 hover:-translate-y-1 hover:border-white/20 hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400/50 focus-visible:ring-offset-2 focus-visible:ring-offset-ink-950"
                 style={{ ["--brand" as string]: social.brandColor }}
               >
                 {/* Brand color glow on hover */}
