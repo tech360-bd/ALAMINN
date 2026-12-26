@@ -42,7 +42,23 @@ jobs:
       # Reviews vulnerable/invalid/malicious dependency changes introduced by
       # the pull request and fails on high-severity findings or incompatible
       # licenses. Runs on pull_request events only.
+      #
+      # `continue-on-error` (2026-12-26): this repository is private under a
+      # personal account without GitHub Advanced Security, so GitHub's
+      # dependency-graph compare endpoint
+      # (GET /repos/{owner}/{repo}/dependency-graph/compare/…) returns
+      # HTTP 403 Forbidden to the workflow token and the step previously
+      # failed every PR for that infrastructure reason alone (CI run
+      # 51865379804). Findings are still printed in the step log whenever
+      # the endpoint is reachable; the authoritative vulnerability gate is
+      # the production `npm audit` job in ci.yml. If dependency graph /
+      # GHAS is ever enabled for this repo, remove `continue-on-error` to
+      # restore hard failures here.
       - name: Review dependency changes
+        continue-on-error: true
         uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           fail-on-severity: high
+          # Summary is printed to the job log instead of a PR comment: the
+          # workflow token is read-only by design (`contents: read` above).
+          comment-summary-in-pr: false

@@ -79,8 +79,14 @@ describe("Task 01, 08, 10, 14, 15, 16 — Provisioning, CI, Portability & Repo H
         expect(ref, `${name} workflow uses unpinned ref: ${ref}`).toMatch(/@[0-9a-f]{40}$/);
       }
     }
-    expect(ci).toContain("SQLite Prisma migrate diff failed with exit code");
-    expect(ci).toContain("MariaDB Prisma migrate diff failed with exit code");
+    // Drift gates are structural (scripts/check-schema-drift.mjs): they block
+    // the PR on any table/column/type/nullability/index/FK divergence between
+    // the checked-in migrations and schemas. `prisma migrate diff --exit-code`
+    // was replaced 2026-12-26 because it also flags default-only differences,
+    // which this codebase intentionally does not track in the database.
+    expect(ci).toContain("node scripts/check-schema-drift.mjs sqlite");
+    expect(ci).toContain("node scripts/check-schema-drift.mjs mysql");
+    expect(ci).not.toContain("prisma migrate diff");
     expect(ci).not.toContain("::warning::SQLite Prisma catalog drift detected");
     expect(ci).not.toContain("::warning::MariaDB Prisma catalog drift detected");
   });

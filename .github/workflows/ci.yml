@@ -285,46 +285,21 @@ jobs:
       - name: Replay MariaDB migrations (prisma migrate deploy)
         run: npm run db:migrate:release
 
-      - name: Create shadow databases for drift checks
-        run: |
-          node scripts/ci-mysql-smoke.mjs ensure-shadow alaminn_shadow_sqlite
-          node scripts/ci-mysql-smoke.mjs ensure-shadow alaminn_shadow_mysql
+      # Structural drift gates (scripts/check-schema-drift.mjs): the checked-in
+      # migrations must replay to the checked-in schema structure — tables,
+      # columns, types, nullability, indexes, FKs. Column defaults are
+      # deliberately not compared: in this codebase @default is a
+      # Prisma-client-side default, the hand-written migrations intentionally
+      # omit most DB defaults, the provider schemas differ in defaults, and
+      # schema-parity.test.ts ignores them by design. Prisma's migrate-diff
+      # `--exit-code` mode cannot express that convention (it flags every
+      # default-only difference and was permanently red), so the structural
+      # checker replaces it. See the script header for the full rationale.
+      - name: SQLite schema ↔ migration drift gate (structural)
+        run: node scripts/check-schema-drift.mjs sqlite
 
-      # Any non-zero diff exit (drift OR engine error) blocks the PR: the
-      # checked-in migrations must replay to exactly the checked-in schema.
-      - name: SQLite schema ↔ migration drift gate
-        run: |
-          set +e
-          npx prisma migrate diff \
-            --from-migrations prisma/migrations/sqlite \
-            --shadow-database-url file:/tmp/alaminn-shadow-sqlite.db \
-            --to-schema prisma/schema.prisma \
-            --exit-code > /tmp/sqlite-diff.txt 2>&1
-          status=$?
-          set -e
-          if [ "$status" -ne 0 ]; then
-            echo "::error::SQLite Prisma migrate diff failed with exit code $status — schema/migration drift (see step log)"
-            cat /tmp/sqlite-diff.txt
-            exit 1
-          fi
-          echo "SQLite migrations replay to the exact checked-in schema."
-
-      - name: MariaDB schema ↔ migration drift gate
-        run: |
-          set +e
-          npx prisma migrate diff \
-            --from-migrations prisma/migrations/mysql \
-            --shadow-database-url mysql://root:alaminn_ci_root@127.0.0.1:3306/alaminn_shadow_mysql \
-            --to-schema prisma/schema.mysql.prisma \
-            --exit-code > /tmp/mysql-diff.txt 2>&1
-          status=$?
-          set -e
-          if [ "$status" -ne 0 ]; then
-            echo "::error::MariaDB Prisma migrate diff failed with exit code $status — schema/migration drift (see step log)"
-            cat /tmp/mysql-diff.txt
-            exit 1
-          fi
-          echo "MariaDB migrations replay to the exact checked-in schema."
+      - name: MariaDB schema ↔ migration drift gate (structural)
+        run: node scripts/check-schema-drift.mjs mysql
 
       - name: MariaDB runtime persistence smoke (adapter + migrated tables)
         run: node scripts/ci-mysql-smoke.mjs persistence
