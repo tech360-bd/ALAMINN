@@ -1,5 +1,6 @@
 "use client";
 
+import { RealtimeVoice } from "@/components/admin/realtime-voice";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { adminFetch } from "@/components/admin/lib";
@@ -910,6 +911,7 @@ export default function AlaminAiOperatingSystemPage() {
 
   return (
     <div className="space-y-5">
+      <RealtimeVoice />
       {/* Top Personal Intelligence OS Command Header + Emergency Stop */}
       <div
         className={`rounded-2xl border bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 p-5 text-slate-100 transition-all ${hudMeta.ringClass}`}
