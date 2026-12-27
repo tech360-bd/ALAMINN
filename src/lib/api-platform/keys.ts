@@ -20,7 +20,7 @@ export const API_KEY_SCOPES = [
   "applications:read",
   "applications:write",
   "copilot:invoke",
-  "ai:chat",
+  "chat:invoke",
   "webhooks:manage",
   "usage:read",
 ] as const;
