@@ -11,6 +11,7 @@ import {
 import { distillFromDatabase } from "@/lib/agent/hindsight";
 import { saveAgentMemory } from "@/lib/agent/memory";
 import { db } from "@/lib/db";
+import { isSkillActive } from "@/lib/personal-intelligence/skill-registry";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +47,7 @@ export async function POST(req: NextRequest) {
     if (guard.denied) return guard.response;
     const rl = checkAdminRateLimit(`ai-hindsight:${guard.session.userId}`, 20, 60_000);
     if (!rl.allowed) return fail("Rate limit exceeded.", ["rate_limited"], 429);
+    if (!(await isSkillActive("session-hindsight"))) return fail("This skill is turned off.", ["skill_disabled"], 403);
     const lessons = await distillFromDatabase(guard.session.userId);
     return ok({ lessons, count: lessons.length }, "Lesson proposals ready for review.");
   }
@@ -54,6 +56,7 @@ export async function POST(req: NextRequest) {
   if (guard.denied) return guard.response;
   const rl = checkAdminRateLimit(`ai-hindsight:${guard.session.userId}`, 20, 60_000);
   if (!rl.allowed) return fail("Rate limit exceeded.", ["rate_limited"], 429);
+  if (!(await isSkillActive("session-hindsight"))) return fail("This skill is turned off.", ["skill_disabled"], 403);
 
   const userId = guard.session.userId;
   const today = new Date().toISOString().slice(0, 10);

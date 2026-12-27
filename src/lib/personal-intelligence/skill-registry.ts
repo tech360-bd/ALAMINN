@@ -372,7 +372,10 @@ function computeSkillChecksum(seed: {
 
 export async function ensureBuiltinSkillsSeeded(): Promise<void> {
   const identity = await ensureCanonicalAgentIdentity();
-  const count = await db.agentSkillPackage.count();
+  // Count only built-in slugs: staged custom skills must not stop new seeds.
+  const count = await db.agentSkillPackage.count({
+    where: { slug: { in: BUILTIN_SKILL_SEEDS.map((seed) => seed.slug) } },
+  });
   if (count >= BUILTIN_SKILL_SEEDS.length) return;
 
   for (const seed of BUILTIN_SKILL_SEEDS) {
@@ -410,6 +413,16 @@ export async function ensureBuiltinSkillsSeeded(): Promise<void> {
       })
       .catch(() => {});
   }
+}
+
+/** The on/off switch for routes that implement a registry skill. */
+export async function isSkillActive(slug: string): Promise<boolean> {
+  await ensureBuiltinSkillsSeeded();
+  const skill = await db.agentSkillPackage.findUnique({
+    where: { slug },
+    select: { approvalStatus: true, securityReviewStatus: true },
+  });
+  return skill?.approvalStatus === "active" && skill.securityReviewStatus === "approved";
 }
 
 export async function listSkills(options?: { includeQuarantined?: boolean; publicOnly?: boolean }) {
