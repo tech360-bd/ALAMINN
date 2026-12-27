@@ -114,6 +114,19 @@ function classify(r) {
   return "other";
 }
 
+// Extra GitHub search pages named by the owner. Each entry is one page of
+// results, using the same 10-per-page layout as github.com/search.
+const EXTRA_SEARCH_PAGES = [
+  { label: "search:personal-app-p5", query: "personal app", page: 5, perPage: 10 },
+];
+for (const sp of EXTRA_SEARCH_PAGES) {
+  const q = encodeURIComponent(sp.query);
+  const res = JSON.parse(gh([`search/repositories?q=${q}&sort=best-match&per_page=${sp.perPage}&page=${sp.page}`]));
+  for (const r of res.items ?? []) {
+    if (!repos.has(r.full_name)) repos.set(r.full_name, slim(r, sp.label));
+  }
+}
+
 const dispositions = JSON.parse(readFileSync(resolve(here, "dispositions.json"), "utf8"));
 const list = [...repos.values()].map((r) => {
   const d = dispositions.byRepo[r.fullName] ?? dispositions.byOwner[r.fullName.split("/")[0]] ?? null;
