@@ -41,17 +41,49 @@ export interface VoiceLike {
   default?: boolean;
 }
 
-/** Pick the best available speechSynthesis voice for a language (exact → prefix → default). */
+/**
+ * Pick the best natural human-like speechSynthesis voice for a language.
+ * Prioritizes natural/neural voice models (e.g. Google Bangla, Microsoft Bashkar/Tanishaa,
+ * Apple Bangla, Natural/Neural/Online voices) over mechanical/robotic defaults.
+ */
 export function pickVoiceForLanguage<T extends VoiceLike>(voices: T[], lang: AssistantLanguage): T | undefined {
   if (!voices.length) return undefined;
   const target = speechLangFor(lang).toLowerCase();
   const prefix = target.split("-")[0];
-  return (
-    voices.find((v) => v.lang?.toLowerCase() === target) ??
-    voices.find((v) => v.lang?.toLowerCase().startsWith(prefix)) ??
-    voices.find((v) => v.default) ??
-    voices[0]
+
+  const matched = voices.filter(
+    (v) => v.lang?.toLowerCase() === target || v.lang?.toLowerCase().startsWith(prefix)
   );
+
+  if (matched.length > 0) {
+    // 1. Prioritize natural, neural, premium, or online human-like voices
+    const naturalVoice = matched.find((v) => {
+      const name = (v.name || "").toLowerCase();
+      return (
+        name.includes("natural") ||
+        name.includes("neural") ||
+        name.includes("online") ||
+        name.includes("google") ||
+        name.includes("bangla") ||
+        name.includes("bengali") ||
+        name.includes("tanishaa") ||
+        name.includes("bashkar") ||
+        name.includes("samantha") ||
+        name.includes("daniel") ||
+        name.includes("karen")
+      );
+    });
+    if (naturalVoice) return naturalVoice;
+
+    // 2. Exact dialect match
+    const exact = matched.find((v) => v.lang?.toLowerCase() === target);
+    if (exact) return exact;
+
+    return matched[0];
+  }
+
+  // Fallback to default
+  return voices.find((v) => v.default) ?? voices[0];
 }
 
 export const BANGLA_SUGGESTIONS = [
@@ -64,7 +96,7 @@ export const BANGLA_SUGGESTIONS = [
 ];
 
 export const BANGLA_GREETING =
-  "হ্যালো, আমি ALO AI — Alaminn.info-এর AI সহকারী। আপনি বাংলায় প্রশ্ন করতে পারেন, সার্ভিস সম্পর্কে জানতে পারেন, অথবা “মানুষের সাথে কথা বলতে চাই” বললে আমি কনসালটেশন রিকোয়েস্ট রেকর্ড করে দেব।";
+  "আমি আলামিন AI — আপনার AI সহকারী বলছি। আমি আপনাকে কিভাবে সাহায্য করতে পারি? আপনি কোর্স বা স্টুডেন্ট সাপোর্ট, প্রজেক্ট অটোমেশন বা সার্ভিস সম্পর্কে যেকোনো প্রশ্ন করতে পারেন।";
 
 export const BANGLA_FALLBACK_REPLY =
   "আমি Alaminn.info-এর পাবলিক AI সহকারী, কিন্তু এই মুহূর্তে কোনো AI মডেল প্রোভাইডার পৌঁছানো যাচ্ছে না, তাই লাইভ উত্তর দিতে পারছি না। তবুও নিচে আপনার কনসালটেশন রিকোয়েস্ট রেকর্ড করতে পারেন, অথবা সার্ভিসেস, ড্যাশবোর্ড ও কন্টাক্ট পেজ দেখুন।";
