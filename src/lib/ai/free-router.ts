@@ -83,9 +83,29 @@ export interface FreeRouterCompletionOptions {
   };
 }
 
+/** Token counts reported by the upstream provider. Present only when the provider returned all three. */
+export interface UpstreamTokenUsage {
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+}
+
+/** Keep usage only when the upstream reports all three counters as finite numbers. */
+export function normalizeUpstreamUsage(raw: unknown): UpstreamTokenUsage | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const u = raw as Record<string, unknown>;
+  const p = u.prompt_tokens;
+  const c = u.completion_tokens;
+  const t = u.total_tokens;
+  if (typeof p !== "number" || typeof c !== "number" || typeof t !== "number") return undefined;
+  if (![p, c, t].every((n) => Number.isFinite(n) && n >= 0)) return undefined;
+  return { promptTokens: p, completionTokens: c, totalTokens: t };
+}
+
 export interface FreeRouterCompletionResult {
   content: string;
   reasoning?: string;
+  usage?: UpstreamTokenUsage;
   providerUsed: FreeProviderId;
   providerName: string;
   modelUsed: string;
@@ -328,6 +348,7 @@ async function callOpenAiCompatibleProvider(
 ): Promise<{
   content: string;
   reasoning?: string;
+  usage?: UpstreamTokenUsage;
   toolCalls?: Array<{ id: string; type: "function"; function: { name: string; arguments: string } }>;
 }> {
   const normalizedBase = normalizeOpenAiBaseUrl(cfg.baseUrl);
@@ -435,6 +456,7 @@ async function callOpenAiCompatibleProvider(
       }
 
       const data = JSON.parse(rawText) as {
+        usage?: unknown;
         choices?: Array<{
           message?: {
             content?: string | null;
@@ -459,6 +481,7 @@ async function callOpenAiCompatibleProvider(
       return {
         content: (msg.content || "").trim(),
         reasoning: extraReasoning || undefined,
+        usage: normalizeUpstreamUsage(data.usage),
         toolCalls: msg.tool_calls && msg.tool_calls.length > 0 ? msg.tool_calls : undefined,
       };
     } catch (e) {
@@ -963,6 +986,7 @@ export async function runFreeAiRouter(
     try {
       let rawOutput = "";
       let upstreamReasoning: string | undefined;
+      let upstreamUsage: UpstreamTokenUsage | undefined;
 
       if (providerId === "zai") {
         const turnMessages: ChatTurnMessage[] = [
@@ -1001,6 +1025,13 @@ export async function runFreeAiRouter(
             tools: opts.toolExecutor ? opts.tools : undefined,
             signal: opts.signal,
           });
+          if (resp.usage) {
+            upstreamUsage = {
+              promptTokens: (upstreamUsage?.promptTokens ?? 0) + resp.usage.promptTokens,
+              completionTokens: (upstreamUsage?.completionTokens ?? 0) + resp.usage.completionTokens,
+              totalTokens: (upstreamUsage?.totalTokens ?? 0) + resp.usage.totalTokens,
+            };
+          }
           if (resp.reasoning) {
             upstreamReasoning = upstreamReasoning
               ? `${upstreamReasoning}\n\n${resp.reasoning}`
@@ -1065,6 +1096,7 @@ export async function runFreeAiRouter(
       const resultObj: Omit<FreeRouterCompletionResult, "cached" | "latencyMs"> = {
         content: finalContent,
         reasoning,
+        usage: upstreamUsage,
         providerUsed: providerId,
         providerName: cfg.spec.name,
         modelUsed: modelToUse,

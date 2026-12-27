@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   verify: vi.fn(),
   logUsage: vi.fn(async () => undefined),
   route: vi.fn(),
+  stream: vi.fn(),
   resolveProviders: vi.fn(),
 }));
 
@@ -13,6 +14,10 @@ vi.mock("@/lib/ecosystem/gateway", () => ({
   logEcosystemUsage: mocks.logUsage,
 }));
 vi.mock("@/lib/ai/free-router", () => ({ runFreeAiRouter: mocks.route }));
+vi.mock("@/lib/ai/free-router-stream", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/ai/free-router-stream")>();
+  return { ...actual, streamFreeAiRouter: mocks.stream };
+});
 vi.mock("@/lib/ai/free-providers", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/ai/free-providers")>();
   return { ...actual, resolveAllProviderConfigs: mocks.resolveProviders };
@@ -87,13 +92,61 @@ describe("POST /api/v1/gateway/v1/chat/completions", () => {
     expect(mocks.route.mock.calls[0][0].preferredProvider).toBe("auto");
   });
 
-  it("returns SSE with [DONE] when stream is requested", async () => {
+  it("forwards each upstream token as its own SSE frame, then usage and [DONE]", async () => {
     mocks.verify.mockResolvedValueOnce(allowed);
-    mocks.route.mockResolvedValueOnce({ content: "streamed", providerUsed: "groq", providerName: "Groq", modelUsed: "m", tierUsed: "fast", cached: false, latencyMs: 1, fallbackTrail: [], toolTraces: [], generatedImages: [] });
+    mocks.stream.mockImplementationOnce(async function* () {
+      yield { type: "delta", content: "Hel" };
+      yield { type: "delta", content: "lo" };
+      yield {
+        type: "done",
+        providerUsed: "cerebras",
+        providerName: "Cerebras",
+        modelUsed: "llama3.1-8b",
+        usage: { promptTokens: 4, completionTokens: 2, totalTokens: 6 },
+        fallbackTrail: [],
+      };
+    });
     const res = await completions(chatRequest({ stream: true, messages: [{ role: "user", content: "hi" }] }));
+    expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toContain("text/event-stream");
+    const frames = (await res.text()).split("\n\n").filter(Boolean);
+    expect(frames[frames.length - 1]).toBe("data: [DONE]");
+    const chunks = frames.slice(0, -1).map((f) => JSON.parse(f.replace(/^data: /, "")));
+    expect(chunks[0].choices[0].delta.content).toBe("Hel");
+    expect(chunks[1].choices[0].delta.content).toBe("lo");
+    const last = chunks[chunks.length - 1];
+    expect(last.choices[0].finish_reason).toBe("stop");
+    expect(last.usage).toEqual({ prompt_tokens: 4, completion_tokens: 2, total_tokens: 6 });
+    expect(last.x_alamin).toEqual({ provider: "cerebras", model: "llama3.1-8b" });
+    expect(mocks.logUsage).toHaveBeenCalledWith(KEY, "/api/v1/gateway/v1/chat/completions", "POST", 200, expect.any(Number));
+  });
+
+  it("returns a normal JSON 503 when no provider can start, without opening a stream", async () => {
+    mocks.verify.mockResolvedValueOnce(allowed);
+    const { StreamSetupError } = await import("@/lib/ai/free-router-stream");
+    mocks.stream.mockImplementationOnce(async function* () {
+      throw new StreamSetupError("HTTP 500: internal detail sk-should-not-leak-0123456789", []);
+    });
+    const res = await completions(chatRequest({ stream: true, messages: [{ role: "user", content: "hi" }] }));
+    expect(res.status).toBe(503);
+    expect(res.headers.get("content-type")).toContain("application/json");
     const text = await res.text();
-    expect(text).toContain('"content":"streamed"');
+    expect(text).toContain("upstream_unavailable");
+    expect(text).not.toContain("sk-should-not-leak");
+  });
+
+  it("sends an in-band error frame when the upstream fails after output started", async () => {
+    mocks.verify.mockResolvedValueOnce(allowed);
+    mocks.stream.mockImplementationOnce(async function* () {
+      yield { type: "delta", content: "partial" };
+      throw new Error("socket reset with sk-leak-check-0123456789abcdef");
+    });
+    const res = await completions(chatRequest({ stream: true, messages: [{ role: "user", content: "hi" }] }));
+    expect(res.status).toBe(200);
+    const text = await res.text();
+    expect(text).toContain('"content":"partial"');
+    expect(text).toContain("failed mid-response");
+    expect(text).not.toContain("sk-leak-check");
     expect(text.trim().endsWith("data: [DONE]")).toBe(true);
   });
 

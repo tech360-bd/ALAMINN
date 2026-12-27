@@ -17,6 +17,7 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { FREE_AI_PROVIDERS, FREE_PROVIDER_MAP, type FreeProviderId } from "@/lib/ai/free-providers";
+import type { UpstreamTokenUsage } from "@/lib/ai/free-router";
 
 export const GATEWAY_AUTO_MODEL = "alamin-ai";
 export const GATEWAY_MAX_CONTENT_CHARS = 64_000;
@@ -206,11 +207,49 @@ export interface RoutedCompletion {
   content: string;
   providerUsed: FreeProviderId;
   modelUsed: string;
+  /** Upstream token counts; omitted from the response when the provider did not report them. */
+  usage?: UpstreamTokenUsage;
+}
+
+/** OpenAI `usage` object from upstream counters. */
+export function buildUsageObject(usage: UpstreamTokenUsage) {
+  return {
+    prompt_tokens: usage.promptTokens,
+    completion_tokens: usage.completionTokens,
+    total_tokens: usage.totalTokens,
+  };
+}
+
+/** One OpenAI `chat.completion.chunk` frame, serialized as an SSE `data:` line. */
+export function buildStreamFrame(input: {
+  id: string;
+  created: number;
+  model: string;
+  delta: Record<string, unknown>;
+  finishReason: "stop" | null;
+  usage?: UpstreamTokenUsage;
+  xAlamin?: { provider: FreeProviderId; model: string };
+}): string {
+  const body: Record<string, unknown> = {
+    id: input.id,
+    object: "chat.completion.chunk",
+    created: input.created,
+    model: input.model,
+    choices: [{ index: 0, delta: input.delta, finish_reason: input.finishReason }],
+  };
+  if (input.usage) body.usage = buildUsageObject(input.usage);
+  if (input.xAlamin) body.x_alamin = input.xAlamin;
+  return `data: ${JSON.stringify(body)}\n\n`;
+}
+
+/** In-band stream error (after output has started, the HTTP status can no longer change). */
+export function buildStreamErrorFrame(error: GatewayError): string {
+  return `data: ${JSON.stringify(gatewayErrorBody(error))}\n\n`;
 }
 
 /** Build an OpenAI `chat.completion` object. `model` is the ALAMINN-resolved "provider/model". */
 export function buildChatCompletion(result: RoutedCompletion, requestedModel: string, created = Math.floor(Date.now() / 1000)) {
-  return {
+  const body = {
     id: `chatcmpl-${randomUUID()}`,
     object: "chat.completion" as const,
     created,
@@ -224,6 +263,7 @@ export function buildChatCompletion(result: RoutedCompletion, requestedModel: st
     ],
     x_alamin: { provider: result.providerUsed, model: result.modelUsed },
   };
+  return result.usage ? { ...body, usage: buildUsageObject(result.usage) } : body;
 }
 
 /**

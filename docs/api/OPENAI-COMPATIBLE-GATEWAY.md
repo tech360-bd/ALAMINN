@@ -2,7 +2,7 @@
 
 ALAMINN exposes a stable, OpenAI-style interface so compatible applications and coding agents can use the platform's AI routing without depending on any individual upstream provider.
 
-Implementation status: **LOCALLY VERIFIED** (unit and route-handler tests with mocked auth and routing boundaries). **Not PROVIDER VERIFIED**: no live upstream call was made. **Not STAGING/PRODUCTION VERIFIED**: no deployed environment was exercised.
+Implementation status: **LOCALLY VERIFIED** (unit and route-handler tests; the streaming path is also tested against a real loopback upstream over sockets, with no HTTP mocking). **Not PROVIDER VERIFIED**: no live upstream call was made. **Not STAGING/PRODUCTION VERIFIED**: no deployed environment was exercised.
 
 ## Base URL
 
@@ -83,7 +83,7 @@ Response (`200`):
 ```
 
 Notes:
-- `usage` is **omitted**. The platform router does not report token counts, and the gateway does not invent them.
+- `usage` (`prompt_tokens`, `completion_tokens`, `total_tokens`) is included when the upstream provider reports counts. It is omitted otherwise, and the gateway never estimates it. Cached answers omit usage because no upstream tokens were used for that request.
 - `x_alamin` reports which provider and model actually answered.
 - Each response includes an `x-request-id` header for support correlation.
 
@@ -91,7 +91,9 @@ Notes:
 
 With `"stream": true` the response is `text/event-stream` in OpenAI chunk format and ends with `data: [DONE]`.
 
-**Limit:** the upstream completion is buffered first, so the stream carries the full answer as a single content chunk. It is not token-by-token streaming. Token streaming is not implemented.
+Each provider delta is forwarded as its own chunk as soon as it arrives. The stream is not buffered. The first event is read before the response is committed, so a provider that cannot start returns a normal JSON `503`/`502`, not an empty stream. If the upstream fails after output has begun, an in-band error frame (`failed mid-response`, with a reference ID) is sent, then `[DONE]`. Closing the client connection cancels the upstream request.
+
+Provider failover happens only before the first visible token. Once output has started, the stream never switches provider. Reasoning in `<think>` blocks is never forwarded. Safety phrase rewriting runs on a small held-back window (about 160 characters), so a guardrail phrase is never split across chunks.
 
 ### Errors
 
@@ -138,8 +140,6 @@ Each request writes one `ApiUsageLog` row (key ID, route, method, status, durati
 
 - No tool or function calling.
 - No image, audio, or file inputs.
-- No token-level streaming.
-- No token usage reporting.
 - No per-key quota beyond the per-minute rate limit. Monthly quotas are not implemented.
 - Pinned models can fall back to another provider under platform policy.
 - Live provider behaviour has not been verified in this environment.
