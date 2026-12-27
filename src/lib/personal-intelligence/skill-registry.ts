@@ -158,6 +158,33 @@ export const REUSABLE_WORKFLOW_TEMPLATES: WorkflowTemplateDef[] = [
     requiresApprovalBeforeFinalize: true,
     steps: ["Summarize intent, risk, and blast radius on one page", "Choose a diagram form for each claim", "Render walkthrough and cross-check labels and numbers against the diff", "Await approval before sharing outside the team"],
   },
+  {
+    id: "script_to_voice_approval",
+    name: "Script -> Voice (consent + spend approval gate)",
+    description: "Draft the script, estimate length/cost, confirm voice consent (cloning only with the voice owner's permission), obtain owner approval before any generation spend, then human-review the audio before publishing. Method adapted from Pocket TTS (MIT) — see docs/agent-skills/SOURCES.md.",
+    trustBoundary: "private_owner",
+    specialists: ["voice_interaction_agent", "data_analyst_agent"],
+    requiresApprovalBeforeFinalize: true,
+    steps: ["Draft script and estimate spoken length and cost", "Confirm voice consent for any cloned voice", "Owner approval before generation spend", "Generate via configured provider, then human audio review"],
+  },
+  {
+    id: "versioned_video_edit",
+    name: "Versioned Video Edit (save every round, restore as new)",
+    description: "Save a version after every edit round together with the request that caused it, compare versions with timed comments, and restore by creating a NEW version so history is never overwritten. Final export needs owner approval. Method adapted from v2 by AgentNative (MIT) — see docs/agent-skills/SOURCES.md.",
+    trustBoundary: "private_owner",
+    specialists: ["coding_agent", "data_analyst_agent"],
+    requiresApprovalBeforeFinalize: true,
+    steps: ["Record the originating request with each edit round", "Save a version snapshot after every edit (plan diff included)", "Compare versions and leave timed comments", "Restore as a new version; approval before final export"],
+  },
+  {
+    id: "document_signature_request",
+    name: "Document -> Signature Request (approval before send)",
+    description: "Prepare the document, signer order, and required-fields checklist; obtain owner approval BEFORE any signing link is sent; track signer states; file the sealed signed copy with its audit certificate and verify the audit chain. Method adapted from SignuDoc (MIT) — see docs/agent-skills/SOURCES.md.",
+    trustBoundary: "private_owner",
+    specialists: ["business_operations_agent", "security_auditor_agent"],
+    requiresApprovalBeforeFinalize: true,
+    steps: ["Prepare document, signer order, and fields checklist", "Owner approval before sending any signing link", "Track signer states; remind only via approved channels", "File sealed copy + audit certificate; verify chain intact"],
+  },
 ];
 
 export interface BuiltinSkillSeed {
@@ -301,6 +328,16 @@ export const BUILTIN_SKILL_SEEDS: BuiltinSkillSeed[] = [
     requiredTools: ["plan_shortform_clips"],
     requiredScopes: ["projects:read"],
     executionLimits: { maxDurationMs: 10000, maxTokens: 2000 },
+  },
+  {
+    slug: "image-transform",
+    name: "Bounded Image Transform (resize/convert/rotate)",
+    category: "media",
+    description: "Server-side sharp transforms over admin-supplied image bytes with hard byte/pixel limits. Stateless: no URL fetch, no disk I/O. Concept adapted from PhotoCraft (MIT OR Apache-2.0) — see docs/agent-skills/SOURCES.md.",
+    visibility: "private",
+    requiredTools: ["transform_image"],
+    requiredScopes: ["projects:read"],
+    executionLimits: { maxDurationMs: 15000, maxTokens: 2000 },
   },
 ];
 
