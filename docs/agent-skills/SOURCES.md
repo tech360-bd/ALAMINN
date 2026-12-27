@@ -112,3 +112,31 @@ Verdicts: **adapted** (licence-clean, fitting, not already present),
 | `invent.kde.org/multimedia/haruna` | Qt/QML + libmpv **desktop media player** (verified by reading the project page). No fit with the web agent system. |
 | `NVIDIA/auto-ontology` (Apache-2.0) | Python semantic-graph framework. Possible future knowledge-graph direction; no framework dependency added now. |
 | `titechprabhasolutions` (user "Buildonaut", 7 repos) | Brahma-AI family: Windows/Electron desktop assistants + one Chrome-OS extension; licences MIT ×2, NOASSERTION ×2, GPL-3.0 ×1, none ×1. Desktop apps — fit-excluded; GPL/unclear ones also licence-excluded. Nothing copied. |
+
+---
+
+## Tranche 3 (2026-12-26) — owner's third list ("must add"), every link checked
+
+7 items supplied (3 with wrong slugs; real repos identified below).
+Metadata checked via GitHub API; READMEs read before any adaptation for
+every adopted or safety-judged item. Verdicts follow the same rules:
+licence-clean + fitting + not already present → adapted in own code;
+everything else documented with its reason.
+
+### Adapted in tranche 3
+
+| ALAMINN artifact | Source repo | Source commit | Licence | Adaptation |
+|---|---|---|---|---|
+| `src/lib/media/image-transform.ts` + `POST /api/v1/admin/media/transform` + seed `image-transform` | `storytold/photocraft` | `751970f764ba` | MIT OR Apache-2.0 (`licenses/photocraft-Apache-2.0.txt`) | Everyday bounded transforms (resize/rotate/grayscale/convert) re-implemented with sharp over admin-supplied bytes; hard byte/pixel limits; stateless (no fetch, no disk I/O). PhotoCraft's Rust editor app itself not ported. |
+| Template `script_to_voice_approval` | `kyutai-labs/pocket-tts` | `796abfa0037a` | MIT (`licenses/pocket-tts-MIT.txt`) | Approval+consent-gated voice workflow around a CPU TTS: script → length/cost estimate → voice-owner consent for cloning → owner approval before spend → human audio review. The Python model runtime itself not adopted (Node server has no Python/TTS runtime). |
+| Template `versioned_video_edit` | `agentnativeinc/v2` | `ae6411351d00` | MIT (`licenses/v2-MIT.txt`) | Save-version-per-edit-round discipline (with originating request + planner diff), compare with timed comments, restore-as-new-version. Pairs with the tranche-2 clip planner; no storage subsystem built. |
+| Template `document_signature_request` | `nyllon-software/SignuDoc` | `68cf8ab7e3ac` | MIT (`licenses/signudoc-MIT.txt`) | Prepare → owner approval BEFORE any signing link is sent → track signers → sealed copy + audit certificate with chain verification. No signing provider is configured; nothing is sent by this template itself. |
+
+### Checked — excluded (with reasons)
+
+| Source (real slug) | Verdict |
+|---|---|
+| `altic-dev/FluidVoice` (GPL-3.0) | **Licence + duplicate + desktop**: GPL-3.0 code cannot be copied into this proprietary codebase; consented dictation → meeting notes already exists (`bilingual-meeting-extractor` seed, `meeting_to_closed_loop_tasks` template); macOS desktop app. Nothing copied. |
+| `walidboulanouar/freefall` (MIT @ `b619728a38d3`; supplied slug `walidboulanouar/fr` is 404) | **Safety + fit**: voice/screen computer-control agent (streams the screen, synthesizes clicks/keystrokes). Deliberately NOT adapted — it conflicts with this project's sandbox-and-approval security model for agents, and it is a macOS/Windows/Linux desktop app with no portable server component. Licence is MIT; the exclusion is a safety decision, recorded so it is revisit-able only with a different architecture. |
+| `toeverything/AFFiNE` (GitHub licence: NOASSERTION; 473 MB; branch `canary`) | **Platform**: whole Notion/Miro-alternative workspace product. ALAMINN already has a Knowledge Library + admin content modules. Nothing copied. |
+| Supplied slugs `kyutai-labs/pocket`, `nyllon-software/Si` | 404 — real repos are `kyutai-labs/pocket-tts` and `nyllon-software/SignuDoc` (handled above). |
