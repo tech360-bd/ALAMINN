@@ -496,3 +496,107 @@ export async function pinnedConfiguredRequest(
     rejectRedirects: rest.rejectRedirects ?? true,
   });
 }
+
+export interface PinnedStreamResponse {
+  status: number;
+  headers: IncomingHttpHeaders;
+  contentType?: string;
+  /** Response body as it arrives. Consumers must drain it or call `cancel`. */
+  body: AsyncIterable<Buffer>;
+  /** Destroys the upstream connection (client disconnect, early stop). */
+  cancel: () => void;
+  finalUrl: string;
+}
+
+/**
+ * Streaming counterpart of `pinnedConfiguredRequest`: identical URL
+ * validation, DNS pinning, redirect rejection and socket isolation, but the
+ * body is returned as it arrives instead of being buffered. Used for
+ * token-level streaming from operator-configured model providers.
+ *
+ * `timeoutMs` bounds time to response headers only; a healthy stream may run
+ * longer. Cancelling the caller's `signal` tears the connection down.
+ */
+export async function pinnedConfiguredStream(
+  rawUrl: string,
+  options: {
+    method?: string;
+    headers?: Record<string, string>;
+    body?: string | Buffer;
+    timeoutMs?: number;
+    signal?: AbortSignal;
+    allowLocalInProd?: boolean;
+  },
+): Promise<PinnedStreamResponse> {
+  const headerTimeoutMs = options.timeoutMs ?? 30_000;
+  const resolved = await resolveSafeConfiguredUrl(rawUrl, {
+    allowLocalInProd: options.allowLocalInProd,
+    signal: options.signal,
+  });
+  const targetUrl = resolved.url;
+  const pinned = resolved.pinnedAddress;
+  const isHttps = targetUrl.protocol === "https:";
+  const requestFn = isHttps ? httpsRequest : httpRequest;
+  const cleanHost = targetUrl.hostname.replace(/^\[|\]$/g, "");
+  const headers: Record<string, string> = { ...(options.headers ?? {}) };
+  if (options.body !== undefined && !Object.keys(headers).some((k) => k.toLowerCase() === "content-length")) {
+    headers["Content-Length"] = String(Buffer.byteLength(options.body));
+  }
+  const controller = new AbortController();
+  const onCallerAbort = () => controller.abort(options.signal?.reason);
+  if (options.signal?.aborted) onCallerAbort();
+  else options.signal?.addEventListener("abort", onCallerAbort, { once: true });
+  const headerTimer = setTimeout(() => controller.abort(new Error("Upstream response timed out.")), headerTimeoutMs);
+
+  try {
+    return await new Promise<PinnedStreamResponse>((resolve, reject) => {
+      const req = requestFn(
+        targetUrl,
+        {
+          method: options.method ?? (options.body !== undefined ? "POST" : "GET"),
+          signal: controller.signal,
+          agent: false,
+          ...(isHttps && isIP(cleanHost) === 0 ? { servername: cleanHost } : {}),
+          ...(pinned
+            ? {
+                family: pinned.family,
+                lookup: (_host, _opts, cb) => cb(null, pinned.address, pinned.family),
+              }
+            : {}),
+          headers,
+        },
+        (res) => {
+          clearTimeout(headerTimer);
+          const status = res.statusCode ?? 502;
+          if (status >= 300 && status < 400) {
+            res.destroy();
+            reject(Object.assign(new Error(`Redirects are not permitted (status ${status}).`), { code: "SSRF_REDIRECT_BLOCKED", status }));
+            return;
+          }
+          const contentType = typeof res.headers["content-type"] === "string" ? res.headers["content-type"] : undefined;
+          resolve({
+            status,
+            headers: res.headers,
+            contentType,
+            body: res,
+            cancel: () => {
+              res.destroy();
+              controller.abort();
+            },
+            finalUrl: targetUrl.href,
+          });
+        },
+      );
+      req.on("error", (err) => {
+        clearTimeout(headerTimer);
+        reject(err);
+      });
+      if (options.body !== undefined) req.write(options.body);
+      req.end();
+    });
+  } catch (error) {
+    clearTimeout(headerTimer);
+    options.signal?.removeEventListener("abort", onCallerAbort);
+    throw error;
+  }
+}

@@ -15,6 +15,7 @@
 
 import { db } from "@/lib/db";
 import { decryptToken, encryptToken, isEncryptedTokenPayload } from "@/lib/social/crypto";
+import { registerSensitiveValue } from "@/lib/http/safe-error";
 
 export type FreeProviderId =
   | "unorouter"
@@ -921,6 +922,7 @@ export async function resolveAllProviderConfigs(): Promise<{
 
     const effectiveEnvKey = allowEnvKey ? envKey : "";
     const apiKey = dbKey || effectiveEnvKey;
+    registerSensitiveValue(apiKey);
     const keySource: "db" | "env" | "none" = dbKey ? "db" : effectiveEnvKey ? "env" : "none";
 
     const customModel = (raw[`ai.free.provider.${spec.id}.model`] || "").trim();

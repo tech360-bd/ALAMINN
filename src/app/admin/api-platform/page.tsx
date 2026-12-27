@@ -17,7 +17,7 @@ type Usage = {
   statusDistribution: Array<{ status: number; count: number }>;
 };
 const EVENTS = ["contact.created", "contact.updated", "contact.merged", "inquiry.created", "opportunity.stage_changed", "application.created", "lead.imported"];
-const SCOPES = ["leads:read", "leads:write", "applications:read", "applications:write", "copilot:invoke", "webhooks:manage", "usage:read"];
+const SCOPES = ["leads:read", "leads:write", "applications:read", "applications:write", "copilot:invoke", "chat:invoke", "webhooks:manage", "usage:read"];
 
 function parseJson<T>(raw: string | null | undefined, fallback: T): T {
   if (!raw) return fallback;
