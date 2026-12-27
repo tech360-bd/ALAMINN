@@ -1,9 +1,9 @@
-import { test, describe } from "node:test";
+import { test, describe, vi } from "vitest";
 import assert from "node:assert/strict";
 
 describe("Virtual Office & Bahar/Alamin AI Core Integration Tests", () => {
   test("Department registry contains 9 unified departments", async () => {
-    const { DEPARTMENTS } = await import("../../src/lib/virtual-office/department-registry.ts");
+    const { DEPARTMENTS } = await import("../../src/lib/virtual-office/department-registry");
     assert.equal(DEPARTMENTS.length, 9, "Should have exactly 9 department workspaces");
     const deptIds = DEPARTMENTS.map((d) => d.id);
     assert.ok(deptIds.includes("executive"));
@@ -22,7 +22,7 @@ describe("Virtual Office & Bahar/Alamin AI Core Integration Tests", () => {
       createVirtualOfficeTask,
       listVirtualOfficeTasks,
       updateTaskProgress,
-    } = await import("../../src/lib/virtual-office/task-engine.ts");
+    } = await import("../../src/lib/virtual-office/task-engine");
 
     const task = createVirtualOfficeTask({
       departmentId: "engineering",
@@ -38,8 +38,8 @@ describe("Virtual Office & Bahar/Alamin AI Core Integration Tests", () => {
     assert.equal(task.status, "running");
 
     const updated = updateTaskProgress(task.id, 100, "completed", "Test verified successfully");
-    assert.equal(updated.status, "completed");
-    assert.equal(updated.progressPercent, 100);
+    assert.equal(updated!.status, "completed");
+    assert.equal(updated!.progressPercent, 100);
 
     const all = listVirtualOfficeTasks("engineering");
     const found = all.find((t) => t.id === task.id);
@@ -48,7 +48,7 @@ describe("Virtual Office & Bahar/Alamin AI Core Integration Tests", () => {
   });
 
   test("Bahar AI executive command engine processes Bangla voice query", async () => {
-    const { processBaharExecutiveCommand } = await import("../../src/lib/virtual-office/bahar-core.ts");
+    const { processBaharExecutiveCommand } = await import("../../src/lib/virtual-office/bahar-core");
 
     const res = await processBaharExecutiveCommand("আমাদের ALAMINN-এর সব GitHub repository পরীক্ষা করো");
     assert.equal(res.departmentId, "engineering");
@@ -59,16 +59,17 @@ describe("Virtual Office & Bahar/Alamin AI Core Integration Tests", () => {
   });
 });
 
-  test("GitHub service safely inventories tech360-bd repositories", async () => {
-    const { listOrgRepositories, auditRepositoryHealth } = await import("../../src/lib/virtual-office/github-service.ts");
-    const repos = await listOrgRepositories("tech360-bd");
-    assert.ok(Array.isArray(repos));
-    assert.ok(repos.length > 0);
-    assert.ok(repos.some((r) => r.name === "ALAMINN"));
+  test("GitHub service reports only what the API returns", async () => {
+    const { listOrgRepositories, auditRepositoryHealth } = await import("../../src/lib/virtual-office/github-service");
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("offline"); }));
+    assert.deepEqual(await listOrgRepositories("tech360-bd"), []);
+    const down = await auditRepositoryHealth("tech360-bd/ALAMINN");
+    assert.equal(down.status, "error");
+    assert.equal(down.lastCommitSha, "unknown");
 
-    const health = await auditRepositoryHealth("tech360-bd/ALAMINN");
-    assert.equal(health.repo, "tech360-bd/ALAMINN");
-    assert.equal(health.branch, "main");
-    assert.ok(health.lastCommitSha.length >= 7);
-    assert.ok(Array.isArray(health.findings));
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ sha: "abcdef1234", commit: { message: "fix: x\nbody" } })));
+    const up = await auditRepositoryHealth("tech360-bd/ALAMINN");
+    assert.equal(up.lastCommitSha, "abcdef1");
+    assert.equal(up.lastCommitMsg, "fix: x");
+    vi.unstubAllGlobals();
   });

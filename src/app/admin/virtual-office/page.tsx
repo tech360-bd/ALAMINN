@@ -103,7 +103,7 @@ export default function VirtualOfficeDashboardPage() {
 
   const loadOfficeState = useCallback(async () => {
     try {
-      const res = await adminFetch("/api/v1/admin/virtual-office");
+      const res = await adminFetch<NonNullable<typeof data>>("/api/v1/admin/virtual-office");
       if (res?.data) {
         setData(res.data);
       }
@@ -159,7 +159,7 @@ export default function VirtualOfficeDashboardPage() {
     setAvatarState("thinking");
 
     try {
-      const res = await adminFetch("/api/v1/admin/virtual-office", {
+      const res = await adminFetch<{ reply: string; replyBn?: string; departmentId?: string }>("/api/v1/admin/virtual-office", {
         method: "POST",
         body: JSON.stringify({ message: text, departmentId: selectedDept }),
       });
@@ -233,7 +233,7 @@ export default function VirtualOfficeDashboardPage() {
       <PageHeader
         title="ALAMINN Virtual AI Office"
         subtitle="Bahar AI (বাহার) — Unified Autonomous Super Admin Operating System & Digital Headquarters"
-        action={
+        actions={
           <div className="flex items-center gap-2">
             <div className="inline-flex rounded-lg border border-slate-700 bg-slate-900 p-1 text-xs">
               <button

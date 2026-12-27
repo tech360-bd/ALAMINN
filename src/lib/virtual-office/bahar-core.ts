@@ -11,9 +11,9 @@
  * Implements conversational context awareness, action synthesis, and L0-L4 governance.
  */
 
-import { listOrgRepositories, auditRepositoryHealth } from "./github-service.ts";
-import { DEPARTMENTS, type DepartmentId } from "./department-registry.ts";
-import { createVirtualOfficeTask, listVirtualOfficeTasks } from "./task-engine.ts";
+import { listOrgRepositories, auditRepositoryHealth } from "./github-service";
+import { DEPARTMENTS, type DepartmentId } from "./department-registry";
+import { createVirtualOfficeTask, listVirtualOfficeTasks } from "./task-engine";
 
 export interface BaharCommandResult {
   reply: string;
@@ -50,20 +50,15 @@ export async function processBaharExecutiveCommand(
       departmentId: "engineering",
       title: "GitHub Ecosystem & Repository Audit",
       titleBn: "গিটহাব ইকোসিস্টেম ও রিপোজিটরি অডিট",
-      description: `Inspected ${repos.length} repositories under tech360-bd organization. Clean status verified.`,
+      description: `Inspected ${repos.length} repositories under tech360-bd organization. Read-only listing; no security scan.`,
       assignedAgent: "coding_agent",
       riskLevel: "L0",
-      planSteps: [
-        "Index tech360-bd repositories via GitHub CLI",
-        "Inspect HEAD commit SHA and working tree changes",
-        "Verify zero credential leaks in tracked files",
-        "Generate final status report",
-      ],
+      planSteps: ["List repositories through the GitHub API", "Read the latest commit on main"],
     });
 
-    const replyBn = `জি, আমি আমাদের সকল GitHub repository পরীক্ষা করেছি।\n\n১. tech360-bd অর্গানাইজেশনের অধীনে ${repos.length}টি রিপোজিটরি (ALAMINN, alolabs_AI ইত্যাদি) পর্যবেক্ষণ করা হয়েছে।\n২. বর্তমান রিপোজিটরির হেড কমিট (${health.lastCommitSha}) সুরক্ষিত এবং কোনো নিরাপত্তা ঝুঁকি নেই।\n৩. এটি L0 (Read-only) কাজের অংশ হিসেবে ইঞ্জিনিয়ারিং ওয়ার্কস্পেসে টাস্ক (${task.id}) হিসেবে রেকর্ড করা হয়েছে।`;
+    const replyBn = `GitHub থেকে ${repos.length}টি GitHub repository পাওয়া গেছে। ALAMINN main-এর সর্বশেষ কমিট: ${health.lastCommitSha}। কোনো নিরাপত্তা স্ক্যান চালানো হয়নি। টাস্ক: ${task.id}।`;
 
-    const replyEn = `Yes, I have audited all GitHub repositories under tech360-bd.\n\n1. Indexed ${repos.length} repositories.\n2. Current branch status and HEAD commit (${health.lastCommitSha}) verified with zero security risks.\n3. Logged under Engineering Department as task ${task.id}.`;
+    const replyEn = `GitHub returned ${repos.length} repositories. Latest commit on ALAMINN main: ${health.lastCommitSha}. No security scan was run. Task: ${task.id}.`;
 
     return {
       reply: replyEn,

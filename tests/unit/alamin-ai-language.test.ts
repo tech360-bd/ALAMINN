@@ -50,7 +50,7 @@ describe("speech helpers", () => {
   });
 
   it("ships Bangla UI strings", () => {
-    expect(BANGLA_GREETING).toContain("ALO AI");
+    expect(BANGLA_GREETING).toContain("আলামিন AI");
     expect(BANGLA_FALLBACK_REPLY.length).toBeGreaterThan(20);
     expect(BANGLA_SUGGESTIONS.length).toBeGreaterThanOrEqual(5);
     for (const s of BANGLA_SUGGESTIONS) expect(s).toMatch(/[ঀ-৿]/);
