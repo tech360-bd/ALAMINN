@@ -6,7 +6,7 @@
  */
 import { createHash } from "crypto";
 export function contentHash(html: string): string {
-  const text = html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
+  const text = html.replace(/<script[\s\S]*?<\/script\b[^>]*>|<style[\s\S]*?<\/style\b[^>]*>/gi, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
   return createHash("sha256").update(text).digest("hex");
 }
 export type Signals = { title: string | null; fees: string[]; deadlines: string[]; ielts: string | null; closed: boolean };

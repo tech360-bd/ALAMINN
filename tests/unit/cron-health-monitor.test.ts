@@ -34,6 +34,7 @@ describe("GET /api/cron/health-monitor", () => {
 
   beforeEach(() => {
     process.env.CRON_SECRET = CRON_SECRET;
+    process.env.NEXT_PUBLIC_SITE_URL = "https://alaminn.example";
     for (const name of SIBLING_ENV_VARS) delete process.env[name];
     vi.spyOn(console, "log").mockImplementation(() => undefined);
   });
@@ -96,6 +97,17 @@ describe("GET /api/cron/health-monitor", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0][0]).toBe("https://alaminn.example/api/health");
     expect(fetchMock.mock.calls[0][1]).toMatchObject({ headers: {}, cache: "no-store" });
+  });
+
+  it("never takes the probe target from the request's host", async () => {
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => okResponse());
+    vi.stubGlobal("fetch", fetchMock);
+    await healthMonitorGet(
+      new NextRequest("https://attacker.example/api/cron/health-monitor", {
+        headers: { "x-cron-secret": CRON_SECRET },
+      })
+    );
+    expect(fetchMock.mock.calls[0][0]).toBe("https://alaminn.example/api/health");
   });
 
   it("probes a configured sibling, sends it the internal secret, and reports it down when it fails", async () => {

@@ -13,6 +13,7 @@ import {
   normalizeAuditDomain,
   scoreAiReadiness,
 } from "@/lib/ai/ai-readiness-audit";
+import { isSkillActive } from "@/lib/personal-intelligence/skill-registry";
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +32,7 @@ export async function POST(req: NextRequest) {
 
   const rl = checkAdminRateLimit(`ai-readiness:${guard.session.userId}`, 10, 60_000);
   if (!rl.allowed) return fail("Rate limit exceeded.", ["rate_limited"], 429);
+  if (!(await isSkillActive("ai-visibility-audit"))) return fail("This skill is turned off.", ["skill_disabled"], 403);
 
   const parsed = BodySchema.safeParse(await readJson(req));
   if (!parsed.success) {

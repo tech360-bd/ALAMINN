@@ -76,7 +76,7 @@ describe("ALAMIN AI — Phase 1–5 CAGE Governance, 256D Bilingual RAG & MLX Co
 
   afterAll(async () => {
     writeFileSync(
-      join(tmpdir(), "alaminn-cage-rag-mlx-metrics.json"),
+      join(tempDir, "alaminn-cage-rag-mlx-metrics.json"),
       JSON.stringify(directiveMetrics, null, 2),
       "utf8"
     );

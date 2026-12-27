@@ -135,10 +135,13 @@ export function assertAllowlistedCommand(commandId: string): AllowlistedCheckCom
 
 export function inspectAuthorizedFile(relPath: string, maxLines = 180, repoRoot = process.cwd()) {
   const full = assertAuthorizedRepoPath(relPath, repoRoot);
-  if (!existsSync(/*turbopackIgnore: true*/ full) || !statSync(/*turbopackIgnore: true*/ full).isFile()) {
+  // Read directly: a separate exists/stat check could race with a file swap.
+  let content: string;
+  try {
+    content = readFileSync(/*turbopackIgnore: true*/ full, "utf8");
+  } catch {
     throw new Error(`Authorized file not found: ${relPath}`);
   }
-  const content = readFileSync(/*turbopackIgnore: true*/ full, "utf8");
   const lines = content.split("\n");
   return {
     path: relPath,

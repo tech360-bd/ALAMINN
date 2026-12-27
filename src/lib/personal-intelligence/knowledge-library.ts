@@ -144,7 +144,7 @@ const POISONING_PATTERNS: Array<{ pattern: RegExp; reason: string }> = [
     reason: "Remote shell pipe execution payload",
   },
   {
-    pattern: /<script\b[^>]*>[\s\S]*?<\/script>/i,
+    pattern: /<script\b[^>]*>[\s\S]*?<\/script\b[^>]*>/i,
     reason: "Embedded executable HTML `<script>` tag",
   },
 ];
@@ -266,8 +266,8 @@ export function extractStructuredText(raw: string, sourceType: KnowledgeSourceTy
   let cleaned = raw.replace(/\u0000/g, "").replace(/\r\n?/g, "\n");
   if (sourceType === "html" || sourceType === "url") {
     cleaned = cleaned
-      .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
-      .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
+      .replace(/<style\b[^>]*>[\s\S]*?<\/style\b[^>]*>/gi, " ")
+      .replace(/<script\b[^>]*>[\s\S]*?<\/script\b[^>]*>/gi, " ")
       .replace(/<\/(p|div|h[1-6]|li|section|article|tr)>/gi, "\n")
       .replace(/<[^>]+>/g, " ");
   } else if (sourceType === "pdf") {

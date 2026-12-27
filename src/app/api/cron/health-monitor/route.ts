@@ -139,9 +139,11 @@ export async function GET(request: NextRequest) {
 
   try {
     const now = new Date();
-    // Resolve the base URL from the request's own origin (so it works both
-    // in dev localhost and in production behind a proxy).
-    const origin = request.nextUrl.origin;
+    // Probe the configured public site, else this process over loopback. The
+    // request origin follows the Host header, so it must not pick the target.
+    const origin =
+      process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/+$/, "") ||
+      `http://127.0.0.1:${Number(process.env.PORT) || 3000}`;
 
     const siblingTargets = SIBLING_SERVICES.map((service) => {
       const resolved = resolveHealthUrl(service.envVar);
