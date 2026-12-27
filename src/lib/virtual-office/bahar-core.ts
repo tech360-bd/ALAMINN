@@ -102,9 +102,9 @@ export async function processBaharExecutiveCommand(
     const activeCount = tasks.filter((t) => t.status === "running").length;
     const completedCount = tasks.filter((t) => t.status === "completed").length;
 
-    const replyBn = `আজকের ভার্চুয়াল অফিস অপারেশনাল ব্রিফিং:\n\n• সক্রিয় টাস্ক: ${activeCount}টি\n• সম্পন্ন টাস্ক: ${completedCount}টি\n• ৯টি ডিপার্টমেন্টই অ্যাক্টিভ এবং স্বাস্থ্যকর অবস্থায় রয়েছে।\n• সিইউপি-ভিত্তিক মিডিয়া ও স্পিচ ইঞ্জিন সচল রয়েছে (০ GPU নিড)। কোনো পেন্ডিং জরুরি এলার্ট নেই।`;
+    const replyBn = `ভার্চুয়াল অফিস ব্রিফিং:\n\n• চলমান টাস্ক: ${activeCount}টি\n• সম্পন্ন টাস্ক: ${completedCount}টি\n• ডিপার্টমেন্ট, স্পিচ ইঞ্জিন ও এলার্টের অবস্থা পরীক্ষা করা হয়নি।`;
 
-    const replyEn = `Today's Virtual Office Operational Briefing:\n\n• Active tasks: ${activeCount}\n• Completed tasks: ${completedCount}\n• All 9 departments optimal and healthy.\n• CPU-based media and natural speech engines operational (zero GPU requirement). No critical alerts.`;
+    const replyEn = `Virtual Office briefing:\n\n• Running tasks: ${activeCount}\n• Completed tasks: ${completedCount}\n• Department health, speech engines and alerts were not checked.`;
 
     return {
       reply: replyEn,

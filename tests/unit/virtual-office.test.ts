@@ -35,7 +35,7 @@ describe("Virtual Office & Bahar/Alamin AI Core Integration Tests", () => {
     });
 
     assert.ok(task.id.startsWith("task-"));
-    assert.equal(task.status, "running");
+    assert.equal(task.status, "planned");
 
     const updated = updateTaskProgress(task.id, 100, "completed", "Test verified successfully");
     assert.equal(updated!.status, "completed");
