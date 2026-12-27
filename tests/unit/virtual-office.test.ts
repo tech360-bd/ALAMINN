@@ -1,4 +1,4 @@
-import { test, describe } from "vitest";
+import { test, describe, vi } from "vitest";
 import assert from "node:assert/strict";
 
 describe("Virtual Office & Bahar/Alamin AI Core Integration Tests", () => {
@@ -59,16 +59,17 @@ describe("Virtual Office & Bahar/Alamin AI Core Integration Tests", () => {
   });
 });
 
-  test("GitHub service safely inventories tech360-bd repositories", async () => {
+  test("GitHub service reports only what the API returns", async () => {
     const { listOrgRepositories, auditRepositoryHealth } = await import("../../src/lib/virtual-office/github-service");
-    const repos = await listOrgRepositories("tech360-bd");
-    assert.ok(Array.isArray(repos));
-    assert.ok(repos.length > 0);
-    assert.ok(repos.some((r) => r.name === "ALAMINN"));
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("offline"); }));
+    assert.deepEqual(await listOrgRepositories("tech360-bd"), []);
+    const down = await auditRepositoryHealth("tech360-bd/ALAMINN");
+    assert.equal(down.status, "error");
+    assert.equal(down.lastCommitSha, "unknown");
 
-    const health = await auditRepositoryHealth("tech360-bd/ALAMINN");
-    assert.equal(health.repo, "tech360-bd/ALAMINN");
-    assert.equal(health.branch, "main");
-    assert.ok(health.lastCommitSha.length >= 7);
-    assert.ok(Array.isArray(health.findings));
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ sha: "abcdef1234", commit: { message: "fix: x\nbody" } })));
+    const up = await auditRepositoryHealth("tech360-bd/ALAMINN");
+    assert.equal(up.lastCommitSha, "abcdef1");
+    assert.equal(up.lastCommitMsg, "fix: x");
+    vi.unstubAllGlobals();
   });

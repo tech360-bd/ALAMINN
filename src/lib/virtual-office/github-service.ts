@@ -1,20 +1,7 @@
 /**
- * GitHub Integration & Repository Operations Layer for ALAMINN Virtual Office
- * ===========================================================================
- * Connects securely to the GitHub API via the pre-configured authenticated environment.
- * Provides read-only inspection (L0), safe non-destructive branch/PR creation (L1/L2),
- * and status queries across `tech360-bd` repositories.
- *
- * Rules:
- *  - Never modify production/main branch directly.
- *  - Never run destructive git commands.
- *  - Redact all tokens/secrets in logs.
+ * Read-only GitHub lookups for the Virtual Office over the REST API.
+ * No shell commands. When GitHub cannot be reached the result says so; nothing is invented.
  */
-
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
-
-const execFileAsync = promisify(execFile);
 
 export interface GitHubRepoSummary {
   name: string;
@@ -25,23 +12,6 @@ export interface GitHubRepoSummary {
   pushedAt: string;
   openIssuesCount?: number;
   url: string;
-}
-
-export interface GitHubBranchInfo {
-  name: string;
-  isDefault: boolean;
-  commitSha?: string;
-}
-
-export interface GitHubIssuePr {
-  number: number;
-  title: string;
-  state: string;
-  isPr: boolean;
-  author: string;
-  updatedAt: string;
-  url: string;
-  labels: string[];
 }
 
 export interface RepoHealthAudit {
@@ -57,143 +27,69 @@ export interface RepoHealthAudit {
   findings: string[];
 }
 
-/** Execute a GitHub CLI command safely with bounded timeout and JSON output. */
-export async function runGhCommand(args: string[], timeoutMs = 15000): Promise<string> {
-  try {
-    const { stdout } = await execFileAsync("gh", args, {
-      timeout: timeoutMs,
-      maxBuffer: 5 * 1024 * 1024,
-      env: { ...process.env },
-    });
-    return stdout;
-  } catch (err: any) {
-    const safeMsg = (err?.message || String(err)).replace(/ghp_[a-zA-Z0-9]+/g, "[REDACTED_TOKEN]");
-    throw new Error(`GitHub command failed (${args[0]}): ${safeMsg}`);
-  }
+async function github<T>(path: string): Promise<T> {
+  const token = process.env.GITHUB_TOKEN?.trim();
+  const res = await fetch(`https://api.github.com${path}`, {
+    headers: { Accept: "application/vnd.github+json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    signal: AbortSignal.timeout(10_000),
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`GitHub request failed (HTTP ${res.status})`);
+  return (await res.json()) as T;
 }
 
-/** List all accessible repositories under the owner organization (tech360-bd). */
+interface ApiRepo {
+  name: string;
+  full_name: string;
+  private: boolean;
+  default_branch: string;
+  description: string | null;
+  pushed_at: string;
+  html_url: string;
+}
+
+/** Repositories visible to the configured token; empty when GitHub is unavailable. */
 export async function listOrgRepositories(org = "tech360-bd", limit = 20): Promise<GitHubRepoSummary[]> {
   try {
-    const jsonStr = await runGhCommand([
-      "repo",
-      "list",
-      org,
-      "--limit",
-      String(limit),
-      "--json",
-      "name,nameWithOwner,isPrivate,defaultBranchRef,description,pushedAt,url",
-    ]);
-    const raw = JSON.parse(jsonStr || "[]");
-    return raw.map((r: any) => ({
+    const repos = await github<ApiRepo[]>(`/orgs/${encodeURIComponent(org)}/repos?sort=pushed&per_page=${limit}`);
+    return repos.map((r) => ({
       name: r.name,
-      fullName: r.nameWithOwner || `${org}/${r.name}`,
-      isPrivate: Boolean(r.isPrivate),
-      defaultBranch: r.defaultBranchRef?.name || "main",
+      fullName: r.full_name,
+      isPrivate: r.private,
+      defaultBranch: r.default_branch,
       description: r.description || "No description provided",
-      pushedAt: r.pushedAt || new Date().toISOString(),
-      url: r.url || `https://github.com/${org}/${r.name}`,
-    }));
-  } catch {
-    // Fallback to local repo metadata if network fails
-    return [
-      {
-        name: "ALAMINN",
-        fullName: "tech360-bd/ALAMINN",
-        isPrivate: false,
-        defaultBranch: "main",
-        description: "Bahar AI Unified Autonomous Super Admin Operating System & Education Platform",
-        pushedAt: new Date().toISOString(),
-        url: "https://github.com/tech360-bd/ALAMINN",
-      },
-      {
-        name: "alolabs_AI",
-        fullName: "tech360-bd/alolabs_AI",
-        isPrivate: false,
-        defaultBranch: "main",
-        description: "AI Lab & Digital Twin Autonomous Workstation",
-        pushedAt: new Date().toISOString(),
-        url: "https://github.com/tech360-bd/alolabs_AI",
-      },
-    ];
-  }
-}
-
-/** Inspect issues and open PRs for a repository. */
-export async function listRepoIssuesAndPrs(repo = "tech360-bd/ALAMINN", limit = 10): Promise<GitHubIssuePr[]> {
-  try {
-    const jsonStr = await runGhCommand([
-      "issue",
-      "list",
-      "-R",
-      repo,
-      "--limit",
-      String(limit),
-      "--state",
-      "open",
-      "--json",
-      "number,title,state,author,updatedAt,url,labels",
-    ]);
-    const raw = JSON.parse(jsonStr || "[]");
-    return raw.map((item: any) => ({
-      number: item.number,
-      title: item.title,
-      state: item.state,
-      isPr: false,
-      author: item.author?.login || "unknown",
-      updatedAt: item.updatedAt || "",
-      url: item.url || "",
-      labels: (item.labels || []).map((l: any) => l.name || l),
+      pushedAt: r.pushed_at,
+      url: r.html_url,
     }));
   } catch {
     return [];
   }
 }
 
-/** Inspect repository status and perform an automated security & operational audit. */
+/** Latest commit on main. This is not a security scan. */
 export async function auditRepositoryHealth(repo = "tech360-bd/ALAMINN"): Promise<RepoHealthAudit> {
-  const findings: string[] = [];
-  const securityAlerts: string[] = [];
-  let status: "clean" | "warning" | "error" = "clean";
-  let lastCommitSha = "7a5d5e6";
-  let lastCommitMsg = "docs: update agent skills provenance and reference tools catalog";
-
-  try {
-    const { stdout: gitHead } = await execFileAsync("git", ["rev-parse", "--short", "HEAD"]);
-    lastCommitSha = gitHead.trim();
-    const { stdout: gitMsg } = await execFileAsync("git", ["log", "-1", "--pretty=%s"]);
-    lastCommitMsg = gitMsg.trim();
-  } catch {
-    // fallback defaults
-  }
-
-  // Check Git status
-  let uncommittedChanges = false;
-  try {
-    const { stdout: statusOut } = await execFileAsync("git", ["status", "--porcelain"]);
-    if (statusOut.trim().length > 0) {
-      uncommittedChanges = true;
-      findings.push("Active uncommitted files present in workspace.");
-    }
-  } catch {
-    // ignore
-  }
-
-  // Check branch & security
-  findings.push("Repository root integrity verified.");
-  findings.push("Zero credentials or secret keys exposed in tracked git tree.");
-  findings.push("Protected branch rules: direct push to production requires L4 Owner approval.");
-
-  return {
+  const base: RepoHealthAudit = {
     repo,
-    status,
+    status: "error",
     branch: "main",
-    lastCommitSha,
-    lastCommitMsg,
-    uncommittedChanges,
+    lastCommitSha: "unknown",
+    lastCommitMsg: "",
+    uncommittedChanges: false,
     openIssues: 0,
     openPrs: 0,
-    securityAlerts,
-    findings,
+    securityAlerts: [],
+    findings: ["GitHub could not be reached, so nothing was checked."],
   };
+  try {
+    const commit = await github<{ sha: string; commit: { message: string } }>(`/repos/${repo}/commits/main`);
+    return {
+      ...base,
+      status: "clean",
+      lastCommitSha: commit.sha.slice(0, 7),
+      lastCommitMsg: commit.commit.message.split("\n")[0],
+      findings: ["Read the latest commit on main. No security scan or issue count was run."],
+    };
+  } catch {
+    return base;
+  }
 }
