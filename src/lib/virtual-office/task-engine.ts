@@ -1,11 +1,11 @@
 /**
  * Autonomous Virtual Office Task Engine (Section 8)
  * =================================================
- * Provides durable, audit-logged task orchestration across all Virtual Office departments.
+ * Keeps a task list in memory: it is lost on restart, and nothing runs the tasks yet.
  * Handles task state transitions:
  *   created -> planned -> approval_required -> queued -> running -> verification -> completed | failed | cancelled
  *
- * Implements strict permission checking (L0-L4), idempotency, and audit trail logging.
+ * Records a risk level (L0-L4) and a log on each task.
  */
 
 import { randomUUID } from "node:crypto";
@@ -44,106 +44,11 @@ export interface VirtualOfficeTask {
   completedAt?: string;
 }
 
-// In-memory durable store for active office tasks (synchronized across turns)
+// In-memory only; not persisted.
 const activeTasksStore: Map<string, VirtualOfficeTask> = new Map();
-
-// Seed initial realistic tasks if empty
-function ensureInitialTasks() {
-  if (activeTasksStore.size > 0) return;
-
-  const now = new Date().toISOString();
-
-  const initialTasks: VirtualOfficeTask[] = [
-    {
-      id: "task-gh-audit-01",
-      departmentId: "engineering",
-      title: "Full GitHub Repositories Health & Security Audit",
-      titleBn: "সকল গিটহাব রিপোজিটরি স্বাস্থ্য ও নিরাপত্তা পরীক্ষা",
-      description: "Inspect branch integrity, security alerts, and clean workspace state across tech360-bd repositories.",
-      assignedAgent: "coding_agent",
-      riskLevel: "L0",
-      status: "completed",
-      progressPercent: 100,
-      planSteps: [
-        "Index accessible repositories via GitHub API",
-        "Inspect local HEAD commit and working tree",
-        "Verify security invariant against credential leakage",
-        "Generate consolidated operational report",
-      ],
-      executionLogs: [
-        { timestamp: now, stage: "discovery", message: "Indexed tech360-bd/ALAMINN and related ecosystem repositories." },
-        { timestamp: now, stage: "security_scan", message: "0 exposed secrets detected. All sensitive files gitignored." },
-        { timestamp: now, stage: "verification", message: "Verified clean execution status." },
-      ],
-      artifacts: [
-        { title: "Audit Report", type: "markdown", uriOrContent: "docs/agent-skills/SOURCES.md" },
-      ],
-      requiresApproval: false,
-      createdAt: now,
-      updatedAt: now,
-      completedAt: now,
-    },
-    {
-      id: "task-aeo-scan-02",
-      departmentId: "marketing",
-      title: "AI Search Visibility (AEO) Audit",
-      titleBn: "এআই সার্চ ইঞ্জিন ভিজিবিলিটি অডিট",
-      description: "Perform zero-key robots.txt, structured data, and llms.txt readiness verification.",
-      assignedAgent: "marketing_growth_agent",
-      riskLevel: "L0",
-      status: "completed",
-      progressPercent: 100,
-      planSteps: [
-        "Fetch public robots.txt and sitemap.xml",
-        "Verify JSON-LD structured schema on landing pages",
-        "Score visibility readiness out of 100",
-      ],
-      executionLogs: [
-        { timestamp: now, stage: "audit", message: "Evaluated robots.txt and metadata weights." },
-        { timestamp: now, stage: "score", message: "Overall readiness score: 92/100." },
-      ],
-      artifacts: [
-        { title: "AEO Scorecard", type: "score", uriOrContent: "92/100 Readiness" },
-      ],
-      requiresApproval: false,
-      createdAt: now,
-      updatedAt: now,
-      completedAt: now,
-    },
-    {
-      id: "task-daily-brief-03",
-      departmentId: "executive",
-      title: "Executive Daily Operations Briefing",
-      titleBn: "এক্সিকিউটিভ দৈনিক কার্যক্রম ব্রিফিং",
-      description: "Aggregate system health, pending approvals, and active inquiries for owner review.",
-      assignedAgent: "Bahar AI Executive Coordinator",
-      riskLevel: "L0",
-      status: "running",
-      progressPercent: 75,
-      planSteps: [
-        "Query database for open leads and contact submissions",
-        "Check provider health and AI routing telemetry",
-        "Summarize pending approvals and generate actionable bullet points",
-      ],
-      executionLogs: [
-        { timestamp: now, stage: "aggregation", message: "Aggregated open inquiries across communication channels." },
-        { timestamp: now, stage: "drafting", message: "Formulating bilingual owner briefing." },
-      ],
-      artifacts: [],
-      requiresApproval: false,
-      createdAt: now,
-      updatedAt: now,
-    },
-  ];
-
-  for (const t of initialTasks) {
-    activeTasksStore.set(t.id, t);
-  }
-}
 
 /** Retrieve all active Virtual Office tasks. */
 export function listVirtualOfficeTasks(departmentId?: DepartmentId): VirtualOfficeTask[] {
-  ensureInitialTasks();
   const tasks = Array.from(activeTasksStore.values());
   if (!departmentId) return tasks.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   return tasks.filter((t) => t.departmentId === departmentId).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -159,7 +64,6 @@ export function createVirtualOfficeTask(params: {
   riskLevel: TaskRiskLevel;
   planSteps: string[];
 }): VirtualOfficeTask {
-  ensureInitialTasks();
   const id = `task-${randomUUID().slice(0, 8)}`;
   const now = new Date().toISOString();
   const requiresApproval = params.riskLevel === "L3" || params.riskLevel === "L4";
@@ -172,8 +76,8 @@ export function createVirtualOfficeTask(params: {
     description: params.description,
     assignedAgent: params.assignedAgent,
     riskLevel: params.riskLevel,
-    status: requiresApproval ? "approval_required" : "running",
-    progressPercent: requiresApproval ? 0 : 25,
+    status: requiresApproval ? "approval_required" : "planned",
+    progressPercent: 0,
     planSteps: params.planSteps,
     executionLogs: [
       {

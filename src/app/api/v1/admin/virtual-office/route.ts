@@ -44,7 +44,14 @@ export async function GET(req: NextRequest) {
       voiceCapability: "Bilingual (Bangla / English Natural Speech)",
       gpuRequirement: "0 (Pure CPU / Webhook Powered)",
     },
-    departments: DEPARTMENTS,
+    departments: DEPARTMENTS.map((d) => {
+      const own = tasks.filter((t) => t.departmentId === d.id);
+      return {
+        ...d,
+        activeTasks: own.filter((t) => !["completed", "failed", "cancelled"].includes(t.status)).length,
+        pendingApprovals: own.filter((t) => t.approvalStatus === "pending").length,
+      };
+    }),
     tasks,
     github: {
       organization: "tech360-bd",
@@ -54,7 +61,7 @@ export async function GET(req: NextRequest) {
     systemTelemetry: {
       runtime: "Next.js 16 (App Router)",
       engine: "CAGE Governance & Central Specialist Orchestrator",
-      emergencyStop: "Disarmed (Normal Execution)",
+      emergencyStop: "Not implemented",
       riskTiers: ["L0 (Read-only)", "L1 (Reversible Internal)", "L2 (Authorized Ops)", "L3 (Business Impacting)", "L4 (Sensitive/Irreversible)"],
     },
   });
