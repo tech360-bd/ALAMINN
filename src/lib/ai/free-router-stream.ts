@@ -30,6 +30,7 @@ import {
   type ResolvedProviderConfig,
 } from "./free-providers";
 import { normalizeUpstreamUsage, type UpstreamTokenUsage } from "./free-router";
+import { quotaGate, quotaRecord } from "@/lib/ai/quota-ledger-db";
 
 /** Providers whose upstream is not a plain OpenAI-compatible SSE stream. */
 const NON_STREAMABLE: ReadonlySet<FreeProviderId> = new Set<FreeProviderId>(["zai", "local-grounded", "pollinations"]);
@@ -307,6 +308,13 @@ export async function* streamFreeAiRouter(opts: FreeRouterStreamOptions): AsyncG
       trail.push({ provider: id, status: "skipped", detail: "not configured for streaming" });
       continue;
     }
+    // Owner-configured quota window: skip an exhausted provider so the loop moves on.
+    const quota = await quotaGate(id);
+    if (!quota.available && quota.blockedBy) {
+      const b = quota.blockedBy;
+      trail.push({ provider: id, status: "skipped", detail: `Quota ${b.window}/${b.unit} exhausted (${b.used}/${b.limit}); reopens ${new Date(b.reopensAt).toISOString()}` });
+      continue;
+    }
     const model = selectStreamModel(cfg, id === opts.preferredProvider ? opts.preferredModel : undefined);
     try {
       const inner = streamFromProvider(cfg, opts.messages, opts, model);
@@ -314,11 +322,13 @@ export async function* streamFreeAiRouter(opts: FreeRouterStreamOptions): AsyncG
       // immediately is skipped without the caller ever seeing a partial answer.
       const first = await inner.next();
       if (first.done) continue;
+      if (first.value.type === "done") await quotaRecord(id, { requests: 1, tokens: first.value.usage?.totalTokens });
       yield first.value.type === "done" ? { ...first.value, fallbackTrail: [...trail, { provider: id, status: "ok" }] } : first.value;
       for (;;) {
         const next = await inner.next();
         if (next.done) return;
         if (next.value.type === "done") {
+          await quotaRecord(id, { requests: 1, tokens: next.value.usage?.totalTokens });
           yield { ...next.value, fallbackTrail: [...trail, { provider: id, status: "ok" }] };
         } else {
           yield next.value;

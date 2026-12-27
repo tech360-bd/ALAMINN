@@ -14,6 +14,7 @@
  *   7. Free Speech-to-Text (Groq Whisper / Cloudflare Whisper)
  */
 
+import { quotaGate, quotaRecord } from "@/lib/ai/quota-ledger-db";
 import { createHash, randomUUID } from "crypto";
 import { resolveSiteUrl } from "@/lib/site-url";
 import { isDevLoopbackHost, pinnedConfiguredRequest } from "@/lib/security/ssrf";
@@ -926,6 +927,21 @@ export async function runFreeAiRouter(
       continue;
     }
 
+    // Owner-configured quota window (see quota-loop.ts). An exhausted window is skipped
+    // so the loop moves to the next provider; it reopens when the window resets.
+    if (providerId !== "local-grounded") {
+      const quota = await quotaGate(providerId);
+      if (!quota.available && quota.blockedBy) {
+        const b = quota.blockedBy;
+        fallbackTrail.push({
+          provider: providerId,
+          status: "skipped",
+          detail: `Quota ${b.window}/${b.unit} exhausted (${b.used}/${b.limit}); reopens ${new Date(b.reopensAt).toISOString()}`,
+        });
+        continue;
+      }
+    }
+
     // Built-in Grounded Local Engine (final guaranteed $0 fallback)
     if (providerId === "local-grounded") {
       const callStart = Date.now();
@@ -1091,6 +1107,7 @@ export async function runFreeAiRouter(
       metric.lastUsedAt = Date.now();
       metric.totalLatencyMs += Date.now() - callStart;
       metric.lastError = null;
+      await quotaRecord(providerId, { requests: 1, tokens: upstreamUsage?.totalTokens });
       fallbackTrail.push({ provider: providerId, status: "ok" });
 
       const resultObj: Omit<FreeRouterCompletionResult, "cached" | "latencyMs"> = {
