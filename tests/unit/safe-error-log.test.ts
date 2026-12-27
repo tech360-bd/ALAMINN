@@ -12,6 +12,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   INTERNAL_ERROR_MESSAGE,
+  clearRegisteredSensitiveValues,
+  registerSensitiveValue,
   safeLogText,
   serverErrorId,
 } from "@/lib/http/safe-error";
@@ -201,5 +203,64 @@ describe("safeLogText", () => {
     expect(safeLogText("Authorization: Basic YWxhZGRpbjpvcGVuc2VzYW1l\nnext line")).toBe(
       "Authorization: [redacted] next line",
     );
+  });
+});
+
+describe("provider and API key redaction (regression)", () => {
+  // Realistic-length fixtures; none is a real credential.
+  const fixtures = {
+    cerebras: "csk-" + "a1B2c3D4e5F6g7H8i9J0k1L2",
+    openai: "sk-" + "Zy9Xw8Vu7Ts6Rq5Po4Nm3Lk2",
+    groq: "gsk_" + "Qw3Er4Ty5Ui6Op7As8Df9Gh0",
+    google: "AIza" + "SyD1234567890abcdefghijklmnopqrstuv",
+    hf: "hf_" + "AbCdEfGhIjKlMnOpQrSt",
+    alaminn: "ak_live_" + "0123456789abcdef0123456789abcdef",
+  };
+
+  afterEach(() => {
+    clearRegisteredSensitiveValues();
+  });
+
+  it("redacts well-known provider key formats even without a field name", () => {
+    for (const [name, value] of Object.entries(fixtures)) {
+      const out = safeLogText(`upstream rejected request with ${value} attached`);
+      expect(out, name).not.toContain(value);
+      expect(out, name).toContain("[redacted]");
+    }
+  });
+
+  it("redacts a registered key echoed back in an unknown format", () => {
+    const echoed = "UNKNOWNFORMAT-9f8e7d6c5b4a3210";
+    registerSensitiveValue(echoed);
+    const { entry, line } = capture(new Error(`provider echoed ${echoed} in its 401 body`));
+    expect(line).not.toContain(echoed);
+    expect(entry.detail).toContain("provider echoed [redacted] in its 401 body");
+  });
+
+  it("redacts registered values in the log context as well", () => {
+    const value = "ctx-only-secret-value-123";
+    registerSensitiveValue(value);
+    const { entry } = capture(new Error("x"), `route for ${value}`);
+    expect(entry.context).not.toContain(value);
+  });
+
+  it("ignores very short values so common words are never redacted", () => {
+    registerSensitiveValue("short");
+    expect(safeLogText("short words stay short")).toBe("short words stay short");
+  });
+
+  it("keeps the diagnostic reference id while removing secrets", () => {
+    registerSensitiveValue(fixtures.groq);
+    const { id, entry } = capture(new Error(`groq said ${fixtures.groq}`));
+    expect(entry.errorId).toBe(id);
+    expect(id).toMatch(/[0-9a-f-]{36}|^req_|\w{8,}/);
+    expect(JSON.stringify(entry)).not.toContain(fixtures.groq);
+  });
+
+  it("does not let a registered value leak through a line break split", () => {
+    const value = "splitsecret-abcdef123456";
+    registerSensitiveValue(value);
+    const { line } = capture(new Error(`first half\n${value}\nsecond half`));
+    expect(line).not.toContain(value);
   });
 });

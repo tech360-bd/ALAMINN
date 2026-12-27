@@ -1,3 +1,4 @@
+import { registerSensitiveValue } from "@/lib/http/safe-error";
 /**
  * Ecosystem gateway — authenticated API-key + HMAC bridge used by the
  * self-hosted AI OS services (Activepieces, Directus, NocoBase,
@@ -140,6 +141,7 @@ export async function verifyEcosystemRequest(
   });
 
   const raw = extractCredential(req);
+  registerSensitiveValue(raw);
   if (!raw) return fail("Provide an API key (X-Api-Key header) for the ecosystem bridge.", 401);
 
   const envCredential = ecosystemEnvCredential();

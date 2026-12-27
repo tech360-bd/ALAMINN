@@ -1,0 +1,358 @@
+{
+  "generatedAt": "2026-12-27T00:00:00.000Z",
+  "generatedBy": "discovery pass 1 (manual web search, 3 queries; results recorded in the candidate sourceUrl fields)",
+  "queries": [
+    "free LLM API tier no credit card 2026 developer inference free requests per day",
+    "free SMS API developer free tier 2026 send sms for testing",
+    "free transactional email API free tier 2026 emails per month no credit card"
+  ],
+  "policy": "Every candidate is pending_review. No provider is enabled, no account is created, and no key is requested or stored by this file. Limits come from aggregator pages and conflict between sources; verify each on the vendor's own page before approval.",
+  "candidates": [
+    {
+      "name": "Cohere",
+      "url": "https://cohere.com/",
+      "category": "llm",
+      "claimedFreeTier": "Trial API key: about 1,000 calls/month, 20 RPM on chat; non-commercial only",
+      "sourceUrl": "https://freellmapi.co/best-free-llm-apis-2026",
+      "foundAt": "2026-12-27T00:00:00.000Z",
+      "status": "pending_review",
+      "alreadyInPlatform": null,
+      "caveat": "Trial key is non-commercial. Sources disagree on the monthly cap (1,000 calls vs about 100/day). Verify on the vendor pricing page."
+    },
+    {
+      "name": "OVHcloud AI Endpoints",
+      "url": "https://endpoints.ai.cloud.ovh.net/",
+      "category": "llm",
+      "claimedFreeTier": "Anonymous use at 2 requests/minute per IP and model, no account; EU-hosted open models",
+      "sourceUrl": "https://freellmapi.co/best-free-llm-apis-2026",
+      "foundAt": "2026-12-27T00:00:00.000Z",
+      "status": "pending_review",
+      "alreadyInPlatform": null,
+      "caveat": "Single-source claim. Verify limits and terms before use."
+    },
+    {
+      "name": "Reka",
+      "url": "https://reka.ai/",
+      "category": "llm",
+      "claimedFreeTier": "Recurring $10/month credit, auto-refreshed",
+      "sourceUrl": "https://freellmapi.co/best-free-llm-apis-2026",
+      "foundAt": "2026-12-27T00:00:00.000Z",
+      "status": "pending_review",
+      "alreadyInPlatform": null,
+      "caveat": "Single-source claim. Verify the recurring credit on the vendor page."
+    },
+    {
+      "name": "Vercel AI Gateway",
+      "url": "https://vercel.com/ai-gateway",
+      "category": "llm",
+      "claimedFreeTier": "$5/month AI Gateway credit on the free tier, limited free-tier models",
+      "sourceUrl": "https://flatkey.ai/blog/free-llm-apis-2026",
+      "foundAt": "2026-12-27T00:00:00.000Z",
+      "status": "pending_review",
+      "alreadyInPlatform": null,
+      "caveat": "Sources also state a card is required for some tiers. Verify before use."
+    },
+    {
+      "name": "FreeInference directory",
+      "url": "https://freeinference.dev/",
+      "category": "other",
+      "claimedFreeTier": "Directory of free LLM endpoints (390 models, 52 providers); reference only, not a provider",
+      "sourceUrl": "https://freeinference.dev/",
+      "foundAt": "2026-12-27T00:00:00.000Z",
+      "status": "pending_review",
+      "alreadyInPlatform": null,
+      "caveat": "Aggregator. Use only as a discovery source, never as a direct API."
+    },
+    {
+      "name": "FreeLLMAPI router",
+      "url": "https://freellmapi.co/best-free-llm-apis-2026",
+      "category": "other",
+      "claimedFreeTier": "Open-source self-hosted router with one OpenAI-compatible key and quota failover; reference design",
+      "sourceUrl": "https://freellmapi.co/best-free-llm-apis-2026",
+      "foundAt": "2026-12-27T00:00:00.000Z",
+      "status": "pending_review",
+      "alreadyInPlatform": null,
+      "caveat": "Reference architecture. Check its license before reusing code. Clean-room design is the default."
+    },
+    {
+      "name": "Resend",
+      "url": "https://resend.com/",
+      "category": "email",
+      "claimedFreeTier": "3,000 emails/month, 100/day, 3 domains; no card",
+      "sourceUrl": "https://markrelay.com/research/free-transactional-email-api-plans-compared",
+      "foundAt": "2026-12-27T00:00:00.000Z",
+      "status": "pending_review",
+      "alreadyInPlatform": null
+    },
+    {
+      "name": "Brevo",
+      "url": "https://www.brevo.com/",
+      "category": "email",
+      "claimedFreeTier": "300 emails/day, shared between marketing and transactional",
+      "sourceUrl": "https://markrelay.com/research/free-transactional-email-api-plans-compared",
+      "foundAt": "2026-12-27T00:00:00.000Z",
+      "status": "pending_review",
+      "alreadyInPlatform": null,
+      "caveat": "Account approval required before sending. Daily cap, not monthly."
+    },
+    {
+      "name": "Mailjet",
+      "url": "https://www.mailjet.com/",
+      "category": "email",
+      "claimedFreeTier": "6,000 emails/month, 200/day",
+      "sourceUrl": "https://agentdeals.dev/email-service-alternatives",
+      "foundAt": "2026-12-27T00:00:00.000Z",
+      "status": "pending_review",
+      "alreadyInPlatform": null
+    },
+    {
+      "name": "Mailtrap",
+      "url": "https://mailtrap.io/",
+      "category": "email",
+      "claimedFreeTier": "4,000 emails/month, 150/day, 1 domain",
+      "sourceUrl": "https://aisend.app/guides/email-api-free-tiers-compared",
+      "foundAt": "2026-12-27T00:00:00.000Z",
+      "status": "pending_review",
+      "alreadyInPlatform": null
+    },
+    {
+      "name": "SMTP2GO",
+      "url": "https://www.smtp2go.com/",
+      "category": "email",
+      "claimedFreeTier": "1,000 emails/month",
+      "sourceUrl": "https://www.sequenzy.com/blog/best-free-email-apis",
+      "foundAt": "2026-12-27T00:00:00.000Z",
+      "status": "pending_review",
+      "alreadyInPlatform": null
+    },
+    {
+      "name": "MailerSend",
+      "url": "https://www.mailersend.com/",
+      "category": "email",
+      "claimedFreeTier": "500 emails/month",
+      "sourceUrl": "https://aisend.app/guides/email-api-free-tiers-compared",
+      "foundAt": "2026-12-27T00:00:00.000Z",
+      "status": "pending_review",
+      "alreadyInPlatform": null,
+      "caveat": "Sources disagree: one says approval and a card are required. Verify before use."
+    },
+    {
+      "name": "Mailgun",
+      "url": "https://www.mailgun.com/",
+      "category": "email",
+      "claimedFreeTier": "100 emails/day, 1 domain",
+      "sourceUrl": "https://aisend.app/guides/email-api-free-tiers-compared",
+      "foundAt": "2026-12-27T00:00:00.000Z",
+      "status": "pending_review",
+      "alreadyInPlatform": null
+    },
+    {
+      "name": "Postmark",
+      "url": "https://postmarkapp.com/",
+      "category": "email",
+      "claimedFreeTier": "100 emails/month, no overages",
+      "sourceUrl": "https://aisend.app/guides/email-api-free-tiers-compared",
+      "foundAt": "2026-12-27T00:00:00.000Z",
+      "status": "pending_review",
+      "alreadyInPlatform": null,
+      "caveat": "Developer plan is for testing, not production volume."
+    },
+    {
+      "name": "AhaSend",
+      "url": "https://ahasend.com/",
+      "category": "email",
+      "claimedFreeTier": "1,000 emails/month, 3 domains",
+      "sourceUrl": "https://agentdeals.dev/email-service-alternatives",
+      "foundAt": "2026-12-27T00:00:00.000Z",
+      "status": "pending_review",
+      "alreadyInPlatform": null
+    },
+    {
+      "name": "Loops",
+      "url": "https://loops.so/",
+      "category": "email",
+      "claimedFreeTier": "4,000 emails per 30 days, 1,000 contacts",
+      "sourceUrl": "https://agentdeals.dev/email-service-alternatives",
+      "foundAt": "2026-12-27T00:00:00.000Z",
+      "status": "pending_review",
+      "alreadyInPlatform": null
+    },
+    {
+      "name": "Plunk",
+      "url": "https://useplunk.com/",
+      "category": "email",
+      "claimedFreeTier": "1,000 emails/month, Plunk branding on emails",
+      "sourceUrl": "https://github.com/franciscbalint/free-email-tiers",
+      "foundAt": "2026-12-27T00:00:00.000Z",
+      "status": "pending_review",
+      "alreadyInPlatform": null,
+      "caveat": "Open-source; check license before reuse."
+    },
+    {
+      "name": "Maileroo",
+      "url": "https://maileroo.com/",
+      "category": "email",
+      "claimedFreeTier": "3,000 outbound emails/month, 2 domains",
+      "sourceUrl": "https://github.com/franciscbalint/free-email-tiers",
+      "foundAt": "2026-12-27T00:00:00.000Z",
+      "status": "pending_review",
+      "alreadyInPlatform": null
+    },
+    {
+      "name": "Lettermint",
+      "url": "https://lettermint.co/",
+      "category": "email",
+      "claimedFreeTier": "300 emails/month, 1 domain",
+      "sourceUrl": "https://github.com/franciscbalint/free-email-tiers",
+      "foundAt": "2026-12-27T00:00:00.000Z",
+      "status": "pending_review",
+      "alreadyInPlatform": null
+    },
+    {
+      "name": "MailChannels Email API",
+      "url": "https://www.mailchannels.com/",
+      "category": "email",
+      "claimedFreeTier": "3,000 emails/month, 100/day",
+      "sourceUrl": "https://github.com/franciscbalint/free-email-tiers",
+      "foundAt": "2026-12-27T00:00:00.000Z",
+      "status": "pending_review",
+      "alreadyInPlatform": null
+    },
+    {
+      "name": "Sequenzy",
+      "url": "https://www.sequenzy.com/",
+      "category": "email",
+      "claimedFreeTier": "2,500 emails/month with API and SMTP",
+      "sourceUrl": "https://www.sequenzy.com/blog/best-free-email-apis",
+      "foundAt": "2026-12-27T00:00:00.000Z",
+      "status": "pending_review",
+      "alreadyInPlatform": null
+    },
+    {
+      "name": "SendPulse SMTP",
+      "url": "https://sendpulse.com/",
+      "category": "email",
+      "claimedFreeTier": "12,000 emails/month, 50/hour",
+      "sourceUrl": "https://github.com/franciscbalint/free-email-tiers",
+      "foundAt": "2026-12-27T00:00:00.000Z",
+      "status": "pending_review",
+      "alreadyInPlatform": null
+    },
+    {
+      "name": "SendGrid",
+      "url": "https://sendgrid.com/",
+      "category": "email",
+      "claimedFreeTier": "Free plan removed; 60-day trial only (100/day)",
+      "sourceUrl": "https://markrelay.com/research/free-transactional-email-api-plans-compared",
+      "foundAt": "2026-12-27T00:00:00.000Z",
+      "status": "pending_review",
+      "alreadyInPlatform": null,
+      "caveat": "Trial only. Do not treat as a permanent free tier."
+    },
+    {
+      "name": "textbee",
+      "url": "https://textbee.dev/",
+      "category": "sms",
+      "claimedFreeTier": "300 SMS/month, 50/day, 1 Android device you own; no card",
+      "sourceUrl": "https://textbee.dev/free-sms-api",
+      "foundAt": "2026-12-27T00:00:00.000Z",
+      "status": "pending_review",
+      "alreadyInPlatform": null,
+      "caveat": "Uses the owner's own Android phone and SIM. Carrier terms apply."
+    },
+    {
+      "name": "Textbelt",
+      "url": "https://textbelt.com/",
+      "category": "sms",
+      "claimedFreeTier": "1 free text per day on the shared key",
+      "sourceUrl": "https://publicapis.io/blog/free-sms-apis",
+      "foundAt": "2026-12-27T00:00:00.000Z",
+      "status": "pending_review",
+      "alreadyInPlatform": null,
+      "caveat": "Very low quota. Suited to tests only."
+    },
+    {
+      "name": "Twilio trial",
+      "url": "https://www.twilio.com/",
+      "category": "sms",
+      "claimedFreeTier": "Trial: 100 SMS for 30 days, verified recipients only (up to 5)",
+      "sourceUrl": "https://actio.pl/en/blog/2026/05/14/sms-api/",
+      "foundAt": "2026-12-27T00:00:00.000Z",
+      "status": "pending_review",
+      "alreadyInPlatform": null,
+      "caveat": "Trial expires after 30 days; not a permanent free tier."
+    },
+    {
+      "name": "Vonage",
+      "url": "https://www.vonage.com/",
+      "category": "sms",
+      "claimedFreeTier": "EUR 2 test credit, demo mode, up to 10 destination numbers",
+      "sourceUrl": "https://actio.pl/en/blog/2026/05/14/sms-api/",
+      "foundAt": "2026-12-27T00:00:00.000Z",
+      "status": "pending_review",
+      "alreadyInPlatform": null,
+      "caveat": "Trial only."
+    },
+    {
+      "name": "Plivo",
+      "url": "https://www.plivo.com/",
+      "category": "sms",
+      "claimedFreeTier": "Small trial credit, verified sandbox numbers only",
+      "sourceUrl": "https://actio.pl/en/blog/2026/05/14/sms-api/",
+      "foundAt": "2026-12-27T00:00:00.000Z",
+      "status": "pending_review",
+      "alreadyInPlatform": null,
+      "caveat": "Trial only."
+    },
+    {
+      "name": "ACTIO SMS API (Poland)",
+      "url": "https://actio.pl/",
+      "category": "sms",
+      "claimedFreeTier": "100 free SMS messages to start, no card, no expiry",
+      "sourceUrl": "https://actio.pl/en/blog/2026/05/14/sms-api/",
+      "foundAt": "2026-12-27T00:00:00.000Z",
+      "status": "pending_review",
+      "alreadyInPlatform": null,
+      "caveat": "One-time allowance, not monthly."
+    },
+    {
+      "name": "Telnyx",
+      "url": "https://telnyx.com/",
+      "category": "sms",
+      "claimedFreeTier": "Trial credit; lowest per-SMS rate in comparison",
+      "sourceUrl": "https://www.activepieces.com/blog/free-sms-api-best-options-compared-to-paid-2026",
+      "foundAt": "2026-12-27T00:00:00.000Z",
+      "status": "pending_review",
+      "alreadyInPlatform": null,
+      "caveat": "Trial credit runs out. US 10DLC registration needed for production."
+    },
+    {
+      "name": "Sinch / MessageBird",
+      "url": "https://www.messagebird.com/",
+      "category": "sms",
+      "claimedFreeTier": "Free credit at signup (EUR 10 per one source)",
+      "sourceUrl": "https://www.activepieces.com/blog/free-sms-api-best-options-compared-to-paid-2026",
+      "foundAt": "2026-12-27T00:00:00.000Z",
+      "status": "pending_review",
+      "alreadyInPlatform": null,
+      "caveat": "Single-source claim."
+    },
+    {
+      "name": "whisper.cpp (local STT)",
+      "url": "https://github.com/ggml-org/whisper.cpp",
+      "category": "speech",
+      "claimedFreeTier": "Free local speech-to-text; no per-call quota, runs on own hardware",
+      "sourceUrl": "https://freeinference.dev/",
+      "foundAt": "2026-12-27T00:00:00.000Z",
+      "status": "pending_review",
+      "alreadyInPlatform": null,
+      "caveat": "Open-source. Check license terms before bundling. Not a hosted API."
+    }
+  ],
+  "excluded": [
+    {
+      "reason": "Resold or leaked OpenAI/Claude API keys",
+      "policy": "Never a candidate. Rejected by KEY_RESALE in provider-discovery.ts. Such keys are revoked by providers, violate their terms, and expose all traffic to whoever runs the proxy."
+    }
+  ]
+}
