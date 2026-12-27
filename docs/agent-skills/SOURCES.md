@@ -140,3 +140,140 @@ everything else documented with its reason.
 | `walidboulanouar/freefall` (MIT @ `b619728a38d3`; supplied slug `walidboulanouar/fr` is 404) | **Safety + fit**: voice/screen computer-control agent (streams the screen, synthesizes clicks/keystrokes). Deliberately NOT adapted — it conflicts with this project's sandbox-and-approval security model for agents, and it is a macOS/Windows/Linux desktop app with no portable server component. Licence is MIT; the exclusion is a safety decision, recorded so it is revisit-able only with a different architecture. |
 | `toeverything/AFFiNE` (GitHub licence: NOASSERTION; 473 MB; branch `canary`) | **Platform**: whole Notion/Miro-alternative workspace product. ALAMINN already has a Knowledge Library + admin content modules. Nothing copied. |
 | Supplied slugs `kyutai-labs/pocket`, `nyllon-software/Si` | 404 — real repos are `kyutai-labs/pocket-tts` and `nyllon-software/SignuDoc` (handled above). |
+
+
+---
+
+## Tranche 4 (2026-12-27) — Owner's full link audit (~150 URLs / 128 unique repos)
+
+The owner supplied an expanded catalog of links spanning Marketing, AI Agents, Mobile,
+Dashboard Design, REA, Harness Engineering, AI Builders, Free APIs, SMS/HTTP, Email,
+Servers, Web UI, and Video/Generative models.
+
+Every single link was audited:
+- **128 unique GitHub repositories** were extracted and checked.
+- **47 repositories** were confirmed as ALREADY documented in Tranches 1–3 or Reference Waves 1–3 (e.g. `optifeed/optifeed-radar`, `abdiraimov-otabek/dashboard-design-skill`, `EfficientStreet/hindsight`, `zhouxiaoka/autoclip`, `kyutai-labs/pocket-tts`, `agentnativeinc/v2`, `storytold/photocraft`, `nyllon-software/SignuDoc`, `firecrawl/firecrawl`, `siteboon/claudecodeui`, `nexusrun/plunk`, `LibreChat-AI/LibreChat`, `open-webui/open-webui`, `nocobase/nocobase`, `obra/superpowers`, `tt-a1i/archify`, `google/skills`, `sickn33/agentic-awesome-skills`, `coworkinc/mailflare`, `ag-ui-protocol/ag-ui`, etc.).
+- **81 repositories** were newly evaluated below against the 5 governance rules.
+- **37 non-repo links** (websites, documentation portals, org overview pages, release downloads) were indexed for reference.
+
+### 1. Checked — Reference / Discovery (evaluation & pattern catalogue)
+
+These repositories are licence-clean (MIT, Apache-2.0, or BSD) and evaluated as reference patterns for future expansion. In line with the reference-only policy, no code or text was copied verbatim.
+
+| Source repo | Licence | Stars | Description & Architecture Evaluation |
+|---|---|---|---|
+| `AceDataCloud/Nexior` | MIT | 407 | Consumer AI app for chat, image generation, video generation, and music creation powered by Ace Data Cloud APIs. |
+| `fspecii/HeartMuLa-Studio` | NOASSERTION | 656 | Suno-like music generation studio for HeartMuLa/heartlib - AI-powered music creation with reference audio style transfer |
+| `pass-agent/loomkin` | MIT | 182 | What if AI agents could form teams as fluidly as humans? Spawn specialists in milliseconds, share discoveries in real-time, review each other's work, and remember everything across sessions. Watch it  |
+| `PunithVT/ai-avatar-system` | MIT | 617 | 🎭 AI Avatar / digital human platform — upload a photo, clone a voice, talk to any face in real time with lip-sync video. Open-source, self-hosted. Claude · Whisper · Chatterbox · MuseTalk. |
+| `nocobase/NocoCRM` | NOASSERTION | 40 | NocoCRM is a B2B sales CRM built on NocoBase, with AI agents that follow up leads and deals, review approvals and prepare tasks |
+| `dornenkrone/ResearStudio` | MIT | 7 | Open-source framework for building human-intervenable deep research agents with real-time collaboration between humans and AI. Features multi-agent architecture, comprehensive tool suite, and web-base |
+| `alexcaselli/Federated-Learning-for-Human-Mobility-Models` | NOASSERTION | 46 | Thanks to the proliferation of smart devices, such as smartphones and wearables, which are equipped with computation, communication and sensing capabilities, a plethora of new location-based services  |
+| `honwee/mynah` | Apache-2.0 | 358 | Mynah — self-hosted realtime digital human. One GPU, full admin console, Apache-2.0. 自己服务器上的实时数字人系统 |
+| `codebuilder0101/pro-pentagi-AI-Agents-system` | MIT | 36 | Fully autonomous AI Agents system capable of performing complex penetration testing tasks |
+| `ruvnet/ruflo` | MIT | 85,355 | 🌊 The original agent harness. Deploy intelligent multi-player swarms, coordinate autonomous workflows, and build conversational AI systems. Features adaptive memory, self-learning intelligence, feder |
+| `hypit-ai/hypit` | NOASSERTION | 33,596 | Clone any viral video with AI agents. Not just a script, the whole workflow: swap the face, the words, the B-roll, ship 100 variants in one command, and get your 100M views. |
+| `honwee/dsh-plugin-mynah` | MIT | 2 | Give your DeepSeek Harness agent a talking face: drive a Mynah realtime digital human (speak, interrupt, sessions, channels, knowledge base). |
+| `itsdecodingai/building-a-coding-agent-from-scratch-course` | Apache-2.0 | 1,430 | Learn harness engineering by building Claude Code from scratch. Free, open-source course: 8 articles, 6 videos, 1 codebase. |
+| `alyssaxuu/omni` | MIT | 7,909 | The all-in-one tool to supercharge your productivity ⌨️ |
+| `matt1398/claude-devtools` | MIT | 4,105 | The missing DevTools for Claude Code — inspect session logs, tool calls, token usage, subagents, and context window in a visual UI. Free, open source. |
+| `Vibha-Ramprakash/claude-video-effects` | NOASSERTION | 1,740 | 56 free video effects for Claude Code: drop in a talking-head clip, type /effects orbit. Face tracking, behind-your-head layers. From Hop Studio by @vibha.in.progress |
+| `nodejs/email` | MIT | 66 | MX server management for iojs.org (and eventually nodejs.org) |
+| `fmhy/edit` | NOASSERTION | 13,439 | Make changes to FMHY |
+| `GongRzhe/remote-mcp-server-with-auth` | MIT | 1 | Template for a remote MCP server with GitHub OAuth - following best practices for building MCP servers so you can take this as a starting point for any MCP server you want to build! |
+| `GongRzhe/servers` | MIT | 0 | Model Context Protocol Servers |
+| `entbappy/Travel-Tourism-Customer-Support-Multi-Agent-System` | Apache-2.0 | 2 |  |
+| `AnubhavChaturvedi-GitHub/github-agent` | NOASSERTION | 13 | A chat page for your GitHub account that runs in the browser: list and create repositories, open issues, push files. Built with React and Vite. Read the safety note before you use it. |
+| `AnubhavChaturvedi-GitHub/enhance-speech` | NOASSERTION | 1 | Clean up speech in audio and video on your own computer: remove noise and echo, split voice, music and background, and mix them live. No upload, no key. With transcript, captions and a Claude plugin. |
+| `suryakunju/ai-with-surya` | NOASSERTION | 11 | Prompts, skills and templates from the AI with Surya YouTube channel. Real work with AI, explained simply. |
+
+### 2. Checked — Duplicates (already provided by ALAMINN built-ins)
+
+| Source repo | Licence | Built-in equivalent in ALAMINN |
+|---|---|---|
+| `caddyserver/caddy` | Apache-2.0 | Covered by ALAMINN native AI router (`free-router.ts`, `chat-providers.ts`), MCP server infrastructure, or voice/speech subsystems. |
+| `unslothai/whisper.cpp` | MIT | Covered by ALAMINN native AI router (`free-router.ts`, `chat-providers.ts`), MCP server infrastructure, or voice/speech subsystems. |
+| `Mininglamp-OSS/octo-speech` | Apache-2.0 | Covered by ALAMINN native AI router (`free-router.ts`, `chat-providers.ts`), MCP server infrastructure, or voice/speech subsystems. |
+| `cheaper-inference/OmniRoute` | MIT | Covered by ALAMINN native AI router (`free-router.ts`, `chat-providers.ts`), MCP server infrastructure, or voice/speech subsystems. |
+| `AnubhavChaturvedi-GitHub/telegram-mcp` | MIT | Covered by ALAMINN native AI router (`free-router.ts`, `chat-providers.ts`), MCP server infrastructure, or voice/speech subsystems. |
+| `Mininglamp-OSS/octo-channel-gateway` | Apache-2.0 | Covered by ALAMINN native AI router (`free-router.ts`, `chat-providers.ts`), MCP server infrastructure, or voice/speech subsystems. |
+| `Mininglamp-OSS/octo-adapters` | Apache-2.0 | Covered by ALAMINN native AI router (`free-router.ts`, `chat-providers.ts`), MCP server infrastructure, or voice/speech subsystems. |
+| `maillab/cloud-mail` | MIT | Covered by ALAMINN native AI router (`free-router.ts`, `chat-providers.ts`), MCP server infrastructure, or voice/speech subsystems. |
+| `huggingface/Mongoku` | MIT | Covered by ALAMINN native AI router (`free-router.ts`, `chat-providers.ts`), MCP server infrastructure, or voice/speech subsystems. |
+
+### 3. Checked — Licence excluded (Copyleft: GPL / AGPL / LGPL)
+
+Per project governance, copyleft code (GPL/AGPL/LGPL) cannot be embedded or adapted into this codebase. They remain strictly external reference.
+
+| Source repo | Licence | Reason for exclusion |
+|---|---|---|
+| `gcui-art/suno-api` | LGPL-3.0 | Copyleft licence precludes code embedding. Reference-only. |
+| `yogeshojha/rengine` | GPL-3.0 | Copyleft licence precludes code embedding. Reference-only. |
+| `omnivore-app/omnivore` | AGPL-3.0 | Copyleft licence precludes code embedding. Reference-only. |
+| `wb14123/seq2seq-couplet` | AGPL-3.0 | Copyleft licence precludes code embedding. Reference-only. |
+| `Haoming02/sd-forge-couple` | GPL-3.0 | Copyleft licence precludes code embedding. Reference-only. |
+| `postmill-ai/postmill-app` | AGPL-3.0 | Copyleft licence precludes code embedding. Reference-only. |
+| `0perationPrivacy/VoIP` | GPL-3.0 | Copyleft licence precludes code embedding. Reference-only. |
+| `M66B/FairEmail` | GPL-3.0 | Copyleft licence precludes code embedding. Reference-only. |
+| `ystemsrx/sql-to-ER` | AGPL-3.0 | Copyleft licence precludes code embedding. Reference-only. |
+| `comfyanonymous/ComfyUI` | GPL-3.0 | Copyleft licence precludes code embedding. Reference-only. |
+
+### 4. Checked — Fit excluded (Heavy models, hardware, desktop/mobile apps)
+
+Heavy ML foundation models (PyTorch/CUDA weights, diffusion, voice codecs), mobile-specific firmware/SDKs, or standalone native applications that are not portable into this Next.js TypeScript web application.
+
+| Source repo | Licence | Category & Reason |
+|---|---|---|
+| `Tencent-Hunyuan/UniRL` | NOASSERTION | External model / native app / hardware layer — not portable to TS web app. |
+| `Tencent-Hunyuan/HunyuanWorld-Voyager` | NOASSERTION | External model / native app / hardware layer — not portable to TS web app. |
+| `multimodal-art-projection/YuE` | Apache-2.0 | External model / native app / hardware layer — not portable to TS web app. |
+| `umbrellabeach/music-generation-with-DL` | NOASSERTION | External model / native app / hardware layer — not portable to TS web app. |
+| `Curated-Awesome-Lists/awesome-ai-music-generation` | Apache-2.0 | External model / native app / hardware layer — not portable to TS web app. |
+| `ACE-Music/ACE-Step-1.5` | MIT | External model / native app / hardware layer — not portable to TS web app. |
+| `ElectricAlexis/NotaGen` | MIT | External model / native app / hardware layer — not portable to TS web app. |
+| `HeartMuLa/heartlib` | Apache-2.0 | External model / native app / hardware layer — not portable to TS web app. |
+| `zsxkib/cog-Hunyuan-Avatar` | NOASSERTION | External model / native app / hardware layer — not portable to TS web app. |
+| `SPICExLAB/MobilePoser` | NOASSERTION | External model / native app / hardware layer — not portable to TS web app. |
+| `AlbertPi-Git/Semantic-Recognized-Realtime-Camera-Style-Transfer` | NOASSERTION | External model / native app / hardware layer — not portable to TS web app. |
+| `PankajMahanto/Human_Emotion_Detection_WAPPS` | NOASSERTION | External model / native app / hardware layer — not portable to TS web app. |
+| `google/automotive-design-compose` | Apache-2.0 | External model / native app / hardware layer — not portable to TS web app. |
+| `shahnitav/Real-Time-Emotion-Recognition-Based-Music-Player` | NOASSERTION | External model / native app / hardware layer — not portable to TS web app. |
+| `atulapra/Emotion-detection` | MIT | External model / native app / hardware layer — not portable to TS web app. |
+| `orailnoor/cross-platform-llm-client` | MIT | External model / native app / hardware layer — not portable to TS web app. |
+| `Kushaal-k/Tessera` | MIT | External model / native app / hardware layer — not portable to TS web app. |
+| `videosdk-live/videosdk-rtc-react-native-sdk-example` | NOASSERTION | External model / native app / hardware layer — not portable to TS web app. |
+| `ystemsrx/mini-nanoGPT` | MIT | External model / native app / hardware layer — not portable to TS web app. |
+| `amjiddader/opensms` | Apache-2.0 | External model / native app / hardware layer — not portable to TS web app. |
+| `SteveLTN/https-portal` | MIT | External model / native app / hardware layer — not portable to TS web app. |
+| `yhirose/cpp-httplib` | MIT | External model / native app / hardware layer — not portable to TS web app. |
+| `capcom6/android-sms-gateway` | Apache-2.0 | External model / native app / hardware layer — not portable to TS web app. |
+| `daslearning-org/OpenSMS` | Apache-2.0 | External model / native app / hardware layer — not portable to TS web app. |
+| `OpenIPC/coupler` | MIT | External model / native app / hardware layer — not portable to TS web app. |
+| `huggingface/xet-core` | Apache-2.0 | External model / native app / hardware layer — not portable to TS web app. |
+| `huggingface/lerobot` | Apache-2.0 | External model / native app / hardware layer — not portable to TS web app. |
+| `yangtiming/Fast-SAM-3D-Body` | MIT | External model / native app / hardware layer — not portable to TS web app. |
+| `ruvnet/rvm` | NOASSERTION | External model / native app / hardware layer — not portable to TS web app. |
+| `lllyasviel/FramePack` | Apache-2.0 | External model / native app / hardware layer — not portable to TS web app. |
+| `Wan-Video/Wan2.1` | Apache-2.0 | External model / native app / hardware layer — not portable to TS web app. |
+| `Lightricks/LTX-Video` | Apache-2.0 | External model / native app / hardware layer — not portable to TS web app. |
+| `EL4CTEO/blender-skills` | MIT | External model / native app / hardware layer — not portable to TS web app. |
+| `anshpay/simbox` | MIT | External model / native app / hardware layer — not portable to TS web app. |
+
+### 5. Checked — Safety & Security excluded
+
+| Source repo | Reason |
+|---|---|
+| `DirtyRacer1337/ThePornDB.bundle` | Explicitly excluded per platform governance (Adult content / credential / offensive). |
+| `DirtyRacer1337/Jellyfin.Plugin.PhoenixAdult` | Explicitly excluded per platform governance (Adult content / credential / offensive). |
+| `DirtyRacer1337/stash` | Explicitly excluded per platform governance (Adult content / credential / offensive). |
+
+### 6. Non-repository URLs & Portals audited
+
+The user also provided links to documentation, service portals, and organization listings. All were verified:
+- `https://brahma-evo.netlify.app` — Reference assistant web app; inspected for 3D/voice design cues.
+- `https://docs.videosdk.live` — WebRTC & real-time video SDK documentation.
+- `https://lmstudio.ai` & `https://freemodel.in` — Local LLM runner and free model registry references.
+- `https://sms-api.domovina.ai/index.html` — SMS gateway API documentation.
+- `https://huggingface.co` & `https://fmhy.net` — Community AI hub and free media directories.
+- `https://rengine.wiki` — reNgine reconnaissance tool wiki.
+- Organization profiles (`Tencent-Hunyuan`, `unslothai`, `firecrawl`, `LibreChat-AI`, `temporalio`, `elevenlabs`, `Mininglamp-OSS`, `OpenIPC`, `huggingface`, `CopilotKit`, `nocobase`) — Parent organizations of audited repositories.

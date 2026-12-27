@@ -45,7 +45,7 @@ export default function PublicChat() {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [humanState, setHumanState] = useState<AloHumanState>("idle");
-  const [speakOn, setSpeakOn] = useState(false);
+  const [speakOn, setSpeakOn] = useState(true);
   const [lang, setLang] = useState<AssistantLanguage>("en");
   const [leadEmail, setLeadEmail] = useState("");
   const [leadPending, setLeadPending] = useState<string | null>(null);
@@ -68,13 +68,27 @@ export default function PublicChat() {
   const speak = useCallback(
     (text: string) => {
       if (!speakOn || !("speechSynthesis" in window)) return;
-      const u = new SpeechSynthesisUtterance(text.slice(0, 600));
+      const clean = text
+        .replace(/[*#_`>|[\]()]/g, " ")
+        .replace(/https?:\/\/\S+/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+      if (!clean) return;
+
+      const u = new SpeechSynthesisUtterance(clean.slice(0, 600));
       // Speak Bangla replies in Bangla even if the toggle is EN (auto-detect).
-      const replyLang: AssistantLanguage = detectLanguage(text) === "bn" ? "bn" : lang;
+      const replyLang: AssistantLanguage = detectLanguage(clean) === "bn" ? "bn" : lang;
       u.lang = speechLangFor(replyLang);
       const voice = pickVoiceForLanguage(window.speechSynthesis.getVoices(), replyLang);
       if (voice) u.voice = voice as SpeechSynthesisVoice;
+
+      // Natural speech cadence & pitch tuning
+      u.rate = replyLang === "bn" ? 0.95 : 1.0;
+      u.pitch = 1.05;
+
+      setHumanState("speaking");
       u.onend = () => setHumanState("idle");
+      u.onerror = () => setHumanState("idle");
       window.speechSynthesis.cancel();
       window.speechSynthesis.speak(u);
     },
@@ -137,7 +151,17 @@ export default function PublicChat() {
     [busy, conversationId, speak, speakOn],
   );
 
-  const startMic = () => {
+  const recognitionRef = useRef<any>(null);
+  const [isListening, setIsListening] = useState(false);
+
+  const toggleMic = () => {
+    if (isListening) {
+      recognitionRef.current?.stop();
+      setIsListening(false);
+      setHumanState("idle");
+      return;
+    }
+
     const SR =
       (window as unknown as { SpeechRecognition?: any; webkitSpeechRecognition?: any }).SpeechRecognition ||
       (window as unknown as { webkitSpeechRecognition?: any }).webkitSpeechRecognition;
@@ -149,15 +173,32 @@ export default function PublicChat() {
       return;
     }
     const rec = new SR();
+    recognitionRef.current = rec;
     rec.lang = speechLangFor(lang);
+    rec.continuous = false;
+    rec.interimResults = false;
     setHumanState("listening");
+    setIsListening(true);
+
     rec.onresult = (ev: any) => {
       const transcript = ev.results?.[0]?.[0]?.transcript ?? "";
+      setIsListening(false);
       if (transcript) void send(transcript);
     };
-    rec.onend = () => setHumanState((s) => (s === "listening" ? "idle" : s));
-    rec.onerror = () => setHumanState("idle");
-    rec.start();
+    rec.onend = () => {
+      setIsListening(false);
+      setHumanState((s) => (s === "listening" ? "idle" : s));
+    };
+    rec.onerror = () => {
+      setIsListening(false);
+      setHumanState("idle");
+    };
+    try {
+      rec.start();
+    } catch {
+      setIsListening(false);
+      setHumanState("idle");
+    }
   };
 
   return (
@@ -316,12 +357,22 @@ export default function PublicChat() {
           >
             <button
               type="button"
-              onClick={startMic}
-              title={lang === "bn" ? "বাংলায় বলুন (bn-BD)" : "Speak your question (en-US)"}
+              onClick={toggleMic}
+              title={
+                isListening
+                  ? "Listening... Click to stop"
+                  : lang === "bn"
+                    ? "বাংলায় লাইভ বলুন (bn-BD)"
+                    : "Speak your question live (en-US)"
+              }
               aria-label="Speak your question"
-              className="rounded-lg border border-slate-600 px-3 py-2 text-slate-200 hover:bg-slate-800"
+              className={`rounded-lg border px-3 py-2 transition-all ${
+                isListening
+                  ? "animate-pulse border-rose-500 bg-rose-500/20 text-rose-300"
+                  : "border-cyan-500/40 bg-cyan-500/10 text-cyan-200 hover:bg-cyan-500/20"
+              }`}
             >
-              🎤
+              {isListening ? "🔴 শুনছি..." : "🎤"}
             </button>
             <input
               value={input}

@@ -6,6 +6,7 @@ import { SearchPalette } from "./search-palette";
 import { ScheduleMeetingModal } from "./schedule-meeting-modal";
 import { useOpenCommandCenter } from "./command-center-bridge";
 import { LiveSupportWidget } from "./live-support-widget";
+import { FloatingVoiceAssistant } from "./floating-voice-assistant";
 import { cn } from "@/lib/utils";
 
 /**
@@ -110,7 +111,7 @@ export function SiteChrome({ isAuthed }: { isAuthed: boolean }) {
         aria-label="Open search (Cmd+K)"
         data-site-chrome
         className={cn(
-          "fixed bottom-5 left-5 z-40 inline-flex h-12 items-center gap-2 rounded-2xl border border-ink-200 bg-white/80 px-3.5 text-xs font-semibold text-ink-700 shadow-soft backdrop-blur transition-all hover:border-blue-300 hover:text-blue-700 dark:border-white/10 dark:bg-ink-900/80 dark:text-ink-200 dark:hover:border-blue-400",
+          "fixed bottom-5 left-24 z-40 inline-flex h-12 items-center gap-2 rounded-2xl border border-ink-200 bg-white/80 px-3.5 text-xs font-semibold text-ink-700 shadow-soft backdrop-blur transition-all hover:border-blue-300 hover:text-blue-700 dark:border-white/10 dark:bg-ink-900/80 dark:text-ink-200 dark:hover:border-blue-400",
           chromeHidden && "pointer-events-none invisible opacity-0",
         )}
       >
@@ -120,6 +121,9 @@ export function SiteChrome({ isAuthed }: { isAuthed: boolean }) {
           ⌘K
         </kbd>
       </button>
+
+      {/* ALAMINN AI — Human-like Voice Assistant with Floating Character */}
+      <FloatingVoiceAssistant />
 
       {/* WhatsApp AI chat widget — bottom-right */}
       <LiveSupportWidget obscured={chromeHidden} />

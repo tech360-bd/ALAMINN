@@ -83,10 +83,12 @@ export const WORKSPACES: Workspace[] = [
     letter: "B",
     label: "AI Digital Twin",
     summary: "One agent identity: tasks, conversations, memory and approvals.",
-    href: "/admin/ai-agents",
+    href: "/admin/virtual-office",
     icon: Bot,
     links: [
+      { href: "/admin/virtual-office", label: "Virtual AI Office (Bahar AI)" },
       { href: "/admin/alamin-ai", label: "Alamin AI Workstation" },
+      { href: "/admin/ai-agents", label: "AI Agents Hub" },
       { href: "/admin/ai-assistant", label: "AI Assistant" },
       { href: "/admin/ai-chat", label: "AI Chat" },
       { href: "/admin/ai-providers", label: "AI Providers" },

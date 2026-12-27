@@ -286,3 +286,95 @@ Part 8.2 (wave 2) already cataloged this topic with its top-15 repositories. Ref
 ### 9.5 The operator's instruction: "build an AI agent for me and work like full human"
 
 Confirmed — feasible with free/self-hosted components, and now planned concretely in **`docs/AI_AGENT_HUMAN_LIKE_BUILD_PLAN.md`** (same branch as this catalog update). Summary: the conversational brain, memory, tool calling, durable task execution and chat surfaces already exist as deployed AI-OS services (LibreChat, LiteLLM, Activepieces, Temporal, Rocket.Chat); what remains is the voice loop, the grounded memory ("second brain") wiring, audited computer/browser actions, and the human-approval gates — all buildable from free components. "Like a full human" is honestly bounded: the agent can perceive, remember, converse, act on tools and execute durable tasks; it does not possess understanding or accountability of a human, and ALO's own Phase-1 design keeps the model proposing while the core validates and executes (rule: "the model proposes; the core validates and executes").
+
+
+---
+
+## Wave 4 (2026-12-27) — Owner's expanded full catalog audit
+
+Following the ~150 URL audit, the external tool catalog is updated to include all newly audited tools and frameworks for cross-checking:
+
+### Reference & Discovery Tools
+- **`AceDataCloud/Nexior`** (MIT, ★407): Consumer AI app for chat, image generation, video generation, and music creation powered by Ace Data Cloud APIs.
+- **`fspecii/HeartMuLa-Studio`** (NOASSERTION, ★656): Suno-like music generation studio for HeartMuLa/heartlib - AI-powered music creation with reference audio style transfer
+- **`pass-agent/loomkin`** (MIT, ★182): What if AI agents could form teams as fluidly as humans? Spawn specialists in milliseconds, share discoveries in real-time, review each other's work, and remember everything across sessions. Watch it 
+- **`PunithVT/ai-avatar-system`** (MIT, ★617): 🎭 AI Avatar / digital human platform — upload a photo, clone a voice, talk to any face in real time with lip-sync video. Open-source, self-hosted. Claude · Whisper · Chatterbox · MuseTalk.
+- **`nocobase/NocoCRM`** (NOASSERTION, ★40): NocoCRM is a B2B sales CRM built on NocoBase, with AI agents that follow up leads and deals, review approvals and prepare tasks
+- **`dornenkrone/ResearStudio`** (MIT, ★7): Open-source framework for building human-intervenable deep research agents with real-time collaboration between humans and AI. Features multi-agent architecture, comprehensive tool suite, and web-base
+- **`alexcaselli/Federated-Learning-for-Human-Mobility-Models`** (NOASSERTION, ★46): Thanks to the proliferation of smart devices, such as smartphones and wearables, which are equipped with computation, communication and sensing capabilities, a plethora of new location-based services 
+- **`honwee/mynah`** (Apache-2.0, ★358): Mynah — self-hosted realtime digital human. One GPU, full admin console, Apache-2.0. 自己服务器上的实时数字人系统
+- **`codebuilder0101/pro-pentagi-AI-Agents-system`** (MIT, ★36): Fully autonomous AI Agents system capable of performing complex penetration testing tasks
+- **`ruvnet/ruflo`** (MIT, ★85355): 🌊 The original agent harness. Deploy intelligent multi-player swarms, coordinate autonomous workflows, and build conversational AI systems. Features adaptive memory, self-learning intelligence, feder
+- **`hypit-ai/hypit`** (NOASSERTION, ★33596): Clone any viral video with AI agents. Not just a script, the whole workflow: swap the face, the words, the B-roll, ship 100 variants in one command, and get your 100M views.
+- **`honwee/dsh-plugin-mynah`** (MIT, ★2): Give your DeepSeek Harness agent a talking face: drive a Mynah realtime digital human (speak, interrupt, sessions, channels, knowledge base).
+- **`itsdecodingai/building-a-coding-agent-from-scratch-course`** (Apache-2.0, ★1430): Learn harness engineering by building Claude Code from scratch. Free, open-source course: 8 articles, 6 videos, 1 codebase.
+- **`alyssaxuu/omni`** (MIT, ★7909): The all-in-one tool to supercharge your productivity ⌨️
+- **`matt1398/claude-devtools`** (MIT, ★4105): The missing DevTools for Claude Code — inspect session logs, tool calls, token usage, subagents, and context window in a visual UI. Free, open source.
+- **`Vibha-Ramprakash/claude-video-effects`** (NOASSERTION, ★1740): 56 free video effects for Claude Code: drop in a talking-head clip, type /effects orbit. Face tracking, behind-your-head layers. From Hop Studio by @vibha.in.progress
+- **`nodejs/email`** (MIT, ★66): MX server management for iojs.org (and eventually nodejs.org)
+- **`fmhy/edit`** (NOASSERTION, ★13439): Make changes to FMHY
+- **`GongRzhe/remote-mcp-server-with-auth`** (MIT, ★1): Template for a remote MCP server with GitHub OAuth - following best practices for building MCP servers so you can take this as a starting point for any MCP server you want to build!
+- **`GongRzhe/servers`** (MIT, ★0): Model Context Protocol Servers
+- **`entbappy/Travel-Tourism-Customer-Support-Multi-Agent-System`** (Apache-2.0, ★2): 
+- **`AnubhavChaturvedi-GitHub/github-agent`** (NOASSERTION, ★13): A chat page for your GitHub account that runs in the browser: list and create repositories, open issues, push files. Built with React and Vite. Read the safety note before you use it.
+- **`AnubhavChaturvedi-GitHub/enhance-speech`** (NOASSERTION, ★1): Clean up speech in audio and video on your own computer: remove noise and echo, split voice, music and background, and mix them live. No upload, no key. With transcript, captions and a Claude plugin.
+- **`suryakunju/ai-with-surya`** (NOASSERTION, ★11): Prompts, skills and templates from the AI with Surya YouTube channel. Real work with AI, explained simply.
+
+### Duplicates & Built-in Equivalents
+- **`caddyserver/caddy`**: Already handled natively in ALAMINN's AI router / MCP / speech engine.
+- **`unslothai/whisper.cpp`**: Already handled natively in ALAMINN's AI router / MCP / speech engine.
+- **`Mininglamp-OSS/octo-speech`**: Already handled natively in ALAMINN's AI router / MCP / speech engine.
+- **`cheaper-inference/OmniRoute`**: Already handled natively in ALAMINN's AI router / MCP / speech engine.
+- **`AnubhavChaturvedi-GitHub/telegram-mcp`**: Already handled natively in ALAMINN's AI router / MCP / speech engine.
+- **`Mininglamp-OSS/octo-channel-gateway`**: Already handled natively in ALAMINN's AI router / MCP / speech engine.
+- **`Mininglamp-OSS/octo-adapters`**: Already handled natively in ALAMINN's AI router / MCP / speech engine.
+- **`maillab/cloud-mail`**: Already handled natively in ALAMINN's AI router / MCP / speech engine.
+- **`huggingface/Mongoku`**: Already handled natively in ALAMINN's AI router / MCP / speech engine.
+
+### Copyleft / Licence Excluded
+- **`gcui-art/suno-api`** (LGPL-3.0): Excluded from code adaptation due to copyleft licence.
+- **`yogeshojha/rengine`** (GPL-3.0): Excluded from code adaptation due to copyleft licence.
+- **`omnivore-app/omnivore`** (AGPL-3.0): Excluded from code adaptation due to copyleft licence.
+- **`wb14123/seq2seq-couplet`** (AGPL-3.0): Excluded from code adaptation due to copyleft licence.
+- **`Haoming02/sd-forge-couple`** (GPL-3.0): Excluded from code adaptation due to copyleft licence.
+- **`postmill-ai/postmill-app`** (AGPL-3.0): Excluded from code adaptation due to copyleft licence.
+- **`0perationPrivacy/VoIP`** (GPL-3.0): Excluded from code adaptation due to copyleft licence.
+- **`M66B/FairEmail`** (GPL-3.0): Excluded from code adaptation due to copyleft licence.
+- **`ystemsrx/sql-to-ER`** (AGPL-3.0): Excluded from code adaptation due to copyleft licence.
+- **`comfyanonymous/ComfyUI`** (GPL-3.0): Excluded from code adaptation due to copyleft licence.
+
+### Native / Heavy Model / Hardware Excluded
+- **`Tencent-Hunyuan/UniRL`**: Foundation model weights / standalone desktop / mobile hardware app.
+- **`Tencent-Hunyuan/HunyuanWorld-Voyager`**: Foundation model weights / standalone desktop / mobile hardware app.
+- **`multimodal-art-projection/YuE`**: Foundation model weights / standalone desktop / mobile hardware app.
+- **`umbrellabeach/music-generation-with-DL`**: Foundation model weights / standalone desktop / mobile hardware app.
+- **`Curated-Awesome-Lists/awesome-ai-music-generation`**: Foundation model weights / standalone desktop / mobile hardware app.
+- **`ACE-Music/ACE-Step-1.5`**: Foundation model weights / standalone desktop / mobile hardware app.
+- **`ElectricAlexis/NotaGen`**: Foundation model weights / standalone desktop / mobile hardware app.
+- **`HeartMuLa/heartlib`**: Foundation model weights / standalone desktop / mobile hardware app.
+- **`zsxkib/cog-Hunyuan-Avatar`**: Foundation model weights / standalone desktop / mobile hardware app.
+- **`SPICExLAB/MobilePoser`**: Foundation model weights / standalone desktop / mobile hardware app.
+- **`AlbertPi-Git/Semantic-Recognized-Realtime-Camera-Style-Transfer`**: Foundation model weights / standalone desktop / mobile hardware app.
+- **`PankajMahanto/Human_Emotion_Detection_WAPPS`**: Foundation model weights / standalone desktop / mobile hardware app.
+- **`google/automotive-design-compose`**: Foundation model weights / standalone desktop / mobile hardware app.
+- **`shahnitav/Real-Time-Emotion-Recognition-Based-Music-Player`**: Foundation model weights / standalone desktop / mobile hardware app.
+- **`atulapra/Emotion-detection`**: Foundation model weights / standalone desktop / mobile hardware app.
+- **`orailnoor/cross-platform-llm-client`**: Foundation model weights / standalone desktop / mobile hardware app.
+- **`Kushaal-k/Tessera`**: Foundation model weights / standalone desktop / mobile hardware app.
+- **`videosdk-live/videosdk-rtc-react-native-sdk-example`**: Foundation model weights / standalone desktop / mobile hardware app.
+- **`ystemsrx/mini-nanoGPT`**: Foundation model weights / standalone desktop / mobile hardware app.
+- **`amjiddader/opensms`**: Foundation model weights / standalone desktop / mobile hardware app.
+- **`SteveLTN/https-portal`**: Foundation model weights / standalone desktop / mobile hardware app.
+- **`yhirose/cpp-httplib`**: Foundation model weights / standalone desktop / mobile hardware app.
+- **`capcom6/android-sms-gateway`**: Foundation model weights / standalone desktop / mobile hardware app.
+- **`daslearning-org/OpenSMS`**: Foundation model weights / standalone desktop / mobile hardware app.
+- **`OpenIPC/coupler`**: Foundation model weights / standalone desktop / mobile hardware app.
+- **`huggingface/xet-core`**: Foundation model weights / standalone desktop / mobile hardware app.
+- **`huggingface/lerobot`**: Foundation model weights / standalone desktop / mobile hardware app.
+- **`yangtiming/Fast-SAM-3D-Body`**: Foundation model weights / standalone desktop / mobile hardware app.
+- **`ruvnet/rvm`**: Foundation model weights / standalone desktop / mobile hardware app.
+- **`lllyasviel/FramePack`**: Foundation model weights / standalone desktop / mobile hardware app.
+- **`Wan-Video/Wan2.1`**: Foundation model weights / standalone desktop / mobile hardware app.
+- **`Lightricks/LTX-Video`**: Foundation model weights / standalone desktop / mobile hardware app.
+- **`EL4CTEO/blender-skills`**: Foundation model weights / standalone desktop / mobile hardware app.
+- **`anshpay/simbox`**: Foundation model weights / standalone desktop / mobile hardware app.
