@@ -51,8 +51,50 @@ const URL_CREDENTIALS =
 /** Secrets that are recognisable without a name in front of them. */
 const SECRET_SHAPES = [
   /gh[pousr]_[A-Za-z0-9]{20,256}/g, // GitHub token
+  /github_pat_[A-Za-z0-9_]{20,255}/g, // GitHub fine-grained token
   /AKIA[0-9A-Z]{16}/g, // AWS access key id
+  /(?<![A-Za-z0-9])ak_live_[A-Za-z0-9]{16,}/g, // ALAMINN API key
+  /(?<![A-Za-z0-9])sk-ant-[A-Za-z0-9_-]{16,}/g, // Anthropic key
+  /(?<![A-Za-z0-9])(?:sk|csk|xai|nvapi)[-_][A-Za-z0-9_-]{16,}/g, // OpenAI/Cerebras/xAI/NVIDIA-style keys
+  /(?<![A-Za-z0-9])gsk_[A-Za-z0-9]{16,}/g, // Groq key
+  /(?<![A-Za-z0-9])hf_[A-Za-z0-9]{16,}/g, // Hugging Face token
+  /(?<![A-Za-z0-9])AIza[0-9A-Za-z_-]{30,}/g, // Google API key
+  /(?<![A-Za-z0-9])glpat-[A-Za-z0-9_-]{16,}/g, // GitLab token
+  /(?<![A-Za-z0-9])xox[bpars]-[A-Za-z0-9-]{10,}/g, // Slack token
 ];
+
+/**
+ * Exact secret values registered at load time (provider API keys, inbound
+ * API keys). Any occurrence is redacted even when its format is unknown, so
+ * an upstream that echoes the caller's key back cannot place it in a log.
+ * Bounded, and only values of a plausible secret length are kept.
+ */
+const REGISTERED_SECRET_LIMIT = 256;
+const MIN_REGISTERED_SECRET_LENGTH = 12;
+const registeredSecrets: string[] = [];
+
+/** Register an exact secret value for log redaction. Safe to call repeatedly. */
+export function registerSensitiveValue(value: string | null | undefined): void {
+  const v = (value ?? "").trim();
+  if (v.length < MIN_REGISTERED_SECRET_LENGTH || registeredSecrets.includes(v)) return;
+  registeredSecrets.push(v);
+  // Longest first so that a secret containing another is fully removed.
+  registeredSecrets.sort((a, b) => b.length - a.length);
+  if (registeredSecrets.length > REGISTERED_SECRET_LIMIT) registeredSecrets.length = REGISTERED_SECRET_LIMIT;
+}
+
+/** Test-only: forget registered values. */
+export function clearRegisteredSensitiveValues(): void {
+  registeredSecrets.length = 0;
+}
+
+function redactRegisteredValues(text: string): string {
+  let out = text;
+  for (const secret of registeredSecrets) {
+    if (out.includes(secret)) out = out.split(secret).join("[redacted]");
+  }
+  return out;
+}
 /** `"password": "value"` and `'token'='value'`. */
 const QUOTED_VALUE = new RegExp(
   `(["'])(${SENSITIVE_KEY})\\1(\\s*[:=]\\s*)(["'])(?:\\\\.|(?!\\4)[\\s\\S])*\\4`,
@@ -110,7 +152,8 @@ function redactJsonWebTokens(text: string): string {
 
 /** Replace the value of every secret-looking name with `[redacted]`. */
 function redact(text: string): string {
-  let out = text.replace(HEADER_VALUE, "$1$2[redacted]");
+  let out = redactRegisteredValues(text);
+  out = out.replace(HEADER_VALUE, "$1$2[redacted]");
   out = out.replace(CREDENTIAL_SCHEME, "$1$2[redacted]");
   out = out.replace(URL_CREDENTIALS, "$1$2:[redacted]@");
   out = redactJsonWebTokens(out);
