@@ -11,9 +11,9 @@
  * Implements conversational context awareness, action synthesis, and L0-L4 governance.
  */
 
-import { listOrgRepositories, auditRepositoryHealth } from "./github-service.ts";
-import { DEPARTMENTS, type DepartmentId } from "./department-registry.ts";
-import { createVirtualOfficeTask, listVirtualOfficeTasks } from "./task-engine.ts";
+import { listOrgRepositories, auditRepositoryHealth } from "./github-service";
+import { DEPARTMENTS, type DepartmentId } from "./department-registry";
+import { createVirtualOfficeTask, listVirtualOfficeTasks } from "./task-engine";
 
 export interface BaharCommandResult {
   reply: string;

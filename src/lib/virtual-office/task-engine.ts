@@ -9,7 +9,7 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { type DepartmentId } from "./department-registry.ts";
+import { type DepartmentId } from "./department-registry";
 
 export type TaskRiskLevel = "L0" | "L1" | "L2" | "L3" | "L4";
 
