@@ -49,20 +49,42 @@ export function FloatingVoiceAssistant() {
     }
   }, []);
 
-  // Natural Human-Like Speech Output
-  const speakText = useCallback(
-    (text: string) => {
-      if (!speakOn || typeof window === "undefined" || !("speechSynthesis" in window)) return;
+  // Server-side Bangla voice (Azure Neural, see /api/v1/voice/bangla-tts). The key stays on the server.
+  // Falls back to browser speech when the server voice is not configured or fails.
+  const serverVoiceDownRef = useRef(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
 
-      const clean = text
-        .replace(/[*#_`>|[\]()]/g, " ")
-        .replace(/https?:\/\/\S+/g, "")
-        .replace(/\s+/g, " ")
-        .trim();
-      if (!clean) return;
+  const playBanglaServerVoice = useCallback(async (clean: string): Promise<boolean> => {
+    try {
+      const res = await fetch("/api/v1/voice/bangla-tts", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ text: clean.slice(0, 800) }),
+      });
+      if (!res.ok) {
+        if (res.status === 503) serverVoiceDownRef.current = true;
+        return false;
+      }
+      const url = URL.createObjectURL(await res.blob());
+      if (audioRef.current) {
+        audioRef.current.pause();
+        URL.revokeObjectURL(audioRef.current.src);
+      }
+      const audio = new Audio(url);
+      audioRef.current = audio;
+      audio.onended = () => setAvatarState("idle");
+      audio.onerror = () => setAvatarState("idle");
+      await audio.play();
+      return true;
+    } catch {
+      return false;
+    }
+  }, []);
 
+  const speakWithBrowser = useCallback(
+    (clean: string, detectedLang: AssistantLanguage) => {
+      if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
       const u = new SpeechSynthesisUtterance(clean.slice(0, 500));
-      const detectedLang: AssistantLanguage = detectLanguage(clean) === "bn" ? "bn" : lang;
       u.lang = speechLangFor(detectedLang);
       const voice = pickVoiceForLanguage(window.speechSynthesis.getVoices(), detectedLang);
       if (voice) u.voice = voice as SpeechSynthesisVoice;
@@ -77,7 +99,32 @@ export function FloatingVoiceAssistant() {
       window.speechSynthesis.cancel();
       window.speechSynthesis.speak(u);
     },
-    [speakOn, lang]
+    []
+  );
+
+  // Natural Human-Like Speech Output
+  const speakText = useCallback(
+    (text: string) => {
+      if (!speakOn || typeof window === "undefined") return;
+
+      const clean = text
+        .replace(/[*#_`>|[\]()]/g, " ")
+        .replace(/https?:\/\/\S+/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+      if (!clean) return;
+
+      const detectedLang: AssistantLanguage = detectLanguage(clean) === "bn" ? "bn" : lang;
+      if (detectedLang === "bn" && !serverVoiceDownRef.current) {
+        setAvatarState("speaking");
+        void playBanglaServerVoice(clean).then((ok) => {
+          if (!ok) speakWithBrowser(clean, detectedLang);
+        });
+        return;
+      }
+      speakWithBrowser(clean, detectedLang);
+    },
+    [speakOn, lang, playBanglaServerVoice, speakWithBrowser]
   );
 
   // Greeting on character expansion
@@ -93,6 +140,7 @@ export function FloatingVoiceAssistant() {
       speakText(greeting);
     } else {
       setExpanded(false);
+      audioRef.current?.pause();
       if (typeof window !== "undefined" && "speechSynthesis" in window) {
         window.speechSynthesis.cancel();
       }
