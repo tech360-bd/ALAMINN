@@ -9,7 +9,7 @@ import {
   writeAudit,
 } from "@/lib/admin-api-server";
 import { DEPARTMENTS } from "@/lib/virtual-office/department-registry";
-import { listVirtualOfficeTasks } from "@/lib/virtual-office/task-engine";
+import { listSavedRepoChecks, saveRepoCheck } from "@/lib/virtual-office/task-store";
 import { listOrgRepositories, auditRepositoryHealth } from "@/lib/virtual-office/github-service";
 import { processBaharExecutiveCommand } from "@/lib/virtual-office/bahar-core";
 
@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
     auditRepositoryHealth("tech360-bd/ALAMINN"),
   ]);
 
-  const tasks = listVirtualOfficeTasks();
+  const tasks = await listSavedRepoChecks();
 
   return ok({
     identity: {
@@ -88,8 +88,18 @@ export async function POST(req: NextRequest) {
 
   const result = await processBaharExecutiveCommand(
     parsed.data.message,
-    (parsed.data.departmentId as any) || "executive"
+    (parsed.data.departmentId as any) || "executive",
+    await listSavedRepoChecks()
   );
+
+  // Keep the evidence of a repository check so it survives a restart.
+  if (result.actionTaken === "github_audit_executed") {
+    const { repos, health } = result.dataPayload;
+    const saved = await saveRepoCheck(guard.session.userId, parsed.data.message, repos, health);
+    result.reply = result.reply.replace(result.taskCreated.id, saved.id);
+    result.replyBn = result.replyBn.replace(result.taskCreated.id, saved.id);
+    result.taskCreated = saved;
+  }
 
   await writeAudit(guard.session, "virtual_office.command_executed", "BaharAI", undefined, {
     action: result.actionTaken,

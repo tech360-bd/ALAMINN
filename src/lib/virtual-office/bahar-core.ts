@@ -27,7 +27,8 @@ export interface BaharCommandResult {
 
 export async function processBaharExecutiveCommand(
   rawInput: string,
-  currentDept: DepartmentId = "executive"
+  currentDept: DepartmentId = "executive",
+  savedTasks?: ReturnType<typeof listVirtualOfficeTasks>
 ): Promise<BaharCommandResult> {
   const input = rawInput.trim();
   const lower = input.toLowerCase();
@@ -98,7 +99,7 @@ export async function processBaharExecutiveCommand(
     lower.includes("সামারি") ||
     lower.includes("রিপোর্ট")
   ) {
-    const tasks = listVirtualOfficeTasks();
+    const tasks = savedTasks ?? listVirtualOfficeTasks();
     const activeCount = tasks.filter((t) => t.status === "running").length;
     const completedCount = tasks.filter((t) => t.status === "completed").length;
 
