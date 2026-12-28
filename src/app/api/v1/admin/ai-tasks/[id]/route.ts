@@ -6,6 +6,7 @@ import { ok, fail, readJson, writeAudit } from "@/lib/admin-api-server";
 import { CANONICAL_AGENT_ID } from "@/lib/agent/capabilities";
 import { enqueueAgentWorkflowJob } from "@/lib/agent/workflow-queue";
 import { parseAiTaskPatchInput } from "@/lib/ai/task-input";
+import { CODE_PROPOSAL_WORKFLOW } from "@/lib/agent/code-proposals";
 import { serverErrorId } from "@/lib/http/safe-error";
 
 export const dynamic = "force-dynamic";
@@ -35,6 +36,9 @@ export async function POST(req: NextRequest, ctx: RouteCtx) {
 
   const existing = await db.aiTask.findUnique({ where: { id } });
   if (!existing) return fail("AI task not found.", ["not_found"], 404);
+  if (existing.workflow === CODE_PROPOSAL_WORKFLOW) {
+    return fail("Code proposals are review-only artifacts; revise through the local code workspace instead of queuing generation.", ["code_proposal_locked"], 409);
+  }
   if (existing.agentIdentityId === CANONICAL_AGENT_ID) {
     return fail("Canonical Agent workflows can only be generated through the Agent workflow endpoint; create a new draft instead of re-running this task.", ["approval_locked"], 409);
   }
@@ -112,6 +116,9 @@ export async function PUT(req: NextRequest, ctx: RouteCtx) {
   try {
     const existing = await db.aiTask.findUnique({ where: { id } });
     if (!existing) return fail("AI task not found.", ["not_found"], 404);
+    if (existing.workflow === CODE_PROPOSAL_WORKFLOW) {
+      return fail("Code proposal artifacts cannot be overwritten; create a new proposal for revisions.", ["code_proposal_locked"], 409);
+    }
     const isCanonicalWorkflow = existing.agentIdentityId === CANONICAL_AGENT_ID;
     if (isCanonicalWorkflow) {
       return fail("Canonical Agent workflow records are immutable through the generic task API; create a new workflow draft for revisions.", ["approval_locked"], 409);

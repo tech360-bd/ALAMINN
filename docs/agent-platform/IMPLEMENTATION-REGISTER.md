@@ -4,6 +4,21 @@
 
 **Repository:** `/home/user/ALAMINN`; branch `arena/391153e0-alaminn`; original base `c56c04cc2476a31f5fec2975d5c9e0827bf0e7e2`. PR #111 was merged into `main` with branch head `6b8be7b07737228b586814dec9a0b9cf54f03559`; this follow-up scope was reconciled against that merged tree so already-merged content is not duplicated. No persistent DB migration or deployment occurred.
 
+## Local code proposal addition (2026-12-28)
+
+An opt-in, separate review-only worker now exists at `/admin/ai-agents/evolution`.
+It uses fixed-loopback Ollama with a closed small-model list, accepts only
+explicitly supplied evolvable files, and delegates only creation of an audited
+AI task draft under current caller permissions. Patch export and user-directed
+external-feedback iteration are implemented; code execution/application,
+privilege changes, model training, and deployment are not. It intentionally does
+not use the general provider router or change canonical chat tools. The separate
+dashboard advice drawer still uses the normal router. No migration, external
+repository import, new dependency, or real model verification is implied. See
+[LOCAL-CODE-EVOLUTION.md](LOCAL-CODE-EVOLUTION.md) for scope, setup, data access,
+tests, and limitations. Older source-map/evidence entries below describe the
+prior Workspace/queue slice, not acceptance of this worker.
+
 ## Status vocabulary
 
 - **IMPLEMENTED** — repository code/artifact exists; not a test claim.
@@ -21,7 +36,7 @@
 | Canonical Agent runtime | `src/lib/agent/{capabilities,execution-state,identity,runtime,tools,workflows}.ts` | Fixed identity `alaminn-agent` / `alaminn`, closed `general|maya|jara` capability registry, bounded role-filtered history, owner-only explicit memory/knowledge retrieval. Only Jara roles with `ai_tasks.create` receive fixed read-only public lookup tools. No side-effect adapters. |
 | Owner-scoped memory | `src/lib/agent/memory.ts`, `/api/v1/admin/ai-chat/memories/**`, `AgentMemoryRecord` | Explicit user-saved memory only; user and canonical identity scope; no automatic chat learning. Export, expiry/retention, correction/versioning, and tenant sharing are incomplete. |
 | Private reference knowledge | `src/lib/agent/knowledge.ts`, `/api/v1/admin/ai-chat/knowledge/**`, `AgentKnowledgeDocument` | Separate from memory and existing shared `KnowledgeChunk`; authenticated owner + canonical identity filters; application-level 50-document creation limit; 20–20,000 characters; canonical chat retrieves up to four lexical excerpts with a 1,400-character snippet window plus up to two boundary ellipses. The cap has no concurrency-tested DB constraint. Excerpts are untrusted and sent to the selected provider. No automatic ingestion, tenant sharing, source verification/citation guarantees, export/retention/versioning lifecycle. |
-| Existing provider gateway | `src/lib/ai/free-router.ts`, `src/lib/ai/free-providers.ts`, `src/lib/ai/chat-providers.ts` | Existing server-side provider registry/fallback remains the only model boundary. No credentials were read; no provider was called live. |
+| Existing provider gateway | `src/lib/ai/free-router.ts`, `src/lib/ai/free-providers.ts`, `src/lib/ai/chat-providers.ts` | Existing server-side provider registry/fallback remains the chat/workflow model boundary; the separate opt-in code proposal worker uses fixed-loopback Ollama without fallback. No credentials were read; no provider was called live. |
 | Per-turn chat execution | `AgentIdentity`, `AgentExecution`, nullable conversation/message links in both Prisma schemas | Durable chat ledger for owner/thread/capability/request hash/idempotency/state/provider outcome. Synchronous request path, not the workflow queue. Legacy history not bulk backfilled. |
 | Durable workflow queue | `src/lib/agent/workflow-queue.ts`, `src/app/api/cron/agent-workflows/route.ts` | `AgentWorkflowJob` references existing `AiTask`; transactional enqueue for canonical chat workflows, generic admin AI-task execution/rerun, and Higher Study proposal/SOP. CAS claim, 5-minute leases, 30-second heartbeats, fencing, bounded retries (maximum 3), and recovery; provider-start marker prevents unsafe repeat after ambiguous outcome. Cron endpoint exists; deployment schedule is not configured/verified. |
 | Workflow submission/executor | `src/lib/ai/workflow-executor.ts`; admin AI-task, AI Chat workflow, proposal and SOP routes | Queue worker calls `generateAiTaskDraft`; legacy synchronous helper is deprecated and has no application call sites. Canonical chat workflows require human approval; no external action executes after approval. Generic admin tasks keep existing approval semantics. |

@@ -462,7 +462,8 @@ function FreeAiAgentsHubBody() {
         title="AI Agents & Provider Hub"
         subtitle="Browse the configured dashboard agent directory and provider settings. Availability, quotas and costs depend on each provider account, plan and current terms; ALAMINN does not currently verify aggregate provider charges."
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            <Button variant="outline" size="sm" asChild><Link href="/admin/ai-agents/evolution">Local code improvement</Link></Button>
             <Button variant="outline" size="sm" onClick={() => void loadHub()} disabled={loading}>
               <RefreshCw className={`h-4 w-4 mr-1.5 ${loading ? "animate-spin" : ""}`} />
               Refresh
