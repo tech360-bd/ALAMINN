@@ -90,6 +90,7 @@ export const WORKSPACES: Workspace[] = [
       { href: "/admin/alamin-ai", label: "Alamin AI Workstation" },
       { href: "/admin/ai-assistant", label: "AI Assistant" },
       { href: "/admin/ai-chat", label: "AI Chat" },
+      { href: "/admin/ai-agents/evolution", label: "Local Code Improvement" },
       { href: "/admin/ai-providers", label: "AI Providers" },
       { href: "/admin/ai-assistant/humanizer", label: "Content Humanizer" },
     ],

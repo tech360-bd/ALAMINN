@@ -6,6 +6,7 @@
  * queue service may persist the result or advance the task review state.
  */
 
+import { CODE_PROPOSAL_WORKFLOW } from "@/lib/agent/code-proposals";
 import { db } from "@/lib/db";
 import { runFreeAiRouter } from "./free-router";
 import type { FreeProviderId, ModelSpeedTier } from "./free-providers";
@@ -124,6 +125,9 @@ export async function generateAiTaskDraft(
 ) {
   const task = await db.aiTask.findUnique({ where: { id: taskId } });
   if (!task) throw new Error(`AiTask ${taskId} not found.`);
+  if (task.workflow === CODE_PROPOSAL_WORKFLOW) {
+    throw new Error("Review-only code proposals cannot use the general workflow executor.");
+  }
 
   const systemPrompt = WORKFLOW_PROMPTS[task.workflow] || DEFAULT_WORKFLOW_PROMPT;
   const userPrompt = `${task.objective}\n\n---\n\nFull brief:\n${task.prompt}`;

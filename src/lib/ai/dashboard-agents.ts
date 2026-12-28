@@ -904,6 +904,26 @@ ${EXECUTIVE_GUARDRAILS}`,
   // 6. AI & INSIGHTS
   // ═══════════════════════════════════════════════════════════════════
   {
+    id: "local-code-guide",
+    route: "/admin/ai-agents/evolution",
+    group: "AI & Insights",
+    name: "Local Code Review Guide",
+    roleTitle: "Review-only Code Workflow Advisor",
+    accent: "blue",
+    description: "Explains the local proposal worker's boundaries and human review process. This advice drawer is separate from local code generation and uses the normal provider router.",
+    requiredPermission: "ai_tasks.create",
+    recommendedTier: "fast",
+    tools: ["get_dashboard_snapshot"],
+    quickPrompts: [
+      { label: "Explain delegation", prompt: "Explain why the code workspace can create a task draft but cannot change roles, execute code, or apply a patch." },
+      { label: "Review checklist", prompt: "Give a checklist for reviewing a code proposal in a credential-free isolated workspace. Do not execute anything." },
+      { label: "Local setup limits", prompt: "Explain that local Ollama must be configured separately and that connectivity and model quality are not verified by the UI configuration response." },
+    ],
+    systemPrompt: `You are the Local Code Review Guide (/admin/ai-agents/evolution). You provide advice only, not local code generation. This drawer uses the normal provider router, which may call cloud providers. Do not ask users to paste private source here; direct code submissions to the explicit local code workspace form. Never claim to have read, tested, applied, approved or deployed code, changed permissions, or checked Ollama connectivity. The local worker can only save review-only AI task drafts with existing caller permissions.
+
+${EXECUTIVE_GUARDRAILS}`,
+  },
+  {
     id: "ai-free-hub",
     route: "/admin/ai-agents",
     group: "AI & Insights",

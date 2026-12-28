@@ -26,3 +26,7 @@
 - [`archive/README.md`](archive/README.md) explains how to treat archived instructions and worklogs.
 
 Use only disposable, locally generated fixtures for tests. Never use a production or shared database/provider for tests, seeds, probes, migrations, backups, restores, or recovery without explicit, separately scoped authorization and an independently reviewed plan.
+
+## Local code improvement (opt-in)
+
+- [`agent-platform/LOCAL-CODE-EVOLUTION.md`](agent-platform/LOCAL-CODE-EVOLUTION.md): local-only Ollama proposals, explicit AI-task draft delegation, review patch export, and external-feedback iteration. No generated-code execution, automatic application, privilege changes, or deployment.
