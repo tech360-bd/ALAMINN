@@ -19,7 +19,7 @@
  *  - Caller cancellation tears down the upstream connection.
  */
 
-import { pinnedConfiguredStream } from "@/lib/security/ssrf";
+import { pinnedConfiguredStream, type PinnedStreamResponse } from "@/lib/security/ssrf";
 import { resolveSiteUrl } from "@/lib/site-url";
 import { applySafetyGuardrails } from "@/lib/whatsapp/agent";
 import {
@@ -29,7 +29,17 @@ import {
   type FreeProviderId,
   type ResolvedProviderConfig,
 } from "./free-providers";
-import { normalizeUpstreamUsage, type UpstreamTokenUsage } from "./free-router";
+import {
+  isProviderInCooldown,
+  markProviderRateLimited,
+  normalizeUpstreamUsage,
+  type UpstreamTokenUsage,
+} from "./free-router";
+import {
+  cerebrasSdkErrorStatus,
+  createCerebrasClient,
+  createCerebrasStreamCompletion,
+} from "./cerebras-sdk";
 import { quotaGate, quotaRecord } from "@/lib/ai/quota-ledger-db";
 
 /** Providers whose upstream is not a plain OpenAI-compatible SSE stream. */
@@ -62,7 +72,7 @@ export interface StreamDone {
   modelUsed: string;
   /** Upstream token usage when the provider streams it; otherwise undefined. */
   usage?: UpstreamTokenUsage;
-  fallbackTrail: Array<{ provider: FreeProviderId; status: "skipped" | "failed" | "ok"; detail?: string }>;
+  fallbackTrail: Array<{ provider: FreeProviderId; status: "skipped" | "failed" | "ok" | "cooldown"; detail?: string }>;
 }
 
 export type StreamEvent = { type: "delta"; content: string } | StreamDone;
@@ -192,16 +202,54 @@ async function* streamFromProvider(
     stream: true,
   };
 
-  const response = await pinnedConfiguredStream(url, {
-    method: "POST",
-    headers: buildHeaders(cfg),
-    body: JSON.stringify(payload),
-    signal: opts.signal,
-    timeoutMs: STREAM_HEADER_TIMEOUT_MS,
-    allowLocalInProd: cfg.spec.id === "ollama",
-  });
+  let response: PinnedStreamResponse;
+  if (cfg.spec.id === "cerebras") {
+    try {
+      const client = createCerebrasClient(cfg, {
+        stream: true,
+        timeoutMs: STREAM_HEADER_TIMEOUT_MS,
+      });
+      const sdkStream = await createCerebrasStreamCompletion(client, payload, {
+        signal: opts.signal,
+        timeoutMs: STREAM_HEADER_TIMEOUT_MS,
+      });
+      // Feed SDK-parsed chunks through the same SSE delta consumer used by the
+      // other providers. This preserves guardrails, cancellation and usage.
+      response = {
+        status: 200,
+        headers: {},
+        contentType: "text/event-stream",
+        body: (async function* (): AsyncGenerator<Buffer> {
+          if (opts.signal?.aborted) throw new Error("AI request cancelled");
+          for await (const chunk of sdkStream) {
+            if (opts.signal?.aborted) throw new Error("AI request cancelled");
+            const serialized = JSON.stringify(chunk);
+            if (serialized) yield Buffer.from(`data: ${serialized}\n\n`);
+          }
+          if (opts.signal?.aborted) throw new Error("AI request cancelled");
+          yield Buffer.from("data: [DONE]\n\n");
+        })(),
+        cancel: () => sdkStream.controller.abort(),
+        finalUrl: url,
+      };
+    } catch (error) {
+      if (cerebrasSdkErrorStatus(error) === 429) markProviderRateLimited(cfg.spec.id);
+      if (opts.signal?.aborted) throw error;
+      throw new StreamSetupError(error instanceof Error ? error.message : String(error), []);
+    }
+  } else {
+    response = await pinnedConfiguredStream(url, {
+      method: "POST",
+      headers: buildHeaders(cfg),
+      body: JSON.stringify(payload),
+      signal: opts.signal,
+      timeoutMs: STREAM_HEADER_TIMEOUT_MS,
+      allowLocalInProd: cfg.spec.id === "ollama",
+    });
+  }
 
   if (response.status < 200 || response.status >= 300) {
+    if (response.status === 429) markProviderRateLimited(cfg.spec.id);
     const body = await readBounded(response.body, MAX_ERROR_BODY_BYTES);
     response.cancel();
     throw new StreamSetupError(`HTTP ${response.status}: ${body.slice(0, 180)}`, []);
@@ -261,6 +309,7 @@ async function* streamFromProvider(
       if (finished) break;
     }
   } catch (error) {
+    if (cerebrasSdkErrorStatus(error) === 429) markProviderRateLimited(cfg.spec.id);
     response.cancel();
     opts.signal?.removeEventListener("abort", onAbort);
     if (sentAnything) throw error;
@@ -308,6 +357,10 @@ export async function* streamFreeAiRouter(opts: FreeRouterStreamOptions): AsyncG
       trail.push({ provider: id, status: "skipped", detail: "not configured for streaming" });
       continue;
     }
+    if (isProviderInCooldown(id)) {
+      trail.push({ provider: id, status: "cooldown", detail: "429 rate-limit cooldown" });
+      continue;
+    }
     // Owner-configured quota window: skip an exhausted provider so the loop moves on.
     const quota = await quotaGate(id);
     if (!quota.available && quota.blockedBy) {
@@ -316,19 +369,25 @@ export async function* streamFreeAiRouter(opts: FreeRouterStreamOptions): AsyncG
       continue;
     }
     const model = selectStreamModel(cfg, id === opts.preferredProvider ? opts.preferredModel : undefined);
+    let quotaRecorded = false;
+    const recordCompletedCall = async (event: StreamEvent) => {
+      if (event.type !== "done" || quotaRecorded) return;
+      quotaRecorded = true;
+      await quotaRecord(id, { requests: 1, tokens: event.usage?.totalTokens });
+    };
     try {
       const inner = streamFromProvider(cfg, opts.messages, opts, model);
       // Pull the first event before reporting success, so a provider that fails
       // immediately is skipped without the caller ever seeing a partial answer.
       const first = await inner.next();
       if (first.done) continue;
-      if (first.value.type === "done") await quotaRecord(id, { requests: 1, tokens: first.value.usage?.totalTokens });
+      if (first.value.type === "done") await recordCompletedCall(first.value);
       yield first.value.type === "done" ? { ...first.value, fallbackTrail: [...trail, { provider: id, status: "ok" }] } : first.value;
       for (;;) {
         const next = await inner.next();
         if (next.done) return;
         if (next.value.type === "done") {
-          await quotaRecord(id, { requests: 1, tokens: next.value.usage?.totalTokens });
+          await recordCompletedCall(next.value);
           yield { ...next.value, fallbackTrail: [...trail, { provider: id, status: "ok" }] };
         } else {
           yield next.value;

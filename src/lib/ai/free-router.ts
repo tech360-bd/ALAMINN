@@ -43,6 +43,12 @@ import {
   type OpenAiToolSchema,
   type ToolExecutionTrace,
 } from "./free-tools";
+import {
+  cerebrasSdkErrorStatus,
+  createCerebrasClient,
+  createCerebrasJsonCompletion,
+  createCerebrasStreamCompletion,
+} from "./cerebras-sdk";
 
 export interface ChatTurnMessage {
   role: "system" | "user" | "assistant" | "tool";
@@ -157,6 +163,18 @@ function metricFor(id: FreeProviderId): ProviderRuntimeMetric {
     providerMetrics.set(id, m);
   }
   return m;
+}
+
+/** Start the shared provider cooldown after an upstream HTTP 429. */
+export function markProviderRateLimited(id: FreeProviderId): void {
+  const metric = metricFor(id);
+  metric.rateLimits++;
+  metric.cooldownUntil = Date.now() + 45_000;
+}
+
+/** Whether buffered or streaming routing must skip this provider for now. */
+export function isProviderInCooldown(id: FreeProviderId, now = Date.now()): boolean {
+  return metricFor(id).cooldownUntil > now;
 }
 
 export function clearFreeRouterCache(): number {
@@ -330,6 +348,164 @@ export function parseSseChatCompletionStream(rawSse: string): {
   };
 }
 
+type ProviderCompletion = {
+  content: string;
+  reasoning?: string;
+  usage?: UpstreamTokenUsage;
+  toolCalls?: Array<{ id: string; type: "function"; function: { name: string; arguments: string } }>;
+};
+
+/** Normalize the SDK's JSON result (or its text fallback) to the router shape. */
+function parseCerebrasCompletion(value: unknown): ProviderCompletion {
+  let data = value;
+  if (typeof data === "string") {
+    const rawText = data;
+    if (rawText.trimStart().startsWith("data:")) {
+      const parsed = parseSseChatCompletionStream(rawText);
+      if (parsed.content || (parsed.toolCalls && parsed.toolCalls.length > 0)) return parsed;
+      throw new Error("Empty SSE completion stream");
+    }
+    data = JSON.parse(rawText);
+  }
+  if (!data || typeof data !== "object") throw new Error("Empty completion response");
+
+  const completion = data as {
+    usage?: unknown;
+    choices?: Array<{
+      message?: {
+        content?: string | null;
+        reasoning_content?: string | null;
+        reasoning?: string | null;
+        thinking?: string | null;
+        tool_calls?: Array<{
+          id: string;
+          type: "function";
+          function: { name: string; arguments: string };
+        }>;
+      };
+    }>;
+  };
+  const msg = completion.choices?.[0]?.message;
+  if (!msg) throw new Error("Empty choices in completion response");
+  const extraReasoning = (msg.reasoning_content || msg.reasoning || msg.thinking || "").trim();
+  return {
+    content: (msg.content || "").trim(),
+    reasoning: extraReasoning || undefined,
+    usage: normalizeUpstreamUsage(completion.usage),
+    toolCalls: msg.tool_calls && msg.tool_calls.length > 0 ? msg.tool_calls : undefined,
+  };
+}
+
+/** Collect an SDK stream for the router's existing buffered `stream: true` mode. */
+async function collectCerebrasSdkStream(stream: AsyncIterable<unknown>): Promise<ProviderCompletion> {
+  let rawSse = "";
+  for await (const chunk of stream) {
+    const serialized = JSON.stringify(chunk);
+    if (serialized) rawSse += `data: ${serialized}\n\n`;
+  }
+  rawSse += "data: [DONE]\n\n";
+  const parsed = parseSseChatCompletionStream(rawSse);
+  if (!parsed.content && (!parsed.toolCalls || parsed.toolCalls.length === 0)) {
+    throw new Error("Empty SSE completion stream");
+  }
+  return parsed;
+}
+
+/**
+ * Cerebras uses the official Node SDK, but ALAMINN remains responsible for
+ * credentials, DNS pinning, retries, rate-limit cooldowns and tool fallback.
+ */
+async function callCerebrasProvider(
+  cfg: ResolvedProviderConfig,
+  model: string,
+  messages: ChatTurnMessage[],
+  opts: {
+    temperature: number;
+    maxTokens: number;
+    stream?: boolean;
+    tools?: OpenAiToolSchema[];
+    timeoutMs?: number;
+    signal?: AbortSignal;
+  },
+): Promise<ProviderCompletion> {
+  const payload: Record<string, unknown> = {
+    model,
+    messages,
+    temperature: opts.temperature,
+    max_tokens: opts.maxTokens,
+  };
+  if (opts.stream) payload.stream = true;
+  if (opts.tools && opts.tools.length > 0 && cfg.spec.supportsToolCalling) {
+    payload.tools = opts.tools;
+    payload.tool_choice = "auto";
+  }
+
+  const maxAttempts = 2;
+  let lastErr: Error | null = null;
+  const isThinkingModel =
+    cfg.spec.id === "unorouter" || /thinking|deepseek-r1|\br1\b/i.test(model);
+
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    const controller = new AbortController();
+    const timeoutMs =
+      opts.timeoutMs ||
+      (cfg.spec.id === "ollama" ? 6000 : isThinkingModel ? 25000 : 14000);
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const abortFromCaller = () => controller.abort(opts.signal?.reason);
+    if (opts.signal?.aborted) abortFromCaller();
+    else opts.signal?.addEventListener("abort", abortFromCaller, { once: true });
+
+    try {
+      const client = createCerebrasClient(cfg, { stream: Boolean(opts.stream), timeoutMs });
+      if (opts.stream) {
+        const stream = await createCerebrasStreamCompletion(client, payload, {
+          signal: controller.signal,
+          timeoutMs,
+        });
+        return await collectCerebrasSdkStream(stream);
+      }
+      const completion = await createCerebrasJsonCompletion(client, payload, {
+        signal: controller.signal,
+        timeoutMs,
+      });
+      return parseCerebrasCompletion(completion);
+    } catch (error) {
+      const status = cerebrasSdkErrorStatus(error);
+      const message = error instanceof Error ? error.message : String(error);
+      if (status === 429) {
+        markProviderRateLimited(cfg.spec.id);
+        lastErr = new Error(`Rate limited (HTTP 429) on ${cfg.spec.name}`);
+      } else if (status && attempt === 0 && payload.tools && (status === 400 || status === 422)) {
+        // Match the existing provider behavior: retry once without tools when
+        // this model rejects tool_choice/tools.
+        delete payload.tools;
+        delete payload.tool_choice;
+        continue;
+      } else if (status && status >= 500 && attempt < maxAttempts - 1) {
+        await sleep(350 * Math.pow(2, attempt) + Math.floor(Math.random() * 150));
+        continue;
+      } else if (status) {
+        lastErr = new Error(`HTTP ${status}: ${message.slice(0, 180)}`);
+      } else {
+        lastErr = error instanceof Error ? error : new Error(message);
+      }
+
+      // A 429 starts the provider cooldown immediately. Do not spend another
+      // upstream attempt (and quota) before the router can try its fallback.
+      if (opts.signal?.aborted || status === 429) throw lastErr;
+      if (attempt < maxAttempts - 1 && !lastErr.message.includes("429")) {
+        await sleep(300);
+        continue;
+      }
+    } finally {
+      clearTimeout(timer);
+      opts.signal?.removeEventListener("abort", abortFromCaller);
+    }
+  }
+
+  throw lastErr || new Error(`Failed calling ${cfg.spec.name}`);
+}
+
 /**
  * Perform an OpenAI-compatible `/chat/completions` call with exponential backoff on 5xx,
  * SSE stream & thinking extraction support, and instant 429 cooldown tagging.
@@ -352,6 +528,10 @@ async function callOpenAiCompatibleProvider(
   usage?: UpstreamTokenUsage;
   toolCalls?: Array<{ id: string; type: "function"; function: { name: string; arguments: string } }>;
 }> {
+  if (cfg.spec.id === "cerebras") {
+    return callCerebrasProvider(cfg, model, messages, opts);
+  }
+
   const normalizedBase = normalizeOpenAiBaseUrl(cfg.baseUrl);
   const url = `${normalizedBase}/chat/completions`;
   // Custom base URLs are admin-configurable: resolve, validate and pin the IP
@@ -391,6 +571,7 @@ async function callOpenAiCompatibleProvider(
 
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const controller = new AbortController();
+    let rateLimited = false;
     const timeoutMs =
       opts.timeoutMs ||
       (cfg.spec.id === "ollama" ? 6000 : isThinkingModel ? 25000 : 14000);
@@ -412,9 +593,8 @@ async function callOpenAiCompatibleProvider(
       });
 
       if (res.status === 429) {
-        const m = metricFor(cfg.spec.id);
-        m.rateLimits++;
-        m.cooldownUntil = Date.now() + 45_000;
+        rateLimited = true;
+        markProviderRateLimited(cfg.spec.id);
         throw new Error(`Rate limited (HTTP 429) on ${cfg.spec.name}`);
       }
 
@@ -487,7 +667,7 @@ async function callOpenAiCompatibleProvider(
       };
     } catch (e) {
       lastErr = e instanceof Error ? e : new Error(String(e));
-      if (opts.signal?.aborted) throw lastErr;
+      if (opts.signal?.aborted || rateLimited) throw lastErr;
       if (attempt < maxAttempts - 1 && !lastErr.message.includes("429")) {
         await sleep(300);
         continue;

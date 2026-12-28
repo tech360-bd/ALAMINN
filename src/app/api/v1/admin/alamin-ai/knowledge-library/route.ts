@@ -1,8 +1,14 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
-import { requirePermission } from "@/lib/auth";
+import { requirePermission, type Session } from "@/lib/auth";
 import { hasPermission, isPrivilegedRole } from "@/lib/rbac";
 import { checkAdminRateLimit, ok, fail, readJson, writeAudit } from "@/lib/admin-api-server";
+import { readBoundedFormData } from "@/lib/http/bounded-body";
+import {
+  extractKnowledgeDocument,
+  KnowledgeDocumentExtractionError,
+  MAX_KNOWLEDGE_FILE_BYTES,
+} from "@/lib/personal-intelligence/document-ingestion";
 import {
   KNOWLEDGE_COLLECTIONS,
   KNOWLEDGE_SOURCE_TYPES,
@@ -16,6 +22,7 @@ import {
 import { db } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
 
 const IngestSchema = z.object({
   action: z.literal("ingest").default("ingest"),
@@ -39,6 +46,126 @@ const ApproveQuarantineSchema = z.object({
   sourceId: z.string().trim().min(1).max(191),
 });
 
+function formText(form: FormData, name: string): string | undefined {
+  const value = form.get(name);
+  return typeof value === "string" && value.trim() ? value.trim() : undefined;
+}
+
+function fileIngestFailure(error: unknown) {
+  if (error instanceof KnowledgeDocumentExtractionError) {
+    return fail(error.message, [error.code], error.status);
+  }
+  if ((error as { code?: string })?.code === "OWNER_AUTH_REQUIRED") {
+    return fail("An authenticated owner is required for this ingestion.", ["forbidden"], 403);
+  }
+  return fail("Document ingestion failed.", ["ingest_failed"], 500);
+}
+
+async function handleKnowledgeFileIngest(req: NextRequest, session: Session) {
+  const isOwner = isPrivilegedRole(session.role);
+  const userId = session.userId;
+  if (!isOwner) {
+    return fail(
+      "Knowledge file ingestion requires OWNER or SUPER_ADMIN privileges.",
+      ["forbidden"],
+      403
+    );
+  }
+  const parsedForm = await readBoundedFormData(req, MAX_KNOWLEDGE_FILE_BYTES + 64 * 1024);
+  if (!parsedForm.ok) {
+    return fail("Invalid or oversized multipart request.", [parsedForm.code], parsedForm.status);
+  }
+  const form = parsedForm.value;
+  const file = form.get("file");
+  if (!(file instanceof File)) {
+    return fail("No file uploaded. Use a multipart form with a 'file' field.", ["missing_file"], 400);
+  }
+  if (file.size === 0) return fail("Uploaded file is empty.", ["empty_file"], 400);
+  if (file.size > MAX_KNOWLEDGE_FILE_BYTES) {
+    return fail("Uploaded file exceeds the 10 MB limit.", ["file_too_large"], 413);
+  }
+
+  const collection = z.enum(KNOWLEDGE_COLLECTIONS).safeParse(form.get("collection") || "private_owner");
+  if (!collection.success) return fail("Invalid knowledge collection.", ["invalid_collection"], 400);
+
+  try {
+    const buffer = Buffer.from(await file.arrayBuffer());
+    const extracted = await extractKnowledgeDocument({
+      buffer,
+      mimeType: file.type || "application/octet-stream",
+      fileName: file.name || "upload",
+    });
+    // Images never reach this branch: extraction fails explicitly with
+    // OCR_UNAVAILABLE until a real OCR service is configured.
+    if (extracted.format === "image") {
+      throw new KnowledgeDocumentExtractionError(
+        "Image OCR is not configured.",
+        "OCR_UNAVAILABLE",
+        503
+      );
+    }
+    const fallbackTitle = (file.name || "Uploaded document")
+      .replace(/\.[^.]+$/, "")
+      .replace(/[\u0000-\u001f\u007f]/g, " ")
+      .trim()
+      .slice(0, 240);
+    const freshnessRaw = formText(form, "freshnessDays");
+    const freshnessDays = freshnessRaw ? Number(freshnessRaw) : undefined;
+    if (freshnessDays !== undefined && (!Number.isInteger(freshnessDays) || freshnessDays < 1 || freshnessDays > 1825)) {
+      return fail("freshnessDays must be an integer between 1 and 1825.", ["invalid_freshness"], 400);
+    }
+    const parsed = IngestSchema.safeParse({
+      action: "ingest",
+      collection: collection.data,
+      sourceType: extracted.format,
+      title: formText(form, "title") || fallbackTitle || "Uploaded document",
+      sourceUri: formText(form, "sourceUri"),
+      sourceOwner: formText(form, "sourceOwner"),
+      license: formText(form, "license"),
+      freshnessDays,
+    });
+    if (!parsed.success) {
+      return fail(
+        parsed.error.issues[0]?.message || "Invalid knowledge ingestion payload.",
+        ["invalid_ingest"],
+        400
+      );
+    }
+
+    const outcome = await ingestKnowledgeSource({
+      userId,
+      ...parsed.data,
+      // HTML is indexed as inert plain text, but its original bounded markup
+      // is scanned first so removing a script cannot hide a poisoning payload.
+      content: extracted.text,
+      contentAlreadyExtracted: true,
+      poisoningScanText: extracted.format === "html" ? extracted.rawText : undefined,
+      documentMetadata: extracted.metadata,
+    });
+    await writeAudit(session, "knowledge_library.file_ingest", "KnowledgeSourceRecord", outcome.source.id, {
+      collection: outcome.source.collection,
+      format: extracted.format,
+      bytes: extracted.metadata.sizeBytes,
+      sha256: extracted.metadata.sha256,
+      quarantined: outcome.quarantined,
+      deduplicated: outcome.deduplicated,
+      version: outcome.source.version,
+    });
+    return ok(
+      { ...outcome, extraction: { format: extracted.format, metadata: extracted.metadata } },
+      outcome.quarantined
+        ? "Document extracted and quarantined by the knowledge poisoning scan."
+        : outcome.deduplicated
+          ? "Identical extracted document already indexed (deduplicated)."
+          : "Document extracted, chunked and indexed.",
+      {},
+      201
+    );
+  } catch (error) {
+    return fileIngestFailure(error);
+  }
+}
+
 export async function GET(req: NextRequest) {
   const guard = await requirePermission(req, "ai_tasks.view");
   if (guard.denied) return guard.response;
@@ -54,7 +181,7 @@ export async function GET(req: NextRequest) {
   const boundary = isOwner ? requestedBoundary : "public_visitor";
 
   const [sources, activeScorerMode] = await Promise.all([
-    checkKnowledgeFreshness(guard.session.userId),
+    checkKnowledgeFreshness(guard.session.userId, boundary),
     resolveRagScorerMode(),
   ]);
   const ragPreview = q
@@ -77,11 +204,14 @@ export async function POST(req: NextRequest) {
   const rl = checkAdminRateLimit(`pi-knowledge-lib:${guard.session.userId}`, 30, 60_000);
   if (!rl.allowed) return fail("Rate limit exceeded.", ["rate_limited"], 429);
 
-  const raw = await readJson<Record<string, unknown>>(req);
-  if (!raw) return fail("Invalid JSON payload.", ["invalid_json"], 400);
-
   const isOwner = isPrivilegedRole(guard.session.role);
   const canSecurityAdmin = isOwner && hasPermission(guard.session.role, "security_settings.update");
+  if (req.headers.get("content-type")?.toLowerCase().includes("multipart/form-data")) {
+    return handleKnowledgeFileIngest(req, guard.session);
+  }
+
+  const raw = await readJson<Record<string, unknown>>(req);
+  if (!raw) return fail("Invalid JSON payload.", ["invalid_json"], 400);
 
   if (raw.action === "set_scorer_mode") {
     if (!canSecurityAdmin) {
@@ -105,12 +235,31 @@ export async function POST(req: NextRequest) {
   }
 
   if (raw.action === "rollback") {
+    if (!isOwner) {
+      return fail(
+        "Rolling back Knowledge Library sources requires OWNER or SUPER_ADMIN privileges.",
+        ["forbidden"],
+        403
+      );
+    }
     const parsed = RollbackSchema.safeParse(raw);
     if (!parsed.success) return fail("Invalid rollback request.", ["invalid_rollback"], 400);
+    const source = await db.knowledgeSourceRecord.findUnique({
+      where: { id: parsed.data.sourceId },
+      select: { userId: true, collection: true },
+    });
+    if (!source) return fail("Knowledge source not found.", ["not_found"], 404);
+    const canRollback =
+      source.userId === guard.session.userId ||
+      (source.collection === "public" && source.userId === null);
+    if (!canRollback) {
+      return fail("You are not allowed to roll back this knowledge source.", ["forbidden"], 403);
+    }
     try {
       const rolled = await rollbackKnowledgeSourceVersion({
         userId: guard.session.userId,
         sourceId: parsed.data.sourceId,
+        allowPublic: true,
       });
       await writeAudit(
         guard.session,
@@ -161,6 +310,13 @@ export async function POST(req: NextRequest) {
       400
     );
   }
+  if (parsed.data.collection !== "private_owner" && !isOwner) {
+    return fail(
+      "Publishing to the public or operational collection requires OWNER or SUPER_ADMIN privileges.",
+      ["forbidden"],
+      403
+    );
+  }
   if (parsed.data.collection === "private_owner" && !isOwner) {
     return fail(
       "Ingesting into the private_owner collection requires OWNER or SUPER_ADMIN privileges.",
@@ -209,8 +365,40 @@ export async function DELETE(req: NextRequest) {
   const id = new URL(req.url).searchParams.get("id")?.trim();
   if (!id) return fail("Missing `id` query parameter.", ["missing_id"], 400);
 
+  const source = await db.knowledgeSourceRecord.findUnique({
+    where: { id },
+    select: { collection: true, userId: true, accessPolicy: true },
+  });
+  if (!source) return fail("Source not found.", ["not_found"], 404);
+
+  const isOwner = isPrivilegedRole(guard.session.role);
+  const ownsSource = source.userId === guard.session.userId;
+  const isSystemPublic =
+    source.collection === "public" &&
+    source.userId === null &&
+    source.accessPolicy === "public_read";
+  const ownsPrivateSource =
+    source.collection === "private_owner" && ownsSource;
+  // Privilege grants administration of the caller's own Knowledge Library, not
+  // unrestricted access to every owner's records. System-wide public sources
+  // are the only exception; private and other-owner records stay isolated.
+  const canDelete = isOwner ? ownsSource || isSystemPublic : ownsPrivateSource;
+  if (!canDelete) {
+    return fail("You are not allowed to delete this knowledge source.", ["forbidden"], 403);
+  }
+
   const deleted = await db.knowledgeSourceRecord.deleteMany({
-    where: { id, OR: [{ userId: guard.session.userId }, { collection: "public" }] },
+    where: {
+      id,
+      ...(isOwner
+        ? {
+            OR: [
+              { userId: guard.session.userId },
+              { collection: "public", userId: null, accessPolicy: "public_read" },
+            ],
+          }
+        : { userId: guard.session.userId, collection: "private_owner" }),
+    },
   });
   if (deleted.count === 0) return fail("Source not found.", ["not_found"], 404);
 

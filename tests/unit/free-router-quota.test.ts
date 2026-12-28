@@ -63,7 +63,11 @@ describe("streaming router with an owner quota", () => {
     const first = await run();
     expect(first.at(-1)?.type).toBe("done");
     expect(hits).toBe(1);
-    expect([...store.keys()].some((k) => k.startsWith("ai.quota.ollama.day.requests."))).toBe(true);
+    const requestKeys = [...store.keys()].filter((k) => k.startsWith("ai.quota.ollama.day.requests."));
+    expect(requestKeys.length).toBeGreaterThan(0);
+    expect(
+      requestKeys.reduce((total, key) => total + Number(store.get(key) ?? 0), 0)
+    ).toBe(1); // one completed upstream call, not one per terminal event branch
 
     let err: unknown = null;
     try {

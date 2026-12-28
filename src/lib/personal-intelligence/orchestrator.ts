@@ -720,7 +720,7 @@ export async function executeOrchestrationRun(rawInput: {
         stepSummary = `Fetched approved HTTPS page ${targetUrl} (${resp.body.length} chars, status ${resp.status}).`;
         outputSummary = stepSummary;
       } else if (call.tool === "check_knowledge_freshness") {
-        const sources = await checkKnowledgeFreshness(input.userId);
+        const sources = await checkKnowledgeFreshness(input.userId, input.trustBoundary);
         const stale = sources.filter((s) => s.isStale);
         const quarantined = sources.filter((s) => s.pipelineStage === "quarantined");
         structuredArtifacts.knowledgeFreshness = {
@@ -815,7 +815,7 @@ export async function executeOrchestrationRun(rawInput: {
       } else if (call.tool === "audit_security_posture") {
         const [skills, sources, activeMcpCount, stopCheck] = await Promise.all([
           listSkills({ includeQuarantined: true }),
-          checkKnowledgeFreshness(input.userId),
+          checkKnowledgeFreshness(input.userId, input.trustBoundary),
           db.mcpClientCredential.count({ where: { status: "active" } }),
           isEmergencyStopActive(),
         ]);
