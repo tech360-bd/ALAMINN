@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
-import { adminFetch } from "@/components/admin/lib";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { adminFetch, type ApiEnvelope } from "@/components/admin/lib";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,6 +36,33 @@ type KnowledgeSourceItem = {
   freshnessDays: number;
   isStale: boolean;
 };
+
+type KnowledgeIngestResult = {
+  quarantined: boolean;
+  deduplicated: boolean;
+};
+
+async function postKnowledgeDocument(
+  form: FormData
+): Promise<ApiEnvelope<KnowledgeIngestResult>> {
+  // Do not set content-type manually: the browser must generate the multipart
+  // boundary. This is the same pattern used by the existing upload widget.
+  const response = await fetch("/api/v1/admin/alamin-ai/knowledge-library", {
+    method: "POST",
+    credentials: "include",
+    body: form,
+  });
+  let envelope: ApiEnvelope<KnowledgeIngestResult> | null = null;
+  try {
+    envelope = (await response.json()) as ApiEnvelope<KnowledgeIngestResult>;
+  } catch {
+    throw new Error(`HTTP ${response.status}: invalid JSON response`);
+  }
+  if (!envelope || !response.ok || !envelope.success) {
+    throw new Error(envelope?.message || `HTTP ${response.status}`);
+  }
+  return envelope;
+}
 
 type SkillItem = {
   id: string;
@@ -106,6 +133,8 @@ export function KnowledgeRagConsolePanel() {
   const [title, setTitle] = useState("");
   const [sourceUri, setSourceUri] = useState("");
   const [content, setContent] = useState("");
+  const [documentFile, setDocumentFile] = useState<File | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [ragBoundary, setRagBoundary] = useState<"private_owner" | "public_visitor">("private_owner");
   const [citations, setCitations] = useState<
@@ -135,28 +164,40 @@ export function KnowledgeRagConsolePanel() {
   }, [loadSources]);
 
   const handleIngest = async () => {
-    if (!title.trim()) {
-      toast.error("Provide a source title.");
+    if (!title.trim() && !documentFile) {
+      toast.error("Provide a source title or choose a document.");
       return;
     }
     setBusy(true);
     try {
-      const env = await adminFetch<{ quarantined: boolean; deduplicated: boolean }>(
-        "/api/v1/admin/alamin-ai/knowledge-library",
-        {
-          method: "POST",
-          body: JSON.stringify({
-            action: "ingest",
-            collection,
-            sourceType,
-            title,
-            sourceUri,
-            content,
-          }),
-        }
-      );
+      let env: ApiEnvelope<KnowledgeIngestResult>;
+      if (documentFile) {
+        const form = new FormData();
+        form.append("file", documentFile);
+        form.append("collection", collection);
+        if (title.trim()) form.append("title", title.trim());
+        if (sourceUri.trim()) form.append("sourceUri", sourceUri.trim());
+        env = await postKnowledgeDocument(form);
+      } else {
+        env = await adminFetch<KnowledgeIngestResult>(
+          "/api/v1/admin/alamin-ai/knowledge-library",
+          {
+            method: "POST",
+            body: JSON.stringify({
+              action: "ingest",
+              collection,
+              sourceType,
+              title,
+              sourceUri,
+              content,
+            }),
+          }
+        );
+      }
       setTitle("");
       setContent("");
+      setDocumentFile(null);
+      if (fileInputRef.current) fileInputRef.current.value = "";
       await loadSources();
       toast[env.data.quarantined ? "warning" : "success"](env.message);
     } catch (e) {
@@ -249,7 +290,7 @@ export function KnowledgeRagConsolePanel() {
         <Input
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          placeholder="Document / Source Title..."
+          placeholder="Document / Source Title (optional with upload)..."
           className="bg-slate-900 border-slate-700 text-xs"
         />
         <Input
@@ -258,11 +299,33 @@ export function KnowledgeRagConsolePanel() {
           placeholder="HTTPS Source URL (optional if content pasted)..."
           className="bg-slate-900 border-slate-700 text-xs"
         />
+        <div className="space-y-1">
+          <Input
+            ref={fileInputRef}
+            type="file"
+            accept=".txt,.md,.markdown,.html,.htm,.csv,.pdf,.docx,.xlsx"
+            onChange={(e) => setDocumentFile(e.target.files?.[0] ?? null)}
+            className="bg-slate-900 border-slate-700 text-xs file:mr-2 file:text-cyan-300"
+            aria-label="Upload a knowledge document"
+          />
+          <p className="text-[11px] text-slate-500">
+            Optional TXT, Markdown, HTML, CSV, PDF, DOCX or XLSX upload (10 MB max).
+            Image/scanned OCR requires a separately approved service.
+          </p>
+          {documentFile ? (
+            <p className="text-[11px] text-cyan-300">Selected: {documentFile.name}</p>
+          ) : null}
+        </div>
         <Textarea
           value={content}
           onChange={(e) => setContent(e.target.value)}
+          disabled={Boolean(documentFile)}
           rows={4}
-          placeholder="Source body (scanned for prompt injection before indexing)..."
+          placeholder={
+            documentFile
+              ? "Document selected; pasted text is not used for this upload."
+              : "Source body (scanned for prompt injection before indexing)..."
+          }
           className="bg-slate-900 border-slate-700 text-xs"
         />
         <Button

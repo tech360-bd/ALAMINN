@@ -48,7 +48,11 @@ export const KNOWLEDGE_SOURCE_TYPES = [
   "url",
   "pdf",
   "markdown",
+  "txt",
   "html",
+  "csv",
+  "docx",
+  "xlsx",
   "github_repo",
   "api_dataset",
   "transcript",
@@ -452,6 +456,12 @@ export async function ingestKnowledgeSource(input: {
   license?: string;
   freshnessDays?: number;
   autoApproveIfClean?: boolean;
+  /** True when a bounded file parser has already produced plain text. */
+  contentAlreadyExtracted?: boolean;
+  /** Bounded, non-sensitive source metadata retained with the citation record. */
+  documentMetadata?: Record<string, string | number | boolean | null>;
+  /** Original markup for pre-extraction scanning; never persisted as content. */
+  poisoningScanText?: string;
 }) {
   const title = input.title.trim();
   if (!title || title.length > 240) {
@@ -460,6 +470,12 @@ export async function ingestKnowledgeSource(input: {
 
   // Never make a private collection public implicitly — `public` collection requires explicit selection + clean scan
   const collection: KnowledgeCollection = input.collection;
+  if (collection !== "public" && !input.userId?.trim()) {
+    throw Object.assign(
+      new Error("An authenticated owner is required for private or operational knowledge ingestion."),
+      { code: "OWNER_AUTH_REQUIRED" }
+    );
+  }
   const accessPolicy = collection === "public" ? "public_read" : "owner_only";
 
   let rawBody = input.content ?? "";
@@ -484,9 +500,12 @@ export async function ingestKnowledgeSource(input: {
     }
   }
 
-  // Quarantine -> Scan -> Extract -> Validate
-  const scan = scanContentForKnowledgePoisoning(rawBody);
-  const extracted = extractStructuredText(rawBody, input.sourceType);
+  // Quarantine -> Scan -> Extract -> Validate. File uploads are scanned after
+  // extraction too, but their parser output is not parsed a second time.
+  const scan = scanContentForKnowledgePoisoning(input.poisoningScanText ?? rawBody);
+  const extracted = input.contentAlreadyExtracted
+    ? rawBody.replace(/\u0000/g, "").trim().slice(0, MAX_SOURCE_CHARS)
+    : extractStructuredText(rawBody, input.sourceType);
   if (extracted.length < 15) {
     throw new Error("Extracted knowledge content must be at least 15 printable characters.");
   }
@@ -519,7 +538,7 @@ export async function ingestKnowledgeSource(input: {
       collection,
       userId: input.userId,
       title,
-      ...(sourceUri ? { sourceUri } : {}),
+      sourceUri,
     },
     include: { chunks: { orderBy: { chunkIndex: "asc" } } },
   });
@@ -530,11 +549,10 @@ export async function ingestKnowledgeSource(input: {
     : input.autoApproveIfClean === false
       ? "indexed"
       : "published";
-  const trustLevel = quarantined
-    ? "quarantined_untrusted"
-    : collection === "public"
-      ? "official_verified"
-      : "owner_verified";
+  // Ingestion alone is not evidence of official verification. Public sources remain
+  // owner-reviewed until a separate, explicitly authorised verification workflow
+  // promotes them; never label pasted or fetched content `official_verified` here.
+  const trustLevel = quarantined ? "quarantined_untrusted" : "owner_verified";
 
   const chunks = chunkKnowledgeText(extracted, title);
   const now = new Date();
@@ -546,12 +564,24 @@ export async function ingestKnowledgeSource(input: {
       rawExcerpt: existingLineage.rawExcerpt,
       pipelineStage: existingLineage.pipelineStage,
       trustLevel: existingLineage.trustLevel,
+      sourceType: existingLineage.sourceType,
+      sourceUri: existingLineage.sourceUri,
+      sourceOwner: existingLineage.sourceOwner,
+      license: existingLineage.license,
+      accessPolicy: existingLineage.accessPolicy,
+      freshnessDays: existingLineage.freshnessDays,
+      lastVerifiedAt: existingLineage.lastVerifiedAt?.toISOString() ?? null,
+      quarantineReason: existingLineage.quarantineReason,
+      confidence: existingLineage.confidence,
+      citationMeta: existingLineage.citationMeta,
       chunks: existingLineage.chunks.map((c) => ({
         chunkIndex: c.chunkIndex,
+        collection: c.collection,
         heading: c.heading,
         content: c.content,
         language: c.language,
         citationLabel: c.citationLabel,
+        tokenEstimate: c.tokenEstimate,
       })),
     });
 
@@ -561,15 +591,26 @@ export async function ingestKnowledgeSource(input: {
         where: { id: existingLineage.id },
         data: {
           language,
+          sourceType: input.sourceType,
+          sourceUri,
+          sourceOwner: input.sourceOwner?.trim() || existingLineage.sourceOwner,
+          license: input.license?.trim() || existingLineage.license,
           contentHash,
           version: existingLineage.version + 1,
           previousVersionSnap: previousSnap,
           trustLevel,
+          confidence: quarantined ? 0.2 : 0.92,
           accessPolicy,
           pipelineStage,
           quarantineReason: quarantined ? scan.reasons.join("; ") : null,
           freshnessDays: input.freshnessDays ?? existingLineage.freshnessDays,
           lastVerifiedAt: quarantined ? existingLineage.lastVerifiedAt : now,
+          citationMeta: JSON.stringify({
+            title,
+            sourceUri,
+            sourceType: input.sourceType,
+            ...(input.documentMetadata ? { documentMetadata: input.documentMetadata } : {}),
+          }),
           rawExcerpt: extracted.slice(0, 600),
           chunks: {
             create: chunks.map((ch) => ({
@@ -611,7 +652,12 @@ export async function ingestKnowledgeSource(input: {
       quarantineReason: quarantined ? scan.reasons.join("; ") : null,
       freshnessDays: input.freshnessDays ?? 90,
       lastVerifiedAt: quarantined ? null : now,
-      citationMeta: JSON.stringify({ title, sourceUri, sourceType: input.sourceType }),
+      citationMeta: JSON.stringify({
+        title,
+        sourceUri,
+        sourceType: input.sourceType,
+        ...(input.documentMetadata ? { documentMetadata: input.documentMetadata } : {}),
+      }),
       rawExcerpt: extracted.slice(0, 600),
       chunks: {
         create: chunks.map((ch) => ({
@@ -636,11 +682,20 @@ export async function ingestKnowledgeSource(input: {
 export async function rollbackKnowledgeSourceVersion(input: {
   userId: string;
   sourceId: string;
+  /** Owner-route opt-in for system-owned public sources; never shares another owner's records. */
+  allowPublic?: boolean;
 }) {
+  if (!input.userId.trim()) {
+    throw Object.assign(new Error("An authenticated owner is required for rollback."), {
+      code: "OWNER_AUTH_REQUIRED",
+    });
+  }
   const existing = await db.knowledgeSourceRecord.findFirst({
     where: {
       id: input.sourceId,
-      OR: [{ userId: input.userId }, { collection: "public" }],
+      ...(input.allowPublic
+        ? { OR: [{ userId: input.userId }, { collection: "public", userId: null }] }
+        : { userId: input.userId }),
     },
   });
   if (!existing || !existing.previousVersionSnap) {
@@ -653,12 +708,24 @@ export async function rollbackKnowledgeSourceVersion(input: {
     rawExcerpt: string;
     pipelineStage: string;
     trustLevel: string;
+    sourceType?: string;
+    sourceUri?: string;
+    sourceOwner?: string;
+    license?: string;
+    accessPolicy?: string;
+    freshnessDays?: number;
+    lastVerifiedAt?: string | null;
+    quarantineReason?: string | null;
+    confidence?: number;
+    citationMeta?: string;
     chunks: Array<{
       chunkIndex: number;
+      collection?: string;
       heading: string;
       content: string;
       language: string;
       citationLabel: string;
+      tokenEstimate?: number;
     }>;
   };
 
@@ -672,16 +739,36 @@ export async function rollbackKnowledgeSourceVersion(input: {
         rawExcerpt: snap.rawExcerpt,
         pipelineStage: snap.pipelineStage,
         trustLevel: snap.trustLevel,
-        quarantineReason: null,
+        sourceType: snap.sourceType ?? existing.sourceType,
+        sourceUri: snap.sourceUri ?? existing.sourceUri,
+        sourceOwner: snap.sourceOwner ?? existing.sourceOwner,
+        license: snap.license ?? existing.license,
+        accessPolicy: snap.accessPolicy ?? existing.accessPolicy,
+        freshnessDays: snap.freshnessDays ?? existing.freshnessDays,
+        lastVerifiedAt:
+          snap.lastVerifiedAt === undefined
+            ? existing.lastVerifiedAt
+            : snap.lastVerifiedAt
+              ? new Date(snap.lastVerifiedAt)
+              : null,
+        quarantineReason: snap.quarantineReason ?? null,
+        confidence: snap.confidence ?? existing.confidence,
+        citationMeta:
+          snap.citationMeta ??
+          JSON.stringify({
+            title: existing.title,
+            sourceUri: snap.sourceUri ?? existing.sourceUri,
+            sourceType: snap.sourceType ?? existing.sourceType,
+          }),
         previousVersionSnap: null,
         chunks: {
           create: snap.chunks.map((ch) => ({
             chunkIndex: ch.chunkIndex,
-            collection: existing.collection,
+            collection: ch.collection ?? existing.collection,
             language: ch.language,
             heading: ch.heading,
             content: ch.content,
-            tokenEstimate: Math.ceil(ch.content.length / 4),
+            tokenEstimate: ch.tokenEstimate ?? Math.ceil(ch.content.length / 4),
             embeddingJson: JSON.stringify(computeDeterministicEmbedding(ch.content)),
             citationLabel: ch.citationLabel,
           })),
@@ -728,6 +815,14 @@ export async function retrieveHybridKnowledge(input: {
   contradictionDetected: boolean;
   scorerUsed: RagScorerMode;
 }> {
+  const ownerId = input.userId?.trim() || null;
+  if (input.trustBoundary === "private_owner" && !ownerId) {
+    throw Object.assign(
+      new Error("An authenticated owner is required for private_owner retrieval."),
+      { code: "OWNER_AUTH_REQUIRED" }
+    );
+  }
+
   const activeScorer = await resolveRagScorerMode(input.scorerMode);
   const query = input.query.trim();
   if (!query) {
@@ -741,13 +836,34 @@ export async function retrieveHybridKnowledge(input: {
 
   const maxResults = Math.min(8, Math.max(1, input.maxResults ?? 5));
 
-  // Enforce strict trust boundary BEFORE touching database rows
+  // Enforce strict trust boundary BEFORE touching database rows. A public
+  // collection is public only when its access policy explicitly says so; a
+  // private/operational collection is always scoped to the authenticated owner.
   const allowedCollections: KnowledgeCollection[] =
     input.trustBoundary === "public_visitor"
       ? ["public"]
       : input.collections && input.collections.length > 0
         ? input.collections
         : ["public", "private_owner", "operational"];
+  const privateCollections = allowedCollections.filter(
+    (collection): collection is Exclude<KnowledgeCollection, "public"> => collection !== "public"
+  );
+  const publicAccess = { collection: "public", accessPolicy: "public_read" };
+  const sourceAccess =
+    input.trustBoundary === "public_visitor"
+      ? publicAccess
+      : {
+          OR: [
+            ...(allowedCollections.includes("public") ? [publicAccess] : []),
+            ...(privateCollections.length > 0
+              ? [{
+                  userId: ownerId,
+                  collection: { in: privateCollections },
+                  accessPolicy: "owner_only",
+                }]
+              : []),
+          ],
+        };
 
   const queryVec48 = activeScorer === "48d" ? computeDeterministicEmbedding(query) : null;
   const query256 =
@@ -771,16 +887,9 @@ export async function retrieveHybridKnowledge(input: {
     where: {
       collection: { in: allowedCollections },
       source: {
+        ...sourceAccess,
         pipelineStage: "published",
         trustLevel: { not: "quarantined_untrusted" },
-        ...(input.trustBoundary === "public_visitor"
-          ? { collection: "public", accessPolicy: "public_read" }
-          : {
-              OR: [
-                { collection: "public" },
-                ...(input.userId ? [{ userId: input.userId }] : []),
-              ],
-            }),
       },
     },
     include: {
@@ -805,6 +914,9 @@ export async function retrieveHybridKnowledge(input: {
   const staleSet = new Set<string>();
 
   for (const ch of candidateChunks) {
+    // The chunk and its parent must agree on the collection. If an old or
+    // corrupted row disagrees, exclude it rather than trusting either label.
+    if (ch.collection !== ch.source.collection) continue;
     const lower = `${ch.source.title} ${ch.heading} ${ch.content}`.toLowerCase();
     let keywordHits = 0;
     for (const tok of queryTokens) {
@@ -1059,12 +1171,40 @@ export async function retrieveHybridKnowledge(input: {
   };
 }
 
-/** Check freshness across published Knowledge Library sources. */
-export async function checkKnowledgeFreshness(userId?: string | null) {
+/** Check freshness across Knowledge Library sources visible to the caller. */
+export async function checkKnowledgeFreshness(
+  userId?: string | null,
+  trustBoundary: "public_visitor" | "private_owner" = userId ? "private_owner" : "public_visitor"
+) {
+  const ownerId = userId?.trim() || null;
+  if (trustBoundary === "private_owner" && !ownerId) {
+    throw Object.assign(
+      new Error("An authenticated owner is required for private knowledge freshness checks."),
+      { code: "OWNER_AUTH_REQUIRED" }
+    );
+  }
   const sources = await db.knowledgeSourceRecord.findMany({
     where: {
-      pipelineStage: { in: ["published", "quarantined", "indexed"] },
-      ...(userId ? { OR: [{ userId }, { collection: "public" }] } : { collection: "public" }),
+      // Visitors may list only published, public-read sources. Quarantined
+      // records remain visible to their owner for review, never to visitors.
+      pipelineStage:
+        trustBoundary === "public_visitor"
+          ? "published"
+          : { in: ["published", "quarantined", "indexed"] },
+      trustLevel:
+        trustBoundary === "public_visitor"
+          ? { not: "quarantined_untrusted" }
+          : undefined,
+      ...(trustBoundary === "public_visitor"
+        ? { collection: "public", accessPolicy: "public_read" }
+        : ownerId
+          ? {
+              OR: [
+                { userId: ownerId },
+                { collection: "public", accessPolicy: "public_read" },
+              ],
+            }
+          : { collection: "public", accessPolicy: "public_read" }),
     },
     orderBy: { updatedAt: "desc" },
     take: 100,
