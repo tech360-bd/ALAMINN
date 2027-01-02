@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   route: vi.fn(),
   stream: vi.fn(),
   resolveProviders: vi.fn(),
+  stop: vi.fn(),
 }));
 
 vi.mock("@/lib/ecosystem/gateway", () => ({
@@ -14,6 +15,9 @@ vi.mock("@/lib/ecosystem/gateway", () => ({
   logEcosystemUsage: mocks.logUsage,
 }));
 vi.mock("@/lib/ai/free-router", () => ({ runFreeAiRouter: mocks.route }));
+vi.mock("@/lib/personal-intelligence/crypto-envelope", () => ({
+  isEmergencyStopActive: mocks.stop,
+}));
 vi.mock("@/lib/ai/free-router-stream", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/ai/free-router-stream")>();
   return { ...actual, streamFreeAiRouter: mocks.stream };
@@ -44,8 +48,10 @@ function chatRequest(body: unknown, headers: Record<string, string> = {}) {
 beforeEach(() => {
   mocks.verify.mockReset();
   mocks.route.mockReset();
+  mocks.stream.mockReset();
   mocks.logUsage.mockClear();
   mocks.resolveProviders.mockReset();
+  mocks.stop.mockReset().mockResolvedValue({ halted: false, reason: null, updatedAt: null });
 });
 
 describe("POST /api/v1/gateway/v1/chat/completions", () => {
@@ -61,6 +67,15 @@ describe("POST /api/v1/gateway/v1/chat/completions", () => {
     mocks.verify.mockResolvedValueOnce({ allowed: false, response: new Response("x", { status: 403 }) });
     await completions(chatRequest({ messages: [{ role: "user", content: "hi" }] }));
     expect(mocks.verify.mock.calls[0][2]).toMatchObject({ scope: "chat:invoke" });
+  });
+
+  it("fails closed before inference when Emergency Stop is active", async () => {
+    mocks.verify.mockResolvedValueOnce(allowed);
+    mocks.stop.mockResolvedValueOnce({ halted: true, reason: "operator drill", updatedAt: null });
+    const res = await completions(chatRequest({ messages: [{ role: "user", content: "hi" }] }));
+    expect(res.status).toBe(423);
+    expect(mocks.route).not.toHaveBeenCalled();
+    expect(mocks.stream).not.toHaveBeenCalled();
   });
 
   it("serves an OpenAI chat.completion through the platform router with per-key cache isolation", async () => {

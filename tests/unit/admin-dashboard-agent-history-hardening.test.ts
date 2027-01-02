@@ -28,7 +28,9 @@ describe("admin dashboard agent history hardening", () => {
     const helper = read("src/lib/ai/dashboard-agent-chat-session.ts");
     expect(helper).toContain("userId: params.userId");
     expect(helper).toContain("archived: false");
-    expect(helper).toContain('if (row.role !== "user" && row.role !== "assistant") continue;');
+    expect(helper).toContain("loadAiConversationContext");
+    const context = read("src/lib/ai/conversation-context.ts");
+    expect(context).toContain('message.role !== "user" && message.role !== "assistant"');
     expect(helper).toContain("DASHBOARD_AGENT_MAX_MESSAGES");
     expect(helper).toContain("DASHBOARD_AGENT_MAX_CONTEXT");
   });

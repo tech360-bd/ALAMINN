@@ -159,6 +159,7 @@ export default function AlaminAiOperatingSystemPage() {
   const [capability, setCapability] = useState<"general" | "maya" | "jara">("jara");
   const [preferredProvider, setPreferredProvider] = useState<string>("auto");
   const [commandInput, setCommandInput] = useState<string>("");
+  const [commandConversationId, setCommandConversationId] = useState<string | null>(null);
   const [sending, setSending] = useState<boolean>(false);
   const [expandedTimelines, setExpandedTimelines] = useState<Record<string, boolean>>({
     "welcome-os": true,
@@ -394,10 +395,6 @@ export default function AlaminAiOperatingSystemPage() {
       setSending(true);
       setHudState("thinking");
 
-      const historySnapshot = messages
-        .slice(-10)
-        .map((m) => ({ role: m.role, content: m.content }));
-
       setMessages((prev) => [
         ...prev,
         {
@@ -415,6 +412,8 @@ export default function AlaminAiOperatingSystemPage() {
           modelUsed: string;
           latencyMs: number;
           executionTimeline: SafeExecutionStep[];
+          conversationId: string;
+          executionId: string;
           circuitSchematic: CircuitSchematic | null;
           geoRoute: FlightRouteMetrics | null;
         }>("/api/v1/admin/alamin-ai", {
@@ -423,11 +422,15 @@ export default function AlaminAiOperatingSystemPage() {
             message: text,
             capability,
             preferredProvider,
-            history: historySnapshot,
+            ...(commandConversationId ? { conversationId: commandConversationId } : {}),
+            idempotencyKey: typeof crypto !== "undefined" && crypto.randomUUID
+              ? crypto.randomUUID()
+              : `command-${Date.now()}-${Math.random().toString(36).slice(2)}`,
           }),
         });
 
         const d = res.data;
+        if (d.conversationId) setCommandConversationId(d.conversationId);
         setHudState("executing");
         if (d.circuitSchematic) {
           setMcuId(d.circuitSchematic.mcu.id);
@@ -471,7 +474,7 @@ export default function AlaminAiOperatingSystemPage() {
         setSending(false);
       }
     },
-    [capability, commandInput, emergencyHalted, messages, preferredProvider, sending, ttsEnabled]
+    [capability, commandConversationId, commandInput, emergencyHalted, preferredProvider, sending, ttsEnabled]
   );
 
   // ── Quick Voice Note Capture in Command Bar ──

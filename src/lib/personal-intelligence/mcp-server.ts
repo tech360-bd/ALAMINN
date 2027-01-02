@@ -38,6 +38,8 @@ import {
 import { listPersonalMemories } from "./memory-engine";
 import { getMeetingById, listMeetings } from "./meeting-intelligence";
 import { createCommitment, listCommitments } from "./accountability-engine";
+import { redactSensitiveValue } from "@/lib/security/conversation-redaction";
+import { PUBLIC_PROJECT_WHERE } from "@/lib/projects/visibility";
 
 export const MCP_PROTOCOL_VERSION = "2024-11-05";
 
@@ -140,9 +142,9 @@ export async function issueMcpCredential(input: {
       tokenPrefix,
       hashedSecret,
       scopes: JSON.stringify(input.scopes),
-      allowedResources: JSON.stringify(
-        input.allowedProjectIds ? { projectIds: input.allowedProjectIds } : {}
-      ),
+      allowedResources: JSON.stringify({
+        projectIds: [...new Set((input.allowedProjectIds ?? []).map((id) => id.trim()).filter(Boolean))].slice(0, 50),
+      }),
       rateLimitPerMin: Math.min(300, Math.max(5, input.rateLimitPerMin ?? 60)),
       status: "active",
       expiresAt,
@@ -280,12 +282,16 @@ export async function authenticateMcpBearer(
     scopes = [];
   }
 
-  let allowedProjectIds: string[] | null = null;
+  // Missing, malformed, or legacy empty resource policy means NO project
+  // resources. Never turn a parse failure into unrestricted project access.
+  let allowedProjectIds: string[] = [];
   try {
-    const resObj = JSON.parse(record.allowedResources) as { projectIds?: string[] };
-    if (Array.isArray(resObj?.projectIds)) allowedProjectIds = resObj.projectIds;
+    const resObj = JSON.parse(record.allowedResources) as { projectIds?: unknown };
+    if (Array.isArray(resObj?.projectIds)) {
+      allowedProjectIds = [...new Set(resObj.projectIds.filter((id): id is string => typeof id === "string" && id.trim().length > 0).map((id) => id.trim()))].slice(0, 50);
+    }
   } catch {
-    allowedProjectIds = null;
+    allowedProjectIds = [];
   }
 
   return {
@@ -410,7 +416,7 @@ export const MCP_TOOL_CATALOG: McpToolDescriptor[] = [
   },
   {
     name: "get_business_context",
-    description: "Retrieve high-level non-PII project and operational summary counts.",
+    description: "Retrieve a non-PII public-project count within the MCP client's granted project scope.",
     requiredScope: "projects:read",
     isWrite: false,
     inputSchema: { type: "object", properties: {} },
@@ -467,6 +473,39 @@ export const MCP_TOOL_CATALOG: McpToolDescriptor[] = [
     },
   },
 ];
+
+const MCP_TOOL_ARGUMENT_SCHEMAS: Record<string, z.ZodTypeAny> = {
+  search_knowledge: z.object({ query: z.string().trim().min(1).max(1_000) }).strict(),
+  list_knowledge_sources: z.object({}).strict(),
+  read_document: z.object({ documentId: z.string().trim().min(1).max(191) }).strict(),
+  upload_knowledge: z.object({
+    title: z.string().trim().min(1).max(160),
+    content: z.string().min(1).max(20_000),
+    sourceLabel: z.string().trim().min(1).max(120).optional(),
+    language: z.string().trim().min(1).max(16).optional(),
+  }).strict(),
+  get_agent_memory: z.object({ query: z.string().trim().max(1_000).optional() }).strict(),
+  search_meetings: z.object({ query: z.string().trim().max(1_000).optional() }).strict(),
+  read_meeting_summary: z.object({ meetingId: z.string().trim().min(1).max(191) }).strict(),
+  search_codebase: z.object({ query: z.string().trim().min(1).max(1_000) }).strict(),
+  search_projects: z.object({ query: z.string().trim().max(1_000).optional() }).strict(),
+  get_business_context: z.object({}).strict(),
+  list_open_commitments: z.object({}).strict(),
+  create_task: z.object({
+    title: z.string().trim().min(1).max(240),
+    description: z.string().max(8_000).optional(),
+    dueAt: z.string().max(120).optional(),
+  }).strict(),
+  create_calendar_event: z.object({
+    title: z.string().trim().min(1).max(240),
+    scheduledAt: z.string().min(1).max(120),
+    notes: z.string().max(8_000).optional(),
+  }).strict(),
+  create_report: z.object({
+    format: z.enum(["executive-report", "roadmap-csv", "slide-deck"]).optional(),
+    topic: z.string().trim().min(1).max(500),
+  }).strict(),
+};
 
 const McpJsonRpcSchema = z.object({
   jsonrpc: z.literal("2.0"),
@@ -553,10 +592,14 @@ export async function handleMcpJsonRpcRequest(
 
   if (method === "tools/call") {
     const toolName = typeof params.name === "string" ? params.name : "";
-    const toolArgs =
-      params.arguments && typeof params.arguments === "object"
-        ? (params.arguments as Record<string, unknown>)
-        : {};
+    const rawToolArgs = params.arguments;
+    if (rawToolArgs !== undefined && (!rawToolArgs || typeof rawToolArgs !== "object" || Array.isArray(rawToolArgs))) {
+      return {
+        status: 400,
+        body: { jsonrpc: "2.0", id, error: { code: -32602, message: "MCP tool arguments must be an object." } },
+      };
+    }
+    let toolArgs = (rawToolArgs ?? {}) as Record<string, unknown>;
 
     const descriptor = MCP_TOOL_CATALOG.find((t) => t.name === toolName);
     if (!descriptor) {
@@ -569,6 +612,21 @@ export async function handleMcpJsonRpcRequest(
         },
       };
     }
+
+    const argumentSchema = MCP_TOOL_ARGUMENT_SCHEMAS[toolName];
+    const parsedToolArgs = argumentSchema?.safeParse(toolArgs);
+    if (!parsedToolArgs?.success) {
+      return {
+        status: 400,
+        body: {
+          jsonrpc: "2.0",
+          id,
+          error: { code: -32602, message: "Invalid MCP tool arguments; unknown fields are not accepted." },
+        },
+      };
+    }
+
+    toolArgs = parsedToolArgs.data as Record<string, unknown>;
 
     if (!client.scopes.includes(descriptor.requiredScope)) {
       await evaluateAndMintExecutionSeal({
@@ -607,7 +665,9 @@ export async function handleMcpJsonRpcRequest(
       };
     }
 
-    if (descriptor.isWrite) {
+    // Emergency Stop applies to every MCP tool, including read-only calls;
+    // a caller must not use a read scope to bypass the global execution gate.
+    {
       const stopState = await isEmergencyStopActive();
       if (stopState.halted) {
         await evaluateAndMintExecutionSeal({
@@ -641,7 +701,7 @@ export async function handleMcpJsonRpcRequest(
       userId: client.userId,
       specialistId: `mcp:${client.clientType}`,
       toolName,
-      trustBoundary: descriptor.isWrite ? "mcp_client" : "public_visitor",
+      trustBoundary: "mcp_client",
       args: toolArgs,
       policyCheck: { permitted: true },
       budget: {
@@ -671,7 +731,7 @@ export async function handleMcpJsonRpcRequest(
         seal: mcpGov.seal,
         expectedSpecialistId: `mcp:${client.clientType}`,
         expectedToolName: toolName,
-        expectedTrustBoundary: descriptor.isWrite ? "mcp_client" : "public_visitor",
+        expectedTrustBoundary: "mcp_client",
         actualArgs: toolArgs,
       });
       const output = await dispatchMcpTool(client, toolName, toolArgs);
@@ -695,7 +755,7 @@ export async function handleMcpJsonRpcRequest(
           jsonrpc: "2.0",
           id,
           result: {
-            content: [{ type: "text", text: JSON.stringify(output, null, 2) }],
+            content: [{ type: "text", text: JSON.stringify(redactSensitiveValue(output), null, 2) }],
             isError: false,
           },
         },
@@ -711,7 +771,7 @@ export async function handleMcpJsonRpcRequest(
               {
                 type: "text",
                 text: JSON.stringify({
-                  error: err instanceof Error ? err.message : "Tool execution failed",
+                  error: redactSensitiveValue(err instanceof Error ? err.message : "Tool execution failed"),
                 }),
               },
             ],
@@ -826,12 +886,16 @@ async function dispatchMcpTool(
       return { matches, note: "Secrets, .env files, and raw credentials are strictly excluded." };
     }
     case "search_projects": {
+      if (!client.allowedProjectIds || client.allowedProjectIds.length === 0) {
+        return { projects: [], note: "No project resources were granted to this MCP credential." };
+      }
       const q = String(args.query ?? "").trim();
       const projects = await db.project.findMany({
         where: {
-          ...(client.allowedProjectIds
-            ? { id: { in: client.allowedProjectIds } }
-            : {}),
+          id: { in: client.allowedProjectIds },
+          // Project has no owner/tenant relation. MCP can expose only the
+          // public catalog; private project rows cannot be authorized by userId.
+          ...PUBLIC_PROJECT_WHERE,
           ...(q
             ? {
                 OR: [
@@ -854,19 +918,17 @@ async function dispatchMcpTool(
       return { projects };
     }
     case "get_business_context": {
-      // Non-PII aggregate operational context only
-      const [projectCount, openCommitments] = await Promise.all([
-        db.project.count(
-          client.allowedProjectIds ? { where: { id: { in: client.allowedProjectIds } } } : undefined
-        ),
-        db.accountabilityCommitment.count({
-          where: { userId: client.userId, stage: { notIn: ["closed", "cancelled"] } },
-        }),
-      ]);
+      // Non-PII aggregate operational context only. An omitted resource scope
+      // is a zero-project grant, not an unbounded database count.
+      const allowedProjectIds = client.allowedProjectIds ?? [];
+      const projectCount = allowedProjectIds.length > 0
+        ? await db.project.count({ where: { id: { in: allowedProjectIds }, ...PUBLIC_PROJECT_WHERE } })
+        : 0;
+      // Do not disclose owner commitment counts under the weaker projects:read
+      // scope. Commitment data has its own explicit commitments:read tool.
       return {
         canonicalAgent: "alaminn-agent",
         projectCount,
-        openCommitments,
       };
     }
     case "list_open_commitments": {

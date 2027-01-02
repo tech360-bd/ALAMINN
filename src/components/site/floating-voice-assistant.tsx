@@ -36,18 +36,7 @@ export function FloatingVoiceAssistant() {
   );
 
   const recognitionRef = useRef<any>(null);
-  const visitorIdRef = useRef<string>("");
-
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      let vid = window.localStorage.getItem("alaminn_voice_vid");
-      if (!vid) {
-        vid = "v-" + Math.random().toString(36).slice(2, 10);
-        window.localStorage.setItem("alaminn_voice_vid", vid);
-      }
-      visitorIdRef.current = vid;
-    }
-  }, []);
+  const [conversationId, setConversationId] = useState<string | null>(null);
 
   // Server-side Bangla voice (Azure Neural, see /api/v1/voice/bangla-tts). The key stays on the server.
   // Falls back to browser speech when the server voice is not configured or fails.
@@ -171,11 +160,13 @@ export function FloatingVoiceAssistant() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           message: text,
-          visitorId: visitorIdRef.current,
+          ...(conversationId ? { conversationId } : {}),
         }),
       });
 
       const data = await res.json();
+      if (!res.ok || data.error) throw new Error(data.error || "Voice request failed");
+      if (data.conversationId) setConversationId(data.conversationId);
       const reply =
         data.reply ||
         (lang === "bn"

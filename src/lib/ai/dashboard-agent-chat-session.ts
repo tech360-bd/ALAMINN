@@ -1,14 +1,15 @@
 import { db } from "@/lib/db";
+import {
+  appendAiConversationMessage,
+  loadAiConversationContext,
+} from "@/lib/ai/conversation-persistence";
+import type { ConversationHistoryMessage } from "@/lib/ai/conversation-context";
 
 export const DASHBOARD_AGENT_MAX_MESSAGES = 60;
 export const DASHBOARD_AGENT_MAX_CONTEXT = 8;
 export const DASHBOARD_AGENT_MAX_CONTENT_CHARS = 8000;
 
-export type DashboardAgentHistoryItem = { role: "user" | "assistant"; content: string };
-
-function sanitize(content: string): string {
-  return content.trim().slice(0, DASHBOARD_AGENT_MAX_CONTENT_CHARS);
-}
+export type DashboardAgentHistoryItem = ConversationHistoryMessage;
 
 export function dashboardConversationTitle(agentId: string): string {
   const safe = agentId.replace(/[^a-z0-9:_-]+/gi, "-").slice(0, 60) || "dashboard";
@@ -60,55 +61,34 @@ export async function resolveDashboardAgentConversation(params: {
 }
 
 export async function loadDashboardAgentHistory(
-  conversationId: string
+  conversationId: string,
+  userId: string,
 ): Promise<DashboardAgentHistoryItem[]> {
-  const rows = await db.aiChatMessage.findMany({
-    where: { conversationId },
-    orderBy: { createdAt: "desc" },
-    take: DASHBOARD_AGENT_MAX_CONTEXT,
-    select: { role: true, content: true },
+  const context = await loadAiConversationContext(conversationId, {
+    userId,
+    maxMessages: DASHBOARD_AGENT_MAX_CONTEXT,
   });
-  const out: DashboardAgentHistoryItem[] = [];
-  for (const row of rows.reverse()) {
-    if (row.role !== "user" && row.role !== "assistant") continue;
-    out.push({ role: row.role, content: sanitize(row.content) });
-  }
-  return out;
+  return context.messages;
 }
 
-export async function countDashboardAgentMessages(conversationId: string): Promise<number> {
-  return db.aiChatMessage.count({ where: { conversationId } });
+export async function countDashboardAgentMessages(conversationId: string, userId: string): Promise<number> {
+  const owned = await db.aiChatConversation.findFirst({
+    where: { id: conversationId, userId },
+    select: { id: true },
+  });
+  if (!owned) throw new Error("Conversation not found or not owned.");
+  return db.aiChatMessage.count({ where: { conversationId, error: null } });
 }
 
 export async function appendDashboardAgentMessage(params: {
   conversationId: string;
+  userId: string;
   role: "user" | "assistant";
   content: string;
   provider?: string | null;
   model?: string | null;
   error?: string | null;
+  executionId?: string | null;
 }): Promise<void> {
-  if (params.role !== "user" && params.role !== "assistant") {
-    throw new Error("Invalid role");
-  }
-  const content = sanitize(params.content);
-  if (!content) return;
-  await db.$transaction([
-    db.aiChatMessage.create({
-      data: {
-        conversationId: params.conversationId,
-        role: params.role,
-        content,
-        provider: params.provider ?? null,
-        model: params.model ?? null,
-        error: params.error ?? null,
-      },
-      select: { id: true },
-    }),
-    db.aiChatConversation.update({
-      where: { id: params.conversationId },
-      data: { updatedAt: new Date() },
-      select: { id: true },
-    }),
-  ]);
+  await appendAiConversationMessage(params);
 }

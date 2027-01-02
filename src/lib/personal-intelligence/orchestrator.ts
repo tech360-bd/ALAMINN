@@ -24,18 +24,26 @@ import { isEmergencyStopActive } from "./crypto-envelope";
 import {
   consumeSingleUseExecutionSeal,
   evaluateAndMintExecutionSeal,
+  type ExecutionSealToken,
 } from "./cage-governance";
 import {
+  KNOWLEDGE_COLLECTIONS,
+  KNOWLEDGE_SOURCE_TYPES,
   checkKnowledgeFreshness,
   fetchPinnedHttpsText,
+  ingestKnowledgeSource,
   retrieveHybridKnowledge,
   type RetrievedCitation,
 } from "./knowledge-library";
 import { listPersonalMemories } from "./memory-engine";
-import { generateAccountabilityBriefing } from "./accountability-engine";
-import { listMeetings } from "./meeting-intelligence";
+import { createCommitment, generateAccountabilityBriefing } from "./accountability-engine";
+import { getMeetingById, listMeetings } from "./meeting-intelligence";
 import { listSkills } from "./skill-registry";
-import { inspectAuthorizedFile, listAuthorizedDirectory } from "./coding-sandbox";
+import {
+  dispatchIsolatedWorktreeProposal,
+  inspectAuthorizedFile,
+  listAuthorizedDirectory,
+} from "./coding-sandbox";
 import type { SafeExecutionStep } from "./safe-timeline";
 
 export const SPECIALIST_AGENT_IDS = [
@@ -276,26 +284,36 @@ export interface PlannedActionCall {
   args: Record<string, unknown>;
 }
 
+type OrchestrationCheckpointState = {
+  plannedCalls?: PlannedActionCall[];
+  completedCallIndices?: number[];
+  structuredArtifacts?: Record<string, unknown>;
+};
+
+const PlannedActionCallSchema = z.object({
+  specialistOverride: z.enum(SPECIALIST_AGENT_IDS).optional(),
+  tool: z.string().min(1).max(80),
+  args: z.record(z.string(), z.unknown()),
+}).strict();
+
 const OrchestrationInputSchema = z.object({
   userId: z.string().min(1).nullable(),
   trustBoundary: z.enum(["public_visitor", "private_owner"]),
   goal: z.string().trim().min(3).max(4_000),
   specialistOverride: z.enum(SPECIALIST_AGENT_IDS).optional(),
   workflowTemplate: z.string().max(120).optional(),
-  plannedCalls: z
-    .array(
-      z.object({
-        specialistOverride: z.enum(SPECIALIST_AGENT_IDS).optional(),
-        tool: z.string().min(1).max(80),
-        args: z.record(z.string(), z.unknown()),
-      })
-    )
-    .max(16)
-    .optional(),
+  plannedCalls: z.array(PlannedActionCallSchema).max(16).optional(),
   maxStepsOverride: z.number().int().min(1).max(16).optional(),
   budgetTokensOverride: z.number().int().min(64).max(32_000).optional(),
   timeoutMs: z.number().int().min(10).max(60_000).optional(),
 });
+
+const PendingOrchestrationApprovalSchema = z.object({
+  callIndex: z.number().int().nonnegative(),
+  specialistId: z.enum(SPECIALIST_AGENT_IDS),
+  tool: z.string().min(1).max(80),
+  args: z.record(z.string(), z.unknown()),
+}).passthrough();
 
 const OrchestrationOutputSchema = z.object({
   runId: z.string().min(1),
@@ -383,240 +401,37 @@ function classifySourceCredibility(urlStr: string): {
   }
 }
 
-/**
- * Execute or resume a bounded OrchestrationRun with Zod input/output validation,
- * per-specialist tool enforcement, multi-agent handoffs, loop detection, step/token/timeout
- * caps, mid-flight Emergency Stop checks, approval gates, and Safe Execution Timeline persistence.
- */
-export async function executeOrchestrationRun(rawInput: {
-  userId: string | null;
-  trustBoundary: "public_visitor" | "private_owner";
-  goal: string;
-  specialistOverride?: SpecialistAgentId;
-  workflowTemplate?: string;
-  plannedCalls?: PlannedActionCall[];
-  maxStepsOverride?: number;
-  budgetTokensOverride?: number;
-  timeoutMs?: number;
-}) {
-  const input = OrchestrationInputSchema.parse(rawInput);
+type OrchestrationToolExecutionInput = Pick<
+  z.infer<typeof OrchestrationInputSchema>,
+  "userId" | "trustBoundary" | "goal"
+> & {
+  call: PlannedActionCall;
+  stepSpecialist: SpecialistContract;
+  seal: ExecutionSealToken;
+  citations: RetrievedCitation[];
+  structuredArtifacts: Record<string, unknown>;
+};
 
-  const stopState = await isEmergencyStopActive();
-  if (stopState.halted && input.trustBoundary === "private_owner") {
-    throw Object.assign(
-      new Error(`Emergency Execution Stop active: ${stopState.reason ?? "halted by owner"}`),
-      { code: "EMERGENCY_STOP_ACTIVE" }
-    );
-  }
-
-  const identity = await ensureCanonicalAgentIdentity();
-  const primarySpecialist = input.specialistOverride
-    ? SPECIALIST_REGISTRY[input.specialistOverride]
-    : selectSpecialistForGoal(input.goal, input.trustBoundary);
-
-  if (input.trustBoundary === "public_visitor" && !primarySpecialist.allowedInPublic) {
-    throw Object.assign(
-      new Error(`Specialist '${primarySpecialist.id}' is forbidden in public visitor sessions.`),
-      { code: "PUBLIC_BOUNDARY_VIOLATION" }
-    );
-  }
-
-  const maxSteps = Math.min(
-    12,
-    Math.max(1, input.maxStepsOverride ?? primarySpecialist.maxSteps)
-  );
-  const budgetTokens = Math.min(
-    primarySpecialist.maxBudgetTokens,
-    Math.max(64, input.budgetTokensOverride ?? primarySpecialist.maxBudgetTokens)
-  );
-  const timeoutMs = input.timeoutMs ?? 25_000;
-  const runStartMs = Date.now();
-
-  const calls: PlannedActionCall[] =
-    input.plannedCalls && input.plannedCalls.length > 0
-      ? input.plannedCalls
-      : defaultCallsForSpecialist(primarySpecialist.id, input.goal, input.trustBoundary);
-
-  const timeline: SafeExecutionStep[] = [];
-  const citations: RetrievedCitation[] = [];
-  const participatingSet = new Set<SpecialistAgentId>([primarySpecialist.id]);
-  const structuredArtifacts: Record<string, unknown> = {};
-  const seenCallDigests = new Map<string, number>();
-  const runBudgetScopeKey = `orch_run:${randomBytes(10).toString("hex")}`;
-  const governanceReceiptIds: string[] = [];
-
-  let stepsCompleted = 0;
-  let tokensUsed = 0;
-  let status:
-    | "completed"
-    | "awaiting_approval"
-    | "halted_loop"
-    | "failed" = "completed";
-  let pendingApproval: Record<string, unknown> | null = null;
+/** Execute one sealed tool call. Shared by initial runs and approved resume. */
+async function executeOrchestrationTool(input: OrchestrationToolExecutionInput): Promise<{
+  stepSummary: string;
+  outputSummary: string;
+  stepRefs: Array<{ label: string; ref: string }>;
+}> {
+  const { call, stepSpecialist, citations, structuredArtifacts } = input;
+  let stepSummary = "";
   let outputSummary = "";
-  let errorDetails: string | null = null;
-  const completedCallIndices: number[] = [];
+  const stepRefs: Array<{ label: string; ref: string }> = [];
 
-  for (let idx = 0; idx < calls.length; idx++) {
-    const call = calls[idx];
-    const stepSpecialist = call.specialistOverride
-      ? SPECIALIST_REGISTRY[call.specialistOverride]
-      : primarySpecialist;
-    participatingSet.add(stepSpecialist.id);
-
-    // Mid-flight Emergency Stop check (ensures concurrent tasks halt between steps)
-    if (input.trustBoundary === "private_owner") {
-      const liveStop = await isEmergencyStopActive();
-      if (liveStop.halted) {
-        status = "failed";
-        errorDetails = `Halted mid-run by Emergency Stop: ${liveStop.reason ?? "halted by owner"}`;
-        break;
-      }
-    }
-
-    if (Date.now() - runStartMs > timeoutMs) {
-      status = "failed";
-      errorDetails = `Execution timeout (${timeoutMs}ms) exceeded.`;
-      break;
-    }
-
-    if (stepsCompleted >= maxSteps) {
-      status = "halted_loop";
-      errorDetails = `Step budget (${maxSteps}) exceeded.`;
-      break;
-    }
-
-    // Loop & repeated tool-call detector (halts if identical specialist+tool+args called > 1 time)
-    const callSig = createHash("sha256")
-      .update(`${stepSpecialist.id}:${call.tool}:${JSON.stringify(call.args)}`)
-      .digest("hex")
-      .slice(0, 16);
-    const repeatCount = (seenCallDigests.get(callSig) ?? 0) + 1;
-    seenCallDigests.set(callSig, repeatCount);
-    if (repeatCount > 1) {
-      status = "halted_loop";
-      errorDetails = `Loop detected: repeated invocation of '${call.tool}' with identical arguments.`;
-      timeline.push({
-        id: `step-${idx}-loop`,
-        requestedTask: input.goal.slice(0, 140),
-        agentIdentity: `${identity.id}/${stepSpecialist.id}`,
-        toolSelected: call.tool,
-        toolInputSummary: JSON.stringify(call.args).slice(0, 140),
-        sourceReferences: [],
-        executionStatus: "blocked",
-        durationMs: 1,
-        outputSummary: "Halted repeated identical tool call to prevent infinite loop / wallet drain.",
-        errorDetails,
-        approvalRequired: false,
-      });
-      break;
-    }
-
-    // Scope & approval check outside the model + CAGE cryptographic governance evaluation
-    let perm: { requiresApproval: boolean };
-    try {
-      perm = assertSpecialistToolPermitted(stepSpecialist.id, call.tool, input.trustBoundary);
-    } catch (permErr) {
-      const denyEval = await evaluateAndMintExecutionSeal({
-        userId: input.userId,
-        specialistId: stepSpecialist.id,
-        toolName: call.tool,
-        trustBoundary: input.trustBoundary,
-        args: call.args,
-        policyCheck: {
-          permitted: false,
-          policyCode:
-            (permErr as { code?: string })?.code ?? "SPECIALIST_TOOL_FORBIDDEN",
-          denyReason: permErr instanceof Error ? permErr.message : "Forbidden tool.",
-        },
-        budget: { scopeKey: runBudgetScopeKey, maxSteps, maxTokens: budgetTokens },
-      });
-      governanceReceiptIds.push(denyEval.receipt.id);
-      throw permErr;
-    }
-
-    const govEval = await evaluateAndMintExecutionSeal({
-      userId: input.userId,
-      specialistId: stepSpecialist.id,
-      toolName: call.tool,
-      trustBoundary: input.trustBoundary,
-      args: call.args,
-      policyCheck: {
-        permitted: true,
-        requiresOwnerApproval: perm.requiresApproval,
-      },
-      budget: {
-        scopeKey: runBudgetScopeKey,
-        maxSteps,
-        maxTokens: budgetTokens,
-        maxCostMicroUsd: 0,
-        stepCost: 1,
-        estimatedTokens: 64,
-        estimatedCostMicroUsd: 0,
-      },
-    });
-    governanceReceiptIds.push(govEval.receipt.id);
-
-    if (govEval.decision === "REQUIRE_APPROVAL") {
-      status = "awaiting_approval";
-      pendingApproval = {
-        callIndex: idx,
-        specialistId: stepSpecialist.id,
-        tool: call.tool,
-        args: call.args,
-        governanceReceiptId: govEval.receipt.id,
-        governanceReceiptHash: govEval.receipt.receiptHash,
-        requestedAt: new Date().toISOString(),
-      };
-      timeline.push({
-        id: `step-${idx}-approval`,
-        requestedTask: input.goal.slice(0, 140),
-        agentIdentity: `${identity.id}/${stepSpecialist.id}`,
-        toolSelected: call.tool,
-        toolInputSummary: JSON.stringify(call.args).slice(0, 140),
-        sourceReferences: [],
-        executionStatus: "awaiting_approval",
-        durationMs: 1,
-        outputSummary: `Paused before high-impact action '${call.tool}' — owner approval required (receipt #${govEval.receipt.sequence}).`,
-        errorDetails: null,
-        approvalRequired: true,
-      });
-      break;
-    }
-
-    if (govEval.decision !== "ALLOW" || !govEval.seal) {
-      status = "failed";
-      errorDetails = `Governance ${govEval.decision} (${govEval.policyCode}): ${govEval.rationale}`;
-      timeline.push({
-        id: `step-${idx}-gov-deny`,
-        requestedTask: input.goal.slice(0, 140),
-        agentIdentity: `${identity.id}/${stepSpecialist.id}`,
-        toolSelected: call.tool,
-        toolInputSummary: JSON.stringify(call.args).slice(0, 140),
-        sourceReferences: [],
-        executionStatus: "blocked",
-        durationMs: 1,
-        outputSummary: `Blocked by CAGE Governance (${govEval.policyCode}).`,
-        errorDetails,
-        approvalRequired: false,
-      });
-      break;
-    }
-
-    const t0 = Date.now();
-    let stepSummary = "";
-    let stepFailed: string | null = null;
-    const stepRefs: Array<{ label: string; ref: string }> = [];
-
-    try {
-      // Cryptographically verify and atomically consume single-use Ed25519 seal BEFORE running tool
-      await consumeSingleUseExecutionSeal({
-        seal: govEval.seal,
-        expectedSpecialistId: stepSpecialist.id,
-        expectedToolName: call.tool,
-        expectedTrustBoundary: input.trustBoundary,
-        actualArgs: call.args,
-      });
+  // Cryptographically verify and atomically consume the single-use seal BEFORE
+  // running the tool. Any failure propagates to the caller's failure path.
+  await consumeSingleUseExecutionSeal({
+    seal: input.seal,
+    expectedSpecialistId: stepSpecialist.id,
+    expectedToolName: call.tool,
+    expectedTrustBoundary: input.trustBoundary,
+    actualArgs: call.args,
+  });
 
       if (call.tool === "search_public_knowledge" || call.tool === "search_knowledge") {
         const rag = await retrieveHybridKnowledge({
@@ -830,9 +645,388 @@ export async function executeOrchestrationRun(rawInput: {
         };
         stepSummary = `Security posture audited: ${quarantinedSkills.length} quarantined skill(s), ${quarantinedDocs.length} quarantined source(s), ${activeMcpCount} active MCP token(s).`;
         outputSummary = stepSummary;
+      } else if (call.tool === "propose_worktree_patch") {
+        const parsed = z.object({
+          edits: z.array(z.object({
+            path: z.string().trim().min(1).max(240),
+            newContent: z.string().max(100_000),
+          }).strict()).min(1).max(6),
+          vitestTarget: z.string().max(240).optional(),
+        }).strict().parse(call.args);
+        const proposal = await dispatchIsolatedWorktreeProposal(parsed);
+        structuredArtifacts.worktreeProposal = {
+          workspaceId: proposal.workspaceId,
+          modifiedFiles: proposal.modifiedFiles,
+          testPassed: proposal.testPassed,
+        };
+        stepSummary = `Created isolated worktree proposal '${proposal.workspaceId}' with ${proposal.modifiedFiles.length} modified file(s).`;
+        outputSummary = `Isolated proposal ${proposal.workspaceId}; main repository was not modified. Tests passed: ${proposal.testPassed}.`;
+      } else if (call.tool === "propose_source_publish") {
+        const userId = input.userId;
+        if (!userId) throw new Error("An authenticated owner is required to publish knowledge.");
+        const parsed = z.object({
+          collection: z.enum(KNOWLEDGE_COLLECTIONS),
+          sourceType: z.enum(KNOWLEDGE_SOURCE_TYPES),
+          title: z.string().trim().min(1).max(240),
+          content: z.string().max(80_000).optional(),
+          sourceUri: z.string().max(500).optional(),
+          sourceOwner: z.string().max(160).optional(),
+          license: z.string().max(120).optional(),
+          freshnessDays: z.number().int().min(1).max(1825).optional(),
+        }).strict().refine((value) => Boolean(value.content?.trim() || value.sourceUri?.trim()), {
+          message: "Knowledge content or a source URI is required.",
+        }).parse(call.args);
+        const outcome = await ingestKnowledgeSource({
+          userId,
+          ...parsed,
+          // Approval executes ingestion only. It must not publish content or
+          // mark it verified without a separate explicit public-review decision.
+          autoApproveIfClean: false,
+        });
+        structuredArtifacts.sourcePublication = {
+          sourceId: outcome.source.id,
+          collection: outcome.source.collection,
+          pipelineStage: outcome.source.pipelineStage,
+          quarantined: outcome.quarantined,
+          deduplicated: outcome.deduplicated,
+        };
+        stepSummary = `Knowledge source '${outcome.source.title}' was processed through the existing quarantine/scan pipeline.`;
+        outputSummary = `Source ${outcome.source.id}: stage=${outcome.source.pipelineStage}, quarantined=${outcome.quarantined}, deduplicated=${outcome.deduplicated}.`;
+      } else if (call.tool === "propose_crm_mutation") {
+        const userId = input.userId;
+        if (!userId) throw new Error("An authenticated owner is required for CRM mutation.");
+        const parsed = z.object({
+          action: z.literal("create_task"),
+          title: z.string().trim().min(1).max(300),
+          description: z.string().max(8_000).optional(),
+          dueAt: z.string().max(120).optional(),
+          priority: z.enum(["low", "medium", "high", "critical"]).optional(),
+          linkedContactId: z.string().max(191).optional(),
+          linkedProjectId: z.string().max(191).optional(),
+        }).strict().parse(call.args);
+        const commitment = await createCommitment({
+          userId,
+          title: parsed.title,
+          description: parsed.description,
+          dueAt: parsed.dueAt ?? null,
+          priority: parsed.priority ?? "medium",
+          linkedContactId: parsed.linkedContactId ?? null,
+          linkedProjectId: parsed.linkedProjectId ?? null,
+          requiresConfirmation: false,
+          syncCrmTask: true,
+          sourceType: "manual",
+        });
+        structuredArtifacts.crmMutation = {
+          commitmentId: commitment.id,
+          taskId: commitment.linkedTaskId,
+          stage: commitment.stage,
+        };
+        stepSummary = `Created owner-approved CRM task and linked accountability commitment '${commitment.id}'.`;
+        outputSummary = `CRM task=${commitment.linkedTaskId ?? "not-created"}, commitment=${commitment.id}, stage=${commitment.stage}.`;
+      } else if (call.tool === "propose_meeting_commitments") {
+        const userId = input.userId;
+        if (!userId) throw new Error("An authenticated owner is required for meeting commitments.");
+        const parsed = z.object({
+          meetingId: z.string().trim().min(1).max(191),
+          title: z.string().trim().min(1).max(300),
+          description: z.string().max(8_000).optional(),
+          dueAt: z.string().max(120).optional(),
+          sourceSegmentIds: z.array(z.string().min(1).max(191)).max(20).optional(),
+          sourceExcerpt: z.string().max(8_000).optional(),
+        }).strict().parse(call.args);
+        const meeting = await getMeetingById({ userId, meetingId: parsed.meetingId });
+        if (!meeting || !meeting.consentVerified) {
+          throw new Error("Meeting not found, not owned, or consent not verified.");
+        }
+        const meetingSegmentIds = new Set((meeting.segments ?? []).map((segment) => segment.id));
+        if ((parsed.sourceSegmentIds ?? []).some((id) => !meetingSegmentIds.has(id))) {
+          throw new Error("Meeting source segment does not belong to the authorized meeting.");
+        }
+        const commitment = await createCommitment({
+          userId,
+          title: parsed.title,
+          description: parsed.description,
+          dueAt: parsed.dueAt ?? null,
+          meetingId: parsed.meetingId,
+          sourceSegmentIds: parsed.sourceSegmentIds ?? [],
+          sourceExcerpt: parsed.sourceExcerpt ?? null,
+          requiresConfirmation: false,
+          syncCrmTask: false,
+          sourceType: "meeting_segment",
+        });
+        structuredArtifacts.meetingCommitment = { commitmentId: commitment.id, meetingId: parsed.meetingId };
+        stepSummary = `Created owner-approved meeting commitment '${commitment.id}'.`;
+        outputSummary = `Meeting commitment ${commitment.id} linked to ${parsed.meetingId}.`;
+      } else if (call.tool === "trigger_external_notification") {
+        const userId = input.userId;
+        if (!userId) throw new Error("An authenticated owner is required for notifications.");
+        const parsed = z.object({
+          channel: z.literal("in_app"),
+          title: z.string().trim().min(1).max(240),
+          message: z.string().trim().min(1).max(4_000),
+          link: z.string().max(500).optional(),
+        }).strict().parse(call.args);
+        if (parsed.link && (!parsed.link.startsWith("/") || parsed.link.startsWith("//"))) {
+          throw new Error("Notification links must be local application paths.");
+        }
+        const notification = await db.notification.create({
+          data: {
+            userId,
+            type: "ai_task",
+            title: parsed.title,
+            message: parsed.message,
+            link: parsed.link ?? "/admin/alamin-ai",
+          },
+          select: { id: true },
+        });
+        structuredArtifacts.notification = { id: notification.id, channel: "in_app" };
+        stepSummary = `Created an in-app notification '${notification.id}'; no external message was sent.`;
+        outputSummary = `In-app notification ${notification.id} created. External delivery is not implemented.`;
+      } else if (call.tool === "prepare_external_submission") {
+        throw Object.assign(new Error("External submission is not implemented; no external side effect was performed."), {
+          code: "EXTERNAL_SIDE_EFFECT_NOT_IMPLEMENTED",
+        });
       } else {
         throw new Error(`Unsupported or unimplemented tool '${call.tool}' for specialist '${stepSpecialist.id}'.`);
       }
+  return { stepSummary, outputSummary, stepRefs };
+}
+
+/**
+ * Execute or resume a bounded OrchestrationRun with Zod input/output validation,
+ * per-specialist tool enforcement, multi-agent handoffs, loop detection, step/token/timeout
+ * caps, mid-flight Emergency Stop checks, approval gates, and Safe Execution Timeline persistence.
+ */
+export async function executeOrchestrationRun(rawInput: {
+  userId: string | null;
+  trustBoundary: "public_visitor" | "private_owner";
+  goal: string;
+  specialistOverride?: SpecialistAgentId;
+  workflowTemplate?: string;
+  plannedCalls?: PlannedActionCall[];
+  maxStepsOverride?: number;
+  budgetTokensOverride?: number;
+  timeoutMs?: number;
+}) {
+  const input = OrchestrationInputSchema.parse(rawInput);
+
+  const stopState = await isEmergencyStopActive();
+  if (stopState.halted) {
+    throw Object.assign(
+      new Error(`Emergency Execution Stop active: ${stopState.reason ?? "halted by owner"}`),
+      { code: "EMERGENCY_STOP_ACTIVE" }
+    );
+  }
+
+  const identity = await ensureCanonicalAgentIdentity();
+  const primarySpecialist = input.specialistOverride
+    ? SPECIALIST_REGISTRY[input.specialistOverride]
+    : selectSpecialistForGoal(input.goal, input.trustBoundary);
+
+  if (input.trustBoundary === "public_visitor" && !primarySpecialist.allowedInPublic) {
+    throw Object.assign(
+      new Error(`Specialist '${primarySpecialist.id}' is forbidden in public visitor sessions.`),
+      { code: "PUBLIC_BOUNDARY_VIOLATION" }
+    );
+  }
+
+  const maxSteps = Math.min(
+    12,
+    Math.max(1, input.maxStepsOverride ?? primarySpecialist.maxSteps)
+  );
+  const budgetTokens = Math.min(
+    primarySpecialist.maxBudgetTokens,
+    Math.max(64, input.budgetTokensOverride ?? primarySpecialist.maxBudgetTokens)
+  );
+  const timeoutMs = input.timeoutMs ?? 25_000;
+  const runStartMs = Date.now();
+
+  const calls: PlannedActionCall[] =
+    input.plannedCalls && input.plannedCalls.length > 0
+      ? input.plannedCalls
+      : defaultCallsForSpecialist(primarySpecialist.id, input.goal, input.trustBoundary);
+
+  const timeline: SafeExecutionStep[] = [];
+  const citations: RetrievedCitation[] = [];
+  const participatingSet = new Set<SpecialistAgentId>([primarySpecialist.id]);
+  const structuredArtifacts: Record<string, unknown> = {};
+  const seenCallDigests = new Map<string, number>();
+  const runBudgetScopeKey = `orch_run:${randomBytes(10).toString("hex")}`;
+  const governanceReceiptIds: string[] = [];
+
+  let stepsCompleted = 0;
+  let tokensUsed = 0;
+  let status:
+    | "completed"
+    | "awaiting_approval"
+    | "halted_loop"
+    | "failed" = "completed";
+  let pendingApproval: Record<string, unknown> | null = null;
+  let outputSummary = "";
+  let errorDetails: string | null = null;
+  const completedCallIndices: number[] = [];
+
+  for (let idx = 0; idx < calls.length; idx++) {
+    const call = calls[idx];
+    const stepSpecialist = call.specialistOverride
+      ? SPECIALIST_REGISTRY[call.specialistOverride]
+      : primarySpecialist;
+    participatingSet.add(stepSpecialist.id);
+
+    // Mid-flight Emergency Stop check (ensures concurrent tasks halt between steps)
+    const liveStop = await isEmergencyStopActive();
+    if (liveStop.halted) {
+      status = "failed";
+      errorDetails = `Halted mid-run by Emergency Stop: ${liveStop.reason ?? "halted by operator"}`;
+      break;
+    }
+
+    if (Date.now() - runStartMs > timeoutMs) {
+      status = "failed";
+      errorDetails = `Execution timeout (${timeoutMs}ms) exceeded.`;
+      break;
+    }
+
+    if (stepsCompleted >= maxSteps) {
+      status = "halted_loop";
+      errorDetails = `Step budget (${maxSteps}) exceeded.`;
+      break;
+    }
+
+    // Loop & repeated tool-call detector (halts if identical specialist+tool+args called > 1 time)
+    const callSig = createHash("sha256")
+      .update(`${stepSpecialist.id}:${call.tool}:${JSON.stringify(call.args)}`)
+      .digest("hex")
+      .slice(0, 16);
+    const repeatCount = (seenCallDigests.get(callSig) ?? 0) + 1;
+    seenCallDigests.set(callSig, repeatCount);
+    if (repeatCount > 1) {
+      status = "halted_loop";
+      errorDetails = `Loop detected: repeated invocation of '${call.tool}' with identical arguments.`;
+      timeline.push({
+        id: `step-${idx}-loop`,
+        requestedTask: input.goal.slice(0, 140),
+        agentIdentity: `${identity.id}/${stepSpecialist.id}`,
+        toolSelected: call.tool,
+        toolInputSummary: JSON.stringify(call.args).slice(0, 140),
+        sourceReferences: [],
+        executionStatus: "blocked",
+        durationMs: 1,
+        outputSummary: "Halted repeated identical tool call to prevent infinite loop / wallet drain.",
+        errorDetails,
+        approvalRequired: false,
+      });
+      break;
+    }
+
+    // Scope & approval check outside the model + CAGE cryptographic governance evaluation
+    let perm: { requiresApproval: boolean };
+    try {
+      perm = assertSpecialistToolPermitted(stepSpecialist.id, call.tool, input.trustBoundary);
+    } catch (permErr) {
+      const denyEval = await evaluateAndMintExecutionSeal({
+        userId: input.userId,
+        specialistId: stepSpecialist.id,
+        toolName: call.tool,
+        trustBoundary: input.trustBoundary,
+        args: call.args,
+        policyCheck: {
+          permitted: false,
+          policyCode:
+            (permErr as { code?: string })?.code ?? "SPECIALIST_TOOL_FORBIDDEN",
+          denyReason: permErr instanceof Error ? permErr.message : "Forbidden tool.",
+        },
+        budget: { scopeKey: runBudgetScopeKey, maxSteps, maxTokens: budgetTokens },
+      });
+      governanceReceiptIds.push(denyEval.receipt.id);
+      throw permErr;
+    }
+
+    const govEval = await evaluateAndMintExecutionSeal({
+      userId: input.userId,
+      specialistId: stepSpecialist.id,
+      toolName: call.tool,
+      trustBoundary: input.trustBoundary,
+      args: call.args,
+      policyCheck: {
+        permitted: true,
+        requiresOwnerApproval: perm.requiresApproval,
+      },
+      budget: {
+        scopeKey: runBudgetScopeKey,
+        maxSteps,
+        maxTokens: budgetTokens,
+        maxCostMicroUsd: 0,
+        stepCost: 1,
+        estimatedTokens: 64,
+        estimatedCostMicroUsd: 0,
+      },
+    });
+    governanceReceiptIds.push(govEval.receipt.id);
+
+    if (govEval.decision === "REQUIRE_APPROVAL") {
+      status = "awaiting_approval";
+      pendingApproval = {
+        callIndex: idx,
+        specialistId: stepSpecialist.id,
+        tool: call.tool,
+        args: call.args,
+        governanceReceiptId: govEval.receipt.id,
+        governanceReceiptHash: govEval.receipt.receiptHash,
+        requestedAt: new Date().toISOString(),
+      };
+      timeline.push({
+        id: `step-${idx}-approval`,
+        requestedTask: input.goal.slice(0, 140),
+        agentIdentity: `${identity.id}/${stepSpecialist.id}`,
+        toolSelected: call.tool,
+        toolInputSummary: JSON.stringify(call.args).slice(0, 140),
+        sourceReferences: [],
+        executionStatus: "awaiting_approval",
+        durationMs: 1,
+        outputSummary: `Paused before high-impact action '${call.tool}' — owner approval required (receipt #${govEval.receipt.sequence}).`,
+        errorDetails: null,
+        approvalRequired: true,
+      });
+      break;
+    }
+
+    if (govEval.decision !== "ALLOW" || !govEval.seal) {
+      status = "failed";
+      errorDetails = `Governance ${govEval.decision} (${govEval.policyCode}): ${govEval.rationale}`;
+      timeline.push({
+        id: `step-${idx}-gov-deny`,
+        requestedTask: input.goal.slice(0, 140),
+        agentIdentity: `${identity.id}/${stepSpecialist.id}`,
+        toolSelected: call.tool,
+        toolInputSummary: JSON.stringify(call.args).slice(0, 140),
+        sourceReferences: [],
+        executionStatus: "blocked",
+        durationMs: 1,
+        outputSummary: `Blocked by CAGE Governance (${govEval.policyCode}).`,
+        errorDetails,
+        approvalRequired: false,
+      });
+      break;
+    }
+
+    const t0 = Date.now();
+    let stepSummary = "";
+    let stepFailed: string | null = null;
+    const stepRefs: Array<{ label: string; ref: string }> = [];
+
+    try {
+      const executed = await executeOrchestrationTool({
+        ...input,
+        call,
+        stepSpecialist,
+        seal: govEval.seal,
+        citations,
+        structuredArtifacts,
+      });
+      stepSummary = executed.stepSummary;
+      outputSummary = executed.outputSummary;
+      stepRefs.push(...executed.stepRefs);
     } catch (toolErr) {
       stepFailed = toolErr instanceof Error ? toolErr.message : "Tool execution failed.";
       status = "failed";
@@ -924,6 +1118,255 @@ export async function executeOrchestrationRun(rawInput: {
   };
 }
 
+/** Continue planned steps after an approved step without repeating completed work. */
+async function continueOrchestrationAfterApproval(input: {
+  run: {
+    id: string;
+    goalSummary: string;
+    selectedSpecialists: string;
+    maxSteps: number;
+    budgetTokens: number;
+    tokensUsed: number;
+  };
+  actorUserId: string;
+  checkpoint: OrchestrationCheckpointState;
+  completedSet: Set<number>;
+  timeline: SafeExecutionStep[];
+  citations: RetrievedCitation[];
+  structuredArtifacts: Record<string, unknown>;
+  startIndex: number;
+}) {
+  const calls = input.checkpoint.plannedCalls ?? [];
+  const selected = JSON.parse(input.run.selectedSpecialists || "[]") as string[];
+  const primaryId = selected[0] as SpecialistAgentId | undefined;
+  if (!primaryId || !SPECIALIST_REGISTRY[primaryId]) {
+    throw new Error("Orchestration run has no valid primary specialist.");
+  }
+  const signature = (call: PlannedActionCall) =>
+    createHash("sha256").update(`${call.specialistOverride ?? primaryId}:${call.tool}:${JSON.stringify(call.args)}`).digest("hex");
+  const seen = new Set<string>();
+  for (const index of input.checkpoint.completedCallIndices ?? []) {
+    const call = calls[index];
+    if (call) seen.add(signature(call));
+  }
+
+  const startedAt = Date.now();
+  let status: "completed" | "awaiting_approval" | "halted_loop" | "failed" = "completed";
+  let pendingApproval: Record<string, unknown> | null = null;
+  let outputSummary = "";
+  let errorDetails: string | null = null;
+  let tokensUsed = input.run.tokensUsed;
+
+  for (let index = input.startIndex; index < calls.length; index++) {
+    if (input.completedSet.has(index)) continue;
+    const call = PlannedActionCallSchema.parse(calls[index]);
+    const specialistId = call.specialistOverride ?? primaryId;
+    const stepSpecialist = SPECIALIST_REGISTRY[specialistId];
+    if (!stepSpecialist) {
+      status = "failed";
+      errorDetails = `Unknown specialist '${String(specialistId)}'.`;
+      break;
+    }
+    const callSignature = signature(call);
+    if (seen.has(callSignature)) {
+      status = "halted_loop";
+      errorDetails = `Loop detected: repeated invocation of '${call.tool}' with identical arguments.`;
+      input.timeline.push({
+        id: `step-${index}-loop-resume`,
+        requestedTask: input.run.goalSummary,
+        agentIdentity: `alaminn-agent/${specialistId}`,
+        toolSelected: call.tool,
+        toolInputSummary: JSON.stringify(call.args).slice(0, 140),
+        sourceReferences: [],
+        executionStatus: "blocked",
+        durationMs: 1,
+        outputSummary: "Halted repeated identical tool call during approved resume.",
+        errorDetails,
+        approvalRequired: false,
+      });
+      break;
+    }
+    seen.add(callSignature);
+
+    const stop = await isEmergencyStopActive();
+    if (stop.halted) {
+      status = "failed";
+      errorDetails = `Halted by Emergency Stop: ${stop.reason ?? "halted by operator"}`;
+      break;
+    }
+    if (Date.now() - startedAt > 25_000) {
+      status = "failed";
+      errorDetails = "Execution timeout (25000ms) exceeded during approved resume.";
+      break;
+    }
+    if (input.completedSet.size >= input.run.maxSteps) {
+      status = "halted_loop";
+      errorDetails = `Step budget (${input.run.maxSteps}) exceeded.`;
+      break;
+    }
+
+    let permission: { requiresApproval: boolean };
+    try {
+      permission = assertSpecialistToolPermitted(specialistId, call.tool, "private_owner");
+    } catch (error) {
+      await evaluateAndMintExecutionSeal({
+        userId: input.actorUserId,
+        specialistId,
+        toolName: call.tool,
+        trustBoundary: "private_owner",
+        args: call.args,
+        policyCheck: {
+          permitted: false,
+          policyCode: (error as { code?: string })?.code ?? "SPECIALIST_TOOL_FORBIDDEN",
+          denyReason: error instanceof Error ? error.message : "Forbidden tool.",
+        },
+        budget: { scopeKey: `orch_resume:${input.run.id}:${index}`, maxSteps: input.run.maxSteps, maxTokens: input.run.budgetTokens },
+      }).catch(() => {});
+      status = "failed";
+      errorDetails = error instanceof Error ? error.message : "Forbidden tool.";
+      break;
+    }
+
+    const governance = await evaluateAndMintExecutionSeal({
+      userId: input.actorUserId,
+      specialistId,
+      toolName: call.tool,
+      trustBoundary: "private_owner",
+      args: call.args,
+      policyCheck: { permitted: true, requiresOwnerApproval: permission.requiresApproval },
+      budget: {
+        scopeKey: `orch_resume:${input.run.id}:${index}`,
+        maxSteps: input.run.maxSteps,
+        maxTokens: input.run.budgetTokens,
+        maxCostMicroUsd: 0,
+      },
+    });
+    if (governance.decision === "REQUIRE_APPROVAL") {
+      status = "awaiting_approval";
+      pendingApproval = {
+        callIndex: index,
+        specialistId,
+        tool: call.tool,
+        args: call.args,
+        governanceReceiptId: governance.receipt.id,
+        governanceReceiptHash: governance.receipt.receiptHash,
+        requestedAt: new Date().toISOString(),
+      };
+      input.timeline.push({
+        id: `step-${index}-approval-resume`,
+        requestedTask: input.run.goalSummary,
+        agentIdentity: `alaminn-agent/${specialistId}`,
+        toolSelected: call.tool,
+        toolInputSummary: JSON.stringify(call.args).slice(0, 140),
+        sourceReferences: [],
+        executionStatus: "awaiting_approval",
+        durationMs: 1,
+        outputSummary: `Paused before high-impact action '${call.tool}' — owner approval required.`,
+        errorDetails: null,
+        approvalRequired: true,
+      });
+      outputSummary = `Paused at step ${index + 1} awaiting owner approval.`;
+      break;
+    }
+    if (governance.decision !== "ALLOW" || !governance.seal) {
+      status = "failed";
+      errorDetails = `Governance ${governance.decision} (${governance.policyCode}): ${governance.rationale}`;
+      input.timeline.push({
+        id: `step-${index}-gov-deny-resume`,
+        requestedTask: input.run.goalSummary,
+        agentIdentity: `alaminn-agent/${specialistId}`,
+        toolSelected: call.tool,
+        toolInputSummary: JSON.stringify(call.args).slice(0, 140),
+        sourceReferences: [],
+        executionStatus: "blocked",
+        durationMs: 1,
+        outputSummary: "Blocked by CAGE Governance during approved resume.",
+        errorDetails,
+        approvalRequired: false,
+      });
+      break;
+    }
+
+    const toolStartedAt = Date.now();
+    try {
+      const executed = await executeOrchestrationTool({
+        userId: input.actorUserId,
+        trustBoundary: "private_owner",
+        goal: input.run.goalSummary,
+        call,
+        stepSpecialist,
+        seal: governance.seal,
+        citations: input.citations,
+        structuredArtifacts: input.structuredArtifacts,
+      });
+      input.completedSet.add(index);
+      tokensUsed += Math.min(600, Math.ceil((executed.outputSummary.length + 120) / 3));
+      outputSummary = executed.outputSummary;
+      input.timeline.push({
+        id: `step-${index}-resume`,
+        requestedTask: input.run.goalSummary,
+        agentIdentity: `alaminn-agent/${specialistId}`,
+        toolSelected: call.tool,
+        toolInputSummary: JSON.stringify(call.args).slice(0, 140),
+        sourceReferences: executed.stepRefs,
+        executionStatus: "succeeded",
+        durationMs: Math.max(1, Date.now() - toolStartedAt),
+        outputSummary: executed.stepSummary || executed.outputSummary,
+        errorDetails: null,
+        approvalRequired: permission.requiresApproval,
+      });
+      if (tokensUsed > input.run.budgetTokens) {
+        status = "failed";
+        errorDetails = `Token budget (${input.run.budgetTokens}) exceeded.`;
+        break;
+      }
+    } catch (error) {
+      status = "failed";
+      errorDetails = error instanceof Error ? error.message : "Tool execution failed.";
+      input.timeline.push({
+        id: `step-${index}-failed-resume`,
+        requestedTask: input.run.goalSummary,
+        agentIdentity: `alaminn-agent/${specialistId}`,
+        toolSelected: call.tool,
+        toolInputSummary: JSON.stringify(call.args).slice(0, 140),
+        sourceReferences: [],
+        executionStatus: "failed",
+        durationMs: Math.max(1, Date.now() - toolStartedAt),
+        outputSummary: `Tool '${call.tool}' failed during approved resume.`,
+        errorDetails,
+        approvalRequired: permission.requiresApproval,
+      });
+    }
+    if (status === "failed") break;
+  }
+
+  const allCompleted = calls.every((_, index) => input.completedSet.has(index));
+  if (status === "completed" && !allCompleted) {
+    status = "failed";
+    errorDetails = "Approved resume ended with incomplete planned calls.";
+  }
+  return db.orchestrationRun.update({
+    where: { id: input.run.id },
+    data: {
+      status,
+      stepsCompleted: input.completedSet.size,
+      tokensUsed,
+      pendingApprovalJson: pendingApproval ? JSON.stringify(pendingApproval) : null,
+      checkpointStateJson: JSON.stringify({
+        ...input.checkpoint,
+        plannedCalls: calls,
+        completedCallIndices: Array.from(input.completedSet),
+        structuredArtifacts: input.structuredArtifacts,
+      }),
+      safeTimelineJson: JSON.stringify(input.timeline),
+      citationsJson: JSON.stringify(input.citations),
+      outputSummary: outputSummary || (status === "completed" ? `Completed ${input.completedSet.size} unique step(s).` : "Orchestration run did not complete."),
+      errorDetails,
+      completedAt: status === "completed" ? new Date() : null,
+    },
+  });
+}
+
 /** Resume an `awaiting_approval` OrchestrationRun without duplicating already-completed steps. */
 export async function decideAndResumeOrchestrationRun(input: {
   runId: string;
@@ -938,17 +1381,29 @@ export async function decideAndResumeOrchestrationRun(input: {
     throw new Error("Orchestration run is not awaiting approval.");
   }
 
-  const pending = JSON.parse(run.pendingApprovalJson) as {
-    callIndex: number;
-    specialistId: SpecialistAgentId;
-    tool: string;
-    args: Record<string, unknown>;
-  };
+  const pending = PendingOrchestrationApprovalSchema.parse(JSON.parse(run.pendingApprovalJson));
   const timeline = JSON.parse(run.safeTimelineJson || "[]") as SafeExecutionStep[];
-  const checkpoint = JSON.parse(run.checkpointStateJson || "{}") as {
-    plannedCalls?: PlannedActionCall[];
-    completedCallIndices?: number[];
-  };
+  const checkpoint = JSON.parse(run.checkpointStateJson || "{}") as OrchestrationCheckpointState;
+  const plannedCalls = z.array(PlannedActionCallSchema).max(16).parse(checkpoint.plannedCalls ?? []);
+  const plannedCall = plannedCalls[pending.callIndex];
+  const selectedSpecialists = JSON.parse(run.selectedSpecialists || "[]") as string[];
+  const plannedSpecialistId = plannedCall?.specialistOverride ?? selectedSpecialists[0];
+  if (
+    !plannedCall ||
+    plannedSpecialistId !== pending.specialistId ||
+    plannedCall.tool !== pending.tool ||
+    JSON.stringify(plannedCall.args) !== JSON.stringify(pending.args)
+  ) {
+    throw new Error("Pending approval does not match the original orchestration plan.");
+  }
+  const pendingPermission = assertSpecialistToolPermitted(
+    pending.specialistId,
+    pending.tool,
+    "private_owner",
+  );
+  if (!pendingPermission.requiresApproval) {
+    throw new Error("Pending approval is not for an approval-gated tool.");
+  }
 
   if (input.decision === "reject") {
     await evaluateAndMintExecutionSeal({
@@ -987,7 +1442,15 @@ export async function decideAndResumeOrchestrationRun(input: {
     });
   }
 
-  // Approved: mint & consume a human-owner-approved single-use Ed25519 seal before executing ONLY the pending call
+  const resumeStop = await isEmergencyStopActive();
+  if (resumeStop.halted) {
+    throw Object.assign(new Error(`Emergency Execution Stop active: ${resumeStop.reason ?? "halted by operator"}`), {
+      code: "EMERGENCY_STOP_ACTIVE",
+    });
+  }
+
+  // Approved: mint a human-owner-approved single-use Ed25519 seal. The shared
+  // dispatcher consumes it immediately before executing ONLY the pending call.
   const approvedGov = await evaluateAndMintExecutionSeal({
     userId: input.actorUserId,
     specialistId: pending.specialistId,
@@ -1011,14 +1474,55 @@ export async function decideAndResumeOrchestrationRun(input: {
       `Governance blocked resumed approval (${approvedGov.policyCode}): ${approvedGov.rationale}`
     );
   }
-  await consumeSingleUseExecutionSeal({
-    seal: approvedGov.seal,
-    expectedSpecialistId: pending.specialistId,
-    expectedToolName: pending.tool,
-    expectedTrustBoundary: "private_owner",
-    actualArgs: pending.args,
-  });
+  const resumeStartedAt = Date.now();
+  const citations = JSON.parse(run.citationsJson || "[]") as RetrievedCitation[];
+  const structuredArtifacts = checkpoint.structuredArtifacts ?? {};
+  let executed: Awaited<ReturnType<typeof executeOrchestrationTool>>;
+  try {
+    executed = await executeOrchestrationTool({
+      userId: input.actorUserId,
+      trustBoundary: "private_owner",
+      goal: run.goalSummary,
+      call: { tool: pending.tool, args: pending.args },
+      stepSpecialist: SPECIALIST_REGISTRY[pending.specialistId],
+      seal: approvedGov.seal,
+      citations,
+      structuredArtifacts,
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Tool execution failed.";
+    timeline.push({
+      id: `step-approved-${pending.callIndex}-failed`,
+      requestedTask: run.goalSummary,
+      agentIdentity: `alaminn-agent/${pending.specialistId}`,
+      toolSelected: pending.tool,
+      toolInputSummary: JSON.stringify(pending.args).slice(0, 140),
+      sourceReferences: [],
+      executionStatus: "failed",
+      durationMs: Math.max(1, Date.now() - resumeStartedAt),
+      outputSummary: `Owner approved '${pending.tool}', but execution failed; it was not marked successful.`,
+      errorDetails: message,
+      approvalRequired: true,
+    });
+    await db.orchestrationRun.update({
+      where: { id: run.id },
+      data: {
+        status: "failed",
+        pendingApprovalJson: null,
+        safeTimelineJson: JSON.stringify(timeline),
+        citationsJson: JSON.stringify(citations),
+        checkpointStateJson: JSON.stringify({ ...checkpoint, structuredArtifacts }),
+        outputSummary: `Approved tool '${pending.tool}' failed.`,
+        errorDetails: message,
+        completedAt: null,
+      },
+    }).catch(() => {});
+    throw Object.assign(new Error(`Approved tool '${pending.tool}' failed: ${message}`), {
+      code: (error as { code?: string })?.code ?? "APPROVED_TOOL_EXECUTION_FAILED",
+    });
+  }
 
+  const resumedTokensUsed = run.tokensUsed + Math.min(600, Math.ceil((executed.outputSummary.length + 120) / 3));
   const completedSet = new Set<number>(checkpoint.completedCallIndices ?? []);
   if (!completedSet.has(pending.callIndex)) {
     completedSet.add(pending.callIndex);
@@ -1028,12 +1532,26 @@ export async function decideAndResumeOrchestrationRun(input: {
       agentIdentity: `alaminn-agent/${pending.specialistId}`,
       toolSelected: pending.tool,
       toolInputSummary: JSON.stringify(pending.args).slice(0, 140),
-      sourceReferences: [],
+      sourceReferences: executed.stepRefs,
       executionStatus: "succeeded",
-      durationMs: 3,
-      outputSummary: `Owner approved and executed '${pending.tool}' (prior ${completedSet.size - 1} completed step(s) were not duplicated).`,
+      durationMs: Math.max(1, Date.now() - resumeStartedAt),
+      outputSummary: executed.outputSummary || `Owner approved and executed '${pending.tool}'.`,
       errorDetails: null,
       approvalRequired: true,
+    });
+  }
+
+  const hasRemainingCalls = plannedCalls.some((_, index) => !completedSet.has(index));
+  if (hasRemainingCalls) {
+    return continueOrchestrationAfterApproval({
+      run: { ...run, tokensUsed: resumedTokensUsed },
+      actorUserId: input.actorUserId,
+      checkpoint,
+      completedSet,
+      timeline,
+      citations,
+      structuredArtifacts,
+      startIndex: pending.callIndex + 1,
     });
   }
 
@@ -1042,13 +1560,16 @@ export async function decideAndResumeOrchestrationRun(input: {
     data: {
       status: "completed",
       stepsCompleted: completedSet.size,
+      tokensUsed: resumedTokensUsed,
       pendingApprovalJson: null,
       checkpointStateJson: JSON.stringify({
-        plannedCalls: checkpoint.plannedCalls ?? [],
+        plannedCalls,
         completedCallIndices: Array.from(completedSet),
+        structuredArtifacts,
       }),
       safeTimelineJson: JSON.stringify(timeline),
-      outputSummary: `Approved and completed (${completedSet.size} total unique step(s)).`,
+      citationsJson: JSON.stringify(citations),
+      outputSummary: `Approved and executed '${pending.tool}' (${completedSet.size} total unique step(s)).`,
       completedAt: new Date(),
     },
   });

@@ -205,13 +205,24 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const response = await handlePublicRepresentativeTurn({
-    message: parsedChat.data.message,
-    languagePref: parsedChat.data.languagePref,
-  });
-
-  return NextResponse.json(
-    { success: true, data: response },
-    { status: 200, headers: { "Cache-Control": "no-store" } }
-  );
+  try {
+    const response = await handlePublicRepresentativeTurn({
+      message: parsedChat.data.message,
+      languagePref: parsedChat.data.languagePref,
+    });
+    return NextResponse.json(
+      { success: true, data: response },
+      { status: 200, headers: { "Cache-Control": "no-store" } }
+    );
+  } catch (error) {
+    const code = (error as { code?: string })?.code;
+    return NextResponse.json(
+      {
+        success: false,
+        message: code === "EMERGENCY_STOP_ACTIVE" ? "Emergency Execution Stop is active." : "The public representative is unavailable.",
+        errors: [code ?? "representative_unavailable"],
+      },
+      { status: code === "EMERGENCY_STOP_ACTIVE" ? 423 : 503, headers: { "Cache-Control": "no-store" } }
+    );
+  }
 }

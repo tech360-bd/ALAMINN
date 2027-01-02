@@ -34,10 +34,24 @@ vi.mock("@/lib/ai/free-router", () => ({
   runFreeAiRouter: (...args: unknown[]) => mockRunFreeAiRouter(...args),
 }));
 
+vi.mock("@/lib/personal-intelligence/crypto-envelope", () => ({
+  isEmergencyStopActive: vi.fn(async () => ({ halted: false, reason: null, updatedAt: null })),
+}));
+
 vi.mock("@/lib/db", () => ({
   db: {
     aiChatConversation: {
       findUnique: vi.fn(async ({ where }: { where: { id: string } }) => conversations.get(where.id) ?? null),
+      findFirst: vi.fn(async ({ where }: { where: { id: string; userId: string; archived?: false } }) => {
+        const row = conversations.get(where.id);
+        return row && row.userId === where.userId && row.archived !== true ? row : null;
+      }),
+      updateMany: vi.fn(async ({ where, data }: { where: { id: string; userId: string; archived?: false }; data: Partial<ConvRow> }) => {
+        const row = conversations.get(where.id);
+        if (!row || row.userId !== where.userId || row.archived === true) return { count: 0 };
+        conversations.set(row.id, { ...row, ...data });
+        return { count: 1 };
+      }),
       findMany: vi.fn(async ({ where }: { where: { userId: string; createdAt?: { lt: Date } } }) =>
         [...conversations.values()].filter(
           (c) => c.userId === where.userId && (!where.createdAt?.lt || c.createdAt < where.createdAt.lt),
@@ -98,6 +112,9 @@ vi.mock("@/lib/db", () => ({
     },
     uciAuditLog: {
       create: vi.fn(async () => ({})),
+    },
+    async $transaction(callback: (tx: unknown) => unknown) {
+      return callback(this);
     },
   },
 }));

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { db } from "@/lib/db";
 import { ensureCanonicalAgentIdentity } from "./identity";
+import { redactSensitiveText } from "@/lib/security/conversation-redaction";
 
 /** Explicitly added reference material, separate from conversational memory. */
 export const MAX_AGENT_KNOWLEDGE_DOCUMENTS = 50;
@@ -39,6 +40,16 @@ function normalizedText(input: string): string {
   return input.trim().replace(/\r\n?/g, "\n");
 }
 
+function redactedDocument<T extends { title: string; sourceLabel: string; content?: string; excerpt?: string }>(document: T): T {
+  return {
+    ...document,
+    title: redactSensitiveText(document.title),
+    sourceLabel: redactSensitiveText(document.sourceLabel),
+    ...(document.content !== undefined ? { content: redactSensitiveText(document.content) } : {}),
+    ...(document.excerpt !== undefined ? { excerpt: redactSensitiveText(document.excerpt) } : {}),
+  };
+}
+
 function invalidKnowledgeError(message: string): Error {
   return Object.assign(new Error(message), { code: "INVALID_AGENT_KNOWLEDGE" });
 }
@@ -48,7 +59,7 @@ function validateTitle(title: string): string {
   if (normalized.length < 1 || normalized.length > 160) {
     throw invalidKnowledgeError("Knowledge title must be between 1 and 160 characters.");
   }
-  return normalized;
+  return redactSensitiveText(normalized);
 }
 
 function validateContent(content: string): string {
@@ -56,7 +67,7 @@ function validateContent(content: string): string {
   if (normalized.length < MIN_AGENT_KNOWLEDGE_CONTENT_LENGTH || normalized.length > MAX_AGENT_KNOWLEDGE_CONTENT_LENGTH) {
     throw invalidKnowledgeError(`Knowledge content must be between ${MIN_AGENT_KNOWLEDGE_CONTENT_LENGTH} and ${MAX_AGENT_KNOWLEDGE_CONTENT_LENGTH} characters.`);
   }
-  return normalized;
+  return redactSensitiveText(normalized);
 }
 
 function validateSourceLabel(sourceLabel: string): string {
@@ -64,7 +75,7 @@ function validateSourceLabel(sourceLabel: string): string {
   if (normalized.length < 1 || normalized.length > 120 || /[\u0000-\u001f\u007f]/u.test(normalized)) {
     throw invalidKnowledgeError("Knowledge source label must be a short, printable label.");
   }
-  return normalized;
+  return redactSensitiveText(normalized);
 }
 
 function validateLanguage(language: string): string {
@@ -92,16 +103,17 @@ export async function listAgentKnowledgeDocuments(userId: string) {
     take: MAX_AGENT_KNOWLEDGE_DOCUMENTS,
     select: { id: true, title: true, sourceLabel: true, language: true, createdAt: true, updatedAt: true },
   });
-  return documents;
+  return documents.map((document) => redactedDocument(document));
 }
 
 export async function getAgentKnowledgeDocument(userId: string, documentId: string): Promise<AgentKnowledgeDocument | null> {
   if (!userId.trim() || !documentId || documentId.length > 191) return null;
   const agent = await activeAgent();
-  return db.agentKnowledgeDocument.findFirst({
+  const document = await db.agentKnowledgeDocument.findFirst({
     where: { id: documentId, userId, agentIdentityId: agent.id },
     select: selectDocument,
   });
+  return document ? redactedDocument(document) : null;
 }
 
 export async function createAgentKnowledgeDocument(input: {
@@ -152,10 +164,11 @@ export async function updateAgentKnowledgeDocument(input: {
     data,
   });
   if (updated.count !== 1) return null;
-  return db.agentKnowledgeDocument.findFirst({
+  const document = await db.agentKnowledgeDocument.findFirst({
     where: { id: input.documentId, userId: input.userId, agentIdentityId: agent.id },
     select: selectDocument,
   });
+  return document ? redactedDocument(document) : null;
 }
 
 export async function deleteAgentKnowledgeDocument(userId: string, documentId: string): Promise<boolean> {
@@ -235,7 +248,7 @@ export function rankAgentKnowledgeDocuments(
   })).filter((entry) => entry.score > 0)
     .sort((a, b) => b.score - a.score || b.document.updatedAt.getTime() - a.document.updatedAt.getTime() || a.index - b.index)
     .slice(0, Math.max(1, Math.min(Number.isInteger(limit) ? limit : MAX_AGENT_KNOWLEDGE_RESULTS, 8)))
-    .map(({ document }) => ({
+    .map(({ document }) => redactedDocument({
       id: document.id,
       title: document.title,
       sourceLabel: document.sourceLabel,
@@ -254,5 +267,5 @@ export async function retrieveAgentKnowledge(userId: string, query: string, limi
     take: MAX_AGENT_KNOWLEDGE_DOCUMENTS,
     select: { id: true, title: true, sourceLabel: true, language: true, content: true, updatedAt: true },
   });
-  return rankAgentKnowledgeDocuments(documents, query, limit);
+  return rankAgentKnowledgeDocuments(documents.map((document) => redactedDocument(document)), query, limit);
 }

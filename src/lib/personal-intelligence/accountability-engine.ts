@@ -173,6 +173,11 @@ export async function createCommitment(input: {
     : dueAt
       ? new Date(dueAt.getTime() - 3600_000) // Default 1 hour before dueAt
       : null;
+  if ((dueAt && Number.isNaN(dueAt.getTime())) || (reminderAt && Number.isNaN(reminderAt.getTime()))) {
+    throw Object.assign(new Error("Commitment dates must be valid ISO date values."), {
+      code: "INVALID_COMMITMENT_DATE",
+    });
+  }
 
   const needsConfirm = Boolean(input.requiresConfirmation);
   const initialStage: CommitmentStage = needsConfirm
@@ -182,6 +187,27 @@ export async function createCommitment(input: {
       : "confirmed";
 
   const created = await db.$transaction(async (tx) => {
+    // CRM contacts/projects are shared business records, not owner-scoped
+    // tables. Never invent a link to a missing row; callers still need the
+    // appropriate administrative permission for these global records.
+    if (input.linkedContactId) {
+      const contact = await tx.contact.findUnique({
+        where: { id: input.linkedContactId },
+        select: { id: true },
+      });
+      if (!contact) throw Object.assign(new Error("Linked CRM contact was not found."), {
+        code: "LINKED_CONTACT_NOT_FOUND",
+      });
+    }
+    if (input.linkedProjectId) {
+      const project = await tx.project.findUnique({
+        where: { id: input.linkedProjectId },
+        select: { id: true },
+      });
+      if (!project) throw Object.assign(new Error("Linked project was not found."), {
+        code: "LINKED_PROJECT_NOT_FOUND",
+      });
+    }
     let linkedTaskId: string | null = null;
     if (input.syncCrmTask && !needsConfirm) {
       const crmTask = await tx.task.create({

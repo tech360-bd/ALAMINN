@@ -17,6 +17,7 @@ import { createHash } from "node:crypto";
 import { db } from "@/lib/db";
 import { ensureCanonicalAgentIdentity } from "@/lib/agent/identity";
 import { decryptPersonalField, encryptPersonalField } from "./crypto-envelope";
+import { redactSensitiveText } from "@/lib/security/conversation-redaction";
 
 export const PERSONAL_MEMORY_TYPES = [
   "personal_preference",
@@ -154,10 +155,10 @@ function toView(row: {
     userId: row.userId,
     memoryType: row.memoryType as PersonalMemoryType,
     epistemicKind: row.epistemicKind as EpistemicKind,
-    title: row.title,
-    content: decryptPersonalField(row.contentEncrypted),
+    title: redactSensitiveText(row.title),
+    content: redactSensitiveText(decryptPersonalField(row.contentEncrypted)),
     sourceType: row.sourceType as MemorySourceType,
-    sourceRef: row.sourceRef,
+    sourceRef: row.sourceRef ? redactSensitiveText(row.sourceRef) : null,
     confidence: row.confidence,
     verifiedByUser: row.verifiedByUser,
     lastVerifiedAt: row.lastVerifiedAt ? row.lastVerifiedAt.toISOString() : null,
@@ -192,8 +193,8 @@ export async function createPersonalMemory(input: {
   expiresAt?: string | Date | null;
 }): Promise<PersonalMemoryView> {
   if (!input.userId.trim()) throw new Error("Authenticated owner userId is required.");
-  const title = input.title.trim();
-  const content = input.content.trim();
+  const title = redactSensitiveText(input.title.trim());
+  const content = redactSensitiveText(input.content.trim());
   if (!title || title.length > 240) throw new Error("Memory title must be 1–240 characters.");
   if (!content || content.length > 12_000) throw new Error("Memory content must be 1–12,000 characters.");
 
@@ -248,7 +249,7 @@ export async function createPersonalMemory(input: {
       title,
       contentEncrypted: encryptPersonalField(content),
       sourceType,
-      sourceRef: input.sourceRef?.trim() || null,
+      sourceRef: input.sourceRef ? redactSensitiveText(input.sourceRef.trim()) || null : null,
       confidence,
       verifiedByUser,
       lastVerifiedAt: verifiedByUser ? now : null,
@@ -339,7 +340,7 @@ export async function updatePersonalMemory(input: {
     at: now.toISOString(),
     actorId: input.userId,
     action: input.confirmAsVerified ? "verified_and_updated" : "corrected",
-    note: input.correctionNote?.trim() || `epistemicKind=${nextKind}`,
+    note: input.correctionNote ? redactSensitiveText(input.correctionNote.trim()) || `epistemicKind=${nextKind}` : `epistemicKind=${nextKind}`,
     previousDigest,
   });
 
@@ -348,9 +349,9 @@ export async function updatePersonalMemory(input: {
   const updated = await db.personalMemoryItem.update({
     where: { id: existing.id },
     data: {
-      ...(input.title !== undefined ? { title: input.title.trim() } : {}),
+      ...(input.title !== undefined ? { title: redactSensitiveText(input.title.trim()) } : {}),
       ...(input.content !== undefined
-        ? { contentEncrypted: encryptPersonalField(input.content.trim()) }
+        ? { contentEncrypted: encryptPersonalField(redactSensitiveText(input.content.trim())) }
         : {}),
       epistemicKind: nextKind,
       verifiedByUser: nextVerified,

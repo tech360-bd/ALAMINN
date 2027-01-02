@@ -245,6 +245,51 @@ describe("ALAMIN AI — Phase 1–5 CAGE Governance, 256D Bilingual RAG & MLX Co
     expect(selfApproveAttempt.policyCode).toBe("SELF_APPROVAL_FORBIDDEN");
     expect(selfApproveAttempt.seal).toBeNull();
 
+    const syntheticMcpApprover = await evaluateAndMintExecutionSeal({
+      userId: ownerId,
+      specialistId: "coding_agent",
+      toolName: "propose_worktree_patch",
+      trustBoundary: "private_owner",
+      args: { file: "src/other.ts" },
+      policyCheck: {
+        permitted: true,
+        requiresOwnerApproval: true,
+        ownerApprovedByUserId: "mcp:not-a-human",
+      },
+    });
+    expect(syntheticMcpApprover.decision).toBe("DENY");
+    expect(syntheticMcpApprover.policyCode).toBe("SELF_APPROVAL_FORBIDDEN");
+
+    const unknownApprover = await evaluateAndMintExecutionSeal({
+      userId: ownerId,
+      specialistId: "coding_agent",
+      toolName: "propose_worktree_patch",
+      trustBoundary: "private_owner",
+      args: { file: "src/third.ts" },
+      policyCheck: {
+        permitted: true,
+        requiresOwnerApproval: true,
+        ownerApprovedByUserId: "not-a-real-human-account",
+      },
+    });
+    expect(unknownApprover.decision).toBe("DENY");
+    expect(unknownApprover.policyCode).toBe("OWNER_APPROVER_UNVERIFIED");
+
+    const verifiedOwnerApprover = await evaluateAndMintExecutionSeal({
+      userId: ownerId,
+      specialistId: "coding_agent",
+      toolName: "propose_worktree_patch",
+      trustBoundary: "private_owner",
+      args: { file: "src/fourth.ts" },
+      policyCheck: {
+        permitted: true,
+        requiresOwnerApproval: true,
+        ownerApprovedByUserId: ownerId,
+      },
+    });
+    expect(verifiedOwnerApprover.decision).toBe("ALLOW");
+    expect(verifiedOwnerApprover.seal).not.toBeNull();
+
     const argEscalationAttempt = await evaluateAndMintExecutionSeal({
       userId: ownerId,
       specialistId: "research_agent",

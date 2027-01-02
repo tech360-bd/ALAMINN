@@ -38,6 +38,7 @@
 - MAYA/General and unauthorized roles receive no tools. Authorized Jara callers with `ai_tasks.create` receive exactly `web_instant_search`, `wikipedia_lookup`, and `academic_research_lookup`.
 - The executor maps those names to fixed public lookups; it accepts a bounded query, not an arbitrary URL, and rechecks caller role/capability.
 - Tool results are untrusted data. Persisted links are limited to validated HTTPS sources returned by the current turn. No messaging/publication/payment/database/destructive/production action tool is registered.
+- The control-plane contract in `CONTROL-PLANE.md` adds fail-closed emergency-stop, audit, result-bound, protected-path, delegation, and unsupported-executor checks. It does not make registry-only capabilities executable or replace independent security review.
 
 ### Chat execution ledger
 
@@ -66,6 +67,8 @@
 | Queue lease lost/expired | Fenced worker cannot persist; recovery follows provider-start ambiguity policy |
 | Provider failure or persistence failure | Persist bounded failed status/error when possible; never label as successful draft |
 | Unauthorized or unknown tool | Denied/invalid tool; no arbitrary URL or side effect |
+| Non-finite execution limit or omitted trusted delegation source permissions | `AGENT_LIMIT_INVALID` / `SOURCE_PERMISSION_REQUIRED`; fail closed before execution |
+| Invalid research execution arguments or repository-path/write fields | `INVALID_TOOL_ARGUMENTS` / `PUBLIC_RESEARCH_ARGUMENTS_INVALID`; no callback or provider execution |
 
 ## Deferred contracts
 
