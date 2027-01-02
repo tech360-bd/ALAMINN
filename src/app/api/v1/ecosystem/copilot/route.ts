@@ -2,7 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { verifyEcosystemRequest, logEcosystemUsage } from "@/lib/ecosystem/gateway";
 import { readConnectionSecrets } from "@/lib/integrations/store";
-import { runFreeAiRouter } from "@/lib/ai/free-router";
+import { runCanonicalAgentTurn } from "@/lib/agent/runtime";
+import { isEmergencyStopActive } from "@/lib/personal-intelligence/crypto-envelope";
 import { readBoundedBytes } from "@/lib/http/bounded-body";
 import type { ApiKeyScope } from "@/lib/api-platform/keys";
 import { serverErrorId } from "@/lib/http/safe-error";
@@ -60,6 +61,9 @@ export async function POST(req: NextRequest) {
   const parsed = copilotSchema.safeParse(payload);
   if (!parsed.success) return await fail(parsed.error.issues[0]?.message || "Invalid copilot payload.", 400);
 
+  const stop = await isEmergencyStopActive();
+  if (stop.halted) return await fail("Emergency Execution Stop is active.", 423);
+
   const { prompt, context, systemPrompt, maxTokens } = parsed.data;
   const system = systemPrompt || "You are the ALAMINN copilot for study-abroad consulting and CRM operations. Answer concisely and factually. Never invent university names, fees or deadlines — say when you are unsure.";
   const userMessage = context ? `Context:\n${context}\n\nRequest:\n${prompt}` : prompt;
@@ -73,6 +77,8 @@ export async function POST(req: NextRequest) {
       // Use shared DNS-pinned outbound client so `Bearer ${masterKey}` can never
       // be redirected or DNS-rebound to a private/metadata address.
       const model = cfg.model || "gpt-4o-mini";
+      const liveStop = await isEmergencyStopActive();
+      if (liveStop.halted) return await fail("Emergency Execution Stop is active.", 423);
       const res = await pinnedHttpRequest(`${baseUrl}/v1/chat/completions`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${masterKey}` },
@@ -89,6 +95,7 @@ export async function POST(req: NextRequest) {
         rejectRedirects: true,
         timeoutMs: LITELLM_TIMEOUT_MS,
         maxResponseBytes: 1024 * 1024,
+        signal: req.signal,
       });
       if (res.status >= 200 && res.status < 300) {
         const body = JSON.parse(res.body.toString("utf8")) as {
@@ -96,6 +103,8 @@ export async function POST(req: NextRequest) {
           usage?: Record<string, unknown>;
         };
         const answer = body.choices?.[0]?.message?.content?.trim();
+        const responseStop = await isEmergencyStopActive();
+        if (responseStop.halted) return await fail("Emergency Execution Stop is active.", 423);
         if (answer) {
           await logEcosystemUsage(guard.credential ?? null, "/api/v1/ecosystem/copilot", "POST", 200, Date.now() - started);
           return NextResponse.json(
@@ -118,11 +127,17 @@ export async function POST(req: NextRequest) {
 
   // ── Path 2: platform free AI router (provider failover chain) ──
   try {
-    const result = await runFreeAiRouter({
-      systemPrompt: system,
-      messages: [{ role: "user", content: userMessage }],
+    const result = await runCanonicalAgentTurn({
+      userId: `apikey:${guard.credential?.id ?? "anonymous"}`,
+      role: "PUBLIC",
+      capability: "general",
+      history: [],
+      message: userMessage,
+      preferredProvider: "auto",
+      contextBoundary: "public_visitor",
+      systemPromptSuffix: system,
       maxTokens,
-      bypassCache: true,
+      signal: req.signal,
     });
     if (result.content?.trim()) {
       await logEcosystemUsage(guard.credential ?? null, "/api/v1/ecosystem/copilot", "POST", 200, Date.now() - started);
@@ -145,6 +160,9 @@ export async function POST(req: NextRequest) {
     }
     return await fail("No AI provider is currently available. Configure LiteLLM in /admin/integrations or check the AI provider status.", 503);
   } catch (e) {
+    if ((e as { code?: string })?.code === "EMERGENCY_STOP_ACTIVE") {
+      return await fail("Emergency Execution Stop is active.", 423);
+    }
     // The caller correlates through the x-request-id response header.
     serverErrorId(e, "v1/ecosystem/copilot");
     return await fail("Copilot failed.", 502);

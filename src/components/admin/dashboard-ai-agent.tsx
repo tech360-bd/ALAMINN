@@ -224,6 +224,19 @@ export function DashboardAiAgentBannerAndDrawer() {
     });
   }, []);
 
+  const clearConversationId = useCallback((agentId: string) => {
+    setConversationIdsByAgent((prev) => {
+      const next = { ...prev };
+      delete next[agentId];
+      try {
+        localStorage.setItem("alaminn.agentConversationIds.v1", JSON.stringify(next));
+      } catch {
+        // Local state still clears if storage is unavailable.
+      }
+      return next;
+    });
+  }, []);
+
   const currentMessages = useMemo(
     () => messagesByAgent[activeAgent.id] || [],
     [messagesByAgent, activeAgent.id]
@@ -265,6 +278,9 @@ export function DashboardAiAgentBannerAndDrawer() {
             pathname,
             message: trimmed,
             conversationId: conversationIdsByAgent[target.id],
+            idempotencyKey: typeof crypto !== "undefined" && crypto.randomUUID
+              ? crypto.randomUUID()
+              : `dashboard-${Date.now()}-${Math.random().toString(36).slice(2)}`,
             preferredProvider: provider,
             tier,
           }),
@@ -337,11 +353,20 @@ export function DashboardAiAgentBannerAndDrawer() {
     }
   }
 
-  function clearHistory() {
-    const next = { ...messagesByAgent };
-    delete next[activeAgent.id];
-    persistMessages(next);
-    toast.success(`Cleared ${activeAgent.name} conversation.`);
+  async function clearHistory() {
+    const conversationId = conversationIdsByAgent[activeAgent.id];
+    try {
+      await adminFetch(`/api/v1/admin/ai-agent/chat?agentId=${encodeURIComponent(activeAgent.id)}${conversationId ? `&conversationId=${encodeURIComponent(conversationId)}` : ""}`, {
+        method: "DELETE",
+      });
+      const next = { ...messagesByAgent };
+      delete next[activeAgent.id];
+      persistMessages(next);
+      clearConversationId(activeAgent.id);
+      toast.success(`Cleared ${activeAgent.name} conversation.`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not clear server conversation.");
+    }
   }
 
   async function copyMessage(msg: ChatMessage) {

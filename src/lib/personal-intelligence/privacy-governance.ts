@@ -66,9 +66,11 @@ export async function purgePersonalIntelligenceData(input: {
     throw new Error("Exact confirmation phrase `DELETE_MY_PERSONAL_INTELLIGENCE` is required.");
   }
 
-  const [deletedMemories, deletedMeetings, deletedCommitments, revokedMcp, revokedCompanions] =
+  const [deletedMemories, deletedLegacyMemories, deletedKnowledgeDocuments, deletedMeetings, deletedCommitments, revokedMcp, revokedCompanions] =
     await db.$transaction([
       db.personalMemoryItem.deleteMany({ where: { userId: input.userId } }),
+      db.agentMemoryRecord.deleteMany({ where: { userId: input.userId } }),
+      db.agentKnowledgeDocument.deleteMany({ where: { userId: input.userId } }),
       db.meetingSession.deleteMany({ where: { userId: input.userId } }),
       db.accountabilityCommitment.deleteMany({ where: { userId: input.userId } }),
       db.mcpClientCredential.updateMany({
@@ -83,6 +85,8 @@ export async function purgePersonalIntelligenceData(input: {
 
   return {
     deletedPersonalMemories: deletedMemories.count,
+    deletedLegacyMemories: deletedLegacyMemories.count,
+    deletedKnowledgeDocuments: deletedKnowledgeDocuments.count,
     deletedMeetings: deletedMeetings.count,
     deletedCommitments: deletedCommitments.count,
     revokedMcpCredentials: revokedMcp.count,

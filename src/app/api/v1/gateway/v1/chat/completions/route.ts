@@ -6,6 +6,7 @@ import { streamFreeAiRouter, StreamSetupError, type StreamEvent } from "@/lib/ai
 import { readBoundedBytes } from "@/lib/http/bounded-body";
 import { serverErrorId } from "@/lib/http/safe-error";
 import type { ApiKeyScope } from "@/lib/api-platform/keys";
+import { isEmergencyStopActive } from "@/lib/personal-intelligence/crypto-envelope";
 import {
   buildChatCompletion,
   buildStreamErrorFrame,
@@ -63,6 +64,10 @@ export async function POST(req: NextRequest) {
   const normalized = normalizeChatCompletionRequest(payload);
   if (!normalized.ok) return fail(normalized.error);
   const request = normalized.value;
+  const stop = await isEmergencyStopActive();
+  if (stop.halted) {
+    return fail({ status: 423, code: "emergency_stop_active", message: "Emergency Execution Stop is active." });
+  }
   const cacheScope = { userId: `apikey:${credential?.id ?? "anon"}`, role: "api-client" };
 
   if (request.stream) {

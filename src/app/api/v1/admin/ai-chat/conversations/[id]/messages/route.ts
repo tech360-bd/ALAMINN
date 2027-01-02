@@ -23,6 +23,8 @@ import {
   type AgentExecutionStatus,
 } from "@/lib/agent/execution-state";
 import { runCanonicalAgentTurn } from "@/lib/agent/runtime";
+import { loadAiConversationContext } from "@/lib/ai/conversation-persistence";
+import { isEmergencyStopActive } from "@/lib/personal-intelligence/crypto-envelope";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -123,7 +125,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
 
   const { id } = await ctx.params;
   const conversation = await db.aiChatConversation.findFirst({
-    where: { id, userId: guard.session.userId },
+    where: { id, userId: guard.session.userId, archived: false },
   });
   if (!conversation) {
     return fail("Conversation not found.", ["not_found"], 404);
@@ -157,6 +159,11 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     .update(JSON.stringify({ conversationId: id, content, capability, requestedProvider, requestedModel }))
     .digest("hex");
 
+  const stopState = await isEmergencyStopActive();
+  if (stopState.halted) {
+    return fail("Emergency Execution Stop is active.", ["emergency_stop_active"], 423);
+  }
+
   let identity;
   try {
     identity = await ensureCanonicalAgentIdentity();
@@ -175,13 +182,8 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     );
   }
 
-  const priorMessages = await db.aiChatMessage.findMany({
-    where: { conversationId: id, error: null },
-    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    take: 12,
-    select: { role: true, content: true },
-  });
-  priorMessages.reverse();
+  const priorContext = await loadAiConversationContext(id, { userId: guard.session.userId });
+  const priorMessages = priorContext.messages;
 
   let execution;
   try {
@@ -296,7 +298,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
           });
 
           let result: CanonicalAgentResult | null = null;
-          let failureCode: "provider_unavailable" | "empty_output" | null = null;
+          let failureCode: "provider_unavailable" | "empty_output" | "emergency_stop_active" | null = null;
           if (!cancelled) {
             try {
               result = await runCanonicalAgentTurn({
@@ -304,14 +306,19 @@ export async function POST(req: NextRequest, ctx: Ctx) {
                 role: guard.session.role,
                 capability,
                 history: priorMessages,
+                contextSummary: priorContext.summary,
                 message: content,
                 preferredProvider: requestedProvider,
                 ...(requestedModel ? { preferredModel: requestedModel } : {}),
                 signal: generationController.signal,
               });
               if (!result.content.trim()) failureCode = "empty_output";
-            } catch {
-              if (!cancelled) failureCode = "provider_unavailable";
+            } catch (error) {
+              if (!cancelled) {
+                failureCode = (error as { code?: string })?.code === "EMERGENCY_STOP_ACTIVE"
+                  ? "emergency_stop_active"
+                  : "provider_unavailable";
+              }
             }
           }
 
@@ -352,7 +359,11 @@ export async function POST(req: NextRequest, ctx: Ctx) {
                 });
               });
               emit("error", {
-                message: safeCode === "empty_output" ? "The provider returned an empty response." : "AI provider is unavailable. No response was produced.",
+                message: safeCode === "empty_output"
+                  ? "The provider returned an empty response."
+                  : safeCode === "emergency_stop_active"
+                    ? "Emergency Execution Stop is active. No response was produced."
+                    : "AI provider is unavailable. No response was produced.",
                 code: safeCode,
                 executionId: execution.id,
               });

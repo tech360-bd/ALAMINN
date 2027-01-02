@@ -69,7 +69,8 @@ describe("Alamin AI Autonomous Agent & Virtual Human OS — Master Acceptance Ma
         email: "alamin-owner@alaminn.info",
         name: "Al Aminn",
         passwordHash: "scrypt-test",
-        role: "super_admin",
+        // Canonical Command Center role used by owner approval verification.
+        role: "SUPER_ADMIN",
         status: "active",
       },
     });
@@ -224,14 +225,17 @@ describe("Alamin AI Autonomous Agent & Virtual Human OS — Master Acceptance Ma
     expect(looped.status).toBe("halted_loop");
     expect(looped.stepsCompleted).toBe(1);
 
-    // High-impact action pauses for approval (`awaiting_approval`), then resumes without re-running step 0
+    // High-impact CRM action pauses for approval (`awaiting_approval`), then
+    // resumes without re-running step 0. Use the implemented local side effect;
+    // isolated worktree execution is covered separately below.
     const gated = await executeOrchestrationRun({
       userId: ownerId,
       trustBoundary: "private_owner",
-      goal: "Refactor code and propose worktree patch",
+      specialistOverride: "business_operations_agent",
+      goal: "Summarize CRM and create an approved task",
       plannedCalls: [
-        { tool: "list_repo_dir", args: { dir: "src/lib/personal-intelligence" } },
-        { tool: "propose_worktree_patch", args: { target: "docs/README.md" } },
+        { tool: "read_crm_summary", args: {} },
+        { tool: "propose_crm_mutation", args: { action: "create_task", title: "Approved master acceptance task" } },
       ],
     });
     expect(gated.status).toBe("awaiting_approval");

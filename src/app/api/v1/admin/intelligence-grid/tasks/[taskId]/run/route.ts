@@ -14,6 +14,7 @@ import {
 import { AGENT_WORKFORCE } from "@/lib/grid/workforce";
 import { resolveAllProviderConfigs } from "@/lib/ai/free-providers";
 import { runFreeAiRouter } from "@/lib/ai/free-router";
+import { isEmergencyStopActive } from "@/lib/personal-intelligence/crypto-envelope";
 
 /**
  * POST /api/v1/admin/intelligence-grid/tasks/[taskId]/run
@@ -65,6 +66,10 @@ async function buildModelCall(): Promise<{ call: ModelCall | null; reason: strin
 
   const call: ModelCall = async ({ systemPrompt, userPrompt, capabilityKey, signal }) => {
     try {
+      const stop = await isEmergencyStopActive();
+      if (stop.halted) {
+        return { ok: false, error: "Emergency Execution Stop is active.", refused: true };
+      }
       const result = await runFreeAiRouter({
         systemPrompt,
         messages: [{ role: "user", content: userPrompt }],
@@ -118,6 +123,11 @@ export async function POST(req: NextRequest, { params }: Params) {
     include: { steps: true },
   });
   if (!task) return bad("No such task.", 404, ["not_found"]);
+
+  const stop = await isEmergencyStopActive();
+  if (stop.halted) {
+    return bad("Emergency Execution Stop is active.", 423, ["emergency_stop_active"]);
+  }
 
   if (isTerminal(task.status)) {
     return bad(`${task.status} is terminal; a new task is required.`, 409, ["task_terminal"]);

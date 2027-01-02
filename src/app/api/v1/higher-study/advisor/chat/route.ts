@@ -30,7 +30,7 @@ import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { jsonResponse } from "@/lib/higher-study/api-helpers";
-import { runFreeAiRouter } from "@/lib/ai/free-router";
+import { runCanonicalAgentTurn } from "@/lib/agent/runtime";
 import { rateLimitKey } from "@/lib/auth/ratelimit";
 import { serverErrorId } from "@/lib/http/safe-error";
 import { createRateLimiter } from "@/lib/security/rate-limit";
@@ -317,16 +317,23 @@ export async function POST(req: NextRequest) {
   // 4. Run the free AI router.
   let routerResult;
   try {
-    routerResult = await runFreeAiRouter({
-      systemPrompt: fullSystemPrompt,
-      messages: [
-        { role: "user" as const, content: message },
-      ],
-      tier: "auto",
+    routerResult = await runCanonicalAgentTurn({
+      userId: "public:higher-study-advisor",
+      role: "PUBLIC",
+      capability: "jara",
+      history: [],
+      message,
+      preferredProvider: "auto",
+      contextBoundary: "public_visitor",
+      systemPromptSuffix: fullSystemPrompt,
       temperature: 0.3,
       maxTokens: 600,
+      signal: req.signal,
     });
   } catch (e) {
+    if ((e as { code?: string })?.code === "EMERGENCY_STOP_ACTIVE") {
+      return jsonResponse(false, "Emergency Execution Stop is active.", null, {}, ["emergency_stop_active"], 423);
+    }
     // Audit the failure (best-effort).
     try {
       await db.auditLog.create({

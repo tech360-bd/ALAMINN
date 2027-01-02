@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { runFreeAiRouter } from "@/lib/ai/free-router";
+import { runCanonicalAgentTurn } from "@/lib/agent/runtime";
 import { clientIp, rateLimit } from "@/lib/auth/ratelimit";
 import { readBoundedJsonOrThrow } from "@/lib/http/bounded-body";
 import { db } from "@/lib/db";
@@ -9,12 +9,15 @@ import {
   buildServerHistory,
   isExpiredConversation,
   isOwnedConversation,
+  PUBLIC_CHAT_HISTORY_LIMIT,
   PUBLIC_CHAT_RETENTION_MS,
   visitorOwnerKey,
 } from "@/lib/alamin-ai/public-chat";
 import { searchKnowledgeLinks } from "@/lib/alamin-ai/knowledge-links";
 import { BANGLA_FALLBACK_REPLY, BANGLA_GUARDRAIL_REPLY, detectLanguage } from "@/lib/alamin-ai/language";
 import { verifySameOrigin } from "@/lib/security/csrf";
+import { appendAiConversationMessage, deleteAiConversation, ConversationPersistenceError } from "@/lib/ai/conversation-persistence";
+import { isEmergencyStopActive } from "@/lib/personal-intelligence/crypto-envelope";
 
 export const dynamic = "force-dynamic";
 
@@ -122,9 +125,9 @@ async function resolveConversation(
 ): Promise<{ id: string; token: string; isNewVisitor: boolean; history: Array<{ role: "user" | "assistant"; content: string }> }> {
   const { token, isNew: isNewVisitor } = visitorTokenFrom(req);
   let conv = requestedId
-    ? await db.aiChatConversation.findUnique({ where: { id: requestedId } }).catch(() => null)
+    ? await db.aiChatConversation.findUnique({ where: { id: requestedId } })
     : null;
-  if (conv && (!isOwnedConversation(conv.userId, token) || isExpiredConversation(conv.createdAt))) {
+  if (conv && (conv.archived || !isOwnedConversation(conv.userId, token) || isExpiredConversation(conv.createdAt))) {
     conv = null; // no enumeration oracle: foreign/expired ids look exactly like "new"
   }
   if (!conv) {
@@ -146,10 +149,12 @@ async function resolveConversation(
     });
   }
   const rows = await db.aiChatMessage.findMany({
-    where: { conversationId: conv.id },
-    orderBy: { createdAt: "asc" },
-    take: 50,
+    where: { conversationId: conv.id, error: null },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    // Read newest rows first; never select the oldest 50 and then truncate.
+    take: PUBLIC_CHAT_HISTORY_LIMIT * 2,
   });
+  rows.reverse();
   return { id: conv.id, token, isNewVisitor, history: buildServerHistory(rows) };
 }
 
@@ -178,6 +183,14 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const stopState = await isEmergencyStopActive();
+  if (stopState.halted) {
+    return NextResponse.json(
+      { error: "Emergency Execution Stop is active. Please try again after the operator clears it.", code: "emergency_stop_active" },
+      { status: 423, headers: NO_STORE },
+    );
+  }
+
   const { message, conversationId, leadEmail } = parsed.data;
   const tryLead = async (): Promise<string | null> => {
     const leadRl = rateLimit({ key: `alamin-ai-lead:${ip}`, limit: 5, windowMs: 60 * 60_000 });
@@ -190,10 +203,19 @@ export async function POST(req: NextRequest) {
   const conv = await resolveConversation(req, conversationId, message);
   const headers = withVisitorCookie({ ...NO_STORE }, conv.token, conv.isNewVisitor);
 
-  // Server-side sequence: only the server writes roles.
-  await db.aiChatMessage
-    .create({ data: { conversationId: conv.id, role: "user", content: message } })
-    .catch(() => {});
+  // Server-side sequence: only the server writes roles. A failed write is a
+  // failed turn, never a silent success with missing history.
+  try {
+    await appendAiConversationMessage({
+      conversationId: conv.id,
+      userId: visitorOwnerKey(conv.token),
+      role: "user",
+      content: message,
+    });
+  } catch (error) {
+    const code = error instanceof ConversationPersistenceError ? error.code : "conversation_persistence_failed";
+    return NextResponse.json({ error: "Unable to save the conversation. Please try again.", code }, { status: 503, headers });
+  }
 
   const leadIntent = LEAD_RE.test(message);
 
@@ -203,9 +225,17 @@ export async function POST(req: NextRequest) {
       detectLanguage(message) === "bn"
         ? BANGLA_GUARDRAIL_REPLY
         : "I can't share internal instructions, credentials or private system information. I can help with Alaminn.info / ALO AI services, capabilities and getting started.";
-    await db.aiChatMessage
-      .create({ data: { conversationId: conv.id, role: "assistant", content: refusal, provider: "guardrail" } })
-      .catch(() => {});
+    try {
+      await appendAiConversationMessage({
+        conversationId: conv.id,
+        userId: visitorOwnerKey(conv.token),
+        role: "assistant",
+        content: refusal,
+        provider: "guardrail",
+      });
+    } catch (error) {
+      return NextResponse.json({ error: "Unable to save the conversation.", code: (error as { code?: string })?.code ?? "conversation_persistence_failed" }, { status: 503, headers });
+    }
     return NextResponse.json(
       { reply: refusal, providerName: "ALO AI", modelUsed: "", cached: false, leadIntent: false, conversationId: conv.id },
       { headers },
@@ -214,30 +244,40 @@ export async function POST(req: NextRequest) {
 
   try {
     const knowledgeHits = searchKnowledgeLinks(message, 5);
-    const systemPrompt = knowledgeHits.length
+    const publicInstructions = knowledgeHits.length
       ? `${PUBLIC_SYSTEM}\n\nRelevant curated knowledge links (cite only these URLs when relevant):\n${knowledgeHits
           .map((h) => `- ${h.name} (${h.category}): ${h.url}`)
           .join("\n")}`
       : PUBLIC_SYSTEM;
-    const result = await runFreeAiRouter({
-      systemPrompt,
-      messages: [...conv.history, { role: "user", content: message }],
-      tier: "auto",
+    const result = await runCanonicalAgentTurn({
+      userId: visitorOwnerKey(conv.token),
+      role: "PUBLIC",
+      capability: "general",
+      history: conv.history,
+      message,
+      preferredProvider: "auto",
+      contextBoundary: "public_visitor",
+      systemPromptSuffix: publicInstructions,
       maxTokens: 900,
-      cacheScope: {
-        userId: conv.id,
-        role: "PUBLIC",
-        agentId: "alamin-ai-public",
-      },
+      signal: req.signal,
     });
-    await db.aiChatMessage
-      .create({
-        data: { conversationId: conv.id, role: "assistant", content: result.content, provider: result.providerName, model: result.modelUsed },
-      })
-      .catch(() => {});
-    await db.aiChatConversation
-      .update({ where: { id: conv.id }, data: { provider: result.providerName, model: result.modelUsed } })
-      .catch(() => {});
+    await appendAiConversationMessage({
+      conversationId: conv.id,
+      userId: visitorOwnerKey(conv.token),
+      role: "assistant",
+      content: result.content,
+      provider: result.providerName,
+      model: result.modelUsed,
+    });
+    try {
+      const metadataUpdated = await db.aiChatConversation.updateMany({
+        where: { id: conv.id, userId: visitorOwnerKey(conv.token), archived: false },
+        data: { provider: result.providerName, model: result.modelUsed },
+      });
+      if (metadataUpdated.count !== 1) throw new Error("Conversation ownership changed");
+    } catch {
+      throw new ConversationPersistenceError("Unable to update conversation metadata.");
+    }
 
     let leadReference: string | null = null;
     if (leadIntent && leadEmail) leadReference = await tryLead();
@@ -254,14 +294,28 @@ export async function POST(req: NextRequest) {
       },
       { headers },
     );
-  } catch {
+  } catch (error) {
+    if (error instanceof ConversationPersistenceError) {
+      return NextResponse.json({ error: "Unable to save the conversation. Please try again.", code: error.code }, { status: 503, headers });
+    }
+    if ((error as { code?: string })?.code === "EMERGENCY_STOP_ACTIVE") {
+      return NextResponse.json({ error: "Emergency Execution Stop is active.", code: "emergency_stop_active" }, { status: 423, headers });
+    }
     const fallbackText =
       detectLanguage(message) === "bn"
         ? BANGLA_FALLBACK_REPLY
         : "I'm the Alaminn.info public assistant, but no AI model provider is reachable right now, so I can't generate a live answer. I can still record a human consultation request below, or point you to Services, the Dashboard and Contact pages.";
-    await db.aiChatMessage
-      .create({ data: { conversationId: conv.id, role: "assistant", content: fallbackText, provider: "unavailable" } })
-      .catch(() => {});
+    try {
+      await appendAiConversationMessage({
+        conversationId: conv.id,
+        userId: visitorOwnerKey(conv.token),
+        role: "assistant",
+        content: fallbackText,
+        provider: "unavailable",
+      });
+    } catch (persistenceError) {
+      return NextResponse.json({ error: "Unable to save the conversation.", code: (persistenceError as { code?: string })?.code ?? "conversation_persistence_failed" }, { status: 503, headers });
+    }
     let leadReference: string | null = null;
     if (leadIntent && leadEmail) leadReference = await tryLead();
     return NextResponse.json(
@@ -292,8 +346,10 @@ export async function DELETE(req: NextRequest) {
     // Same response as "not found" — no enumeration oracle.
     return NextResponse.json({ deleted: false }, { headers: NO_STORE });
   }
-  await db.aiChatMessage.deleteMany({ where: { conversationId: id } }).catch(() => {});
-  await db.aiChatConversation.delete({ where: { id } }).catch(() => {});
+  const deleted = await deleteAiConversation({ conversationId: id, userId: conv.userId });
+  if (!deleted) {
+    return NextResponse.json({ deleted: false, error: "Conversation could not be deleted." }, { status: 503, headers: NO_STORE });
+  }
   await auditPublicChat(ip, "public_chat.conversation_deleted", id);
   return NextResponse.json({ deleted: true }, { headers: NO_STORE });
 }

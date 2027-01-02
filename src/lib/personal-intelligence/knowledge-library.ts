@@ -36,6 +36,7 @@ import {
 } from "@/lib/security/ssrf";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
+import { redactSensitiveText, redactSensitiveValue } from "@/lib/security/conversation-redaction";
 
 export const KNOWLEDGE_COLLECTIONS = [
   "public",
@@ -463,7 +464,7 @@ export async function ingestKnowledgeSource(input: {
   /** Original markup for pre-extraction scanning; never persisted as content. */
   poisoningScanText?: string;
 }) {
-  const title = input.title.trim();
+  const title = redactSensitiveText(input.title.trim());
   if (!title || title.length > 240) {
     throw new Error("Knowledge source title must be 1–240 characters.");
   }
@@ -479,7 +480,18 @@ export async function ingestKnowledgeSource(input: {
   const accessPolicy = collection === "public" ? "public_read" : "owner_only";
 
   let rawBody = input.content ?? "";
-  const sourceUri = (input.sourceUri ?? "").trim();
+  const sourceUri = input.sourceUri ? redactSensitiveText(input.sourceUri.trim()) : "";
+  if (sourceUri) {
+    try {
+      const parsedSource = new URL(sourceUri);
+      if (parsedSource.username || parsedSource.password) {
+        throw Object.assign(new Error("Source URI must not contain credentials."), { code: "SOURCE_CREDENTIALS_BLOCKED" });
+      }
+    } catch (error) {
+      if ((error as { code?: string })?.code === "SOURCE_CREDENTIALS_BLOCKED") throw error;
+      // The existing URL/SSRF validation below handles malformed URLs.
+    }
+  }
 
   if (!rawBody.trim() && sourceUri && (input.sourceType === "url" || input.sourceType === "github_repo")) {
     const pinnedResp = await fetchPinnedHttpsText(sourceUri, {
@@ -503,9 +515,9 @@ export async function ingestKnowledgeSource(input: {
   // Quarantine -> Scan -> Extract -> Validate. File uploads are scanned after
   // extraction too, but their parser output is not parsed a second time.
   const scan = scanContentForKnowledgePoisoning(input.poisoningScanText ?? rawBody);
-  const extracted = input.contentAlreadyExtracted
+  const extracted = redactSensitiveText(input.contentAlreadyExtracted
     ? rawBody.replace(/\u0000/g, "").trim().slice(0, MAX_SOURCE_CHARS)
-    : extractStructuredText(rawBody, input.sourceType);
+    : extractStructuredText(rawBody, input.sourceType));
   if (extracted.length < 15) {
     throw new Error("Extracted knowledge content must be at least 15 printable characters.");
   }
@@ -558,7 +570,7 @@ export async function ingestKnowledgeSource(input: {
   const now = new Date();
 
   if (existingLineage) {
-    const previousSnap = JSON.stringify({
+    const previousSnap = JSON.stringify(redactSensitiveValue({
       version: existingLineage.version,
       contentHash: existingLineage.contentHash,
       rawExcerpt: existingLineage.rawExcerpt,
@@ -583,7 +595,7 @@ export async function ingestKnowledgeSource(input: {
         citationLabel: c.citationLabel,
         tokenEstimate: c.tokenEstimate,
       })),
-    });
+    }));
 
     const updated = await db.$transaction(async (tx) => {
       await tx.knowledgeChunkRecord.deleteMany({ where: { sourceId: existingLineage.id } });

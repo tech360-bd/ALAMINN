@@ -5,6 +5,12 @@ vi.mock("@/lib/ai/free-tools", () => ({
   toolWebInstantSearch: vi.fn(),
   toolWikipediaLookup: vi.fn(),
 }));
+vi.mock("@/lib/agent/control-plane-audit", () => ({
+  recordAgentControlEvent: vi.fn(),
+}));
+vi.mock("@/lib/personal-intelligence/crypto-envelope", () => ({
+  isEmergencyStopActive: vi.fn().mockResolvedValue({ halted: false, reason: null, updatedAt: null }),
+}));
 
 import { toolWebInstantSearch } from "@/lib/ai/free-tools";
 import { executeCanonicalAgentTool, getCanonicalAgentTools } from "@/lib/agent/tools";

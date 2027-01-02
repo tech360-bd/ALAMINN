@@ -8,6 +8,7 @@
  * conversation" so ids cannot be enumerated.
  */
 import { createHash } from "node:crypto";
+import { redactSensitiveText } from "@/lib/security/conversation-redaction";
 
 export const PUBLIC_CHAT_RETENTION_MS = 30 * 24 * 60 * 60_000;
 export const PUBLIC_CHAT_HISTORY_LIMIT = 8;
@@ -36,5 +37,5 @@ export function buildServerHistory(rows: StoredChatTurn[]): Array<{ role: "user"
   return rows
     .filter((m) => m.role === "user" || m.role === "assistant")
     .slice(-PUBLIC_CHAT_HISTORY_LIMIT)
-    .map((m) => ({ role: m.role as "user" | "assistant", content: m.content.slice(0, 4000) }));
+    .map((m) => ({ role: m.role as "user" | "assistant", content: redactSensitiveText(m.content).slice(0, 4000) }));
 }

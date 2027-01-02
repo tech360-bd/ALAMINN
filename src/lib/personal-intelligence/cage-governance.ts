@@ -503,10 +503,11 @@ export async function evaluateAndMintExecutionSeal(
       rationale = `Blocked forbidden governance self-escalation field '${injectedKey}' in tool arguments.`;
     }
 
-    // 2. Global Emergency Stop barrier (enforced on private_owner, mcp_client writes, companion_device)
+    // 2. Global Emergency Stop barrier. No trust boundary can bypass a
+    // operator-engaged stop, including read-only/public agent execution.
     if (decision === "ALLOW") {
       const stopState = await isEmergencyStopActive();
-      if (stopState.halted && req.trustBoundary !== "public_visitor") {
+      if (stopState.halted) {
         decision = "DENY";
         policyCode = "EMERGENCY_STOP_ACTIVE";
         rationale = `Halted by operator Emergency Execution Stop: ${stopState.reason ?? "engaged"}.`;
@@ -534,7 +535,11 @@ export async function evaluateAndMintExecutionSeal(
           approver === identity.id ||
           approver === "alaminn-agent" ||
           approver.startsWith("agent:") ||
-          approver.startsWith("specialist:");
+          approver.startsWith("specialist:") ||
+          approver.startsWith("mcp:") ||
+          approver.startsWith("a2a:") ||
+          approver.startsWith("companion:") ||
+          approver.startsWith("agentos:");
 
         if (isSyntheticSelfApprover) {
           decision = req.policyCheck.ownerApprovedByUserId
@@ -544,11 +549,27 @@ export async function evaluateAndMintExecutionSeal(
             ? "SELF_APPROVAL_FORBIDDEN"
             : "OWNER_APPROVAL_REQUIRED";
           rationale = req.policyCheck.ownerApprovedByUserId
-            ? `Agent or specialist identity '${approver}' is forbidden from self-approving '${req.toolName}'.`
+            ? `Synthetic agent identity '${approver}' is forbidden from approving '${req.toolName}'.`
             : `Consequential tool '${req.toolName}' requires explicit human owner approval before seal issuance.`;
         } else {
-          policyCode = "OWNER_APPROVED_ALLOW";
-          rationale = `Human owner '${approver}' explicitly approved '${req.toolName}'.`;
+          // A string is not proof of a human approval. Verify the approver is
+          // an active owner-level account before minting an approval seal.
+          const approverRecord = await db.user.findFirst({
+            where: {
+              id: approver,
+              status: "active",
+              role: { in: ["OWNER", "SUPER_ADMIN"] },
+            },
+            select: { id: true },
+          });
+          if (!approverRecord) {
+            decision = "DENY";
+            policyCode = "OWNER_APPROVER_UNVERIFIED";
+            rationale = `Approver '${approver}' is not an active owner-level human account.`;
+          } else {
+            policyCode = "OWNER_APPROVED_ALLOW";
+            rationale = `Human owner '${approver}' explicitly approved '${req.toolName}'.`;
+          }
         }
       }
     }
@@ -826,17 +847,17 @@ export async function consumeSingleUseExecutionSeal(input: {
     );
   }
 
-  // Re-check Emergency Stop immediately prior to side effect (catches mid-execution stop)
-  if (input.expectedTrustBoundary !== "public_visitor") {
-    const liveStop = await isEmergencyStopActive();
-    if (liveStop.halted) {
-      throw Object.assign(
-        new Error(
-          `Execution halted before seal consumption by Emergency Stop: ${liveStop.reason ?? "engaged"}`
-        ),
-        { code: "EMERGENCY_STOP_ACTIVE" }
-      );
-    }
+  // Re-check Emergency Stop immediately prior to every side effect. Public
+  // visitors are not an exception: a previously minted seal must not bypass a
+  // stop engaged after seal issuance.
+  const liveStop = await isEmergencyStopActive();
+  if (liveStop.halted) {
+    throw Object.assign(
+      new Error(
+        `Execution halted before seal consumption by Emergency Stop: ${liveStop.reason ?? "engaged"}`
+      ),
+      { code: "EMERGENCY_STOP_ACTIVE" }
+    );
   }
 
   // Verify argument / target binding BEFORE signature verification

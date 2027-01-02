@@ -20,16 +20,26 @@ vi.mock("@/lib/agent/memory", () => ({
 vi.mock("@/lib/agent/knowledge", () => ({
   retrieveAgentKnowledge: vi.fn(async () => []),
 }));
+vi.mock("@/lib/agent/skill-context", () => ({
+  buildActiveSkillContext: vi.fn(async () => ""),
+}));
 vi.mock("@/lib/ai/free-tools", () => ({
   toolAcademicResearchLookup: vi.fn(),
   toolWebInstantSearch: vi.fn(),
   toolWikipediaLookup: vi.fn(),
+}));
+vi.mock("@/lib/agent/control-plane-audit", () => ({
+  recordAgentControlEvent: vi.fn(),
+}));
+vi.mock("@/lib/personal-intelligence/crypto-envelope", () => ({
+  isEmergencyStopActive: vi.fn().mockResolvedValue({ halted: false, reason: null, updatedAt: null }),
 }));
 
 import { runFreeAiRouter } from "@/lib/ai/free-router";
 import { toolWebInstantSearch } from "@/lib/ai/free-tools";
 import { retrieveAgentMemories } from "@/lib/agent/memory";
 import { retrieveAgentKnowledge } from "@/lib/agent/knowledge";
+import { buildActiveSkillContext } from "@/lib/agent/skill-context";
 import { runCanonicalAgentTurn } from "@/lib/agent/runtime";
 
 describe("canonical Agent runtime", () => {
@@ -37,6 +47,7 @@ describe("canonical Agent runtime", () => {
     vi.mocked(runFreeAiRouter).mockClear();
     vi.mocked(retrieveAgentMemories).mockReset().mockResolvedValue([]);
     vi.mocked(retrieveAgentKnowledge).mockReset().mockResolvedValue([]);
+    vi.mocked(buildActiveSkillContext).mockClear();
     vi.mocked(toolWebInstantSearch).mockReset();
   });
 
@@ -109,6 +120,42 @@ describe("canonical Agent runtime", () => {
     expect(options).not.toHaveProperty("tools");
     expect(options).not.toHaveProperty("toolExecutor");
     expect(toolWebInstantSearch).not.toHaveBeenCalled();
+  });
+
+  it("keeps public visitors out of private memory, knowledge, skills, and tools", async () => {
+    await runCanonicalAgentTurn({
+      userId: "public:visitor-hash",
+      role: "PUBLIC",
+      capability: "jara",
+      history: [],
+      message: "Research this program",
+      preferredProvider: "auto",
+      contextBoundary: "public_visitor",
+      systemPromptSuffix: "Public visitor safety instructions",
+    });
+
+    expect(retrieveAgentMemories).not.toHaveBeenCalled();
+    expect(retrieveAgentKnowledge).not.toHaveBeenCalled();
+    expect(buildActiveSkillContext).not.toHaveBeenCalled();
+    const options = vi.mocked(runFreeAiRouter).mock.calls[0][0];
+    expect(options).not.toHaveProperty("tools");
+    expect(options).not.toHaveProperty("toolExecutor");
+    expect(options.systemPrompt).toContain("Public visitor safety instructions");
+  });
+
+  it("fails closed for a PUBLIC role even when contextBoundary is omitted", async () => {
+    await runCanonicalAgentTurn({
+      userId: "public:visitor-hash",
+      role: "PUBLIC",
+      capability: "jara",
+      history: [],
+      message: "Research this program",
+      preferredProvider: "auto",
+    });
+    expect(retrieveAgentMemories).not.toHaveBeenCalled();
+    expect(retrieveAgentKnowledge).not.toHaveBeenCalled();
+    expect(buildActiveSkillContext).not.toHaveBeenCalled();
+    expect(vi.mocked(runFreeAiRouter).mock.calls[0][0]).not.toHaveProperty("tools");
   });
 
   it("retrieves only relevant persisted user memory and labels it untrusted context", async () => {

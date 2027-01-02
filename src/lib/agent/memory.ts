@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { ensureCanonicalAgentIdentity } from "./identity";
 import { db } from "@/lib/db";
+import { redactSensitiveText } from "@/lib/security/conversation-redaction";
 
 /**
  * Persistent, explicitly user-approved Agent memory.
@@ -31,7 +32,16 @@ const selectMemory = {
 } as const;
 
 function normalizeMemoryText(input: string): string {
-  return input.trim().replace(/\r\n?/g, "\n");
+  return redactSensitiveText(input.trim().replace(/\r\n?/g, "\n"));
+}
+
+function redactedMemory(memory: AgentMemory): AgentMemory {
+  return {
+    ...memory,
+    title: redactSensitiveText(memory.title),
+    content: redactSensitiveText(memory.content),
+    source: redactSensitiveText(memory.source),
+  };
 }
 
 function invalidMemoryError(message: string): Error {
@@ -46,12 +56,13 @@ export async function listAgentMemories(userId: string, limit = 100): Promise<Ag
   const agent = await getOrCreateAgentIdentity();
   if (agent.status !== "active") return [];
   const take = Number.isInteger(limit) ? Math.max(1, Math.min(limit, MAX_AGENT_MEMORIES_PER_USER)) : MAX_AGENT_MEMORIES_PER_USER;
-  return db.agentMemoryRecord.findMany({
+  const memories = await db.agentMemoryRecord.findMany({
     where: { userId, agentIdentityId: agent.id },
     orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
     take,
     select: selectMemory,
   });
+  return memories.map(redactedMemory);
 }
 
 export async function saveAgentMemory(input: {

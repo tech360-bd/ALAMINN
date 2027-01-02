@@ -13,7 +13,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAuth } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { runFreeAiRouter } from "@/lib/ai/free-router";
+import { runCanonicalAgentTurn } from "@/lib/agent/runtime";
 import {
   AI_SERVICES,
   buildServicePrompt,
@@ -135,19 +135,23 @@ export async function POST(req: NextRequest) {
 
   let completion;
   try {
-    completion = await runFreeAiRouter({
-      systemPrompt,
-      messages: [{ role: "user", content: userPrompt }],
+    completion = await runCanonicalAgentTurn({
+      userId: userId ?? "anonymous",
+      role: "PUBLIC",
+      capability: "general",
+      history: [],
+      message: userPrompt,
+      preferredProvider: "auto",
+      contextBoundary: "public_visitor",
+      systemPromptSuffix: `${systemPrompt}\nService language: ${body.data.language}.`,
       temperature: 0.35,
       maxTokens: 1600,
-      bypassCache: true,
-      cacheScope: {
-        userId: userId ?? "anonymous",
-        agentId: `higher-study-${service.id}`,
-        extraKey: body.data.language,
-      },
+      signal: req.signal,
     });
-  } catch {
+  } catch (error) {
+    if ((error as { code?: string })?.code === "EMERGENCY_STOP_ACTIVE") {
+      return fail("Emergency Execution Stop is active.", ["emergency_stop_active"], 423);
+    }
     return fail(
       "AI generation is temporarily unavailable. No provider responded; please try again later.",
       ["provider_unavailable"],

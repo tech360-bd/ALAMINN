@@ -43,6 +43,7 @@ import {
   type OpenAiToolSchema,
   type ToolExecutionTrace,
 } from "./free-tools";
+import { isEmergencyStopActive } from "@/lib/personal-intelligence/crypto-envelope";
 import {
   cerebrasSdkErrorStatus,
   createCerebrasClient,
@@ -1370,6 +1371,7 @@ export async function runDashboardAgentChat(params: {
   preferredModel?: string;
   tier?: ModelSpeedTier | "auto";
   bypassCache?: boolean;
+  signal?: AbortSignal;
 }) {
   const agent =
     (params.agentId && DASHBOARD_AGENT_BY_ID[params.agentId]) ||
@@ -1380,6 +1382,16 @@ export async function runDashboardAgentChat(params: {
       `Forbidden: role ${params.session.role} lacks required permission ${agent.requiredPermission} for ${agent.name}.`
     );
   }
+
+  const assertStopClear = async () => {
+    const stop = await isEmergencyStopActive();
+    if (stop.halted) {
+      throw Object.assign(new Error(`Emergency Execution Stop active: ${stop.reason ?? "halted by operator"}`), {
+        code: "EMERGENCY_STOP_ACTIVE",
+      });
+    }
+  };
+  await assertStopClear();
 
   const { global } = await resolveAllProviderConfigs();
 
@@ -1409,6 +1421,7 @@ export async function runDashboardAgentChat(params: {
     content: h.content,
   }));
 
+  await assertStopClear();
   const routerResult = await runFreeAiRouter({
     systemPrompt: fullSystemPrompt,
     messages: [...historyMessages, { role: "user", content: params.message }],
@@ -1416,17 +1429,20 @@ export async function runDashboardAgentChat(params: {
     preferredModel: params.preferredModel,
     tier: params.tier && params.tier !== "auto" ? params.tier : agent.recommendedTier,
     bypassCache: params.bypassCache,
+    signal: params.signal,
     cacheScope: {
       userId: params.session.userId,
       role: params.session.role,
       agentId: agent.id,
     },
     tools,
-    toolExecutor: (toolName, args) =>
-      executeAgentTool(toolName as Parameters<typeof executeAgentTool>[0], args, {
+    toolExecutor: async (toolName, args) => {
+      await assertStopClear();
+      return executeAgentTool(toolName as Parameters<typeof executeAgentTool>[0], args, {
         session: params.session,
         agent,
-      }),
+      });
+    },
     groundedFallbackContext: {
       agent,
       snapshot,

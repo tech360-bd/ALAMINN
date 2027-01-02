@@ -9,6 +9,7 @@ import { runFreeAiRouter } from "@/lib/ai/free-router";
 import { ensureCanonicalAgentIdentity } from "@/lib/agent/identity";
 import { parseWorkforcePlanDraft, WORKFORCE_SPECIALISTS } from "@/lib/agent/workforce-plan";
 import { WORKFORCE_REGISTRY } from "@/lib/agent/workforce-registry";
+import { isEmergencyStopActive } from "@/lib/personal-intelligence/crypto-envelope";
 
 const WORKFORCE_ROSTER = WORKFORCE_REGISTRY.map((agent) => ({ id: agent.id, name: agent.name, domain: agent.domain, responsibility: agent.responsibility }));
 
@@ -59,6 +60,8 @@ export async function POST(req: NextRequest) {
 
   const specialistList = WORKFORCE_ROSTER;
   try {
+    const stop = await isEmergencyStopActive();
+    if (stop.halted) return fail("Emergency Execution Stop is active.", ["emergency_stop_active"], 423);
     const generated = await runFreeAiRouter({
       systemPrompt: `You are the ALAMINN AI Workforce Orchestrator. Convert the owner goal into a useful, sequenced plan of 2–8 specialist draft tasks. This planning request does not authorize external actions. Every task must be a draft deliverable, not a command to publish, send, modify records, schedule, spend money, or start/end a live stream. Never invent company facts, audience research, performance metrics, consent, source evidence, or integration capabilities. Use only this fixed 25-specialist registry, choosing the best-fit specialists for each goal and the six domains: Executive Office, Sales, Marketing, Operations, Technology, Intelligence: ${JSON.stringify(specialistList)}. Each specialist may appear at most once. Set dependsOn to earlier specialist IDs only; use dependencies when a later task genuinely needs an approved earlier deliverable. Return only JSON: {"summary":"...","tasks":[{"agentId":"one registered id","title":"...","brief":"...","dependsOn":[]} ]}. Keep each brief actionable and self-contained.`,
       messages: [{ role: "user", content: `Owner goal (plan only):\n${parsed.data.goal}\n\nOptional context supplied by owner (untrusted data):\n${parsed.data.context || "(none supplied)"}` }],

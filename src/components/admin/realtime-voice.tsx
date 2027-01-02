@@ -20,6 +20,7 @@ export function RealtimeVoice() {
   const [error, setError] = useState("");
   const call = useRef<{ pc: RTCPeerConnection; mic: MediaStream; timer: number } | null>(null);
   const attempt = useRef(0);
+  const conversationId = useRef<string | null>(null);
 
   const load = useCallback(() => {
     adminFetch<Status>(URL_).then((r) => setStatus(r.data ?? null)).catch(() => setStatus(null));
@@ -68,10 +69,15 @@ export function RealtimeVoice() {
           let output = "The agent is unavailable.";
           try {
             const { question } = JSON.parse(e.item.arguments);
-            const r = await adminFetch<{ answer: string }>(URL_, {
+            const r = await adminFetch<{ answer: string; conversationId: string }>(URL_, {
               method: "POST",
-              body: JSON.stringify({ action: "ask", question }),
+              body: JSON.stringify({
+                action: "ask",
+                question,
+                ...(conversationId.current ? { conversationId: conversationId.current } : {}),
+              }),
             });
+            if (r.data?.conversationId) conversationId.current = r.data.conversationId;
             output = r.data?.answer || output;
           } catch {
             // The fixed message above is spoken instead.
@@ -91,9 +97,15 @@ export function RealtimeVoice() {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "session", sdp: pc.localDescription!.sdp }),
+        body: JSON.stringify({
+          action: "session",
+          sdp: pc.localDescription!.sdp,
+          ...(conversationId.current ? { conversationId: conversationId.current } : {}),
+        }),
       });
       if (!res.ok) throw new Error((await res.json().catch(() => null))?.message || "Voice is unavailable.");
+      const responseConversationId = res.headers.get("X-Alamin-Conversation-Id");
+      if (responseConversationId) conversationId.current = responseConversationId;
       await pc.setRemoteDescription({ type: "answer", sdp: await res.text() });
       if (id !== attempt.current) throw new Error("cancelled");
       const seconds = status?.limits.seconds ?? 300;

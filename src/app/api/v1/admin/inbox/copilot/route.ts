@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
 import { ok, fail, checkAdminRateLimit, writeAudit } from "@/lib/admin-api-server";
 import { runFreeAiRouter } from "@/lib/ai/free-router";
+import { isEmergencyStopActive } from "@/lib/personal-intelligence/crypto-envelope";
 import { serverErrorId } from "@/lib/http/safe-error";
 
 export const dynamic = "force-dynamic";
@@ -23,6 +24,8 @@ const copilotSchema = z.object({
 export async function POST(req: NextRequest) {
   const guard = await requirePermission(req, "contacts.update");
   if (guard.denied) return guard.response;
+  const inboxRead = await requirePermission(req, "inquiries.view");
+  if (inboxRead.denied) return inboxRead.response;
   if (!checkAdminRateLimit(`inbox-copilot:${guard.session.userId}`, 15).allowed) {
     return fail("Copilot limit reached. Try again in a minute.", ["rate_limited"], 429);
   }
@@ -53,6 +56,8 @@ export async function POST(req: NextRequest) {
   const system = `You draft replies for the ALAMINN unified inbox (${conversation.channel}). Tone: ${parsed.data.tone}. ${parsed.data.intent ? `Intent: ${parsed.data.intent}. ` : ""}Rules: draft ONLY the reply text (no greeting labels like "Agent:"); reference real facts from the transcript; if the answer is unknown, say the team will confirm; never invent prices, deadlines, or university names; keep it under 120 words.`;
 
   try {
+    const stop = await isEmergencyStopActive();
+    if (stop.halted) return fail("Emergency Execution Stop is active.", ["emergency_stop_active"], 423);
     const result = await runFreeAiRouter({
       systemPrompt: system,
       messages: [{ role: "user", content: `Conversation transcript:\n${transcript || "(no messages yet)"}\n\nDraft the next reply.` }],
@@ -79,6 +84,9 @@ export async function POST(req: NextRequest) {
       "Draft ready. Review and edit before sending — nothing was sent to the customer."
     );
   } catch (e) {
+    if ((e as { code?: string })?.code === "EMERGENCY_STOP_ACTIVE") {
+      return fail("Emergency Execution Stop is active.", ["emergency_stop_active"], 423);
+    }
     return fail("Copilot failed.", [serverErrorId(e, "v1/admin/inbox/copilot")], 502);
   }
 }

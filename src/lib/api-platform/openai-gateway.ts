@@ -58,7 +58,8 @@ export type GatewayErrorCode =
   | "model_not_found"
   | "unsupported_content"
   | "request_too_large"
-  | "upstream_unavailable";
+  | "upstream_unavailable"
+  | "emergency_stop_active";
 
 export interface GatewayError {
   status: number;

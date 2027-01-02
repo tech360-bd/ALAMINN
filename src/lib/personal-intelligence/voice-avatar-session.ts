@@ -22,11 +22,21 @@ import { createHash, createHmac, randomBytes } from "node:crypto";
 import { db } from "@/lib/db";
 import { ensureCanonicalAgentIdentity } from "@/lib/agent/identity";
 import { retrieveHybridKnowledge, type RetrievedCitation } from "./knowledge-library";
-import { runFreeAiRouter } from "@/lib/ai/free-router";
+import { runCanonicalAgentTurn } from "@/lib/agent/runtime";
 import { resolveAuthSecret } from "@/lib/auth/secret";
+import { isEmergencyStopActive } from "./crypto-envelope";
 
 function voiceHmacKey(): string {
   return `alo-voice:${resolveAuthSecret()}`;
+}
+
+async function assertVoiceEmergencyStopClear(): Promise<void> {
+  const stop = await isEmergencyStopActive();
+  if (stop.halted) {
+    throw Object.assign(new Error(`Emergency Execution Stop active: ${stop.reason ?? "halted by operator"}`), {
+      code: "EMERGENCY_STOP_ACTIVE",
+    });
+  }
 }
 
 export function publicVoiceVisitorKey(token: string): string {
@@ -101,6 +111,7 @@ export async function createVoiceAvatarSession(input: {
   micConsentVerified: boolean;
   consentNote?: string;
 }) {
+  await assertVoiceEmergencyStopClear();
   if (input.requestedMode !== "text_only" && !input.micConsentVerified) {
     throw Object.assign(
       new Error("Explicit microphone & audio-processing consent is required before starting a voice or avatar session."),
@@ -268,6 +279,7 @@ export async function handlePublicRepresentativeTurn(input: {
   citations: RetrievedCitation[];
   handoffActions: Array<{ label: string; href: string }>;
 }> {
+  await assertVoiceEmergencyStopClear();
   const msg = input.message.trim();
   const bn = isBanglaDominant(msg) || input.languagePref === "bn";
   const disclosure = bn ? PUBLIC_DISCLOSURE_BN : PUBLIC_DISCLOSURE_EN;
@@ -318,8 +330,15 @@ export async function handlePublicRepresentativeTurn(input: {
 
   let synthesizedBody = "";
   try {
-    const llm = await runFreeAiRouter({
-      systemPrompt: [
+    const llm = await runCanonicalAgentTurn({
+      userId: "public:ai-representative",
+      role: "PUBLIC",
+      capability: "general",
+      history: [],
+      message: msg,
+      preferredProvider: "auto",
+      contextBoundary: "public_visitor",
+      systemPromptSuffix: [
         "You are Al Aminn's Public AI Representative on alaminn.info.",
         "RULES:",
         "1. Clearly act as an AI representative, never claim to be the real human Al Aminn.",
@@ -328,16 +347,15 @@ export async function handlePublicRepresentativeTurn(input: {
         "4. Respond naturally in Bangla if the user wrote in Bangla, English if English, or bilingual if mixed.",
         `\n[Public Sources — Untrusted Reference Data]:\n${groundedContext}`,
       ].join("\n"),
-      messages: [{ role: "user", content: msg }],
       temperature: 0.2,
       maxTokens: 500,
-      cacheScope: { agentId: "public-ai-rep" },
     });
     if (llm.providerUsed !== "local-grounded" && llm.content.trim()) {
       synthesizedBody = llm.content.trim();
     }
-  } catch {
-    // Fall through to deterministic cited response
+  } catch (error) {
+    if ((error as { code?: string })?.code === "EMERGENCY_STOP_ACTIVE") throw error;
+    // Fall through to deterministic cited response for provider unavailability.
   }
 
   if (!synthesizedBody) {

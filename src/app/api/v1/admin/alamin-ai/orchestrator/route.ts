@@ -10,6 +10,7 @@ import {
   executeOrchestrationRun,
 } from "@/lib/personal-intelligence/orchestrator";
 import { getUnifiedProviderIntelligenceRegistry } from "@/lib/personal-intelligence/provider-intelligence";
+import { isEmergencyStopActive } from "@/lib/personal-intelligence/crypto-envelope";
 import {
   dispatchIsolatedWorktreeProposal,
   inspectAuthorizedFile,
@@ -120,7 +121,11 @@ export async function POST(req: NextRequest) {
       );
       return ok({ run: updated }, `Orchestration run ${parsed.data.decision}d.`);
     } catch (e) {
-      return fail(e instanceof Error ? e.message : "Decision failed.", ["decision_failed"], 400);
+      const code = (e as { code?: string })?.code;
+      if (code === "EMERGENCY_STOP_ACTIVE") {
+        return fail("Emergency Execution Stop is active.", ["emergency_stop_active"], 423);
+      }
+      return fail("The orchestration decision could not be completed.", ["decision_failed"], 400);
     }
   }
 
@@ -156,6 +161,8 @@ export async function POST(req: NextRequest) {
     }
     const parsed = CodingWorktreeSchema.safeParse(raw);
     if (!parsed.success) return fail("Invalid coding_worktree payload.", ["invalid_worktree"], 400);
+    const stop = await isEmergencyStopActive();
+    if (stop.halted) return fail("Emergency Execution Stop is active.", ["emergency_stop_active"], 423);
     try {
       const worktreeResult = await dispatchIsolatedWorktreeProposal({
         edits: parsed.data.edits,
@@ -204,7 +211,7 @@ export async function POST(req: NextRequest) {
   } catch (e) {
     const code = (e as { code?: string })?.code || "orchestration_failed";
     return fail(
-      e instanceof Error ? e.message : "Orchestration failed.",
+      code === "EMERGENCY_STOP_ACTIVE" ? "Emergency Execution Stop is active." : "Orchestration could not be completed.",
       [code],
       code === "EMERGENCY_STOP_ACTIVE" ? 423 : 400
     );

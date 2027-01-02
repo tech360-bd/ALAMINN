@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { requirePermission } from "@/lib/auth";
@@ -7,6 +8,10 @@ import { AgentPermissionError, runDashboardAgentChat } from "@/lib/ai/free-route
 import { DASHBOARD_AGENT_BY_ID, resolveDashboardAgent } from "@/lib/ai/dashboard-agents";
 import type { FreeProviderId, ModelSpeedTier } from "@/lib/ai/free-providers";
 import { serverErrorId } from "@/lib/http/safe-error";
+import { db } from "@/lib/db";
+import { ensureCanonicalAgentIdentity } from "@/lib/agent/identity";
+import { resolveChatProvider } from "@/lib/ai/chat-providers";
+import { aiConversationRequestHash, deleteAiConversation } from "@/lib/ai/conversation-persistence";
 import {
   appendDashboardAgentMessage,
   countDashboardAgentMessages,
@@ -32,19 +37,38 @@ const ChatBodySchema = z.object({
     .max(16)
     .optional(),
   conversationId: z.string().max(191).optional(),
+  idempotencyKey: z.string().trim().min(1).max(128).optional(),
   preferredProvider: z.string().max(40).optional(),
   preferredModel: z.string().max(120).optional(),
   tier: z.enum(["auto", "fast", "flagship", "reasoning"]).optional(),
   bypassCache: z.boolean().optional(),
 });
 
+function isUniqueConflict(error: unknown): boolean {
+  return !!error && typeof error === "object" && "code" in error && error.code === "P2002";
+}
+
+async function findExecution(userId: string, idempotencyKey: string) {
+  return db.agentExecution.findUnique({
+    where: { userId_idempotencyKey: { userId, idempotencyKey } },
+    select: { id: true, requestHash: true, status: true },
+  });
+}
+
+async function markExecutionFinished(executionId: string, status: "succeeded" | "failed", errorCode?: string): Promise<void> {
+  await db.agentExecution.updateMany({
+    where: { id: executionId },
+    data: {
+      status,
+      finishedAt: new Date(),
+      ...(errorCode ? { errorCode } : {}),
+    },
+  });
+}
+
 /**
  * POST /api/v1/admin/ai-agent/chat
- * Runs the dedicated AI Agent for any Admin Dashboard using the Multi-Provider AI Router.
- *
- * Security: client-supplied history is ignored. Conversation history is loaded from
- * server-owned DB rows scoped to the authenticated user and agent. Permission checks
- * run on every request.
+ * Runs a dashboard Agent with server-owned, owner-scoped conversation history.
  */
 export async function POST(req: NextRequest) {
   const guard = await requirePermission(req, "dashboard.view");
@@ -102,41 +126,92 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const idempotencyKey = data.idempotencyKey ?? randomUUID();
+  const requestedProvider = resolveChatProvider(data.preferredProvider);
+  const requestedModel = data.preferredModel?.trim() ?? "";
+  const requestHash = aiConversationRequestHash({
+    conversationId,
+    message: data.message,
+    capability: "general",
+    provider: requestedProvider,
+    model: requestedModel,
+  });
+
+  const previousExecution = await findExecution(guard.session.userId, idempotencyKey);
+  if (previousExecution) {
+    if (previousExecution.requestHash !== requestHash) {
+      return fail("Idempotency key was already used for a different request.", ["idempotency_conflict"], 409);
+    }
+    return fail("This chat turn was already submitted; no second provider request was made.", ["duplicate_request"], 409);
+  }
+
+  let identity;
   try {
-    const count = await countDashboardAgentMessages(conversationId);
+    identity = await ensureCanonicalAgentIdentity();
+  } catch {
+    return fail("Canonical Agent is unavailable.", ["agent_unavailable"], 503);
+  }
+
+  let executionId: string;
+  try {
+    const execution = await db.agentExecution.create({
+      data: {
+        id: randomUUID(),
+        userId: guard.session.userId,
+        conversationId,
+        agentIdentityId: identity.id,
+        capability: "general",
+        idempotencyKey,
+        requestHash,
+        status: "accepted",
+        requestedProvider,
+        requestedModel: requestedModel || null,
+      },
+      select: { id: true },
+    });
+    executionId = execution.id;
+  } catch (error) {
+    if (isUniqueConflict(error)) {
+      const raced = await findExecution(guard.session.userId, idempotencyKey);
+      if (raced?.requestHash === requestHash) {
+        return fail("This chat turn was already submitted; no second provider request was made.", ["duplicate_request"], 409);
+      }
+      if (raced) return fail("Idempotency key was already used for a different request.", ["idempotency_conflict"], 409);
+    }
+    return fail("Unable to record Agent execution.", ["execution_persistence_failed"], 503);
+  }
+
+  try {
+    await db.agentExecution.updateMany({
+      where: { id: executionId, status: "accepted" },
+      data: { status: "validated" },
+    });
+
+    const count = await countDashboardAgentMessages(conversationId, guard.session.userId);
     if (count >= DASHBOARD_AGENT_MAX_MESSAGES) {
+      await markExecutionFinished(executionId, "failed", "conversation_limit_reached");
       return fail(
         "This agent conversation has reached its message limit.",
         ["conversation_limit_reached"],
         429
       );
     }
-  } catch {
-    // best-effort limit check; continue with bounded history load
-  }
 
-  let serverHistory: Array<{ role: "user" | "assistant"; content: string }> = [];
-  try {
-    serverHistory = await loadDashboardAgentHistory(conversationId);
-  } catch {
-    serverHistory = [];
-  }
+    // A database failure must not silently turn into an empty-context turn.
+    const serverHistory = await loadDashboardAgentHistory(conversationId, guard.session.userId);
 
-  try {
     await appendDashboardAgentMessage({
       conversationId,
+      userId: guard.session.userId,
+      executionId,
       role: "user",
       content: data.message,
     });
-  } catch (e) {
-    return fail(
-      "Unable to persist message.",
-      [serverErrorId(e, "v1/admin/ai-agent/chat.persist-user")],
-      500
-    );
-  }
+    await db.agentExecution.updateMany({
+      where: { id: executionId, status: "validated" },
+      data: { status: "running" },
+    });
 
-  try {
     const result = await runDashboardAgentChat({
       session: guard.session,
       agentId: targetAgent.id,
@@ -147,19 +222,19 @@ export async function POST(req: NextRequest) {
       preferredModel: data.preferredModel,
       tier: (data.tier || "auto") as ModelSpeedTier | "auto",
       bypassCache: data.bypassCache,
+      signal: req.signal,
     });
 
-    try {
-      await appendDashboardAgentMessage({
-        conversationId,
-        role: "assistant",
-        content: result.content,
-        provider: result.providerUsed,
-        model: result.modelUsed,
-      });
-    } catch {
-      // best-effort persistence; response still returned
-    }
+    await appendDashboardAgentMessage({
+      conversationId,
+      userId: guard.session.userId,
+      executionId,
+      role: "assistant",
+      content: result.content,
+      provider: result.providerUsed,
+      model: result.modelUsed,
+    });
+    await markExecutionFinished(executionId, "succeeded");
 
     await writeAudit(
       guard.session,
@@ -174,18 +249,48 @@ export async function POST(req: NextRequest) {
         latencyMs: result.latencyMs,
         toolsExecuted: result.toolTraces.map((t) => t.tool),
         conversationId,
+        executionId,
       }
     );
 
-    return ok({ ...result, conversationId }, "Dashboard AI Agent responded.");
+    return ok({ ...result, conversationId, executionId }, "Dashboard AI Agent responded.");
   } catch (e) {
+    await markExecutionFinished(executionId, "failed", "agent_request_failed").catch(() => {});
     if (e instanceof AgentPermissionError) {
       return fail(e.message, ["insufficient_permissions"], 403);
     }
+    if ((e as { code?: string })?.code === "EMERGENCY_STOP_ACTIVE") {
+      return fail("Emergency Execution Stop is active.", ["emergency_stop_active"], 423);
+    }
     return fail(
-      "Dashboard AI Agent failed to process message.",
+      "Dashboard AI Agent failed to process or persist message.",
       [serverErrorId(e, "v1/admin/ai-agent/chat")],
       500
     );
+  }
+}
+
+/** Delete the owner's server-side dashboard conversation, not just local state. */
+export async function DELETE(req: NextRequest) {
+  const guard = await requirePermission(req, "ai_tasks.delete");
+  if (guard.denied) return guard.response;
+  const conversationId = req.nextUrl.searchParams.get("conversationId")?.trim();
+  const agentId = req.nextUrl.searchParams.get("agentId")?.trim();
+  if (!agentId) return fail("agentId is required.", ["invalid_request"], 400);
+  const targetAgent = DASHBOARD_AGENT_BY_ID[agentId] ?? resolveDashboardAgent(agentId);
+  if (!hasPermission(guard.session.role, targetAgent.requiredPermission)) {
+    return fail("Forbidden — missing permission for this Agent.", ["insufficient_permissions"], 403);
+  }
+  try {
+    const resolved = await resolveDashboardAgentConversation({
+      userId: guard.session.userId,
+      agentId: targetAgent.id,
+      requestedConversationId: conversationId || null,
+    });
+    const deleted = await deleteAiConversation({ conversationId: resolved.conversationId, userId: guard.session.userId });
+    if (!deleted) return fail("Conversation could not be deleted.", ["conversation_persistence_failed"], 503);
+    return ok({ deleted: true, conversationId: resolved.conversationId }, "Dashboard conversation deleted.");
+  } catch {
+    return fail("Conversation not found or could not be deleted.", ["conversation_not_found"], 404);
   }
 }
